@@ -28,7 +28,7 @@ export class Replay {
   open(clip, { name, text, done, live = null, save = null, oldest = null, note = '' }) {
     const { hud, view } = this; this.clip = clip; this.film = new Projector(this.city, clip); this.film.show(0); this.last = clip.length - 1; this.first = Math.max(0, clip.length - LONG); /* it can start up to a second early, on a whole reel */ this.done = done; this.live = live; this.text = null; this.said = ''; this.dragging = false; this.want = null; this.on = true;
     this.was = { hud: Object.fromEntries(['slams', 'taught', 'hint', 'killed', 'hung', 'jumped', 'quiet', 'remember', 'lesson'].map((k) => [k, hud[k]])), giants: this.city.world.giants }; Object.assign(hud, { quiet: true, remember: false, lesson: null, hint: 99, slams: 3, taught: 9 }); hud.reset(); $('hint').classList.remove('on'); $('taps').hidden = true;
-    this.before = this.use(this.film.game, this.chase, this.clock); this.city.world.giants = this.film.game.giants; this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush];
+    this.before = this.use(this.film.game, this.chase, this.clock); this.city.world.giants = this.film.game.giants; this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush, view.player.raven.onSound];
     this.name = name; title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
     $('clipCopy').hidden = !text; this.save = save; this.oldest = oldest; this.keeping(save ? '' : 'Saved'); this.note(note || (this.film.same ? '' : 'The town has changed since this was kept')); this.copied(''); if (text) text().then((t) => { if (this.clip === clip) this.text = t; }, (e) => { console.error(e); if (this.clip === clip) this.copied('Couldn’t Copy'); });
   }
@@ -41,7 +41,7 @@ export class Replay {
   // --- time --------------------------------------------------------------------------------------
   step(quiet = false) {
     const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.city.world.giants = g.giants; this.wasLook = this.look; this.look = { yaw: more.yaw, pitch: more.pitch };
-    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock, { fuel: g.gauge }); /* slow for just as long as it was then */ return true;
+    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock); /* slow for just as long as it was then */ return true;
   }
   draw(dt, a = 1) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, turn = this.look.yaw - this.wasLook.yaw; c.yaw = this.wasLook.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * a; c.pitch = lerp(this.wasLook.pitch, this.look.pitch, a);
@@ -49,13 +49,13 @@ export class Replay {
   }
   // Goes to a step. A little further on it just plays there, unseen. Anywhere else it starts from what stood a moment before.
   seek(to, rough = false) {
-    to = clamp(Math.round(to), this.first, this.last); const { view, hud, clock, chase } = this, from = this.i, lead = rough ? ROUGH : LEAD; [view.onShed, view.timber.onBrush] = [null, null]; clock.reset();
+    to = clamp(Math.round(to), this.first, this.last); const { view, hud, clock, chase } = this, from = this.i, lead = rough ? ROUGH : LEAD; [view.onShed, view.timber.onBrush, view.player.raven.onSound] = [null, null, null]; clock.reset();
     if (from === undefined || this.jumped !== this.clip || to < from || to > from + 60 || this.loose && !rough) {
       const start = Math.max(0, to - lead), more = this.film.show(start), g = this.film.game, p = g.player; this.jumped = this.clip; this.i = start; this.time = start * TICK; this.look = this.wasLook = { yaw: more.yaw, pitch: more.pitch }; this.city.world.giants = g.giants;
       chase.reset(p.pos, more.yaw, more.pitch); hud.reset(); this.winder.cancel(); chase.apply(view.camera); view.moment(g, this.clip.marks.filter((m) => m.what === 'hole' && m.step <= start).map((m) => [{ id: m.id, pos: V(...m.at), yaw: m.yaw }, (start - m.step) * TICK])); this.draw(0);
     }
     this.loose = rough; let owed = 0; while (this.i < to) { this.step(true); this.time = this.i * TICK; if (++owed < 3 && this.i < to) continue; clock.still = 0; this.draw(owed * TICK); owed = 0; }
-    clock.reset(); Object.assign(clock, this.film.more.clock, { fuel: this.film.game.gauge }); clock.began = this.sound.began || 0; [view.onShed, view.timber.onBrush] = this.sheds; this.line();
+    clock.reset(); Object.assign(clock, this.film.more.clock); clock.began = this.sound.began || 0; [view.onShed, view.timber.onBrush, view.player.raven.onSound] = this.sheds; this.line();
   }
   frame(raw) {
     if (this.want !== null) { const [to, rough] = this.want; this.want = null; this.seek(to, rough); }

@@ -9,6 +9,7 @@ import { pace, sideways } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { SIMPLE, simpleHero } from './simple.js';
+import { Raven } from './raven.js';
 import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE } from './hook.js';
 import { STRANDS, STRAND_PARTS, Strands, hangs, along } from './strands.js';
 import { RuneBelt } from './runes.js';
@@ -16,7 +17,7 @@ import { nearest, offLegs, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
-// hatchet in her left hand, a wooden right arm that ends in a three-bladed axe, which is also her hook, and a belt of three runes that drive her bursts.
+// hatchet in her left hand, a wooden right arm that ends in a three-bladed axe, which is also her hook, and a belt of runes that drive her bursts.
 const BITE = { from: 0.03, time: 0.27 }; // a charged cut going into a neck: the quick part of the swing, then the drag through the ice, which the slow motion shows. In game seconds
 const TWIRL = 2; // how many times round, in a jump almost straight off a wall or the ground
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
@@ -230,18 +231,19 @@ function hatchet() {
 const AXE_ENDS = [[V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)], BLADE.map(([y, z]) => V(0, y, z))]; // the corners of each axe that could touch the ground
 // One pulse of light through both axes when a slash is fully charged: the steel lights up and a soft halo swells and fades.
 // Supercharged, it happens again bigger and in blue: the steel goes nearly white, a deep blue halo stays round it, and small arcs jump off it. That's brighter and harder than the blue fire on her, so the two never look alike.
-const HEAT = { lit: new THREE.Color(0xffa63d), halo: new THREE.Color(0xff9a2e) }, COLD = { lit: new THREE.Color(0x3d9dff), halo: new THREE.Color(0x0f5dff) };
+const HEAT = { lit: new THREE.Color(0xffa63d), halo: new THREE.Color(0xff9a2e) }, COLD = { lit: new THREE.Color(0x3d9dff), halo: new THREE.Color(0x0f5dff) }, RAGE = { lit: new THREE.Color(0xff3a22), halo: new THREE.Color(0xff1206) }; // charged, Supercharged, and in Berserk
 class Arcs {
   constructor() {
-    this.n = 5; this.steps = 5; this.geo = new THREE.BufferGeometry(); const N = this.n * this.steps * 4, idx = []; for (let i = 0; i < N; i += 4) idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    this.n = 11; this.steps = 5; this.geo = new THREE.BufferGeometry(); const N = this.n * this.steps * 4, idx = []; for (let i = 0; i < N; i += 4) idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
     this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); this.geo.setIndex(idx); const m = new THREE.MeshBasicMaterial({ color: 0xdcf2ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.userData.shine = true;
     this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.wait = 0;
   }
   // New ones about 22 times a second, each a crooked line that starts on the steel. `k` is how many of them, and how far they reach.
-  update(dt, k) {
-    this.mesh.visible = k > 0.02; if (!this.mesh.visible || (this.wait -= dt) > 0) return; this.wait = 0.045; const P = this.geo.attributes.position, r = Math.random; let o = 0;
-    for (let i = 0; i < this.n; i++) { const on = r() < 0.35 + 0.5 * k, a = r() * 6.28, bend = (r() - 0.5) * 2.4, far = (0.2 + 0.26 * r()) * (0.5 + 0.5 * k); let was = null;
-      for (let j = 0; j <= this.steps; j++) { const u = j / this.steps, q = a + bend * u + (j ? (r() - 0.5) * 0.55 : 0), d = 0.05 + far * u, w = 0.013 * (1 - u) + 0.002, x = Math.cos(q) * d, y = Math.sin(q) * d, nx = -Math.sin(q + bend * 0.4) * w, ny = Math.cos(q + bend * 0.4) * w; if (was) { const v = on ? [was[0] + was[2], was[1] + was[3], was[0] - was[2], was[1] - was[3], x + nx, y + ny, x - nx, y - ny] : [0, 0, 0, 0, 0, 0, 0, 0]; for (let n = 0; n < 4; n++) P.setXYZ(o++, v[n * 2], v[n * 2 + 1], 0); } was = [x, y, nx, ny]; } }
+  // In Berserk there are twice as many, they reach further, are thicker, and jump about faster.
+  update(dt, k, red = false) {
+    this.mesh.visible = k > 0.02; if (!this.mesh.visible || (this.wait -= dt) > 0) return; this.wait = red ? 0.03 : 0.045; const P = this.geo.attributes.position, r = Math.random; let o = 0;
+    for (let i = 0; i < this.n; i++) { const on = red ? r() < 0.8 : i < 5 && r() < 0.35 + 0.5 * k, a = r() * 6.28, bend = (r() - 0.5) * 2.4, far = (0.2 + 0.26 * r()) * (0.5 + 0.5 * k) * (red ? 1.2 + 0.9 * r() : 1); let was = null;
+      for (let j = 0; j <= this.steps; j++) { const u = j / this.steps, q = a + bend * u + (j ? (r() - 0.5) * 0.55 : 0), d = 0.05 + far * u, w = (0.013 * (1 - u) + 0.002) * (red ? 1.5 : 1), x = Math.cos(q) * d, y = Math.sin(q) * d, nx = -Math.sin(q + bend * 0.4) * w, ny = Math.cos(q + bend * 0.4) * w; if (was) { const v = on ? [was[0] + was[2], was[1] + was[3], was[0] - was[2], was[1] - was[3], x + nx, y + ny, x - nx, y - ny] : [0, 0, 0, 0, 0, 0, 0, 0]; for (let n = 0; n < 4; n++) P.setXYZ(o++, v[n * 2], v[n * 2 + 1], 0); } was = [x, y, nx, ny]; } }
     P.needsUpdate = true;
   }
 }
@@ -253,10 +255,11 @@ class Glow {
   }
   // A bright pulse the moment she's fully charged, then a small steady warmth for as long as the next cut is a full one: while she holds it, through the swing, and for a while after a kill.
   // `more` runs from 0 to 1 as she holds on past a full charge, and `blue` is when she gets there.
-  update(dt, on, warm, free, face, blue = false, more = 0) {
+  update(dt, on, warm, free, face, blue = false, more = 0, red = false) {
+    if (red) on = blue = true; const { lit: L, halo: H } = red ? RAGE : COLD;
     if (on && !this.on || blue && !this.blue) this.t = 0; this.on = on; this.blue = blue; this.cold = blue ? 1 : this.cold * Math.exp(-9 * dt); const cold = Math.max(this.cold, more ** 5 * 0.4); this.t += dt; const t = this.t, k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2; this.k = k;
     this.w = lerp(this.w, warm, 1 - Math.exp(-(warm > this.w ? 16 : 7) * dt)); this.age = (this.age || 0) + dt; const low = this.w * (0.92 + 0.08 * Math.sin(this.age * 9));
-    this.parts.forEach(({ b, lit, halo, arcs }, i) => { const at = Math.max(k, low * lerp(0.5, 0.9, this.cold)), shown = at > 0.003 && free[i]; lit.visible = halo.visible = shown; arcs.update(dt, shown ? Math.max(this.cold * this.w, blue ? k : 0, more > 0.6 ? (more - 0.5) * 0.5 : 0) : 0); if (!shown) return; lit.material.color.copy(HEAT.lit).lerp(COLD.lit, cold); halo.material.color.copy(HEAT.halo).lerp(COLD.halo, cold); lit.material.opacity = 0.95 * at; halo.material.opacity = lerp(0.8, 1, this.cold) * Math.max(k, low * lerp(0.42, 0.62, this.cold)); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4)) * lerp(1, 1.25, this.cold)); halo.quaternion.copy(b.quaternion).invert().multiply(face); arcs.mesh.quaternion.copy(halo.quaternion); });
+    this.parts.forEach(({ b, lit, halo, arcs }, i) => { const at = Math.max(k, low * lerp(0.5, 0.9, this.cold)), shown = at > 0.003 && free[i]; lit.visible = halo.visible = shown; arcs.update(dt, shown ? Math.max(this.cold * this.w, blue ? k : 0, more > 0.6 ? (more - 0.5) * 0.5 : 0) : 0, red); if (!shown) return; lit.material.color.copy(HEAT.lit).lerp(L, cold); halo.material.color.copy(HEAT.halo).lerp(H, cold); arcs.mesh.material.color.set(red ? 0xffc2ae : 0xdcf2ff); lit.material.opacity = 0.95 * at; halo.material.opacity = lerp(0.8, 1, this.cold) * Math.max(k, low * lerp(0.42, 0.62, this.cold)); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4)) * lerp(1, 1.25, this.cold) * (red ? 1.3 + 0.12 * Math.sin(this.age * 31 + i * 2) : 1)); halo.quaternion.copy(b.quaternion).invert().multiply(face); arcs.mesh.quaternion.copy(halo.quaternion); });
   }
 }
 // A smooth path through evenly spaced points, from 0 to 1.
@@ -406,6 +409,7 @@ export class PlayerArt {
     this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
     { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
+    this.raven = new Raven(this);
     this.strands = new Strands(this.body); // the ends of her scarf, and her braid
     this.lean = V(); this.tip = V(); this.tips = [V(), V()]; this.hands = [V(), V()]; this.apart = [V(), V()];
   }
@@ -714,9 +718,9 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0); // the halo faces the camera
-    this.strands.update(p, dt);
-    this.belt.update({ p, dt }); this.ghost.update({ focus: p.focus, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
+    this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy || this.rush?.on ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0, !!this.rush?.on); // the halo faces the camera
+    this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye);
+    this.belt.update({ p, dt }); const rush = this.rush || {}; this.rushed = rush.on ? (this.rushed || 0) + dt : 0; this.ghost.update({ focus: rush.on ? { left: (0.3 + 0.2 * rush.left) * clamp01(this.rushed / 0.35), of: 1, t: this.rushed } : p.focus, red: !!rush.on, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));

@@ -1,11 +1,11 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
-import { runeLook } from './runes.js';
-import { V, clamp, clamp01 } from './math.js';
-import { BURST, SCORE, FOCUS } from './config.js';
+import { RUNES, runeLook } from './runes.js';
+import { V, clamp, clamp01, lerp } from './math.js';
+import { BURST, SCORE, RUSH, SLASH } from './config.js';
 import { cutsNow, REACH } from './game.js';
 import { closestOnSegment } from './world.js';
 import { Effects, WORDS, SMALL, multi } from './effects.js';
-import { overCross } from './marks.js';
+import { MARK, PRONGS, TARGET, drawingOf, drawn, spread, circleBy, clearOfDot, above, ringAt } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
 import { keyName, onKeys } from './keys.js';
 
@@ -14,30 +14,30 @@ const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Ma
 const K = (id) => `<kbd>${keyName(id).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd>`;
 const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
-  { id: 'hook', text: () => `When a green mark shows, hold ${K('hook')} to shoot your hook there` },
+  { id: 'hook', text: () => `When green lines show around the dot, hold ${K('hook')} to shoot your hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Reel in, holding ${K('slash')} until your axes glow, and let go when the ring on the neck turns red` },
+  { id: 'slash', text: () => `Reel in, holding ${K('slash')} until your axes glow, and let go when the skull’s circle turns red` },
 ];
 // The same, by thumb.
 const thumbs = () => document.body.classList.contains('touch'), byFinger = () => document.body.classList.contains('hold-hook'); // whether the hook stays only while a finger is on it
 const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
-  hook: 'Drag to look around. When a green mark shows, tap Hook to shoot a hook there',
+  hook: 'Drag to look around. When green lines show around the dot, tap Hook to shoot a hook there',
   stop: 'Tap Hook again to swing on, or tap Slice to let go',
   jump: 'Tap Jump to jump. In the air it says Up, and bursts you up',
   burst: 'Tap Up in the air to burst up',
-  slash: 'Fly at its neck. Hold Slice until your axes glow, then let go when the ring turns red',
+  slash: 'Fly at its neck. Hold Slice until your axes glow, then let go when the skull’s circle turns red',
 };
 // Where the hook stays only while your finger is on it.
 const HELD = {
-  hook: 'Drag to look around. When a green mark shows, hold Hook to hang on to it',
+  hook: 'Drag to look around. When green lines show around the dot, hold Hook to hang on to it',
   stop: 'Let go of Hook to fly on',
-  slash: 'Fly at its neck holding Slice until your axes glow, then let go when the ring turns red',
+  slash: 'Fly at its neck holding Slice until your axes glow, then let go when the skull’s circle turns red',
 };
 export { clock };
 
 // Each bonus worth naming.
-const BONUS = { dash: 'Burst', jump: 'Focus Jump', followup: 'Focus Follow-Up', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed Kept', super: 'Supercharged', front: 'Head-On' };
+const BONUS = { dash: 'Burst', jump: 'Focus Jump', followup: 'Focus Follow-Up', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', super: 'Supercharged', front: 'Head-On' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
 export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([, v, k]) => v >= (k === 'front' ? SCORE.front.named : SCORE.show)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
@@ -45,8 +45,10 @@ export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) 
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
 export const killName = ({ rank, times, frenzy }) => [WORDS[frenzy && rank !== 'shattered' ? 'chilled' : rank], multi(times)].filter(Boolean).join(', ');
+// One of the stones over the bottom of the screen, like the ones on her belt.
+const stone = (lines) => { const edge = 'M-10-24H10L24-10V10L10 24H-10L-24 10V-10Z', sign = `<path class="sign" d="${lines.map((l) => 'M' + l.map(([x, y]) => `${(x * 13).toFixed(1)} ${(-y * 13).toFixed(1)}`).join('L')).join('')}"/>`; return `<i class="rune"><svg viewBox="-30 -30 60 60"><path class="rim" d="${edge}"/><path class="well" d="${edge}"/>${sign}</svg><svg class="lit" viewBox="-30 -30 60 60">${sign}</svg></i>`; };
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('jotunheim.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; try { this.slams = this.quiet ? 3 : +localStorage.getItem('jotunheim.slams') || 0; this.taught = +localStorage.getItem('jotunheim.kills') || 0; this.focused = +localStorage.getItem('jotunheim.focused') || 0; } catch { this.slams = this.taught = 0; } this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('jotunheim.hint') || 0; this.jumped = +localStorage.getItem('jotunheim.jumped') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('jotunheim.burst')); $('gauge').classList.toggle('known', !!this.focused); } catch { /* private mode */ } this.marks = [$('mark')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  constructor(remember = true) { $('gauge').firstChild.textContent = RUSH.name; for (const [side, from] of [['beforebegin', 0], ['afterend', BURST.runes / 2]]) $('gauge').insertAdjacentHTML(side, RUNES.slice(from, from + BURST.runes / 2).map(stone).join('')); /* half of them on each side of the circle */ this.stones = [...document.querySelectorAll('#burst .rune')]; this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('jotunheim.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; try { this.slams = this.quiet ? 3 : +localStorage.getItem('jotunheim.slams') || 0; this.taught = +localStorage.getItem('jotunheim.kills') || 0; this.rushed = +localStorage.getItem('jotunheim.rushed') || 0; } catch { this.slams = this.taught = 0; } this.last = {}; this.hint = 0; this.reeled = this.ready = 0; try { this.hint = +localStorage.getItem('jotunheim.hint') || 0; this.jumped = +localStorage.getItem('jotunheim.jumped') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('jotunheim.burst')); } catch { /* private mode */ } $('mark').innerHTML = PRONGS; $('targets').innerHTML = ''; this.targets = new Map(); this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -57,7 +59,7 @@ export class Hud {
   react(e, game) {
     const cut = e.again ? null : SMALL[e.type === 'knee' && e.giant?.downAs ? 'sit' : e.type]; if (cut && this.report && this.effects.killUp) { if (e.points) this.effects.also(WORDS[e.type], e.points); } /* a kill's words stay up, and a smaller cut only adds its line to them */ else if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.report = null; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.reportKill(e); } else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
     else if (e.type === 'slamlate') { if (!this.lesson && this.slams < 3) { this.slams = e.used ? 3 : this.slams + 1; this.keep('slams', this.slams); if (!e.used) this.tip(thumbs() ? 'Jump sooner, while the blue ghost shows, for a Focus Jump' : `Press ${keyName('jump')} sooner, while the blue ghost shows, for a Focus Jump`, 3.5); } } // said once the chance is gone, for the next time
-    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'noburst') { this.flash('burst'); } else if (e.type === 'nofocus') this.flash('gauge'); else if (e.type === 'focushold' && !this.quiet) { this.focused = 1; this.keep('focused', 1); $('gauge').classList.add('known'); }
+    else if (e.type === 'nohook') this.flash('cross', 'nothing'); else if (e.type === 'noburst') { this.flash('burst'); } else if (e.type === 'norush') { this.flash('gauge'); const b = document.querySelector('#touch .drop'); if (b) { b.classList.remove('soon'); void b.offsetWidth; b.classList.add('soon'); } if (!this.quiet) this.tip(`${RUSH.name} isn’t full yet`); } else if (e.type === 'berserk') { if (this.ready < 0) $('tip').className = ''; if (!this.quiet && !this.rushed) { this.rushed = 1; this.keep('rushed', 1); } }
     if (e.type === 'burst' && e.key === 'up' && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('jotunheim.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (this.lesson) return;
     if (e.type === 'kill' && !this.quiet && this.taught < 6) { this.taught = e.super ? 9 : this.taught + 1; this.keep('kills', this.taught); if (this.taught === 6) setTimeout(() => this.tip(`Hold ${thumbs() ? 'Slice' : keyName('slash')} longer with no hook out to supercharge it`, 4), 2600); } // on the sixth kill, unless they've found it
@@ -69,7 +71,8 @@ export class Hud {
   reportKill(e) {
     const r = this.report = e.more && this.report || { gains: [], paid: 0, bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.paid += e.points; r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not Fully Charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
+    const chilled = frenzy && rank !== 'shattered', paid = thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003');
+    this.effects.hit(chilled ? 'chilled' : rank, rank, chilled ? `${SMALL.chilled}\u2003${paid}` : paid, e.streak, r.great, [...(r.top.light ? [['Not Fully Charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
   }
   keep(k, v) { if (this.remember) try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }
@@ -93,28 +96,42 @@ export class Hud {
     if (e.dataset.state !== state) e.dataset.state = state; e.classList.toggle('demo', !l.tried && l.taps !== 2); const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) { say.textContent = text; say.classList.toggle('slip', !!l.slip); }
   }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
+  // The marks on whatever a slash would cut, and the prongs where the hook will catch.
+  aiming(game, p, cam, w, h, dt) {
+    const k = w >= 1800 && h >= 1100 ? 1.4 : 1, list = game.over || p.grabbed ? [] : game.slashTargets(), spots = [], f = h / 2 / Math.tan(cam.fov * Math.PI / 360); // k: the size step in style.css
+    if (list[0] && !p.primed && this.lesson && this.lesson.step.id === 'legs' && list[0].part[0] !== 'h') { const { giant } = list[0], [part, point] = ['calfL', 'calfR'].map((c) => [c, giant.point(c, p.pos)]).reduce((m, c) => (c[1].distanceTo(p.pos) < m[1].distanceTo(p.pos) ? c : m)); list[0] = { ...list[0], part, point, now: cutsNow({ giant, part, point }, p) }; } // that lesson is about legs, so it points one out from the start
+    for (const [i, c] of list.entries()) if (!game.city.world.blocked(cam.position, c.point)) { const v = this.v.copy(c.point).project(cam), side = 1 - (MARK.ring[1] + 8) * 2 * k / w, coming = c.part[0] === 'h' && v.z < 1; if (coming) { v.x = clamp(v.x, -side, side); v.y = clamp(v.y, -0.9, 0.9); } /* a hand can come from outside the picture, so its mark waits at the edge */ if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) spots.push({ ...c, key: i ? `${c.giant.id}${c.part}` : 'main', r: ringAt(cam.position.distanceTo(c.point), f, k), at: [(v.x + 1) * w / 2, (1 - v.y) * h / 2] }); }
+    spread(spots.map((c) => c.at), k).forEach(([x, y], i) => Object.assign(spots[i], { x, y: thumbs() ? above(x, y, this.thumbs(w, h), k) : y })); this.marked = new Set(spots.map((c) => c.giant)); // on a phone they stay clear of the buttons
+    const a = p.aim[0], m = $('mark'); let on = p.hooks[0].state === 'idle' && !p.grabbed && !p.stun && !game.over && a.ok && a.inRange, x = w / 2, y = h / 2, by = null;
+    if (on && a.snapped) { const v = this.v.copy(a.point).project(cam); if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) { x = (v.x + 1) * w / 2; y = (1 - v.y) * h / 2; } else on = false; }
+    if (on && a.giant) { by = circleBy(x, y, spots.filter((c) => c.giant === a.giant), this.around, k); if (by) ({ x, y } = by); else { this.apart = clearOfDot(x - w / 2, y - h / 2, this.apart, k); if (!this.apart) { x = w / 2; y = h / 2; } } }
+    this.around = by && by.key; const where = !on ? null : by ? by.key : x === w / 2 && y === h / 2 ? 'dot' : 'spot'; // from one place to another they slide for a moment, then follow exactly
+    if (where && this.where && where !== this.where) this.slide = { from: this.prongs, t: 0 }; else if (!where) this.slide = null; this.where = where; if (this.slide) { const u = (this.slide.t += dt) / 0.08; if (u >= 1) this.slide = null; else { x = lerp(this.slide.from[0], x, u); y = lerp(this.slide.from[1], y, u); } } this.prongs = [x, y];
+    if (on) m.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; this.cls('mark', 'on', !!on); if (on) { this.cls('mark', 'flesh', !!a.giant); this.cls('mark', 'wide', !!by); }
+    const charge = p.primed && !p.charged ? clamp01(p.wound / SLASH.charge) : p.primed || p.hot ? 1 : 0; const busy = charge > 0 && spots.length > 0; this.cls('mark', 'slashing', busy); this.cls('cross', 'wall', busy && !!on && !a.giant); this.cls('cross', 'flesh', busy && !!on && !!a.giant); // the slash's marks take over from the prongs
+    this.cls('burst', 'aside', spots.some((c) => { const r = this.runesAt(w, h), m = (c.r + 4) * k; return c.x + m > r.left - 60 && c.x - m < r.right && c.y + m + 20 * k > r.top && c.y - m < r.bottom; })); // the runes fade while a circle or the drawing under it is on them
+    for (const c of spots) {
+      let e = this.targets.get(c.key); if (!e) { $('targets').insertAdjacentHTML('beforeend', `<svg class="target" viewBox="-48 -48 96 96">${TARGET}</svg>`); this.targets.set(c.key, e = $('targets').lastElementChild); }
+      const name = drawingOf(c.part), was = e.classList.contains('on'); if (e.dataset.what !== name) { e.lastElementChild.innerHTML = drawn(name); e.classList.remove('swap'); if (was) { void e.getBoundingClientRect(); e.classList.add('swap'); } e.dataset.what = name; }
+      e.style.transform = `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px)`; e.style.setProperty('--charge', charge.toFixed(3)); if (charge || c.now) { const r = c.r.toFixed(1); if (e.dataset.r !== r) { e.dataset.r = r; e.style.setProperty('--r', `${r}px`); for (const o of e.firstElementChild.children) o.setAttribute('r', r); } }
+      for (const [n, set] of [['on', true], ['now', c.now], ['charging', charge > 0], ['hooked', c.key === this.around && on && !charge && !c.now], ['behind', Math.hypot(c.x - w / 2, c.y - h / 2) < 15 * k]]) e.classList.toggle(n, !!set);
+    }
+    for (const [key, e] of this.targets) if (!spots.some((c) => c.key === key)) { if (key === 'main') e.classList.remove('on', 'swap'); else { e.remove(); this.targets.delete(key); } }
+  }
+  runesAt(w, h) { const at = `${w} ${h} ${document.body.className}`; if (this.runesWhen !== at) { this.runesWhen = at; this.runesBox = $('burst').getBoundingClientRect(); const g = $('gauge').getBoundingClientRect(); this.runesBox = { left: this.runesBox.left, right: this.runesBox.right, top: Math.min(g.top, this.runesBox.top), bottom: this.runesBox.bottom }; } return this.runesBox; }
+  // Where the on-screen buttons are, measured again when the screen changes.
+  thumbs(w, h) { const at = `${w} ${h}`; if (this.measured !== at || !this.pads?.length) { this.measured = at; this.pads = [...document.querySelectorAll('#touch .pad, #touch .acts .thumb')].map((e) => e.getBoundingClientRect()).filter((r) => r.width); } return this.pads; }
   update(game, view, dt) {
     const p = game.player, cam = view.camera, w = this.wide || innerWidth, h = innerHeight, alive = game.giants.filter((t) => !t.dead);
     this.text('time', clock(game.over ? game.over.time : game.time)); this.cls('hud', 'dead', !!game.over); this.cls('hud', 'ready', !!this.lesson && p.primed); this.text('giants', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US'));
-    const left = p.tank / BURST.cost; for (const [i, r] of [...document.querySelectorAll('#burst .rune')].entries()) { const f = clamp01(left - i + 0.01); r.style.setProperty('--full', f); const look = runeLook(p, i); for (const [k, name] of [['out', 'blown'], ['back', 'pulled']]) { r.classList.toggle(name, look[k] !== null); if (look[k] !== null) r.style.setProperty('--at', (-look[k]).toFixed(3)); } r.classList.toggle('on', look.lit); } this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
+    const left = p.tank / BURST.cost; for (const [i, r] of this.stones.entries()) { const f = clamp01(left - i + 0.01); r.style.setProperty('--full', f); const look = runeLook(p, i); for (const [k, name] of [['out', 'blown'], ['back', 'pulled']]) { r.classList.toggle(name, look[k] !== null); if (look[k] !== null) r.style.setProperty('--at', (-look[k]).toFixed(3)); } r.classList.toggle('on', look.lit); } this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); $('cutword').classList.toggle('off', this.effects.aside(!!p.primed));
     cam.updateMatrixWorld();
-    const goal = game.over || p.grabbed ? null : p.nearestGiant(), neck = goal && goal.part === 'neckSpot' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck
-    // Where the hook would land: a pair of green brackets when it will reach (gold on a giant), small crosses when it won't.
-    let under = false; const k = w >= 1800 && h >= 1100 ? 1.4 : 1; // the size step in style.css
-    this.marks.forEach((m, i) => {
-      const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !neck && !p.grabbed && !p.stun && !game.over, wide = !!a.giant && a.point.distanceTo(a.giant.point('neckSpot')) < 1.3; let on = idle && a.ok; // on a neck the brackets open up around the ring
-      if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else if (on && (on = this.place(m, a.point, cam, w, h))) under = under || overCross(this.v.x * w / 2, -this.v.y * h / 2, wide, k);
-      m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.giant); m.classList.toggle('wide', wide);
-    });
-    this.cls('cross', 'under', under);
-    // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
-    let near = game.over || p.grabbed || p.attacking ? null : p.nearestGiant(); if (near && !p.primed && this.lesson && this.lesson.step.id === 'legs') { const [part, point] = ['calfL', 'calfR'].map((c) => [c, near.giant.point(c, p.pos)]).reduce((m, c) => (c[1].distanceTo(p.pos) < m[1].distanceTo(p.pos) ? c : m)); near = { ...near, part, point }; } else if (near && near.part !== 'neckSpot' && !p.primed) near = { ...near, part: 'neckSpot', point: near.giant.point('neckSpot', p.pos) }; const knee = near && near.part !== 'neckSpot';
-    const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('neckSpot'), spot, cam, w, h); this.cls('neckSpot', 'on', !!show); if (show) { this.cls('neckSpot', 'knee', !!knee); this.cls('neckSpot', 'no-r', !knee && p.primed && !p.charged); } if (show) { this.cls('neckSpot', 'fast', true); this.cls('neckSpot', 'now', !p.attacking && cutsNow(near, p)); }
-    const G = game.gauge.left / FOCUS.gauge.full; $('gauge').style.setProperty('--left', G.toFixed(3)); this.cls('gauge', 'on', this.slow); this.cls('gauge', 'dry', game.gauge.left <= FOCUS.gauge.last);
+    this.aiming(game, p, cam, w, h, dt);
+    const { left: full, on } = game.rush; $('gauge').style.setProperty('--left', full.toFixed(3)); this.text('gaugeAt', on ? `${Math.ceil(full * RUSH.time)}` : ''); this.cls('gauge', 'on', on); this.cls('gauge', 'full', !on && full >= 1); this.cls('burst', 'endless', on); this.cls('tint', 'on', on);
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed && !p.grabbed.chop); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
-    if (!this.focused && !this.quiet && !p.grabbed && game.gauge.left >= FOCUS.gauge.least && !game.over) { if ((this.ready = (this.ready || 0) + dt) > 2.4) { this.focused = 1; this.tip([...(thumbs() ? ['Tap Focus'] : ['Tap ', { key: keyName('focus') }]), ' to slow time until your next move, or hold it. Scoring fills the bar.'], 5); this.flash('gauge', 'look'); } } // the first time she could, once the kill's words have been up a while. Again next run, until they've used it
+    if (this.rushed || this.quiet || p.grabbed || game.over || game.rush.on || game.rush.left < 1) this.ready = 0; else if ((this.ready += dt) > 2.4) { this.ready = -20; this.tip([...(thumbs() ? [`Tap ${RUSH.name}`] : ['Press ', { key: keyName('rush') }]), ` for ${RUSH.time} seconds of infinite runes and Supercharged slashes`], 5); } // once the kill's words have been up a while, and again now and then until they've used it
     if (game.kills && !this.killed) { this.killed = 1; if (this.remember) try { localStorage.setItem('jotunheim.killed', 1); } catch { /* private mode */ } }
     this.hung = !this.killed && !game.over && stuckOn(p) ? (this.hung || 0) + dt : Math.min(0, this.hung || 0); if (this.hung > 1.5) { this.hung = -6; this.tip('Only the neck kills it. Let go and swing at its neck.'); }
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
@@ -132,7 +149,7 @@ export class Hud {
     const v = this.v.copy(best.pos).setY(17.5).applyMatrix4(cam.matrixWorldInverse), behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix); let x = v.x, y = v.y; if (behind) { x = -x; y = -Math.abs(y) - 0.2; }
     const m = Math.max(Math.abs(x) / Math.min(0.93, 1 - 52 / w), Math.abs(y) / 0.86), off = behind || m > 1; e.classList.toggle('edge', off); if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });
-    if (seen) { e.classList.remove('on'); return; }
+    if (seen || this.marked?.has(best)) { e.classList.remove('on'); return; }
     if (thumbs() && (1 - Math.abs(x)) * w / 2 < 200) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
     const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
     const room = 42 * (w >= 1800 && h >= 1100 ? 1.4 : 1); if (Math.abs(x) * w / 2 < room && Math.abs(y) * h / 2 < room) y = (y < 0 ? -1 : 1) * room * 2 / h; // never on top of the crosshair and hook marks

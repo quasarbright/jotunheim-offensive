@@ -15,5 +15,5 @@ test('The red shapes come and go with Focus, for living giants, over the town an
   const [, a] = giants.values(), order = (o) => o.renderOrder; let red = null; a.group.traverse((o) => { if (o.userData.seen) red = o; }); assert.ok(order(town) < order(red) && order(red) < order(a.body.mesh)); assert.equal(red.material.depthFunc, THREE.GreaterDepth); assert.ok(!red.material.transparent && !red.material.depthWrite);
 });
 test('Time slowed for Focus shows them, time slowed for the blades going in does not', () => {
-  const c = new Clock(); assert.ok(!c.focus); focusTime({ type: 'strike' }, c); assert.ok(!c.focus); c.holding(true); assert.ok(c.focus); c.reset(); focusTime({ type: 'focus', how: 'jump', time: 1 }, c); assert.ok(c.focus);
+  const c = new Clock(); assert.ok(!c.focus); focusTime({ type: 'strike' }, c); assert.ok(!c.focus); c.reset(); focusTime({ type: 'focus', how: 'jump', time: 1 }, c); assert.ok(c.focus);
 });

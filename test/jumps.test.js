@@ -52,7 +52,7 @@ test('Sliding and jumping over and over never gets you going faster than the hoo
 });
 test('Early in a slam a jump is the big flip, later it is the plain one, and the window says so on the exact step', () => {
   const go = (at) => { const g = slam(), p = g.player; let t = null; const log = run(g, 90, () => { if (p.slammed && t === null) t = 0; else if (t !== null) t++; return { ...none, jumpPressed: t === at }; }); return { log, how: (log.find((e) => e.type === 'walljump') || {}).how }; };
-  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [24, 36, 48]) assert.equal(go(at).how, 'flip', `${at} steps in`);
+  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [34, 41, 48]) assert.equal(go(at).how, 'flip', `${at} steps in`);
   const quiet = go(-1).log, on = quiet.find((e) => e.type === 'focus'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
 });
 test('Early in a slam Space is the big flip with forward held too', () => { for (const keys of [none, up]) assert.equal(jump(slam(), keys, (p) => p.slammed && p.slammed.t > 0.1).e.how, 'slam'); });

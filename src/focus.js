@@ -3,12 +3,11 @@ import { CHAIN, FOCUS } from './config.js';
 
 // `clock.aim` is what it's slow for: 'strike' while the blades are on their way into a neck, 'focus' for Focus itself, 'attack' when a charged attack brought it back.
 export function focusTime(e, clock) {
-  const slow = (seconds, aim) => { clock.slow(seconds, FOCUS.rate, FOCUS.ease); clock.aim = aim; };
-  if (e.type === 'strike') slow(CHAIN.slow, 'strike');
+  const slow = (seconds, aim, rate = FOCUS.rate) => { clock.slow(seconds, rate, FOCUS.ease); clock.aim = aim; };
+  if (e.type === 'strike') slow(CHAIN.slow, 'strike', CHAIN.rate);
   else if (e.type === 'focus') { if (e.how === 'jump') clock.hurry(); slow(e.time, 'focus'); }
-  else if (e.type === 'focushold') clock.holding(e.on);
   else if (FOCUS.park.includes(e.type)) clock.park();
-  else if (e.type === 'focuscut') { if (clock.kept) { clock.resume(); clock.aim = 'attack'; } }
+  else if (e.type === 'focuscut') { if (clock.kept) { const s = Math.max(FOCUS.attack, clock.kept); clock.kept = 0; slow(s, 'attack'); } }
   else if (e.type === 'slashed') { if (clock.aim === 'attack') clock.hurry(); }
   else if (FOCUS.over.includes(e.type)) clock.hurry();
 }

@@ -1,5 +1,6 @@
 // Keys and mouse, turned into what the player is asking for. Which key does what is in keys.js.
 import { codeOf, keyName, plain, MAC, ACTIONS } from './keys.js';
+import { RUSH } from './config.js';
 
 const MOVES = { forward: 'w', back: 's', left: 'a', right: 'd' };
 const SLASH = ['slash', 'slash2']; // either one does
@@ -13,7 +14,7 @@ export const controls = () => {
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
     { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Each one uses a rune' },
-    { keys: [keyName('focus')], does: 'Focus: slow time until your next move (tap) or for as long as you hold it' },
+    { keys: [keyName('rush')], does: `${RUSH.name}, once its circle is full: ${RUSH.time} seconds of infinite runes and Supercharged slashes` },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };
@@ -56,11 +57,11 @@ export class Input {
   // What the on-screen controls press, by what it does. They also turn you.
   press(id, on, t) { this.line.push({ t, code: codeOf(id), on }); }
   aim(x, y, t) { this.moves.push({ t, x, y }); }
-  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = this.focusFresh = false; }
+  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = this.rushPressed = false; }
   // A new run starts with nothing held: a key still down from the last one counts once it's pressed again.
   forget() { this.old = new Set([...this.held].map(plain)); }
   // Held keys that count from the first moment when play starts.
-  resume() { const hold = [...Object.keys(MOVES), 'stop', 'focus'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k)) && !this.old.has(plain(k))) this.down.add(plain(k)); }
+  resume() { const hold = [...Object.keys(MOVES), 'stop'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k)) && !this.old.has(plain(k))) this.down.add(plain(k)); }
   // How far the mouse moved up to a moment, taken once. `ahead` is what's left after that, for the picture.
   turn(at = Infinity) { let x = 0, y = 0; while (this.moves.length && this.moves[0].t <= at) { const m = this.moves.shift(); x += m.x; y += m.y; } return [x, y]; }
   ahead() { let x = 0, y = 0; for (const m of this.moves) { x += m.x; y += m.y; } return [x, y]; }
@@ -69,14 +70,14 @@ export class Input {
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
     if (SLASH.some((id) => code === codeOf(id))) this.slashFresh = true;
-    if (code === codeOf('focus')) this.focusFresh = true; // counts even if it's let go before the next step
+    if (code === codeOf('rush')) this.rushPressed = true;
     for (const id in MOVES) if (code === codeOf(id)) this.taps.push(MOVES[id]);
   }
   // What the player is asking for at a step's moment. Presses count once. Hooks reel unless `stop` is held.
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, focus: this.focusFresh || k('focus'), taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, look, eye };
-    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.focusFresh = false; this.taps = []; return i;
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, rush: this.rushPressed, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, look, eye };
+    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.rushPressed = false; this.taps = []; return i;
   }
 }
