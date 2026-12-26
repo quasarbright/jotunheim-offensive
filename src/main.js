@@ -65,7 +65,7 @@ function boot() {
     set(store.get(key, d));
   }
   if (scene && scene.feel) feelPanel();
-  addEventListener('resize', resize); resize(); toMenu();
+  addEventListener('resize', resize); resize();
   $('noGpu').hidden = !view.software || !!store.get('noGpuSeen', 0); $('noGpuOk').onclick = () => { store.set('noGpuSeen', 1); $('noGpu').hidden = true; };
   $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; document.addEventListener('click', (e) => { if (screen === 'pause' && !$('stuck').hidden && !document.body.dataset.panel && !e.target.closest('button, a, input, label, mike-footer')) resume(); }); $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
   $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
@@ -84,9 +84,9 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
-  if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city };
+  const open = () => { toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city }; requestAnimationFrame(loop); };
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
-  requestAnimationFrame(loop);
+  if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
 // The gym's feel page: sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
 function feelPanel() {
