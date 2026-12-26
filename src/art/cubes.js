@@ -34,7 +34,7 @@ export function cubeBody({ skin, j, look: plain, rand, spot, spotColor, inHead }
   put(h(0, 0.98, 0.05), [fw * 1.04, 0.62, fd * 0.98], W, { edge: 0.14, rough: 0.02 }); put(h(0, 0.3, 0.12), [fw * 0.86, 0.36, fd * 0.8], W, { color: GAP }); put(h(-0.04, 1.27, -fd * 0.78), [fw * 1.14, 0.2, fd * 0.52], W, { turn: 3, up: V(0.05, 1, 0.22), edge: 0.08, rough: 0.05 });
   // Broken ice for a crown, never the same twice: tall splinters, a low jagged ridge, or two snapped horns.
   const top = (x, y, z, ux, uy, uz, len, r, t) => shard(skin, h(x * fw, y, z * fd), V(ux, uy, uz), len, r, W, TONES[t % 4], x * 3 + t);
-  if (look.name === 'Spire') { top(-0.3, 1.4, 0.1, -0.2, 1, 0.25, 1.15, 0.36, 1); top(0.35, 1.4, 0.3, 0.3, 1, 0.45, 0.8, 0.32, 3); top(-0.75, 1.3, 0.5, -0.6, 1, 0.5, 0.6, 0.27, 0); top(0.72, 1.3, -0.15, 0.55, 1, 0.1, 0.45, 0.24, 2); }
+  if (look.name === 'Spire') { top(-0.55, 1.35, 0.15, -0.5, 1, 0.5, 0.85, 0.36, 1); top(0.0, 1.4, 0.45, -0.05, 1, 0.8, 0.7, 0.4, 0); top(0.5, 1.4, 0.25, 0.45, 1, 0.6, 0.95, 0.35, 3); top(0.8, 1.25, -0.1, 0.9, 0.8, 0.2, 0.5, 0.26, 2); }
   if (look.name === 'Berg') { top(-0.8, 1.3, 0.0, -0.9, 0.8, 0.1, 0.7, 0.34, 2); top(-0.25, 1.4, 0.35, -0.25, 1, 0.5, 0.6, 0.42, 0); top(0.45, 1.4, 0.1, 0.3, 1, 0.3, 0.45, 0.4, 3); top(0.85, 1.2, 0.35, 1, 0.6, 0.35, 0.8, 0.32, 1); }
   if (look.name === 'Tusk') { top(-0.8, 1.35, -0.1, -0.85, 1, -0.15, 1.35, 0.34, 1); top(0.8, 1.35, -0.1, 0.9, 0.8, -0.1, 0.7, 0.36, 3); top(0.05, 1.4, 0.5, 0, 1, 0.8, 0.5, 0.44, 0); }
   for (let i = from; i < skin.pos.length; i += 3) inHead(V().fromArray(skin.pos, i).sub(N)).add(N).toArray(skin.pos, i);
