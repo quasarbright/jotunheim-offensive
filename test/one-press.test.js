@@ -21,12 +21,10 @@ const PLACES = {
   hooked: { go: () => { const g = place([GROUND, { x: 0, z: 0, w: 4, d: 4, y0: 200, y1: 204 }], V(0, 150, 20), V(0, 0, -10)); hook(g.player, V(0, 200, 0)); return g; }, hold: { hooks: [true] }, there: (p) => p.hooked },
   hanging: { go: () => { const g = place([{ x: 0, z: 0, w: 1, d: 1, y0: 60, y1: 61 }], V(0, 52, 0), V()); hook(g.player, V(0, 60, 0)); return g; }, hold: { hooks: [true], reel: true }, there: (p) => !!p.hang },
 };
-// Ways into Focus that go with her anywhere: a kill, a tap of the key and holding it.
-const WAYS = { kill: (g) => { g.player.startFocus('followup', 30); return {}; }, tapped: (g, hold) => { g.gauge.left = 2; run(g, 1, () => ({ ...hold, focus: true })); return {}; }, held: (g, hold) => { g.gauge.left = 2; run(g, 1, () => ({ ...hold, focus: true })); return { focus: true }; } };
 for (const [where, P] of Object.entries(PLACES)) test(`One press dashes in every Focus: ${where}`, () => {
-  for (const [how, enter] of Object.entries(WAYS)) for (const k of ['w', 'a', 's', 'd']) {
-    const g = P.go(), p = g.player, say = `${where}, ${how}, ${k}`; assert.ok(settle(g, P.hold, P.there), `${say}: never got there`); p.tank = BURST.tank; const also = enter(g, P.hold); run(g, 2, () => ({ ...P.hold, ...also }));
-    assert.ok(p.focus && p.focus.left > 0, `${say}: no Focus`); assert.equal(p.tank, BURST.tank, `${say}: a held key does nothing`); const log = run(g, 3, (i) => ({ ...P.hold, ...also, taps: i ? [] : [k] })); assert.ok(log.some((e) => e.type === 'burst' && e.key === k), `${say}: ${log.map((e) => e.type)}`);
+  for (const k of ['w', 'a', 's', 'd']) {
+    const g = P.go(), p = g.player, say = `${where}, ${k}`; assert.ok(settle(g, P.hold, P.there), `${say}: never got there`); p.tank = BURST.tank; p.startFocus('followup', 30); run(g, 2, () => P.hold);
+    assert.ok(p.focus && p.focus.left > 0, `${say}: no Focus`); assert.equal(p.tank, BURST.tank, `${say}: a held key does nothing`); const log = run(g, 3, (i) => ({ ...P.hold, taps: i ? [] : [k] })); assert.ok(log.some((e) => e.type === 'burst' && e.key === k), `${say}: ${log.map((e) => e.type)}`);
   }
 });
 test('With no Focus one press is still only a step, and with no rune it just runs', () => {

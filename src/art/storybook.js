@@ -220,7 +220,7 @@ class Glow {
 
 // `bloom` off leaves out the glow's passes, for a machine that can't keep up. The colors, the dark edge and everything else stay the same.
 export class Storybook {
-  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = lamps(view); this.packs = {}; const first = this.pick(); if (WANTED && view.renderer.capabilities.maxTextureSize >= WIDTH && this.lay()) { this.ready = this.load(this.first = first).then(() => { if (!PHONE && !HOURS[NEW]) setTimeout(() => this.load(first === 'late' ? 'dusk' : 'late'), 4000); }); } this.start(first); } // the other hour comes along once the game is up. A phone keeps to one hour a visit, to save its memory
+  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, view.snow.patch, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = lamps(view); this.packs = {}; const first = this.pick(); if (WANTED && view.renderer.capabilities.maxTextureSize >= WIDTH && this.lay()) { this.ready = this.load(this.first = first).then(() => { if (!PHONE && !HOURS[NEW]) setTimeout(() => this.load(first === 'late' ? 'dusk' : 'late'), 4000); }); } this.start(first); } // the other hour comes along once the game is up. A phone keeps to one hour a visit, to save its memory
   // Gives every face its patch in the light picture. The harbor's ice lies as low as the snow, so it's lit like the ground.
   lay() {
     const { town, snow } = this.view, list = surfaces(town);
@@ -248,7 +248,7 @@ export class Storybook {
     this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
   }
   // Lightning lights whatever faces the sky, snow and roofs, for as long as it strikes. `k` is 0 to 1.
-  strike(k) { if (!k && !this.struck) return; this.struck = k; const h = HOURS[this.hour]; if (h) U.tUp.value.set(...h.up).multiplyScalar(1 + 0.8 * k).add(V(0.03, 0.05, 0.08).multiplyScalar(k)); }
+  strike(k, red = false) { if (!k && !this.struck) return; this.struck = k; const h = HOURS[this.hour]; if (h) U.tUp.value.set(...h.up).multiplyScalar(1 + 0.8 * k).add((red ? V(0.14, 0.02, 0.01) : V(0.03, 0.05, 0.08)).multiplyScalar(k)); }
   draw() {
     if (!ahead && !U.uLow.value) heights(this.view);
     const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later

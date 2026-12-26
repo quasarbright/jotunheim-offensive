@@ -29,7 +29,7 @@ export class Strands {
     const { group, bones, bind } = this.body, turn = new THREE.Matrix4().makeRotationFromQuaternion(group.quaternion), from = (bone, joint) => turn.clone().multiply(bones[bone].matrix).multiply(new THREE.Matrix4().makeTranslation(bind[joint].clone().negate()));
     const chest = from('chest', 'waist').multiply(new THREE.Matrix4().makeTranslation(bind.pelvis)), head = from('head', 'neck').multiply(new THREE.Matrix4().makeTranslation(bind.neck)), out = chest.clone().invert(), off = head.clone().invert(); this.t += dt;
     const air = p.vel.clone().multiplyScalar(-1), speed = 14 * (1 - Math.exp(-air.length() / 14)); air.setLength(speed); const /* a gale pulls hardly harder than a strong wind */ ahead = air.clone().transformDirection(out).z; // 1 with the wind in her face
-    const to = smooth((speed - 1.5) / 3.5) * smooth((ahead + 0.45) / 0.3); this.slide = lerp(to, this.slide, Math.exp(-(to > this.slide ? 13 : 3) * dt)) /* quick to blow back, slow to settle in front */; const unturn = turn.clone().invert(), fresh = dt > 0.12;
+    const to = smooth((speed - 1.5) / 3.5) * smooth((ahead + 0.45) / 0.3); this.slide = lerp(to, this.slide, Math.exp(-(to > this.slide ? 13 : 3) * dt)) /* quick to blow back, slow to settle in front */; this.bird = this.keep && this.keep.at.clone().applyMatrix4(turn); const unturn = turn.clone().invert(), fresh = dt > 0.12;
     for (const o of this.all) {
       const { s, name } = o, a = s.on === 'chest' ? lerp(s.rest, s.back, this.slide) : 0, root = s.on === 'chest' ? collar(a).applyMatrix4(chest) : bind[name + 0].clone().sub(bind.neck).applyMatrix4(head);
       if (!o.at || fresh) { o.at = Array.from({ length: s.n + 1 }, (_, i) => root.clone().add(V(0, -i * s.link, 0))); o.v = o.at.map(() => V()); }
@@ -38,7 +38,7 @@ export class Strands {
         const was = o.at.map((v) => v.clone()); o.at[0].lerpVectors(first, root, q / steps);
         for (let i = 1; i <= s.n && h; i++) { // its weight, and the air, which never blows quite evenly
           const w = this.t * (6 + speed * 0.7) - i * 1.25 + o.k * 2.1, k = 0.35 + speed * 0.28; gust.set(Math.sin(w) * k, Math.sin(w * 0.83 + 1) * k * 0.8, Math.cos(w * 0.9) * k);
-          o.v[i].addScaledVector(gust, s.air * h * 1.6).lerp(air, 1 - Math.exp(-s.air * h)); o.v[i].y -= GRAVITY * h; o.v[i].clampLength(0, FASTEST); o.at[i].addScaledVector(o.v[i], h);
+          o.v[i].addScaledVector(gust, s.air * h * 1.6).lerp(air, 1 - Math.exp(-s.air * h)); o.v[i].y -= GRAVITY * h; if (this.bird) { const d = o.at[i].clone().sub(this.bird), l = d.length(), R = this.keep.r + s.r + 0.03; if (l < R && l > 1e-4) o.v[i].addScaledVector(d, (R - l) / l * 150 * h); } /* the raven on her shoulder nudges it off */ o.v[i].clampLength(0, FASTEST); o.at[i].addScaledVector(o.v[i], h);
         }
         for (let n = 0; n < 5; n++) {
           for (let i = 1; i <= s.n; i++) { if (i > 1) o.at[i].lerp(o.at[i - 1].clone().multiplyScalar(2).sub(o.at[i - 2]), s.stiff); this.clear(o.at[i], s.r, chest, out, head, off); }

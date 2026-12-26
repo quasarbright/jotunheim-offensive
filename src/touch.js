@@ -1,6 +1,7 @@
-// Playing by thumb: arrows at the bottom left, Hook, Slice, Jump (or Up, when that's what it does) and Focus at the bottom right, and the rest of the screen
+// Playing by thumb: arrows at the bottom left, Hook, Slice, Jump (or Up, when that's what it does) and the infinite runes at the bottom right, and the rest of the screen
 // to aim, where a tap also shoots the hook. Presses go into the same line as keys, with the moment they happened.
 import { TOUCH, Tether, Pairs, Label, arrows, aimGain } from './touch-rules.js';
+import { RUSH } from './config.js';
 import { carve } from '../ui/carve.js';
 
 // A shard of dark ice with a bright rim, and a lit edge along its top.
@@ -13,7 +14,7 @@ export class Touch {
   constructor(input, pause) {
     this.input = input; this.on = false; this.tether = new Tether(); this.pairs = new Pairs(); this.label = new Label(); this.fingers = new Map(); this.dirs = new Set();
     const e = this.el = document.createElement('div'); e.id = 'touch';
-    e.innerHTML = `<div class="pad"><svg viewBox="-86 -86 172 172">${[['forward', 0], ['right', 90], ['back', 180], ['left', 270]].map(([id, a]) => `<g data-arrow="${id}" transform="rotate(${a})">${shard(ARROW)}<path class="tip" d="${TIP}"/></g>`).join('')}</svg></div><div class="acts"><div class="thumb grapple">${word('Hook', 16, 44)}</div><div class="thumb slice">${word('Slice', 15.5, 44)}</div><div class="thumb jump jumps"><div class="up">${word('Up', 19, 44)}</div><div class="leap">${word('Jump', 15.5, 44)}</div></div><div class="thumb drop">${word('Focus', 15.5, 44)}</div></div><button class="thumb stop" aria-label="Pause"><svg viewBox="-30 -30 60 60">${shard(EIGHT(24))}<path class="bars" d="M-9-11H-3V11H-9ZM3-11H9V11H3Z"/></svg></button>`;
+    e.innerHTML = `<div class="pad"><svg viewBox="-86 -86 172 172">${[['forward', 0], ['right', 90], ['back', 180], ['left', 270]].map(([id, a]) => `<g data-arrow="${id}" transform="rotate(${a})">${shard(ARROW)}<path class="tip" d="${TIP}"/></g>`).join('')}</svg></div><div class="acts"><div class="thumb grapple">${word('Hook', 16, 44)}</div><div class="thumb slice">${word('Slice', 15.5, 44)}</div><div class="thumb jump jumps"><div class="up">${word('Up', 19, 44)}</div><div class="leap">${word('Jump', 15.5, 44)}</div></div><div class="thumb drop">${word(RUSH.name, 9.5, 44)}</div></div><button class="thumb stop" aria-label="Pause"><svg viewBox="-30 -30 60 60">${shard(EIGHT(24))}<path class="bars" d="M-9-11H-3V11H-9ZM3-11H9V11H3Z"/></svg></button>`;
     document.body.insertBefore(e, document.getElementById('menus')); const $ = (q) => e.querySelector(q);
     this.pad = $('.pad'); this.keys = { hook: $('.grapple'), jump: $('.jump'), drop: $('.drop'), slice: $('.slice'), stop: $('.stop') }; this.arrows = [...e.querySelectorAll('[data-arrow]')];
     this.pause = pause;
@@ -31,10 +32,10 @@ export class Touch {
   auto(on) { this.tether.auto = on; this.tether.reset(); document.body.classList.toggle('hold-hook', !on); }
   use(on) { this.on = on; document.body.classList.toggle('touch', on); this.start(); }
   start() { this.clear(); this.tether.reset(); }
-  clear() { this.slow = false; this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
+  clear() { this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
   // Fills in the hook for a step. In a giant's hand only Slice does anything, so it calls for you and the rest fades.
   step(p, i, at, dt, game = null) {
-    if (game && this.slow !== !!game.shift) { this.slow = !!game.shift; this.draw(); } // Focus stays lit for as long as she's in it
+    if (game) { const { left, on } = game.rush, is = on ? 'raging' : left >= 1 ? 'full' : 'filling'; if (this.rush !== is) { this.rush = is; this.keys.drop.classList.remove('raging', 'full', 'filling'); this.keys.drop.classList.add(is); } const at = left.toFixed(2); if (this.filled !== at) { this.filled = at; this.keys.drop.style.setProperty('--left', at); } } // dim until it's full, then it beats, and lit for as long as they run
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
     if (this.label.step(p.wouldJump, at)) this.keys.jump.classList.toggle('jumps', this.label.on);
@@ -58,7 +59,7 @@ export class Touch {
       f.dirs = this.around(e.clientX, e.clientY); const id = f.dirs[0]; this.steer(t, id); if (id && this.pairs.down(id, t) === 'slow') { this.press(id, 'up', t); this.press(id, 'down', t); }
     } else if (kind === 'jump') { this.press('jump', 'down', t); this.press('jump', 'up', t); }
     else if (kind === 'hook') { if (this.tether.auto) this.tether.tap(t); else this.tether.hold(true, t); }
-    else if (kind === 'drop') this.press('focus', 'down', t);
+    else if (kind === 'drop') { this.press('rush', 'down', t); this.press('rush', 'up', t); }
     else if (kind === 'slice') this.press('slash', 'down', t);
     this.draw();
   }
@@ -75,7 +76,6 @@ export class Touch {
     const f = this.fingers.get(e.pointerId); if (!f) return; this.fingers.delete(e.pointerId); const gone = e.type === 'pointercancel';
     if (f.kind === 'arrow') { this.pairs.up(t); this.steer(t); }
     if (f.kind === 'hook' && !this.tether.auto && ![...this.fingers.values()].some((o) => o.kind === 'hook')) this.tether.hold(false, t);
-    if (f.kind === 'drop') this.press('focus', 'up', t);
     if (f.kind === 'slice') { this.press('slash', 'up', t); this.lost = gone; }
     if (f.kind === 'aim' && !gone && this.tether.auto && t - f.at <= TOUCH.tapTime && f.far <= TOUCH.tapMove) this.tether.tap(t);
     if (f.kind === 'stop' && !gone && this.under(e.clientX, e.clientY) === 'stop') this.pause();
@@ -89,6 +89,6 @@ export class Touch {
     this.dirs = now;
   }
   draw() {
-    const held = new Set([...this.fingers.values()].map((f) => f.kind)); for (const a of this.arrows) a.classList.toggle('on', this.dirs.has(a.dataset.arrow)); for (const id in this.keys) this.keys[id].classList.toggle('on', held.has(id) || id === 'drop' && this.slow);
+    const held = new Set([...this.fingers.values()].map((f) => f.kind)); for (const a of this.arrows) a.classList.toggle('on', this.dirs.has(a.dataset.arrow)); for (const id in this.keys) this.keys[id].classList.toggle('on', held.has(id));
   }
 }

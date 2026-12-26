@@ -53,8 +53,9 @@ export class Fire {
   drop(kind, off, v, w, len, life, a, near) { Object.assign(this.shed[this.i = (this.i + 1) % this.shed.length], { kind, off, v, w, len, life, a, near: near ? 1 : 0, t: 0, blue: this.blue, seed: Math.random() }); }
   // `art` is her figure. `few` is 1, or less for a calmer picture.
   update(game, art, dt, few = 1, eye = null) {
-    const p = game.player, { level, k } = burning(game), calm = few < 1, want = k * k * (3 - 2 * k), rnd = (a, b) => a + (b - a) * Math.random(), was = this.k; this.time += dt; this.uniforms.uTime.value = this.time * (calm ? 0.45 : 1);
-    this.k = game.over ? 0 : level ? lerp(this.k, 0.28 * (k > 0) + 0.72 * want, 1 - Math.exp(-dt * 14)) : this.k * Math.exp(-dt * 11); if (this.k < 0.01) this.k = 0; if (level) this.blue += clamp01(dt * 9) * ((level === 2 ? 1 : 0) - this.blue); this.flare *= Math.exp(-dt * 5.5); p.burning = { level: this.k ? Math.max(1, Math.round(1 + this.blue)) : 0, k: this.k, flare: this.flare };
+    const p = game.player, red = !!(game.rush && game.rush.on), { level, k } = red ? { level: 0, k: 0 } : burning(game), calm = few < 1, want = k * k * (3 - 2 * k), rnd = (a, b) => a + (b - a) * Math.random(), was = this.k; this.time += dt; this.uniforms.uTime.value = this.time * (calm ? 0.45 : 1);
+    this.k = game.over ? 0 : level ? lerp(this.k, 0.28 * (k > 0) + 0.72 * want, 1 - Math.exp(-dt * (this.hid ? 3 : 14))) : this.k * Math.exp(-dt * 11); if (this.k < 0.01) this.k = 0; if (level) this.blue += clamp01(dt * 9) * ((level === 2 ? 1 : 0) - this.blue); this.flare *= Math.exp(-dt * 5.5); p.burning = { level: this.k ? Math.max(1, Math.round(1 + this.blue)) : 0, k: this.k, flare: this.flare };
+    if (red) this.hid = true; else if (!level || this.k > 0.9 * (0.28 + 0.72 * want)) this.hid = false; // her red glow stands in for it through Berserk, and then it comes back softly
     let n = 0; const put = (at, way, w, a, blue, seed, kind, near) => { if (n >= MOST || a < 0.01) return; this.root.setXYZ(n, at.x, at.y, at.z); this.way.setXYZ(n, way.x, way.y, way.z); this.look.setXYZW(n, w, a, blue, seed); this.kind.setXY(n, kind, near); n++; };
     const at = art.group.position, on = this.k && art.joints && art.group.visible, slow = p.vel.length() > 45 ? 45 / p.vel.length() : 1;
     if (on && dt > 0) {
@@ -69,7 +70,7 @@ export class Fire {
     } else this.throw = 0;
     if (!this.rims && art.body && this.k) this.outline(art);
     for (const { hull, m, wide, out, a, soft } of this.rims || []) { hull.visible = this.k > 0 && art.group.visible; if (hull.visible) { wide.value = out * (1 + 0.5 * this.flare) * (soft ? lerp(1, 1.2, this.blue) * (1 + 0.08 * Math.sin(this.time * 9)) : 1); m.opacity = a * clamp01(this.k * 1.6) * (this.shine ? soft ? lerp(1.5, 0.75, this.blue) : lerp(0.9, 0.5, this.blue) : 1); m.color.setRGB(lerp(1, soft ? 0.04 : 0.45, this.blue), lerp(soft ? 0.16 : 0.3, soft ? 0.36 : 0.85, this.blue), lerp(soft ? 0 : 0.02, 1, this.blue)); } }
-    if (was && !this.k) this.out = true; // it has just gone out
+    if (was && !this.k && !red) this.out = true; // it has just gone out
     const axes = on ? (art.blades || []).map((b) => b.getWorldPosition(V())) : [], lag = V().addScaledVector(p.vel, -0.05 * slow);
     for (const s of this.shed) {
       if (s.life <= 0) continue; s.t += dt; const u = s.t / s.life; if (u >= 1 || game.over) { s.life = 0; continue; } const drift = s.v.clone().add(lag); s.off.addScaledVector(drift, dt);

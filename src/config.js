@@ -92,8 +92,9 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 
 // A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, 1 being exactly there. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
-// `refill`: how fast the runes come back, out of `tank` a second: all three in 1.3 s on the ground or a wall, after `refillDelay`, and with `air` one every 4 s in the air, since at 3 she could burst up forever and never come down. None while she holds a slash. Mike: "you shouldn't gain runes when you are charging an attack", "slower than the ground" in the air.
-export const BURST = { off: 0.2, tank: 100, cost: 100 / 3, refill: 75, air: 100 / 12, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
+// `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is, since at 3 she could burst up forever and never come down, and at 4 a player who only dashes still scored more than one who mixes in the hook. None while she holds a slash. `cut` and `kill`: how many a hit gives. Mike: "let's make runes more expensive. 2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
+// `runes`: how many she has. The game as it is gives her all six, three on the back of her belt and three in front. The full game is to start with the three on the back. A full `tank` is all of them, and each costs `cost`.
+export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.2, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
@@ -120,6 +121,7 @@ export const SLASH = {
   taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
   nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
+  sees: [0.1, 0.8],        // a full charge marks another giant this long (s) before it's in reach: red with the first, white with the second
   evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
   slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
   near: 12, turnIn: 0.2, swingIn: 0.45, yaw: 80, pitch: 55, free: 60, // with a target this close the body turns to it (share per step), never further than this from where you look
@@ -137,24 +139,24 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
 export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
-// And time runs at `rate` for `slow` real seconds. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { hot: 1.5, blue: 2, slow: 1.1 }; // `hot`: how long a kill or a Focus Jump leaves her charged, and from which kill in a row on that's Supercharged (`blue`). `slow`: the most real seconds time runs slow while the blades are on their way into a neck
+// And time runs at `rate` as the blades go in. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
+export const CHAIN = { hot: 1.9, blue: 2, slow: 1.1, rate: 0.4 }; // `hot`: how long a kill or a Focus Jump leaves her charged, and from which kill in a row on that's Supercharged (`blue`). `slow`: the most real seconds time runs slow while the blades are on their way into a neck
 // Focus: after a kill, a slam or a hard landing she turns blue, time runs at `rate`, and she has one strong move: the Focus Follow-Up (any burst takes all her speed that way) or the Focus Jump (the big flip).
 // It lasts longer the faster she went in: `least` real seconds up to speed `from`, `most` at `to`, and never under `jump` for a jump, the last `ease` of them on the way back to full speed. `span` is that, and `lasts` the same in the game's own time.
-// `park`: a move of hers in it brings time back to full speed, and a charged attack with the charge Focus gave her slows it again for what was left, until that runs out or the swing is over. `over`: what ends it for good. `grace`: how much later a double tap still counts, for slower hands. `through`: how long any burst goes straight through dead giants.
-export const FOCUS = { rate: 0.4, least: 0.5, most: 1.4, from: 20, to: 70, jump: 0.8, ease: 0.3, grace: 0.3, through: 0.6, park: ['burst', 'jump', 'walljump'], over: ['fire'],
-  // The bar: how many real seconds of slow motion she has. A run starts with none, and scoring fills it: `score` seconds a point, with the streak counting up to `streak` times. `back` seconds a second come by themselves while time isn't slow.
-  // Focus that comes by itself, from a kill, a slam or a hard landing, is free and needs nothing in the bar. Mike: "when you do something like a super jump or a kill, you should get at least that amount of focus ... for free just by doing that".
-  // Holding it herself runs the bar down by the second, and only while no free one is on. Mike: "we don't need an initial cost of using focus anymore, because the gauge is only for manual". It takes `last` to start. Let go within `tap` seconds and it stays on until her next move (src/shift.js), and a second tap that soon doesn't end it, so time can't stutter. The tip about it waits for `least`.
-  gauge: { full: 3, back: 0.05, score: 0.00012, streak: 1.5, last: 0.25, tap: 0.25, least: 0.7 },
+// `park`: a move of hers in it brings time back to full speed, and a charged attack with the charge Focus gave her slows it again for `attack` real seconds, or what was left if that's more, until the swing is over. Mike: "plenty of time in the slow-mo mode, both when you're about to do a dash and also when you're charging up". The rate is low so that she doesn't fall or fly much further in all that time. `over`: what ends it for good. `grace`: how much later a double tap still counts, for slower hands. `through`: how long any burst goes straight through dead giants.
+export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to: 70, jump: 1.6, ease: 0.3, grace: 0.3, through: 0.6, park: ['burst', 'jump', 'walljump'], over: ['fire'],
   span(speed, how) { return Math.max(how === 'jump' ? this.jump : 0, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
   lasts(seconds) { return (seconds - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } };
 
-// What a neck kill is worth: (base + speed + speed kept + no hook) × leg × streak. Speed and speed kept set the rank.
+// Berserk (src/rush.js): infinite runes and Supercharged slashes for a while. `full`: the points that fill its circle, four or five good kills, a streak counting up to `streak` times. It fills by scoring alone, and not while they run. `time`: how many seconds they last.
+// `name` is what the screen calls it, and this is the only place it's written.
+// In it every slash is Supercharged at once, and its lightning jumps from a giant she kills to up to `most` others within `reach` meters that nothing solid hides, one every `gap` seconds. Mike: "only to nearby things", "a couple max per actual cut kill", "a little bit of staggering".
+export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8, leap: { most: 2, reach: 25, gap: 0.07 } };
+
+// What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
 export const SCORE = {
   base: 100, streak: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
-  kept: { points: 300, all: 0.95, none: 0.6, from: 25, to: 40, pass: 0.5, soon: 0.1 }, // for the speed she keeps through the cut: all of it if she still has `all` of what she came with, nothing at `none`, and it grows with speed, so a slow pass can't earn it. It counts from `pass` seconds before the cut to `soon` after it, and never the shove a kill gives
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
   // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
@@ -165,9 +167,9 @@ export const SCORE = {
   frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing
   cut: 30, share: 0.25, // eyes, a leg and a hand, each time, and how much of a kill's bonuses for the way she got there they pay too
-  show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
+  show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
-export const RANK = { iced: 35, shattered: 45, kept: 0.7, // by speed (m/s), wherever the cut lands. Losing her speed on the giant in the same pass (less than `kept` of it left) it's never more than Iced
+export const RANK = { iced: 700, shattered: 1200, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
   hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };

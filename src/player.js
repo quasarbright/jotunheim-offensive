@@ -63,10 +63,10 @@ export class Player {
     this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = this.skimmed = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
-    this.tank = BURST.tank; this.runes = null; this.tankWait = 0; this.heldVertical = 0;
+    this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = this.cutRed = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -381,7 +381,7 @@ export class Player {
     let first = time, key = low ? null : press > 0 ? 'up' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (['followup', 'held'].includes(this.focus?.how) && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way, on the ground too
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (this.focus?.how === 'followup' && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way, on the ground too
       else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
@@ -400,7 +400,7 @@ export class Player {
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
     this.dash = { key, t: 0, focus: strong, d: d.clone(), rise: d.y, face: key === 'up' ? dir(flat(this.forward)) : look }; this.chop = null;
-    this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
+    this.burstAt = this.time; if (!this.endless) this.tank -= BURST.cost;
     this.emit('burst', { key, dir: d.clone(), ground: low });
   }
   // A dash off the ground skims it for a moment and comes down into a slide or a run. Along a roof it follows the slope, and with the crosshair well up it takes off that way.
@@ -440,12 +440,10 @@ export class Player {
   push(d, a) { this.accel.addScaledVector(d, a); }
   setXZ(v) { this.vel.x = v.x; this.vel.z = v.z; }
 
-  // Runes come back by themselves, slowly in the air, but not while she holds a slash. Every cut and every kill gives one too.
-  earnRunes(n = 1) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
+  // Runes come back by themselves, slowly, but not while she holds a slash. A cut gives one and a kill two. `endless`: they never run out for now (src/rush.js).
+  earnRunes(n = BURST.cut) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
   fillTank() {
-    const wall = this.skim || this.wallRun && !this.wallRun.again || !this.wallRun && this.wall || this.perched && this.hang && this.hang.feet.some(Boolean), air = !this.grounded && !wall; // feet on a wall. A hook alone is no help
-    this.tankWait += this.dt; if (air) this.tankWait = Math.min(this.tankWait, BURST.refillDelay - this.dt); if (this.primed && this.heldSlash || !air && this.tankWait < BURST.refillDelay) return;
-    this.tank = Math.min(BURST.tank, this.tank + (air ? BURST.air : BURST.refill) * this.dt);
+    if (this.endless) this.tank = BURST.tank; else if (!(this.primed && this.heldSlash)) this.tank = Math.min(BURST.tank, this.tank + BURST.back * this.dt);
   }
 
   // --- slash: hold to ready, release to cut ---------------------------------------------------
@@ -471,6 +469,7 @@ export class Player {
   // Supercharged: the same slash held on past a full charge, with no hook out from start to finish. `superAt` runs from 0 to 1 on the way there.
   // From the second kill in a row on, the charge a kill leaves her with is this one (`hotBlue`), unless there's a hook out.
   supercharge() {
+    if (this.endless) { this.super = true; this.superAt = 1; this.solo = false; if (this.primed) this.charged = true; return; } // Berserk: every slash is all the way there from the start, hook or no hook
     if (['attached', 'flying'].includes(this.hooks[0].state)) this.solo = this.hotBlue = false; else if (!this.primed && !this.attacking) this.solo = true;
     if (this.hotBlue && this.hot && !this.primed) { this.superAt = 1; if (!this.super) { this.super = true; this.emit('supercharged'); } return; }
     if (!this.solo || !this.primed && !this.attacking) { this.super = false; this.superAt = 0; return; }
@@ -513,15 +512,16 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
     if (Math.abs(across) > (hand ? 0.25 : Math.max(0.6, dist * 0.06))) this.slashSide = Math.sign(across);
   }
   // A hand on its way to you, close enough that cutting it is the thing to do.
-  reachingHand() {
+  reachingHand() { return this.handComing()?.point || null; }
+  handComing() {
     let best = null, near = 11;
-    for (const giant of this.world.giants) { const h = giant.reaching; if (!h) continue; const p = giant.hand(h), d = p.distanceTo(this.pos); if (d < near) { near = d; best = p; } }
+    for (const giant of this.world.giants) { const side = giant.reaching; if (!side) continue; const point = giant.hand(side), d = point.distanceTo(this.pos); if (d < near) { near = d; best = { giant, side, part: 'hand' + side, point }; } }
     return best;
   }
   // A tree close by, when no giant is near enough to be what you're after.
   get wood() { const t = this.slashTarget; return this.world.trees && !(t && t.dist < Math.max(SLASH.near, this.speed * 0.45)) ? this.world.trees.near(this, 3.2) : null; }
   releaseSlash() {
-    this.heavy = this.charged; this.cutBlue = this.super; this.cutHands = [this.free(0), this.free(1)];
+    this.heavy = this.charged; this.cutBlue = this.super; this.cutRed = this.endless; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     if (this.lent) { this.lent = false; this.emit('focuscut'); } this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();

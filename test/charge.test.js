@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLASH, SCORE } from '../src/config.js';
+import { CHAIN, SLASH, SCORE } from '../src/config.js';
 import { cutsNow, gradeKill } from '../src/game.js';
 import { V, fresh, run, has } from './help.js';
 
@@ -46,8 +46,8 @@ test('A hook at any moment of it keeps it to a full charge, also after it turned
   const g = air(), q = g.player; run(g, 40, (i) => { if (i === 20) q.hooks[0].state = 'flying'; if (i === 21) q.hooks[0].state = 'returning'; return { slash: true, look: V(0, 1, 0) }; }); assert.ok(!q.solo); // a miss counts too
 });
 test('After a kill the axes start at a full charge, and holding on can still turn them blue', () => { const g = air(), p = g.player; p.hot = 1; const log = run(g, 60, () => ({ slash: true })), at = log.find((e) => e.type === 'supercharged').i; assert.ok(Math.abs(at * TICK - (SLASH.super - SLASH.charge)) < 0.05, `${at}`); });
-test('A Supercharged kill pays 300 more for each giant and never changes the rank', () => {
-  const pay = (o) => gradeKill({ speed: 40, off: 0.5, ...o }), a = pay({}), b = pay({ charged: true }); assert.equal(b.points - a.points, SCORE.super); assert.equal(b.bonuses.super, 300); assert.equal(a.rank, b.rank); assert.equal(a.great, b.great); 
+test('A Supercharged kill pays 300 more for each giant', () => {
+  const pay = (o) => gradeKill({ speed: 40, off: 0.5, ...o }), a = pay({}), b = pay({ charged: true }); assert.equal(b.points - a.points, SCORE.super); assert.equal(b.bonuses.super, 300); assert.equal(a.great, b.great); 
   const full = beside('neckSpot', V(0, 0.2, 2.3), 32), blue = beside('neckSpot', V(0, 0.2, 2.3), 70), kill = (r) => r.log.find((e) => e.type === 'kill'); assert.ok(!kill(full).super && !kill(full).bonuses.super); assert.ok(kill(blue).super && kill(blue).bonuses.super === 300);
 });
 // Mike: "supercharge should have even more range".
@@ -65,7 +65,7 @@ const after = (n, hooked = false) => { const g = air(), p = g.player; for (let i
 test('From the second kill in a row on, a kill leaves her Supercharged for as long as the plain charge lasts, and a slash started then keeps it', () => {
   const one = after(1); run(one.g, 5); assert.ok(one.p.hot > 0 && !one.p.super);
   for (const n of [2, 3]) { const { g, p } = after(n), log = run(g, 5); assert.equal(log.filter((e) => e.type === 'supercharged').length, 1); assert.ok(p.super && p.superAt === 1); run(g, 25, () => ({ slash: true })); assert.ok(p.super && p.reach === SLASH.biggest); run(g, 3); assert.ok(p.attacking && p.blue && p.reach === SLASH.biggest); run(g, 40); assert.ok(!p.super && !p.hot); }
-  const { g, p } = after(2); run(g, Math.ceil(1.5 * 50) + 2); assert.ok(!p.super && p.superAt === 0, 'gone if unused'); run(g, 2, () => ({ slash: true })); assert.ok(!p.charged);
+  const { g, p } = after(2); run(g, Math.ceil(CHAIN.hot * 50) + 2); assert.ok(!p.super && p.superAt === 0, 'gone if unused'); run(g, 2, () => ({ slash: true })); assert.ok(!p.charged);
 });
 test('With a hook out it stays a plain charge, and throwing one drops it to that', () => {
   const held = after(2, true); run(held.g, 3, () => ({ hooks: [true] })); assert.ok(held.p.hot > 0 && !held.p.super);

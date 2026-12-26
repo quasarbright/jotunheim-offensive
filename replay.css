@@ -1,6 +1,6 @@
 /* The replay screen: the picture fills the window, with a line to scrub along and a row of buttons under it. */
 #clip { display: none; } [data-screen=clip] #clip { display: block; --glass: rgba(20, 38, 61, .88); --rowh: 46px; }
-[data-screen=clip] :is(#burst, #cross, .mark, #neckSpot, #finder, #grip, #hint, #tip, #note, #taps, .top-left) { display: none !important; }
+[data-screen=clip] :is(#burst, #cross, .mark, #targets, #finder, #grip, #hint, #tip, #note, #taps, .top-left) { display: none !important; }
 #clip button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: var(--rowh); min-width: var(--rowh); padding: 0 12px; border: 0; background: none; color: #fff; font: 700 17px var(--font-ui); white-space: nowrap; cursor: pointer; }
 #clip button:hover:not([aria-disabled=true]) { background: rgba(220, 236, 255, .16); } #clip button[aria-disabled=true] { color: #8ba0b9; cursor: default; } #clip button:focus { outline: none; } .keyboard #clip :is(button, input):focus { outline: 3px solid var(--ember); outline-offset: -3px; }
 #clip svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #clip svg.solid { fill: currentColor; }

@@ -1,7 +1,7 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import './saves.js';
 import { lerp } from './math.js';
-import { FOCUS, FEEL, FEELS, RANK, TICK, LAND } from './config.js';
+import { FEEL, FEELS, RANK, TICK, LAND } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -56,7 +56,7 @@ const fail = (msg, reload = false) => { $('failText').textContent = msg; $('relo
 function boot() {
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); view.onSmash = (e) => { sound.play(e, game.player); chase.jolt(e.whole ? 1 : 0.45); }; hud = new Hud(!scene); input.drag = params.has('drag'); film = new Film(city); board = clipsScreen({ watch: watchKept, saved: watchSaved, drop: (id) => clips.drop(id), paste: watchText, keep: keepKept, has: (of) => clips.has(of) }); clips = new Clips(film, { changed: () => board(clips, { best: store.get('topkill', 0), fast: store.get('topspeed', 0), streak: store.get('topstreak', 0) }) }); board({ kept: {}, saved: [] }); replay = new Replay({ view, hud, sound, city, happened, use: (...to) => { const was = [game, chase, steps]; [game, chase, steps] = to; return was; } }); touch = new Touch(input, () => pause());
+  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.player.raven.onSound = (e) => sound.play(e, game.player); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); view.onSmash = (e) => { sound.play(e, game.player); chase.jolt(e.whole ? 1 : 0.45); }; hud = new Hud(!scene); input.drag = params.has('drag'); film = new Film(city); board = clipsScreen({ watch: watchKept, saved: watchSaved, drop: (id) => clips.drop(id), paste: watchText, keep: keepKept, has: (of) => clips.has(of) }); clips = new Clips(film, { changed: () => board(clips, { best: store.get('topkill', 0), fast: store.get('topspeed', 0), streak: store.get('topstreak', 0) }) }); board({ kept: {}, saved: [] }); replay = new Replay({ view, hud, sound, city, happened, use: (...to) => { const was = [game, chase, steps]; [game, chase, steps] = to; return was; } }); touch = new Touch(input, () => pause());
   // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
@@ -127,7 +127,7 @@ async function capture(then, now = false) { // `now`: nobody has clicked here ye
 const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { game.gauge.left = FOCUS.gauge.full; scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
+function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.72 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
@@ -211,7 +211,7 @@ function frame(raw, now = Infinity) {
   const dt = Math.min(LONGEST, raw);
   const p = game.player, k = settings.sens * 0.005 * Math.PI / 180;
   if (screen === 'play') {
-    steps.fuel = game.gauge; steps.advance(dt, now, (at) => {
+    steps.advance(dt, now, (at) => {
       let i = quiet;
       if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK, game); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
       const { numbers, input: asked } = steady(i); i = asked; // what a copied clip can say again exactly

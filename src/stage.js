@@ -1,6 +1,5 @@
 // One gym scene, played by itself in the real game: the rules, the keys and the game's own camera. No drawing here, so a test can run it.
 import { V } from './math.js';
-import { FOCUS } from './config.js';
 import { Game } from './game.js';
 import { ChaseCamera } from './camera.js';
 import { doing } from './moves.js';
@@ -12,7 +11,7 @@ export class Stage {
   reset() {
     const g = this.game = new Game(this.city, { seed: 3 }), p = g.player, add = g.addGiant; let n = 0;
     g.addGiant = (...a) => { const t = add.apply(g, a); t.id = ++n; return t; }; // giants are drawn by number, so each scene's giant looks the same every time
-    this.chase.reset(p.pos, 0, -0.16); g.gauge.left = FOCUS.gauge.full; this.scene.set(g, this.chase); g.events.length = 0; this.ticks = 0;
+    this.chase.reset(p.pos, 0, -0.16); this.scene.set(g, this.chase); g.events.length = 0; this.ticks = 0;
   }
   tick() {
     const g = this.game, c = this.chase, p = g.player, i = { ...IDLE(), look: c.look, eye: c.eye || p.pos.clone() }, was = p.pos.clone();
