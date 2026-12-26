@@ -130,3 +130,11 @@ test('When a target ahead turns into one beside you, the axes go round in front,
   for (const side of [1, -1]) for (const to of [0, 1]) { const art = new PlayerArt(new THREE.Scene()), slice = { side, tilt: 0, pitch: 0, yaw: 0, cross: 1 - to }, p = { ...base(), sliding: true, slide: 'front', runSpeed: 24, speed: 24, vel: V(0, 0, -24), slashSide: side, primed: true, slice }; let last = null;
     for (let i = 0; i < 100; i++) { if (i > 40) slice.cross += (to - slice.cross) * 0.085; art.update(p, 1, 1 / 60); if (i < 40) continue; human(art, `side ${side}, to ${to}, frame ${i}`); art.blades.forEach((b, k) => { const d = V(0, 0, -1).applyQuaternion(b.quaternion); for (let u = 0; u < 1; u += 0.05) assert.ok(b.position.clone().addScaledVector(d, u).distanceTo(art.joints.neck) > 0.24, `side ${side}, to ${to}, frame ${i}: axe ${k} at the neck`); if (last) assert.ok(art.tips[k].distanceTo(last[k]) < 0.45, `side ${side}, to ${to}, frame ${i}: axe ${k} jumped ${art.tips[k].distanceTo(last[k]).toFixed(2)}`); }); last = art.tips.map((t) => t.clone()); } }
 });
+
+test('She can run any way on a wall, turning all the way round, with nothing in it and no jump', () => {
+  const n = V(0, 0, 1), art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES['running up a wall'], wallNormal: n }, v = V(); let was = null;
+  for (let i = 0; i < 400; i++) { const a = i < 40 ? 0 : (i - 40) / 45, way = V(Math.cos(a), Math.sin(a), 0); p.wallRun = { ...p.wallRun, kind: Math.abs(way.x) > 0.5 ? 'side' : 'up', way, steps: 0.5 + i * 0.06 }; tick(p); art.update(p, 1, 1 / 60); if (i < 30) continue; art.group.updateMatrixWorld(true); const say = `${Math.round(a * 57.3)} degrees`;
+    for (const k of ['wristL', 'wristR', 'ankleL', 'ankleR', 'headTop']) { art.group.localToWorld(v.copy(art.joints[k])); assert.ok(-v.z < RUNWALL.gap + 0.02, `${say}: ${k} ${(-v.z).toFixed(2)}`); }
+    art.blades.forEach((b, k) => { for (let u = 0; u <= 1; u += 0.1) { b.localToWorld(v.set(0, 0, -u)); assert.ok(-v.z < RUNWALL.gap + 0.02, `${say}: axe ${k} ${(-v.z).toFixed(2)}`); } });
+    const q = art.group.quaternion.clone(); if (was) assert.ok(q.angleTo(was) < 0.16, `${say}: her body jumps by ${q.angleTo(was).toFixed(2)}`); was = q; }
+});

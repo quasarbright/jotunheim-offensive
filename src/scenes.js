@@ -1,6 +1,7 @@
 // Small staged moments in the real game, one link each. gallery.html lists them, and a test opens every one.
 import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
+import { RING, INWARD } from './layout.js';
 import { V, dir, clamp01 } from './math.js';
 import { MOVES } from './moves.js';
 import { SLASH, TICK, RUSH } from './config.js';
@@ -27,6 +28,21 @@ function start(g, chase, id) {
 function drill(g, id) {
   const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'knees' ? w.along : id === 'wallside' ? w.along.clone().addScaledVector(w.out, -0.2).normalize() : w.out.clone().negate(); // a wall run needs a key held a little into the wall
   return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), jumpPressed: n === jump };
+}
+
+// The big outer wall where the sun is on it, for runs that need the height.
+function bigWall(g) { if (g.city.big) return g.city.big; const out = INWARD[5].clone(), m = V((RING[5][0] + RING[6][0]) / 2, 8, (RING[5][1] + RING[6][1]) / 2), hit = g.city.world.raycast(m.addScaledVector(out, 9), out.clone().negate(), 20, 1); return (g.city.big = { out, along: V(-out.z, 0, out.x), foot: hit.point.clone().setY(0) }); }
+function atBig(g, chase, along, off, y, turn) { const w = bigWall(g); spot(g, chase, w.foot.clone().addScaledVector(w.out, off).addScaledVector(w.along, along).setY(y), facing(w.along.clone().multiplyScalar(turn).addScaledVector(w.out, -(1 - turn))), 0.05); return w; }
+// A run along the wall, a hook ahead of her and above, round it on the rope, let go, and on back the other way. Over and over.
+function wallTurn(g) {
+  const w = bigWall(g), p = g.player; let r = g.run; if (!r || g.time - r.at > 4.6) { atBig(g, null, -20, 1.2, 6, 1); p.vel.copy(w.along).multiplyScalar(28).addScaledVector(w.out, -3).setY(3); r = g.run = { at: g.time }; }
+  const n = g.time - r.at; if (n > 0.8) r.to ||= p.pos.clone().addScaledVector(w.along, 16).setY(p.pos.y + 7).addScaledVector(w.out, -3); if (r.to && p.vel.dot(w.along) < -0.93 * p.speed) r.off = true;
+  const way = r.off ? w.along.clone().negate() : w.along; return { y: 1, look: r.to && !r.off ? r.to.clone().sub(p.pos).normalize() : way.clone().addScaledVector(w.out, -0.15).normalize(), hooks: [!!r.to && !r.off], reel: !!r.to && !r.off };
+}
+// Facing the wall, the keys take her any way over it: up, right, up, left, and slanting between.
+function wallAnyWay(g) {
+  const w = bigWall(g), p = g.player; let r = g.run; if (!r || g.time - r.at > 4.4) { atBig(g, null, 0, 2, 3, 0); p.vel.copy(w.out).multiplyScalar(-12).setY(6); r = g.run = { at: g.time }; }
+  const n = g.time - r.at, [x, y] = n < 0.7 ? [0, 1] : n < 1.6 ? [1, 0] : n < 2.1 ? [0, 1] : n < 3.1 ? [-1, 0] : [-1, 1]; return { x, y, look: w.out.clone().negate() };
 }
 
 // One slice in each direction, over and over: a straight flight past a giant's neck, slash held on the way in and let go close by.
@@ -147,5 +163,7 @@ export const SCENES = [
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then leap up it, still holding W'], ['wallflip', 'Wall run straight up, then backflip away'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
+  { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [3.14, 0.06, 10], states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },
+  { id: 'wallfree', name: 'Wall run any way: facing the wall, up and to both sides', time: 4.3, on: 'hero', cam: [3.14, 0.08, 14], states: [], events: ['wallrun'], set(g, c) { atBig(g, c, 0, 2, 3, 0); g.run = null; }, act(g) { return wallAnyWay(g); } },
   ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js
 ];

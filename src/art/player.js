@@ -407,6 +407,7 @@ const facing = (to, edge) => new THREE.Quaternion().setFromRotationMatrix(new TH
 export const PLANTED = { at: V(0, -0.1, -0.3), way: V(0, -1, 0), edge: V(1, 0, 0) }, HUNG = { at: V(-0.24, -0.62, 0.36), way: V(0.02, 0.8, -0.55), edge: V(0, -0.55, -0.8) };
 
 const EMPTY = new THREE.BufferGeometry();
+const mix = (q, u, k) => { for (const n in u) if (u[n] && u[n].isVector3) q[n].lerp(u[n], k); else if (typeof u[n] === 'number') q[n] = lerp(q[n] || 0, u[n], k); };
 export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
@@ -424,13 +425,28 @@ export class PlayerArt {
     const now = !this.windup; if (!cutting || now) this.steep = Math.abs(tilt) > (this.steep && !now ? STEEPER.off : STEEPER.on);
     this.steeped = now ? +this.steep : clamp(this.steeped + (cutting ? 0 : this.steep ? 1 : -1) * dt / STEEPER.time, 0, 1); return smooth(this.steeped);
   }
+  // Running on a wall she can go any way: along it, straight up, over the top of a swing and back. `turn` is that way as an angle on the wall, 0 to her right as she faces it, a quarter turn straight up.
+  // She faces along the wall when she runs along it and the wall itself when she climbs, turning smoothly through everything between, and her body tips toward where she's going and toward the hook that swings her.
+  onWall(p, wr, rot, dt) {
+    const o = this.wallway ||= { k: 0, turn: 0, side: 1, tip: 0, q: new THREE.Quaternion() }, n = wr && p.wallNormal && V(p.wallNormal.x, 0, p.wallNormal.z).normalize(); let climb = 0;
+    if (wr) {
+      const right = V(-n.z, 0, n.x).negate(), way = wr.way || p.vel, h = way.dot(right), v = way.y, aim = (wr.way || wr.kind === 'side') && Math.hypot(h, v) > (wr.way ? 0.01 : 2) ? Math.atan2(v, h) : wr.kind === 'up' ? Math.PI / 2 : wr.side > 0 ? Math.PI : 0, off = Math.atan2(Math.sin(aim - o.turn), Math.cos(aim - o.turn));
+      o.turn += o.on ? off * (1 - Math.exp(-15 * dt)) : off; o.on = true; const c = Math.cos(o.turn), up = Math.sin(o.turn); const drop = smooth((-up - 0.72) / 0.24); climb = Math.max(smooth((up - 0.3) / 0.62), drop); // straight down she faces the wall again, as she does when she slides
+       if (Math.abs(c) > 0.12) o.side = c > 0 ? -1 : 1;
+      const face = right.clone().multiplyScalar(up < 0 ? clamp(c * 3, -1, 1) : c).addScaledVector(n, -Math.max(0, up) * smooth(up / 0.5) - drop).normalize();
+      let tip = up < 0 ? clamp(c * 3, -1, 1) * (1 - drop) * Math.min(1.05, Math.asin(-up) * 0.9) : 0.42 * Math.sin(2 * o.turn); const hook = p.hooks[0]; if (hook && hook.state === 'attached') { const d = dir(hook.target.clone().sub(p.pos)); tip += 0.5 * d.dot(right) * climb + 0.2 * d.dot(right); }
+      o.tip = lerp(o.tip, clamp(tip, -1.1, 1.1), 1 - Math.exp(-12 * dt));
+      o.q.setFromAxisAngle(n, -o.tip).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-face.x, -face.z)));
+    } else { o.on = false; o.tip *= Math.exp(-10 * dt); }
+    o.k = lerp(o.k, wr ? 1 : 0, 1 - Math.exp(-(wr ? 18 : 14) * dt)); if (o.k < 0.004) o.k = 0; if (o.k) rot.slerp(o.q, o.k); return { side: wr ? o.side : 0, climb };
+  }
   spring(k, kind) { this.sprung = { t: 0, k: Math.min(1, k), kind, odd: this.leapFoot = !this.leapFoot }; } // she has just jumped off something, this hard
   update(her, alpha, dt) {
     const p = onFoot(her), pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
     // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
-    const onWall = p.wallRun || p.skim, wall = p.wall || (p.skim ? 1 : 0), wr = !p.grabbed && !p.grounded && onWall, side = wr && wr.kind === 'side' ? wr.side : 0, climb = wr && wr.kind === 'up' ? 1 : 0, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
+    const onWall = p.wallRun || p.skim, wall = p.wall || (p.skim ? 1 : 0), wr = !p.grabbed && !p.grounded && onWall, run_ = this.onWall(p, wr, rot, dt), side = run_.side, climb = run_.climb, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
     const sliding = !p.grabbed && !!p.wallSlide; this.across = lerp(this.across || 0, sliding ? sideways(p.wallSlide) : 0, 1 - Math.exp(-12 * dt)); if (!sliding) this.near = 0; else if (Math.abs(this.across) > 0.1 || !this.near) this.near = this.across > 0.02 ? -1 : this.across < -0.02 ? 1 : -1; // which way she slides along it, and which side of her is on the wall: 1 is her right
-    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, (side - (sliding ? this.across : 0)) * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
+    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, (side * (1 - climb) - (sliding ? this.across : 0)) * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
     // The backflip whips round and is upright again before it's over, so she opens out of it ready. Cut short, she snaps the rest of the way round, or back if she'd barely begun.
     const spun = clamp01(flipping / 0.84), turned = this.turned || 0; const slung = flipping >= 0 && p.flip.slam, line = slung && p.flip.ground ? LAND.jump.straight : 0.2, whip = slung ? clamp01((p.flip.t + (alpha - 1) * TICK - line) / 0.45) : 0; if (slung && this.turned !== undefined && p.flip.t <= 2 * TICK) this.tipped = p.flip.ground ? 0.02 : 0.25; /* off a slam she starts flat out from the wall, or upright off the ground, lines up with the way she flies, holds it, and only then whips over */ if (slung) this.tipped = lerp(this.tipped ?? 0.25, clamp(Math.atan2(flat(p.vel).dot(p.flip.n), Math.max(0.1, p.vel.y)) / (Math.PI * 2), p.flip.ground ? 0.04 : 0.1, 0.25), whip > 0 && !p.flip.spin ? 0 : 1 - Math.exp(-14 * dt)); this.turned = slung && p.flip.spin ? this.tipped * (1 - smooth((whip - 0.7) / 0.3)) : slung ? lerp(this.tipped, 1, 0.3 * whip + 0.7 * smooth(whip)) : flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; const over = p.vault && p.vault.flip ? -lerp(p.vault.was, p.vault.turn, alpha) : this.turned * Math.PI * 2;
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
@@ -499,6 +515,12 @@ export class PlayerArt {
       q['hand' + near].copy(wallAt(side * 0.41, 0.45 + 0.03 * w, 0.24)); q['blade' + near].copy(wallDir(-side * 0.38, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
       q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
     };
+    // Straight up a wall: high steps, arms low and trailing.
+    const upWall = (u) => {
+      const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
+      u.footL = step(-1); u.footR = step(1); for (const n of ['footL', 'footR']) u[n].set(u[n].x * 0.88, u[n].y - 0.16, u[n].z * 0.9); u.sole = 1; u.y = 0.05 * Math.abs(w); u.pitch = 0.4; u.twist = 0.18 * w; u.hips = 0.4; u.head = 0.36;
+      u.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); u.handR.set(0.36, -0.06, 0.3 - 0.1 * w); u.bladeL.set(-0.3, -0.72, 0.62); u.bladeR.set(0.3, -0.72, 0.62);
+    };
     // Braking along a wall: both boots jammed against it out ahead of her, knees bent, hips low, leaning back over them, with the near axe dragging behind.
     const skid = (q, side, k) => {
       const near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R', shake = 0.02 * Math.sin(p.time * 70) * clamp01(p.speedXZ / 20), to = (n, v) => q[n].lerp(v, k); feet = 44; q.moves = 1;
@@ -532,13 +554,9 @@ export class PlayerArt {
       q['hand' + s].set(k * 0.36, lerp(-0.1, -0.42, up), lerp(-0.62, 0.42, smooth(u / 0.75))); q['elbow' + s] && q['elbow' + s].set(k * 0.7, -0.2, 0.7); q['blade' + s].set(k * 0.55, 0.35, 0.75);
       q['hand' + f].set(-k * lerp(0.42, 0.66, over), lerp(0.05, 0.4, over), lerp(-0.2, -0.3, over)); q['blade' + f].set(-k * 0.7, 0.5, 0.35);
       q['foot' + s].set(-k * lerp(-0.12, 0.42, over), lerp(-0.86, -0.44, over) - 0.2 * off, lerp(0.35, -0.12, up) - 0.2 * off); q['foot' + f].set(-k * lerp(0.12, 0.7, over), lerp(-0.62, -0.26, over) - 0.4 * off, lerp(0.05, -0.38, up) + 0.6 * off);
-    } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
-      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side);
-      const dug = this.braked = wr.braking ? Math.min(1, (this.braked || 0) + dt / 0.12) : Math.max(0, (this.braked || 0) - dt / 0.15); if (dug > 0) skid(q, side, smooth(dug)); // pressing back: she digs in
-    } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
-      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
-      q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.sole = 1; q.y = 0.05 * Math.abs(w); q.pitch = 0.4; q.twist = 0.18 * w; q.hips = 0.4; q.head = 0.36;
-      q.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); q.handR.set(0.36, -0.06, 0.3 - 0.1 * w); q.bladeL.set(-0.3, -0.72, 0.62); q.bladeR.set(0.3, -0.72, 0.62);
+    } else if (wr) { // on a wall, any way at all: along it, her feet plant on it and the near hand drags behind with its axe. The steeper she goes, the more it's the climb, and both are at the same step
+      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side); if (climb > 0) { const u = rest(); upWall(u); mix(q, u, climb); }
+      const dug = this.braked = wr.braking && climb < 0.5 ? Math.min(1, (this.braked || 0) + dt / 0.12) : Math.max(0, (this.braked || 0) - dt / 0.15); if (dug > 0) skid(q, side, smooth(dug)); // pressing back: she digs in
     } else if (flipping >= 0 && p.flip.slam && p.flip.spin) { // straight off: the same long line, then the arms snap in to her chest and she spins on it, and opens out as it ends
       const s = p.flip.t + (alpha - 1) * TICK - (line - 0.2), open = smooth((s - 0.58) / 0.14), tight = smooth((s - 0.17) / 0.08) * (1 - open), long = 1 - open; feet = 60; fast = 48; rate = 48; q.twist = 0; q.y = 0; q.pitch = lerp(-0.1, -0.06, long); q.head = lerp(0.3, -0.05, long); q.toe = lerp(0.6, 1, long);
       q.footL.set(lerp(-0.1, -0.05, long), -1.02, lerp(-0.12, 0.04, long)); q.footR.set(lerp(0.1, 0.05, long), lerp(-0.92, -1.04, long), lerp(0.2, -0.02, long));

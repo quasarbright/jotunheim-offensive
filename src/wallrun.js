@@ -190,49 +190,93 @@ export function tickWallRun(p) {
   if (!steep(hit) && w.corner > 0) { w.corner -= TICK; p.vel.copy(w.heading).multiplyScalar(w.speed).addScaledVector(w.n, -2).setY(p.vel.y); w.t += TICK; p.face(w.heading, 14); return true; } // on the way round it
   if (!steep(hit)) {
     if (w.kind === 'side' && !w.on && !brief(p, w) && turnCorner(p, w, want)) return true;
-    if (w.kind === 'up' && p.vel.y > 0 && mantle(p, w)) return tickMantle(p);
-    if (w.kind === 'up' && p.vel.y > 0) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); } // over the top and onto the roof
-    leave(p, w.kind === 'up'); return false;
+    const over = p.vel.y > 0 && (w.kind === 'up' || w.way && w.way.y > 0.35 && edgeOver(p, w)); if (over && mantle(p, w)) return tickMantle(p);
+    if (over) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); } // over the top and onto the roof
+    leave(p, !!over); return false;
   }
   if (w.kind === 'side' && !w.on) meetCorner(p, w);
   // Going up, letting go of the key or pulling back doesn't drop you at once, so there's time to press Space for a backflip.
   const n = dir(flat(hit.normal)), going = w.kind === 'up' && (want ? want.dot(n) > R.away : !w.loose); w.let = going ? (w.let || 0) + TICK : 0;
   if (w.free > 0) w.free -= TICK; else if (going ? w.let > R.stick : want ? (w.kind === 'side' ? steersOff(want, n, body) : want.dot(n) > R.away) : !w.loose) { leave(p); return false; }
   if (!want && passed(p, w).length) { used(p, w); p.wallRun = null; p.emit('wallend'); return false; } // no key held, you stop at your hook
-  if (w.kind === 'side') {
-    w.heading = dir(w.heading.clone().addScaledVector(n, -w.heading.dot(n))); w.n = n;
-    // She never turns round on the spot: pressing back brakes her, and only from a near stop can she go the other way.
-    const back = !!want && want.dot(w.heading) < -0.5, keys = `${p.input.x},${p.input.y}`; if (!back) { w.keys = keys; w.back = 0; w.hauled = false; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
-    w.braking = back && !w.hauled && w.back >= R.brake.look; if (w.braking) w.more = 0; if (Math.hypot(p.speedXZ, w.bent ? p.vel.y : 0) >= w.more) w.more = 0; const s = w.braking ? p.speedXZ - R.brake.slow * TICK : w.more ? Math.min(w.more, p.speedXZ + R.gain * TICK) : p.speedXZ * perFrame(p.speedXZ > R.least ? R.drag : 1, TICK) + (p.speedXZ < R.towTop || pull < 0 ? pull * TICK : 0); if (s < R.stop && pull < 0 && !w.on && !w.braking) return haulBack(p, w); if (s < R.stop || back && towed(p) && !w.hauled) { leave(p); return false; }
-    p.vel.set(w.heading.x * s, w.bent ? p.vel.y : p.vel.y > 0 ? p.vel.y - GRAVITY * R.rise * TICK : p.vel.y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK, w.heading.z * s); if (!w.braking) bend(p, w);
-  } else {
-    if (veer(p, w, n)) return true;
-    w.n = n; w.heading = n.clone().negate(); p.vel.set(0, p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK, 0); if (mantle(p, w, R.mantle.reach)) return tickMantle(p); if (p.vel.y < 0.5) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; }
-    if (hit.normal.y < 0 && !w.on) p.vel.addScaledVector(n, -hit.normal.y / Math.sqrt(1 - hit.normal.y ** 2) * p.vel.y); // a wall that leans out over her doesn't wear her down
-  }
+  w.n = n; const go = runOn(p, w, want, tow, ahead, n); if (go !== null) return go;
+  if (hit.normal.y < 0 && !w.on && p.vel.y > 0) p.vel.addScaledVector(n, -hit.normal.y / Math.sqrt(1 - hit.normal.y ** 2) * p.vel.y); // a wall that leans out over her doesn't wear her down
   const at = hit.point.clone().addScaledVector(n, R.gap), k = lerpPerFrame(0.25, TICK); p.pos.x = lerp(p.pos.x, at.x, k); p.pos.z = lerp(p.pos.z, at.z, k); ride(p, w, hit);
   const was = Math.floor(w.steps); if (!w.braking) w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
   p.face(w.heading, 12); p.wallNormal = n;
   return true;
 }
-// Running along with forward held, looking up bends her path up the wall and looking down bends it down. Her speed only turns, none is added
-// and none is lost, and up she keeps going for as long as the wall does. Mike: "nah just let her keep going up". A hook that's reeling pulls the path its own way too, up or down.
+// One run, any way over the wall. `turn` is her way as an angle on it: 0 along `r`, a quarter turn straight up. She steers by turning it, and keeps her speed all the way round.
+// `kind` only says which it is more like now: 'up' above about 60 degrees, or 'side'. `heading` is the way along it, or into it going up.
 const slope = (p) => { const a = Math.asin(clamp(p.input.look.y, -1, 1)), B = R.bend, k = Math.max(0, Math.abs(a) - B.none) * B.more; return Math.sign(a) * Math.min(B.most, k); };
-const towSlope = (p, w) => { if (!towed(p) || p.hookDirection().dot(w.heading) < 0) return 0; const t = p.hookDirection(), a = Math.atan2(t.y, Math.max(0.15, t.dot(w.heading))); return Math.abs(a) < R.bend.level ? 0 : a; }; // about level with her it only pulls along
-// Stopped by a hook behind her, she goes back the way it pulls, legs running, whatever key is held.
-function haulBack(p, w) { w.heading.negate(); Object.assign(w, { side: -w.side, hauled: true, back: 0, more: 0, next: null, from: null }); p.vel.copy(w.heading).multiplyScalar(R.stop * 1.1).setY(p.vel.y); p.face(w.heading, 12); return true; }
-function bend(p, w) {
-  const t = towed(p) && !w.on ? p.hookDirection() : null; if (t && t.dot(w.heading) < 0 && !(p.input.y > 0 && slope(p))) { w.bent = true; p.vel.y += t.y * R.tow * w.taut * TICK; return; } // behind her: straight pull, since turning her path toward it would be turning round
-  const B = R.bend, s = p.speedXZ, looks = p.input.y > 0; if (w.on || !looks && !towed(p)) { w.bent = false; return; } const most = Math.min(B.most, Math.acos(Math.min(1, R.stop * 1.3 / Math.max(1, Math.hypot(s, p.vel.y))))), aim = clamp((looks ? slope(p) : 0) + towSlope(p, w), -most, most); if (!aim && !w.bent) return;
-  const to = aim, now = Math.atan2(p.vel.y, s), off = to - now;
-  if (!w.bent && (aim > 0 ? off < 0 : off > 0)) return; /* already steeper than she asks for */ w.bent = !!aim || Math.abs(off) > 0.05; // back to looking level, she levels out
-  const v = Math.hypot(s, p.vel.y), a = now + clamp(off, -1, 1) * Math.min(1, B.turn * TICK / Math.max(Math.min(1, Math.abs(off)), 0.25)); p.vel.copy(w.heading).multiplyScalar(v * Math.cos(a)).setY(v * Math.sin(a));
+const between = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Facing the wall, the keys are ways over it: up, to either side, or between. Looking along it, forward goes along, and up or down as far as she looks up or down.
+function facing(p, w, n) { const at = -dir(flat(p.input.look)).dot(n), held = w.facing || w.kind === 'up', on = at > (held ? R.face.off : R.face.on); w.facing = on && (held || w.t > R.face.wait); return w.facing; }
+// Where the hook wants her to go: at it, or rather just past it, so that she can swing round it. A hook about level with her only pulls along.
+function towed2(p, w, r) {
+  const d = p.hooks[0].target.clone().sub(p.pos), a = d.dot(r), l = Math.hypot(a, d.y), to = Math.atan2(d.y, a), along = Math.abs(Math.atan2(d.y, Math.abs(a))); if (along < R.bend.level || l < 0.5) return null;
+  const now = Math.atan2(p.vel.y, p.vel.dot(r)), side = Math.sign(between(to - now)) || 1, by = Math.asin(Math.min(1, swingSize(p.speed) / l)); return Math.abs(between(to - now)) < by && w.kind === 'side' ? now : to - side * by * (w.kind === 'up' ? 0 : 1);
 }
-// Climbing, and looking well along the wall and not up it, or reeled toward a hook off to the side: the climb leans over that way into a run along it.
-function veer(p, w, n) {
-  const B = R.bend, look = p.input.look, r = rightOf(n), t = towed(p) ? p.hookDirection() : null, side = t ? t.dot(r) : dir(flat(look)).dot(r); if (w.on || (t ? Math.abs(side) < B.beside : !(p.input.y > 0) || Math.abs(side) < B.along || look.y > B.level) || p.vel.y < R.start) { w.veer = 0; return false; }
-  if ((w.veer = (w.veer || 0) + TICK) < B.wait) return false; const v = p.vel.y, s = Math.max(R.stop * 1.4, v * 0.35);
-  Object.assign(w, { kind: 'side', heading: r.multiplyScalar(Math.sign(side)), n, bent: true, more: 0, steps: 0.5, from: null, t: 0.3, free: 0.2 }); w.side = Math.sign(rightOf(w.heading).dot(n)) * -1 || 1; p.vel.copy(w.heading).multiplyScalar(s).setY(Math.sqrt(Math.max(0, v * v - s * s))); return true;
+const swingSize = (v) => clamp(v / R.round.rate, ...R.round.size);
+// Room on the wall for half a turn: the biggest circle that fits, up to the one the rope would make, or 0.
+function roomToSwing(p, w, r, turn, side, size) {
+  const back = w.n.clone().negate(), on = (a, y) => steep(p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z).addScaledVector(r, a).addScaledVector(UP, y).addScaledVector(w.n, 0.6), back, 2, OBSTACLE));
+  for (let q = size; q >= R.round.least; q *= 0.8) { const c = turn + side * Math.PI / 2; let fits = true; for (let i = 1; i <= 4 && fits; i++) { const t = c - side * (Math.PI - i * Math.PI / 4), a = q * (Math.cos(c) + Math.cos(t)), y = q * (Math.sin(c) + Math.sin(t)); fits = p.pos.y + y > R.minHeight - 0.2 && on(a, y); } if (fits) return q; }
+  return 0;
+}
+// Once she has run past her hook the rope swings her round it over the wall, with all her speed: up, over and back the other way, for as long as she holds it.
+function swingRound(p, w, r, tow, ahead) {
+  if (!tow || w.on) { if (w.swing) { w.swing = null; w.hauled = true; w.free = Math.max(w.free || 0, R.round.free); } return false; }
+  const v = Math.hypot(p.vel.dot(r), p.vel.y), turn = Math.atan2(p.vel.y, p.vel.dot(r));
+  if (!w.swing) {
+    const d = p.hooks[0].target.clone().sub(p.pos), a = d.dot(r), off = Math.cos(turn) * d.y - Math.sin(turn) * a; if (Math.hypot(a, d.y) > R.round.near || w.kind === 'up' && ahead > 0 || a * Math.cos(turn) + d.y * Math.sin(turn) > 0.02 * v || Math.abs(off) < R.round.off || v < R.start || w.noSwing) return false;
+    const side = Math.sign(off), size = roomToSwing(p, w, r, turn, side, Math.max(Math.abs(off), swingSize(v))); if (!size) { w.noSwing = true; return false; } w.swing = { side, size, v, done: 0 }; p.emit('wallswing');
+  }
+  const by = v / w.swing.size * TICK, to = turn + w.swing.side * by, s = v < R.towTop ? Math.min(R.towTop, v + R.tow * 0.5 * TICK) : v; w.swing.done += by; p.vel.copy(r).multiplyScalar(s * Math.cos(to)).setY(s * Math.sin(to)); return true;
+}
+// Stopped by a hook behind her, she goes back the way it pulls, legs running, whatever key is held.
+function haulBack(p, w, r) { const to = p.hookDirection().dot(r) > 0 ? 1 : -1; Object.assign(w, { hauled: true, back: 0, more: 0, next: null, from: null }); p.vel.copy(r).multiplyScalar(to * R.stop * 1.1).setY(p.vel.y); }
+// One tick of it, with all her speed kept where the wall bends: null to go on, or what tickWallRun should return.
+function runOn(p, w, want, tow, ahead, n) {
+  const r = rightOf(n).negate(), flatly = p.vel.dot(r), along = Math.abs(flatly) > 0.9 * p.speedXZ ? Math.sign(flatly) * p.speedXZ : flatly, v = Math.hypot(along, p.vel.y), turn = Math.atan2(p.vel.y, along), keys = `${p.input.x},${p.input.y}`, pull = ahead * R.tow * w.taut; if (ahead > 0.1) w.noSwing = false;
+  const set = (a, s) => p.vel.copy(r).multiplyScalar(s * Math.cos(a)).setY(s * Math.sin(a));
+  if (swingRound(p, w, r, tow, ahead)) w.bent = true;
+  else {
+    // She never turns round on the spot: pressing back brakes her, and only from a near stop can she go the other way.
+    const side = want ? want.dot(r) : 0, way = Math.sign(along) || 1, back = w.kind === 'side' && !!want && side * way < -0.5 && !facing(p, w, n); if (!back) { w.keys = keys; w.back = 0; if (!(w.free > 0)) w.hauled = false; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
+    w.braking = back && !w.hauled && w.back >= R.brake.look; if (w.braking) w.more = 0; if (v >= w.more) w.more = 0; if (back && tow && !w.hauled) { leave(p); return false; }
+    // Where she steers: `aim` as an angle, or null when she just runs on in an arc.
+    let aim = null; const up = w.kind === 'up', pulledUp = tow && ahead > 0 && !w.on ? towed2(p, w, r) : null;
+    if (want && !w.braking && !w.hauled) {
+      if (facing(p, w, n)) { if (want.dot(n) <= R.away || p.input.y >= 0) aim = Math.atan2(Math.max(0, p.input.y), p.input.x); }
+      else if (p.input.y > 0 && Math.abs(side) > R.face.along) { const a = w.on ? 0 : slope(p); if (a || w.bent || up) aim = side > 0 ? a : Math.PI - a; }
+      else if (up) aim = Math.PI / 2;
+    } else if (up && want && !w.on && w.hauled) aim = turn;
+    if (pulledUp !== null) aim = aim === null || p.input.y <= 0 || !slope(p) && !w.facing ? pulledUp : pulledUp + clamp(between(aim - pulledUp), -0.6, 0.6);
+    if (aim !== null && !up && !w.facing && Math.abs(between(aim - turn)) > 2) aim = null; // not round on the spot
+    if (aim !== null && !w.bent && !up && !w.facing) { const now = Math.asin(clamp(p.vel.y / Math.max(1, v), -1, 1)), asks = Math.asin(Math.sin(aim)); if (asks > 0 ? now > asks : now < asks) aim = null; } // already steeper than she asks for
+    if (aim !== null && (!up || want || tow)) {
+      // Facing the wall and turning right back, she goes up and over in a tight arc and keeps her speed.
+      let off = between(aim - turn); if (w.facing && !tow && !w.on && Math.abs(off) > R.face.over) w.over = Math.cos(turn) >= 0 ? 1 : -1; if (w.over && (Math.abs(off) < 0.3 || !w.facing || tow)) w.over = 0; if (w.over && off * w.over < 0) off += w.over * Math.PI * 2;
+      const a = turn + (w.over ? w.over * Math.min(Math.abs(off), clamp(v / R.face.tight, R.bend.turn, R.face.spin) * TICK) : clamp(off, -1, 1) * Math.min(1, R.bend.turn * TICK / Math.max(Math.min(1, Math.abs(off)), 0.25))), level = Math.abs(Math.sin(aim)) < 0.02 && Math.abs(off) < 0.05; w.bent = !level || w.facing;
+      // Up is slower than along, by `slow`, and she has it all back when she levels out. A hook takes that away.
+      const k0 = w.k ?? 1, k = k0 + clamp((tow ? 1 : 1 - R.face.slow * Math.max(0, Math.sin(a))) - k0, -R.face.ease * TICK, R.face.ease * TICK); let s = v / k0; w.k = k;
+      s = s < Math.max(w.more, R.least) && !(tow && ahead < 0) ? Math.min(Math.max(w.more, R.least), s + R.gain * TICK) : s > R.least ? s * perFrame(R.drag, TICK) : s; if (s * k < R.towTop || pull < 0) s += pull * TICK / k; set(a, Math.max(0, s * k));
+    } else if (up) { w.bent = false; p.vel.setY(p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK); }
+    else {
+      const h = Math.abs(along), s = w.braking ? h - R.brake.slow * TICK : w.more ? Math.min(w.more, h + R.gain * TICK) : h * perFrame(h > R.least ? R.drag : 1, TICK) + (h < R.towTop || pull < 0 ? pull * TICK : 0), y = p.vel.y, behind = tow && ahead < 0;
+      if (s < R.stop && pull < 0 && !w.on && !w.braking) { haulBack(p, w, r); return seat(p, w, r, n), true; } if (s < R.stop) { leave(p); return false; }
+      p.vel.copy(r).multiplyScalar(way * s).setY(behind ? y + tow.y * R.tow * w.taut * TICK : y > 0 ? y - GRAVITY * R.rise * TICK : y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK); w.bent = false; w.k = 1;
+    }
+  }
+  seat(p, w, r, n);
+  if (w.kind === 'up') { if (mantle(p, w, R.mantle.reach)) return tickMantle(p); if (p.vel.y < 0.5 && !w.swing) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; } }
+  return null;
+}
+// Which way she's going now, for everything that draws it, sounds it or jumps off it.
+function seat(p, w, r, n) {
+  const a = p.vel.dot(r), v = Math.hypot(a, p.vel.y); if (v > 0.5) w.way = r.clone().multiplyScalar(a / v).setY(p.vel.y / v); const steepness = w.way ? w.way.y : 0; w.kind = steepness > (w.kind === 'up' ? R.face.level : R.face.climb) ? 'up' : 'side';
+  if (w.kind === 'up') w.heading = n.clone().negate(); else { w.heading = r.clone().multiplyScalar(Math.sign(a) || 1); w.side = Math.sign(rightOf(w.heading).dot(n)) * -1 || 1; }
 }
 // Pulled up under something that sticks out of the wall, like an eave: out round it and on up.
 function roundLip(p, n) {
@@ -293,7 +337,8 @@ function slideOn(p, had) {
   const n = best.n, w = p.wallSlide = { n, t: had ? had.t + TICK : 0, speed: 0, along: 0, let: held, on: had ? had.on : null };
   if (!had) { p.dash = null; p.emit('wallslide', { point: best.hit.point.clone(), n: n.clone() }); } else carry(p, w);
   const along = v.addScaledVector(n, -v.dot(n)).multiplyScalar(Math.exp(-(want ? 0 : R.slide.drag) * TICK)); if (want) along.addScaledVector(want.clone().addScaledVector(n, -want.dot(n)), R.slide.steer * TICK);
-  const y = p.vel.y, down = -R.slide.down; p.vel.copy(along).setY(y > down ? Math.max(down, y - GRAVITY * R.slide.fall * TICK) : down + (y - down) * Math.exp(-R.slide.ease * TICK)); w.speed = Math.max(0, -p.vel.y); w.along = p.vel.dot(rightOf(n.clone().negate()));
+  const y = p.vel.y, down = -R.slide.down, runs = !best.hit.giant && w.t > R.slide.wait && want && want.dot(n) < -0.7 && p.input.y > 0; // held toward it, she gets her feet on it and runs up
+  p.vel.copy(along).setY(runs ? Math.min(R.climbs + 1, y + R.slide.climb * TICK) : y > down ? Math.max(down, y - GRAVITY * (y > 0 ? 1.6 : R.slide.fall) * TICK) : down + (y - down) * Math.exp(-R.slide.ease * TICK)); w.speed = Math.max(0, -p.vel.y); w.along = p.vel.dot(rightOf(n.clone().negate()));
   p.pos.addScaledVector(n, (R.slam.gap - best.dist) * lerpPerFrame(0.25, TICK)); ride(p, w, best.hit); p.wallNormal = n; const k = sideways(w); p.face(dir(n.clone().multiplyScalar(-(1 - Math.abs(k))).addScaledVector(rightOf(n.clone().negate()), k)), 12); return true;
 }
 // About to touch a wall you're flying at, so Space waits for it instead of bursting.
@@ -313,7 +358,7 @@ export function skim(p) {
   p.wallNormal = n; return w;
 }
 // Steps a second on a wall: long bounds, not a patter.
-export const pace = (w, speed) => { const [long, least, most] = R.pace[w.kind]; return clamp(speed / long, least, most); };
+export const pace = (w, speed) => { const k = w.way ? clamp01((w.way.y - 0.3) / 0.62) : +(w.kind === 'up'), [long, least, most] = R.pace.side.map((x, i) => lerp(x, R.pace.up[i], k)); return clamp(speed / long, least, most); };
 // The cables you've already run past.
 const passed = (p, w) => p.hooks.map((_, i) => i).filter((i) => p.hooks[i].state === 'attached' && p.hooks[i].target.clone().sub(p.pos).dot(w.kind === 'up' ? UP : w.heading) < 0);
 const used = (p, w) => { p.wallUsed = { giant: w.on && w.on.giant, at: p.time, n: w.n, up: w.kind === 'up' || !!(p.wallUsed && p.wallUsed.up && p.wallUsed.n.dot(w.n) > 0.9) }; };
