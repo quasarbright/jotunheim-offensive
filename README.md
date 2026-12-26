@@ -17,8 +17,9 @@ as `jotun` in the console, and `lab.html` stages scenes for screenshots.
 
 `gallery.html` opens staged moments in the real game and `sounds.html` plays every sound. With `?dev`, the pause screen has a
 button that copies the run, and `node tools/replay.mjs run.json` plays it back. Clip That on the pause and death screens replays the
-last 30 seconds from the game's own state (`src/film.js`, `src/replay.js`), and its Copy as Text button gives about 13,000 characters.
-`node tools/replay.mjs paste.txt` plays such a paste back too, and with `?dev`, `jotun.watch(text)` on the main menu shows it.
+last 30 seconds from the game's own state (`src/film.js`, `src/replay.js`), and Save Clip keeps it on the Clips board on the main menu (`src/clips.js`, `ui/clips-screen.js`). The copy button beside it gives about 13,000 characters,
+which the Clips board plays again when you paste them there.
+`node tools/replay.mjs paste.txt` plays such a paste back without a browser.
 `node tools/clip-check.cjs` opens every kind of clip in a real browser. `docs/tricks.md` lists what the rules allow.
 
 Three.js is included under its MIT license in `vendor/`.

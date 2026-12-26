@@ -43,10 +43,10 @@
 </div>
 
 <div id="clip" role="group" aria-label="Replay">
-  <div id="clipTop"><button id="clipBack">Back</button><h2 id="clipName" data-carve="30"></h2><p id="clipNote"></p></div>
-  <div id="clipUnder">
+  <div id="clipTop"><button id="clipBack">Back</button><h2 id="clipName" data-carve="30"></h2></div>
+  <div id="clipUnder"><p id="clipNote" role="status"></p>
     <div id="clipLine"><output id="clipNow">0:00</output><div><div id="clipMarks" aria-hidden="true"></div><input id="clipSeek" type="range" min="0" value="0" step="1" aria-label="Time in the clip"></div><output id="clipEnd"></output></div>
-    <div id="clipRun"><div><button id="clipLess"></button><button id="clipPlay"></button><button id="clipMore"></button></div><div><button id="clipSlower"></button><output id="clipSpeed">1×</output><button id="clipFaster"></button></div><div><button id="clipCopy"></button></div></div>
+    <div id="clipRun"><div><button id="clipLess"></button><button id="clipPlay"></button><button id="clipMore"></button></div><div><button id="clipSlower"></button><output id="clipSpeed">1×</output><button id="clipFaster"></button></div><div><button id="clipCopy"></button><button id="clipSave"></button></div></div>
   </div>
 </div>
 
@@ -57,7 +57,7 @@
     <h1><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Midgard Offensive"></picture></h1>
     <p class="goal">Cut a giant’s neck to kill it.<br>Giants never stop coming.<br>Score all you can before one gets you.<span id="menuBest" hidden></span></p>
     <div id="noGpu" hidden><p>Your browser isn’t using your graphics card, so the game will be slow. Turn on graphics acceleration in the browser’s settings, then restart it.</p><button class="plain" id="noGpuOk">Got It</button></div>
-    <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial">Tutorial</button><button class="item" data-page="gallery.html">Gallery</button><button class="item" id="clipsItem" data-open="clips" hidden>Clips</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
+    <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial">Tutorial</button><button class="item" data-page="gallery.html">Gallery</button><button class="item" id="clipsItem" data-open="clips">Clips</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
   </section>
   <section class="screen for-pause">
     <h2 data-carve="84">Paused</h2>
@@ -71,7 +71,7 @@
   </section>
   <section class="screen for-taught"><h2 id="taughtTitle" data-carve="84">You’re|Ready</h2><p id="taughtText"></p><div class="items"><button class="item go" id="taughtPlay">Play</button><button class="item" id="taughtMenu">Main Menu</button></div></section>
   <section class="screen in-controls"><div class="panel wide"><div class="head"><h2 data-carve="38">Controls</h2><p class="said" role="status"></p><button class="plain" id="resetKeys">Reset to Defaults</button></div><div class="keys"></div><div class="bursts"></div></div><button class="item back">Back</button></section>
-  <section class="screen in-clips"><div class="panel"><h2 data-carve="38">Clips</h2><div class="clips"></div></div><button class="item back">Back</button></section>
+  <section class="screen in-clips"><div class="panel"><h2 data-carve="38">Clips</h2><div class="clips"></div><div class="paste"><label for="pasteClip">Play a clip somebody copied as text</label><input id="pasteClip" type="text" placeholder="Paste it here" autocomplete="off" spellcheck="false"><p id="pasteSays" role="status"></p></div></div><button class="item back">Back</button></section>
   <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="item back">Back</button></section>
   <mike-footer overlay></mike-footer>
 </main>
