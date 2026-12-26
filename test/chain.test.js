@@ -11,7 +11,7 @@ const killed = (vel = V(6, -9, -30)) => { const g = fresh(V(0, 45, 200)), t = g.
 const LOOK = V(0.35, 0.25, -0.9).normalize(), across = (p, d) => p.vel.clone().addScaledVector(d, -p.vel.dot(d)).length();
 test('For a moment after a kill a forward burst takes all her speed to where you look, and none is lost', () => {
   const { g, p } = killed(), had = p.speed; run(g, 5, (i) => ({ look: LOOK, y: 1, taps: tap(0)(i) })); assert.ok(across(p, LOOK) < 1, `${across(p, LOOK)} across`); assert.ok(p.ownSpeed > had + BURST.out.level - 3, `${had} to ${p.ownSpeed}`);
-  const late = killed(), n = Math.ceil((FOCUS.lasts(FOCUS.span(30)) + FOCUS.grace) * 50) + 3; run(late.g, n + 5, (i) => ({ look: LOOK, y: 0, taps: tap(n)(i) })); assert.ok(across(late.p, LOOK) > across(p, LOOK) + 2, 'later on it turns her only most of the way');
+  const late = killed(), n = Math.ceil((FOCUS.lasts(FOCUS.span(30)) + FOCUS.grace) * 50) + 3; run(late.g, n + 5, (i) => ({ look: LOOK, y: 0, taps: tap(n)(i) })); assert.ok(across(late.p, LOOK) < 2, `later on a double tap goes there too: ${across(late.p, LOOK)}`);
 });
 test('A kill leaves her axes charged for a while, one slash uses it up', () => {
   const quick = (wait) => { const { g, p } = killed(); run(g, wait, () => ({})); const log = run(g, 1, () => ({ slash: true })); return [has(log, 'charged'), g, p]; };

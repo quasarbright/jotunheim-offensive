@@ -90,9 +90,9 @@ export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down:
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
-// A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, and to `near` degrees at the most. `surge` is more on top, gone again within `time` seconds.
+// A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, 1 being exactly there. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
-export const BURST = { charging: 100 / 12, tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16, down: 18 }, surge: 16, aim: 5, turn: 0.75, near: 20, time: 0.2, hold: 0.45, show: 0.65 };
+export const BURST = { charging: 100 / 12, tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16, down: 18 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };

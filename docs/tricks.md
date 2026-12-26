@@ -3,7 +3,7 @@
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
 - **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
-- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. One press of any direction bursts you that way with all your speed, forward being where you look. Look at the next neck, press W, and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. One press of any direction bursts you that way with all your speed, forward being where you look. Look at the next neck, press W, and slash. Any other time a double tap of W turns all your speed to the crosshair too. Every kill within 5 seconds multiplies the next one's score.
 - **Slice past, not into.** Speed sets a kill's rank: 45 m/s or more is Shattered. Bonking into the giant just before or after the cut costs you Shattered, and passing beside the neck keeps your speed and pays up to 300 more.
 - **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
 - **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.

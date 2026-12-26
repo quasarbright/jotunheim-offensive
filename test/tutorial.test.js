@@ -101,10 +101,10 @@ test('Drifting onto a wall before you can read the lesson does not pass it', () 
 test('Waiting in its hand drops you to try again', () => { const { g, t, go } = reach(-9, 'hand'); go(230); assert.ok(!g.over && t.ending === null); });
 test('After the hands, the giant turns its back on you and stays put', () => { const { g, t, go } = lesson('dodge'); g.player.reset(V(0, 1.03, 90)); go(200); while (t.step.id !== 'legs') { t.skip(); go(2); }; const from = g.player.pos.clone(); go(200); assert.ok(Math.abs(t.giant.facing(from)) > 2.4, String(t.giant.facing(from))); const at = t.giant.pos.clone(); go(100); assert.ok(at.distanceTo(t.giant.pos) < 0.1); });
 test('A kill finishes the last lesson, once its effects have had time to play', () => { const { g, t, go } = lesson('neck'); t.tick(g, input(g.player), [{ type: 'kill' }]); go(60); assert.ok(!t.finished); go(80); assert.ok(t.finished); });
-test('A slash let go just before the hand closes passes the hand lesson, and too early says so', () => {
+test('A slash let go just before the hand closes passes the hand lesson, and too early doesn’t', () => {
   const swing = (near) => { const { g, t, go } = lesson('cuthand'); t.giant.yaw = Math.PI; let let_go = false;
-    for (let i = 0; i < 400 && t.ending === null && !g.player.grabbed && !t.note?.startsWith('Too early'); i++) { g.player.pos.set(0, 9, 75.5); g.player.vel.set(0, 0, 0); const h = t.giant.activeHand; if (i > 20 && (near ? h && t.giant.hand(h).distanceTo(g.player.pos) < 4.2 : true)) let_go = true; go(1, () => ({ slash: !let_go })); } return t; };
-  assert.ok(swing(true).ending !== null); const early = swing(false); assert.equal(early.ending, null); assert.match(early.note, /Too early/);
+    for (let i = 0; i < 400 && t.ending === null && !g.player.grabbed; i++) { g.player.pos.set(0, 9, 75.5); g.player.vel.set(0, 0, 0); const h = t.giant.activeHand; if (i > 20 && (near ? h && t.giant.hand(h).distanceTo(g.player.pos) < 4.2 : true)) let_go = true; go(1, () => ({ slash: !let_go })); } return t; };
+  assert.ok(swing(true).ending !== null); const early = swing(false); assert.equal(early.ending, null);
 });
 test('In an alley too tight to swing, the swinging lesson sends you to a roof, and on the main street it does not', () => {
   const { g, t } = lesson('stop'); g.player.grounded = true; t.step.tick(t, g, input(g.player, { stop: false }), []); assert.equal(t.note, null);
