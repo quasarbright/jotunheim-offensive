@@ -15,9 +15,11 @@ const OPEN = 122, R = 63, at = (a, r) => `${(r * Math.sin(a * Math.PI / 180)).to
 const RING = `M${at(-OPEN, R)}A${R} ${R} 0 1 1 ${at(OPEN, R)}`, NOTCHES = Array.from({ length: 9 }, (_, i) => { const a = OPEN * ((i + 1) / 5 - 1); return `M${at(a, R - 8)}L${at(a, R + 8)}`; }).join('');
 // `press` is what the foot says once it's full.
 export const dial = (press) => `<svg viewBox="-78 -78 156 156"><circle class="disc" r="76"/><path class="foot" d="M${at(-OPEN, 72)}A72 72 0 0 0 ${at(OPEN, 72)}Z"/><path class="way" d="${RING}"/><path class="fill" d="${RING}" pathLength="100"/><path class="notch" d="${NOTCHES}"/><g class="bear" transform="translate(0 -9) scale(.86)">${BEAR}</g></svg><p class="press">${press}</p><b class="secs"></b>`;
+// Pressed too soon: it shakes its head.
+export function shakeDial(el) { el.classList.remove('soon'); void el.offsetWidth; el.classList.add('soon'); clearTimeout(el.shaking); el.shaking = setTimeout(() => el.classList.remove('soon'), 450); }
 // Follows `game.rush`. It touches the page only when something changes.
 export function turnDial(el, { left, on }) {
   const is = on ? 'raging' : left >= 1 ? 'full' : '', full = left.toFixed(3), secs = on ? String(Math.ceil(left * RUSH.time)) : '', was = el.shown ||= {};
-  if (was.is !== is) { was.is = is; el.classList.toggle('raging', is === 'raging'); el.classList.toggle('full', is === 'full'); }
+  if (was.is !== is) { was.is = is; el.classList.toggle('raging', is === 'raging'); el.classList.toggle('full', is === 'full'); el.classList.remove('soon'); }
   if (was.full !== full) { was.full = full; el.style.setProperty('--left', full); } if (was.secs !== secs) { was.secs = secs; el.lastElementChild.textContent = secs; }
 }
