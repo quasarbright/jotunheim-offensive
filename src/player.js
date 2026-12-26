@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.aimed = this.oneTap = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = false; this.aimed = this.oneTap = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -428,7 +428,7 @@ export class Player {
     }
     // Every cut has a wind-up, and one that's nearly charged gets there. Let go early, or press and let go between two ticks, and it still finishes, then swings.
     if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && (this.wound < SLASH.windup - 1e-6 || this.wound >= SLASH.charge - SLASH.nearly - 1e-6 && !this.charged))) {
-      const fresh = !this.primed; if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); if (this.hot) { this.hot = 0; this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
+      const fresh = !this.primed; if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); if (this.hot) { this.hot = 0; if (this.hotBlue) { this.solo = true; this.hotBlue = false; } this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
       this.wound += dt; this.waited = input.slash ? 0 : Math.min(this.wound, this.waited + dt); // a tap, and one let go a bit early, is judged from when you let go
       if (!this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
       this.slashTarget = this.nearestGiant(); this.pickSide(fresh);
@@ -438,17 +438,21 @@ export class Player {
     }
   }
   // Supercharged: the same slash held on past a full charge, with no hook out from start to finish. `superAt` runs from 0 to 1 on the way there.
+  // From the second kill in a row on, the charge a kill leaves her with is this one (`hotBlue`), unless there's a hook out.
   supercharge() {
-    if (['attached', 'flying'].includes(this.hooks[0].state)) this.solo = false; else if (!this.primed && !this.attacking) this.solo = true;
+    if (['attached', 'flying'].includes(this.hooks[0].state)) this.solo = this.hotBlue = false; else if (!this.primed && !this.attacking) this.solo = true;
+    if (this.hotBlue && this.hot && !this.primed) { this.superAt = 1; if (!this.super) { this.super = true; this.emit('supercharged'); } return; }
     if (!this.solo || !this.primed && !this.attacking) { this.super = false; this.superAt = 0; return; }
     if (this.super || !this.primed) return; this.superAt = this.charged && this.heldSlash ? clamp01((this.wound - SLASH.charge) / (SLASH.super - SLASH.charge) + 1e-6) : 0;
     if (this.superAt >= 1) { this.super = true; this.emit('supercharged'); }
   }
   // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
   // For the slow motion, a forward burst takes all her speed with it.
-  killed(t) { this.hot = CHAIN.hot; this.burstAt = -9; this.oneTap = this.time + CHAIN.lasts - SLASH.lands; this.aimed = this.oneTap + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
+  killed(t, n = 1) { this.hot = CHAIN.hot; this.hotBlue = n >= CHAIN.blue; this.burstAt = -9; this.oneTap = this.time + CHAIN.lasts - SLASH.lands; this.aimed = this.oneTap + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
-  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.super ? SLASH.biggest : SLASH.bigger) : 1; }
+  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.blue ? SLASH.biggest : SLASH.bigger) : 1; }
+  // Whether the slash she's holding or swinging is Supercharged. A swing stays what it was when she let go, though its kill may charge her for the next.
+  get blue() { return this.attacking ? this.cutBlue : this.super; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
@@ -467,7 +471,7 @@ export class Player {
   // A tree close by, when no giant is near enough to be what you're after.
   get wood() { const t = this.slashTarget; return this.world.trees && !(t && t.dist < Math.max(SLASH.near, this.speed * 0.45)) ? this.world.trees.near(this, 3.2) : null; }
   releaseSlash() {
-    this.heavy = this.charged; this.cutHands = [this.free(0), this.free(1)];
+    this.heavy = this.charged; this.cutBlue = this.super; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();

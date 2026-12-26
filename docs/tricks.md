@@ -16,7 +16,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Let go and cut at once.** Drop the hook as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
 - **Sneak up.** Giants hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
-- **Both heels.** Slide between a giant's legs with a full charge and one swing takes both. It drops onto its hands.
+- **Both heels.** Slide between a giant's legs with a full charge and one swing takes both. It sits down, and its neck is open from behind.
 - **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth half.
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.

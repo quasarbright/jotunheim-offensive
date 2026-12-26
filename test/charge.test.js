@@ -59,3 +59,18 @@ test('Slash pressed at any moment of hooking, reeling in, landing and sliding ch
   for (const drop of [0, 25]) for (let k = 0; k < 75; k += 3) { const g = fresh(V(0, 9, 120)), p = g.player, to = V(0, 1.5, 60); p.vel.set(0, -4 - drop, -28); let at = null; run(g, k + 27, (i) => { if (p.charged && at === null) at = i; return { look: i < 40 ? to.clone().sub(p.pos).normalize() : V(0, 0, -1), y: 1, reel: true, stop: false, hooks: [i > 1 && i < 40], slash: i >= k }; }); assert.ok(at !== null && at - k <= 26, `pressed at ${k}, falling at ${drop}: ${at}`); }
   for (const late of [2, 8, 14]) { const g = fresh(V(0, 40, 120)), p = g.player; run(g, 12, (i) => ({ slash: i < 10 })); assert.ok(p.attacking); run(g, late); let n = 0; run(g, 40, () => { if (!p.charged) n++; return { slash: true }; }); assert.ok(n <= 27, `${late} into the cut: ${n}`); }
 });
+
+// Mike: "post double kill should supercharge briefly instead of regular charge".
+const after = (n, hooked = false) => { const g = air(), p = g.player; for (let i = 0; i < n; i++) { const t = g.addGiant(V(0, 0, -200), 0); if (i === n - 1 && hooked) hook(p, true); g.killGiant(t, 30, 1); } return { g, p }; };
+test('From the second kill in a row on, a kill leaves her Supercharged for as long as the plain charge lasts, and a slash started then keeps it', () => {
+  const one = after(1); run(one.g, 5); assert.ok(one.p.hot > 0 && !one.p.super);
+  for (const n of [2, 3]) { const { g, p } = after(n), log = run(g, 5); assert.equal(log.filter((e) => e.type === 'supercharged').length, 1); assert.ok(p.super && p.superAt === 1); run(g, 25, () => ({ slash: true })); assert.ok(p.super && p.reach === SLASH.biggest); run(g, 3); assert.ok(p.attacking && p.blue && p.reach === SLASH.biggest); run(g, 40); assert.ok(!p.super && !p.hot); }
+  const { g, p } = after(2); run(g, Math.ceil(1.5 * 50) + 2); assert.ok(!p.super && p.superAt === 0, 'gone if unused'); run(g, 2, () => ({ slash: true })); assert.ok(!p.charged);
+});
+test('With a hook out it stays a plain charge, and throwing one drops it to that', () => {
+  const held = after(2, true); run(held.g, 3, () => ({ hooks: [true] })); assert.ok(held.p.hot > 0 && !held.p.super);
+  const { g, p } = after(2); run(g, 3); assert.ok(p.super); hook(p, true); run(g, 3, () => ({ hooks: [true], slash: true })); assert.ok(p.charged && !p.super);
+});
+test('The swing that makes the double pays as the swing it was', () => {
+  const g = air(), p = g.player, T = [0, 1, 2].map(() => g.addGiant(V(0, 0, -200), 0)); run(g, 32, () => ({ slash: true })); run(g, 2); assert.ok(p.attacking && p.heavy); g.events.length = 0; for (const t of T) g.killGiant(t, 30, 1); run(g, 1, () => ({})); assert.ok(p.super && !p.blue && p.reach === SLASH.bigger); void g;
+});
