@@ -1,6 +1,6 @@
 // Running on walls, the way parkour games do it: along a wall, straight up one, and jumping off either.
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, rightOf, perFrame, lerpPerFrame } from './math.js';
-import { TICK, GRAVITY, LIMIT, BURST, FOCUS, RUNWALL as R } from './config.js';
+import { TICK, GRAVITY, LIMIT, BURST, FOCUS, SWING, RUNWALL as R } from './config.js';
 import { OBSTACLE, GIANT, closestOnSegment } from './world.js';
 const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 
@@ -182,7 +182,7 @@ export function tickWallRun(p) {
   w.peel = pulledOff(p, w.n) ? (w.peel || 0) + TICK : 0; if (w.peel > R.peel.time) { leave(p); return false; }
   carry(p, w);
   if (w.kind === 'up' && above(p) && !w.on && roundLip(p, w.n)) return false;
-  const tow = towed(p) ? p.hookDirection() : null, pull = tow ? tow.dot(w.kind === 'up' ? UP : w.heading) * R.tow : 0; // the cable pulls you its way along the wall: on while it's ahead, and back once it's behind
+  const tow = towed(p) ? p.hookDirection() : null, ahead = tow ? tow.dot(w.kind === 'up' ? UP : w.heading) : 0; w.past = ahead < 0 ? (w.past || 0) + TICK : 0; w.taut = ahead < 0 ? ratio(w.past, ...SWING.winds) : 1; const pull = ahead * R.tow * w.taut; // the cable pulls you its way along the wall: on while it's ahead, and back once it's behind and has wound in, like in the air
   if (pull <= 0 || w.kind === 'up') w.t += TICK;
   // Still there, still wanted?
   const chest = V(p.pos.x, p.pos.y - 0.4, p.pos.z), reach = R.reach + (w.t < 0.2 ? 2 : 0.5), body = w.on && nearest(w.on.giant, chest, reach), hit = body || p.world.raycast(chest, w.n.clone().negate(), reach, OBSTACLE), want = wish(p);
@@ -222,7 +222,7 @@ const towSlope = (p, w) => { if (!towed(p) || p.hookDirection().dot(w.heading) <
 // Stopped by a hook behind her, she goes back the way it pulls, legs running, whatever key is held.
 function haulBack(p, w) { w.heading.negate(); Object.assign(w, { side: -w.side, hauled: true, back: 0, more: 0, next: null, from: null }); p.vel.copy(w.heading).multiplyScalar(R.stop * 1.1).setY(p.vel.y); p.face(w.heading, 12); return true; }
 function bend(p, w) {
-  const t = towed(p) && !w.on ? p.hookDirection() : null; if (t && t.dot(w.heading) < 0 && !(p.input.y > 0 && slope(p))) { w.bent = true; p.vel.y += t.y * R.tow * TICK; return; } // behind her: straight pull, since turning her path toward it would be turning round
+  const t = towed(p) && !w.on ? p.hookDirection() : null; if (t && t.dot(w.heading) < 0 && !(p.input.y > 0 && slope(p))) { w.bent = true; p.vel.y += t.y * R.tow * w.taut * TICK; return; } // behind her: straight pull, since turning her path toward it would be turning round
   const B = R.bend, s = p.speedXZ, looks = p.input.y > 0; if (w.on || !looks && !towed(p)) { w.bent = false; return; } const most = Math.min(B.most, Math.acos(Math.min(1, R.stop * 1.3 / Math.max(1, Math.hypot(s, p.vel.y))))), aim = clamp((looks ? slope(p) : 0) + towSlope(p, w), -most, most); if (!aim && !w.bent) return;
   const to = aim, now = Math.atan2(p.vel.y, s), off = to - now;
   if (!w.bent && (aim > 0 ? off < 0 : off > 0)) return; /* already steeper than she asks for */ w.bent = !!aim || Math.abs(off) > 0.05; // back to looking level, she levels out

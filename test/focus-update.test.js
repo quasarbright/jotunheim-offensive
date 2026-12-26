@@ -27,7 +27,7 @@ test('A reeling hook pulls a wall run up or down its way, and one level with her
 // Mike: "reel should generally have influence on wallrun".
 test('A reeling hook behind a wall run slows her and then runs her back, and one ahead speeds her up', () => {
   const go = (tow, n) => { const { g, p, look } = along(30, 0, tow), v = p.speed, way = Math.sign(p.vel.x); let on = 0; run(g, n, () => { if (p.wallRun) on++; return { y: 1, look, hooks: [true], reel: true }; }); return { v, now: p.vel.x * way, on: on / n }; };
-  const slow = go([-60, 0, 0], 40), back = go([-60, 0, 0], 130), fast = go([90, 0, 0], 40); assert.ok(slow.now > 5 && slow.now < slow.v - 8, `${slow.now}`); assert.ok(back.now < -5 && back.on > 0.95, `${back.now} ${back.on}`); assert.ok(fast.now >= fast.v, `${fast.now}`);
+  const slow = go([-60, 0, 0], 75), back = go([-60, 0, 0], 170), fast = go([90, 0, 0], 40); assert.ok(slow.now > 5 && slow.now < slow.v - 8, `${slow.now}`); assert.ok(back.now < -5 && back.on > 0.95, `${back.now} ${back.on}`); assert.ok(fast.now >= fast.v, `${fast.now}`);
 });
 // Mike: "neutral focus jump should not go with the camera, it should go normal and for a wall, a little up".
 test('A Focus Jump with no key held ignores the camera: straight off a wall and a little up, and straight up off the ground', () => {

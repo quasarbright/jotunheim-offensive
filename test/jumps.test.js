@@ -66,7 +66,7 @@ test('Early in a hard landing on the ground a jump is the big flip too, later it
   const quiet = go(-1).log; assert.ok(quiet.find((e) => e.type === 'focus').ground); assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
 });
 test('Turned away from the wall the big flip goes where she looks, with as much speed however late it is in the window', () => {
-  const go = (at, look) => { const g = slam(), p = g.player; let t = null, hit = 0, v = null; run(g, 90, () => { if (!p.slammed && t === null) hit = p.speed; if (p.slammed && t === null) t = 0; else if (t !== null) t++; if (p.flip && !v) v = p.vel.clone(); return { look: t === null ? into.clone() : look.clone(), jumpPressed: t === at }; }); return { v, hit }; };
+  const go = (at, look) => { const g = slam(), p = g.player; let t = null, hit = 0, v = null; run(g, 90, () => { if (!p.slammed && t === null) hit = p.speed; if (p.slammed && t === null) t = 0; else if (t !== null) t++; if (p.flip && !v) v = p.vel.clone(); return { y: 1, look: t === null ? into.clone() : look.clone(), jumpPressed: t === at }; }); return { v, hit }; };
   const early = go(3, w.out).v.length(); for (const [side, y] of [[0, 0.3], [0.8, 0.5], [-1.2, 0.3]]) for (const at of [3, 10, 18]) { const look = w.out.clone().addScaledVector(w.along, side).setY(y).normalize(), { v } = go(at, look); assert.ok(v.angleTo(look) < 0.16, /* a little over it, as she falls on the way there */ `${side} ${at}: ${(v.angleTo(look) * 57.3).toFixed(0)} degrees off`); assert.ok(Math.abs(v.length() - early) < 1.5, `${at}: ${v.length()} against ${early}`); }
 });
 test('However fast she slams into a wall she sticks to it, and the big flip gives most of that speed back', () => {
