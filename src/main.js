@@ -72,7 +72,7 @@ function boot() {
   $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   for (const t of ['keydown', 'mousedown']) addEventListener(t, (e) => { if (input.loose && screen === 'play' && e.code !== 'Escape' && !e.repeat && !hold.waiting) { sound.start(); hold.take(); } });
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) input.loose = false; if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
+  let had = false; document.addEventListener('pointerlockchange', () => { const lost = had && !document.pointerLockElement; had = !!document.pointerLockElement; if (had) input.loose = false; if (lost && screen === 'play' && !input.drag) pause(); }); // a slow browser can also say it changed when it never held the mouse
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   // Thumbs and clicks were still busy when the run ended, so they don't choose anything for a moment, and thumbs not until they've been still.
   let rested = 0, lifted = 0; const busy = () => ['over', 'taught'].includes(screen) && (performance.now() - overAt < 1100 || touch.on && rested < 500);
