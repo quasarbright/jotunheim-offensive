@@ -60,7 +60,7 @@ export function clip(kind) { STATES.clip = [0, { front: face, run, two }[kind] |
 export const tick = (dt = 1 / 60) => { J().shot++; J().step(dt); return J().game.time; };
 export function stage(name) {
   J().shot = (J().shot || 0) + 1;
-  const j = J(), [time, set, red] = STATES[name]; j.game.reset(); j.view.reset(); j.hud.reset(); document.getElementById('cross').classList.remove('nothing'); j.hud.last = {}; j.game.gauge.left = 2.4; j.game.run = null; const act = set(); j.game.events.length = 0; j.game.time = 0;
+  const j = J(), [time, set, red] = STATES[name]; j.game.reset(); j.view.reset(); j.hud.reset(); document.getElementById('cross').classList.remove('nothing'); j.hud.last = {}; j.game.run = null; const act = set(); j.game.events.length = 0; j.game.time = 0;
   j.input.read = (look, eye) => { const i = { x: 0, y: 0, stop: false, reel: false, jumpPressed: false, hooks: [false], snap: true, vertical: 0, slash: false, slashTap: false, focus: false, taps: [], look, eye, ...act(j.game.player) }; j.chase.comeTo(i.look); return i; };
   window.enough = false; for (let t = 0; t < time * 3 && (t < time || name === 'hand') && !window.enough; t += 1 / 60) j.step(1 / 60);
  j.view.renderer.shadowMap.needsUpdate = true; j.view.render();

@@ -118,7 +118,7 @@ export class Hud {
     }
     for (const [key, e] of this.targets) if (!spots.some((c) => c.key === key)) { if (key === 'main') e.classList.remove('on', 'swap'); else { e.remove(); this.targets.delete(key); } }
   }
-  runesAt(w, h) { const at = `${w} ${h} ${document.body.className}`; if (this.runesWhen !== at) { this.runesWhen = at; this.runesBox = $('burst').getBoundingClientRect(); const g = $('gauge').getBoundingClientRect(); this.runesBox = { left: this.runesBox.left, right: this.runesBox.right, top: Math.min(g.top, this.runesBox.top), bottom: this.runesBox.bottom }; } return this.runesBox; }
+  runesAt(w, h) { const at = `${w} ${h} ${document.body.className}`; if (this.runesWhen !== at) { this.runesWhen = at; this.runesBox = $('burst').getBoundingClientRect(); const g = ($('gauge').querySelector('span') || $('gauge')).getBoundingClientRect(); /* the word over the row is its top */ this.runesBox = { left: this.runesBox.left, right: this.runesBox.right, top: Math.min(g.top, this.runesBox.top), bottom: this.runesBox.bottom }; } return this.runesBox; }
   // Where the on-screen buttons are, measured again when the screen changes.
   thumbs(w, h) { const at = `${w} ${h}`; if (this.measured !== at || !this.pads?.length) { this.measured = at; this.pads = [...document.querySelectorAll('#touch .pad, #touch .acts .thumb')].map((e) => e.getBoundingClientRect()).filter((r) => r.width); } return this.pads; }
   update(game, view, dt) {
