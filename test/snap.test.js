@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, input, city } from './help.js';
-import { pack, unpack } from '../src/record.js';
+import { steady, unpack } from '../src/record.js';
 import { rightOf } from '../src/math.js';
 
 // Looks at a giant from behind, `off` degrees to the side of a spot on it, and says what the hooks aim at.
@@ -23,7 +23,7 @@ test('With the setting off, or a dead giant, nothing snaps', () => { assert.ok(!
 test('It never snaps to a giant behind a wall, or to one far behind the wall you are aiming at', () => {
   let blocked = 0; const g = fresh(V(0, 5, 120)), p = g.player; for (const n of city.nodes) { g.giants.length = 0; p.reset(V(0, 5, 120)); const t = g.addGiant(V(n.x, 0, n.z), 0), d = t.point('neckSpot').sub(p.pos); if (d.length() > 70 || !city.world.blocked(p.pos, t.point('neckSpot'))) continue; g.tick(input(p, { look: d.normalize(), snap: true })); const h = p.aim[0]; blocked++; if (h.giant) assert.ok(!city.world.blocked(p.pos, h.point.clone().lerp(p.pos, 0.02))); } assert.ok(blocked > 3, `${blocked}`);
 });
-test('A recorded run keeps the snap setting', () => { for (const snap of [true, false]) assert.equal(unpack(pack({ ...input({ pos: V() }), snap })).snap, snap); });
+test('A recorded run keeps the snap setting', () => { for (const snap of [true, false]) assert.equal(unpack(steady({ ...input({ pos: V() }), snap }).numbers).snap, snap); });
 // Mike: "if you have a weak reel-in ... by the time you get there, gravity has like pulled you down too much to the point where you miss. So you want a strong reel so that you end up still getting to your target."
 test('A hook in the neck takes you to it, from near and far, level, from the ground and from above', async () => {
   const { Game } = await import('../src/game.js'), { city, input } = await import('./help.js'), { V } = await import('../src/math.js');

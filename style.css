@@ -15,7 +15,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 
 /* --- in play ------------------------------------------------------------------------------- */
 #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; font-variant-numeric: tabular-nums; }
-[data-screen=play] #hud { opacity: 1; }
+[data-screen=play] #hud, [data-screen=clip] #hud { opacity: 1; }
 #hud::before { content: ''; position: absolute; inset: 0; background: radial-gradient(380px 210px at 0 0, #14263d99, transparent), radial-gradient(380px 210px at 100% 0, #14263d99, transparent); }
 #hud > svg { position: absolute; left: 0; top: 0; fill: none; stroke-linecap: square; }
 .tally { position: absolute; top: 22px; width: 176px; display: grid; grid-template-columns: 1fr auto; align-items: center; font-weight: 700; line-height: 34px; }
@@ -68,11 +68,11 @@ body.calm #grip kbd { animation: none; }
 @keyframes note { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* --- menus --------------------------------------------------------------------------------- */
-#menus { position: fixed; inset: 0; overflow: hidden auto; } [data-screen=play] #menus { display: none; }
+#menus { position: fixed; inset: 0; overflow: hidden auto; } [data-screen=play] #menus, [data-screen=clip] #menus { display: none; }
 [data-screen=menu] #menus::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, #14263d73, transparent 46%); }
 [data-panel] #menus, [data-screen=pause] #menus, [data-screen=taught] #menus { background: #0f1d33a0; }
 .screen { display: none; position: absolute; left: 64px; top: 44px; flex-direction: column; align-items: flex-start; }
-[data-screen=loading] .for-loading, [data-screen=fail] .for-fail, [data-screen=over] .for-over, [data-screen=taught] .for-taught, body:not([data-panel])[data-screen=menu] .for-menu, body:not([data-panel])[data-screen=pause] .for-pause, [data-panel=controls]:is([data-screen=menu], [data-screen=pause]) .in-controls, [data-panel=settings]:is([data-screen=menu], [data-screen=pause]) .in-settings { display: flex; }
+[data-screen=loading] .for-loading, [data-screen=fail] .for-fail, [data-screen=over] .for-over, [data-screen=taught] .for-taught, body:not([data-panel])[data-screen=menu] .for-menu, body:not([data-panel])[data-screen=pause] .for-pause, [data-panel=controls]:is([data-screen=menu], [data-screen=pause]) .in-controls, [data-panel=settings]:is([data-screen=menu], [data-screen=pause]) .in-settings, [data-panel=clips][data-screen=menu] .in-clips { display: flex; }
 .screen h1, .screen h2, .screen p { margin: 0; } .screen h1 { line-height: 0; } h2 .line { display: block; } h2 .carve, .item .carve, .slab svg { display: block; } h2 .line + .line { margin-top: 26px; }
 .logo { width: 425px; height: auto; margin-left: 34px; }
 .goal { margin: 14px 0 0 62px !important; font-size: 21px; font-weight: 700; }

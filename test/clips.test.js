@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { city, input, V } from './help.js';
+import { Game } from '../src/game.js';
+import { Input } from '../src/input.js';
+import { Film, Projector, playOn, STEPS, KEEP, LONGEST } from '../src/film.js';
+import { ASKS, asked, steady, stands, unpack } from '../src/record.js';
+import { open, press, read, write } from '../src/squeeze.js';
+import { Clips } from '../src/clips.js';
+import { buildCity } from '../src/city.js';
+import { rng } from '../src/math.js';
+import { replayClip } from '../tools/replay.mjs';
+
+// A rough player: hooks and swings at whatever is nearest, giants or pines, never the same twice.
+function play(seed, steps, { trees = false } = {}) {
+  const town = buildCity(), g = new Game(town, { seed }), film = new Film(town), r = rng(seed); let look = V(0, 0, -1), hold = 0, charge = 0, hook = false, log = [];
+  if (trees) { const c = town.pines[4]; g.player.reset(V(c.x + 1.6, 1.1, c.z + 1.6)); }
+  for (let i = 0; i < steps && !g.over; i++) {
+    const p = g.player, near = g.giants.filter((t) => !t.dead).map((t) => t.point('neckSpot', p.pos)).sort((a, b) => a.distanceTo(p.pos) - b.distanceTo(p.pos))[0], pine = trees && i < 420 && town.pines[4], to = pine ? V(pine.x, p.pos.y, pine.z) : near; if (to) look.lerp(to.clone().sub(p.pos).normalize(), pine ? 1 : 0.15).normalize();
+    if (--hold < 0) { hook = !pine && r() < 0.7; hold = 10 + r() * 50; } const slash = !(charge > 28 && (pine || near && near.distanceTo(p.pos) < 5.5)); charge = slash ? charge + 1 : 0;
+    const { numbers, input: said } = steady(input(p, { x: r() < 0.1 ? 1 : 0, y: pine ? 0 : 1, reel: true, jumpPressed: !pine && r() < 0.03, hooks: [hook], taps: !pine && r() < 0.02 ? ['w', 'W', 'w'] : [], slash, look: look.clone() }));
+    g.tick(said); const events = g.events.splice(0); log.push(...events.map((e) => e.type)); film.keep(g, { events, yaw: 0, pitch: 0 }, numbers);
+  }
+  return { g, film, log };
+}
+const sure = (g) => JSON.stringify([stands(g), g.player.pos, g.player.vel, g.trees.cut.map((t) => [t.i, t.state, t.th]), g.giants.map((t) => t.pose.headYaw)]);
+
+test('What she is asked to do comes back from its numbers the same, and nothing that is asked is left out', () => {
+  const said = steady({ x: -1, y: 1, vertical: 1, stop: false, reel: true, jumpPressed: true, hooks: [true], cutDrops: false, slash: true, slashTap: true, snap: false, taps: ['w', 'W', 'w', 'd'], look: V(0.3, -0.4, 0.5).normalize(), eye: V(3.14159, 20.5, -7) }), again = steady({ ...said.input });
+  assert.deepEqual(again.numbers, said.numbers); assert.deepEqual(asked(said.numbers), asked(again.numbers)); assert.deepEqual(said.input.taps, ['w', 'W', 'w', 'd']); assert.ok(said.input.look.distanceTo(V(0.3, -0.4, 0.5).normalize()) < 3e-5);
+  const had = globalThis.addEventListener, doc = globalThis.document; globalThis.addEventListener = () => {}; globalThis.document = {}; try { const i = new Input({ addEventListener() {} }).read(V(0, 0, -1), V()); for (const k of Object.keys(i)) assert.ok(ASKS.includes(k), `a copied clip would lose "${k}": add it to steady and asked in src/record.js`); } finally { globalThis.addEventListener = had; globalThis.document = doc; }
+});
+test('A run copied before Clip That can still be read', () => { const i = unpack([0, 1, 0, 0b1000101, 'wW', 0, 0, -1, 1, 2, 3]); assert.equal(i.stop, true); assert.equal(i.reel, false); assert.deepEqual(i.hooks, [true]); assert.equal(i.slash, true); assert.deepEqual(i.taps, ['w', 'W']); });
+for (const [name, seed, steps, how] of [['a fight', 5, 2600, {}], ['a tree she cut down', 3, 1500, { trees: true }]]) test(`A pasted clip of ${name} plays on to the very same end`, async () => {
+  const { g, film, log } = play(seed, steps, how); if (how.trees) assert.ok(g.trees.cut.length && log.includes('treelands'), 'no tree came down'); else assert.ok(log.includes('kill'), 'nothing happened');
+  const clip = film.cut(film.steps - 30 * STEPS, film.steps), text = await write(clip, { about: { version: 'now' }, end: stands(g) }, 'A clip'); assert.ok(text.length < 20000, `${text.length} characters`);
+  const back = await replayClip(`look at this:\n> ${text.replace(/(.{70})/g, '$1\n')}\n thanks`); assert.equal(sure(back.game), sure(g)); assert.deepEqual(back.end, JSON.parse(JSON.stringify(stands(g)))); assert.equal(back.about.version, 'now');
+  if (how.trees) { const mid = Math.ceil(film.steps / 2 / STEPS) * STEPS, c = film.cut(mid, film.steps), h = playOn(buildCity(), c, 0); for (const n of c.keys) { h.tick(asked(n)); h.events.length = 0; } assert.equal(sure(h), sure(g), 'from a moment when it was already down'); }
+});
+test('A kept clip shows every step as it was, to under a millimeter, and stays small', async () => {
+  const { g, film } = play(5, 1700), clip = film.cut(0, film.steps), bytes = await press(clip, { value: 7 }), back = await open(bytes); assert.ok(bytes.length < 1.2e6, `${bytes.length} bytes`); assert.equal(back.about.value, 7); assert.equal(back.length, clip.length); assert.deepEqual(back.marks, clip.marks);
+  const a = new Projector(film.city, clip), b = new Projector(film.city, back); for (let i = 0; i < clip.length; i++) { a.show(i); b.show(i); if (i % 97) continue; const [p, q] = [a.game, b.game]; assert.ok(p.player.pos.distanceTo(q.player.pos) < 1e-3); p.giants.forEach((t, k) => { assert.equal(t.state, q.giants[k].state); assert.ok(t.local.headTop.distanceTo(q.giants[k].local.headTop) < 5e-3); }); }
+  assert.ok(b.game.player.pos.distanceTo(g.player.pos) < 1e-3); assert.equal(b.game.score, g.score);
+});
+test('The film keeps the last half minute, and longer only while a clip needs it', () => {
+  const g = new Game(city, { seed: 2, giants: false }), film = new Film(city), go = (n) => { for (let i = 0; i < n; i++) film.keep(g, { events: [] }, null); };
+  go(40 * STEPS); assert.ok(film.length >= KEEP * STEPS && film.length <= (KEEP + 1) * STEPS); film.hold = film.steps - 5 * STEPS; const from = film.hold; go(50 * STEPS); assert.ok(film.gone <= from && film.gone > from - 32 * STEPS); go(80 * STEPS); assert.ok(film.length <= LONGEST * STEPS); film.hold = Infinity; go(1); assert.ok(film.length <= (KEEP + 1) * STEPS);
+});
+test('The best kill, the fastest and the longest streak each keep their clip, and only a better one replaces it', async () => {
+  const kept = new Map(), store = { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); } }, puts = []; const g = new Game(city, { seed: 2, giants: false }), film = new Film(city), make = () => new Clips(film, { store, press: async (job) => { puts.push([job.about.kind, job.about.value, job.clip.steps.length]); return { bytes: await press(film.cut(film.steps - 60, film.steps), job.about), text: job.line }; } });
+  let clips = make(); await clips.ready; const go = (n, kill) => { for (let i = 0; i < n; i++) { const events = i || !kill ? [] : [{ type: 'kill', rank: 'iced', giant: null, ...kill }]; for (const e of events) clips.kill(e, 'Sliced and Iced'); film.keep(g, { events }, null); clips.tick(() => ({})); } };
+  go(1000); go(600, { points: 500, speed: 30, streak: 1 }); await clips.saving; assert.deepEqual(puts, [['best', 500, 500], ['fast', 30, 500]]); puts.length = 0;
+  go(600, { points: 400, speed: 40, streak: 1 }); await clips.saving; assert.deepEqual(puts.map((p) => p.slice(0, 2)), [['fast', 40]]); puts.length = 0; // slower or cheaper ones change nothing
+  go(200, { points: 100, speed: 10, streak: 1 }); go(200, { points: 100, speed: 10, streak: 2 }); go(200, { points: 100, speed: 10, streak: 3 }); assert.deepEqual(puts, []); go(200); await clips.saving; assert.deepEqual(puts, [['streak', 3, 750]]); puts.length = 0; // four seconds before the first of the three, to three after the last
+  assert.equal(film.hold, Infinity); clips = make(); await clips.ready; assert.deepEqual([clips.kept.best.value, clips.kept.fast.value, clips.kept.streak.value], [500, 40, 3]); // the next visit
+  go(10, { points: 900, speed: 1, streak: 1 }); clips.tick(() => ({}), true, true); go(400); await clips.saving; assert.deepEqual(puts.map((p) => p.slice(0, 2)), [['best', 900], ['best', 900]]); assert.ok(puts[1][2] > puts[0][2]); // paused right after it: kept at once, and again when it has played out
+  const c = await clips.get('best'); assert.equal(c.about.value, 900); assert.match(c.text, /best kill, 900 points/); assert.ok(c.clip.length > 50);
+});

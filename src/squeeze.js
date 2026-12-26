@@ -38,7 +38,7 @@ export async function open(bytes) {
   return Object.assign(new Clip({ steps, words: h.words, shapes: h.shapes, town: h.town, marks: h.marks }), { about: h.about });
 }
 
-const MARK = 'MO1:', NUMBERS = 12; // numbers in one step's keys, see `steady` in film.js
+const MARK = 'MO1:', NUMBERS = 12; // numbers in one step's keys, the same as in record.js
 const to64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, from64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // `line` is for people: what this is, in words.
 export async function write(clip, { about = {}, end = null } = {}, line = 'A clip') {
