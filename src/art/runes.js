@@ -23,30 +23,33 @@ function rune(strokes, w, deep) {
 
 // --- the rune belt ------------------------------------------------------------------------------
 const STONE = 0x4d5a70, BRONZE = 0xd99a45, LEATHER = 0x5d3c28, DARK = color(0x25324a), LIT = color(0x5fe6ff), HOT = color(0xffffff);
-const AROUND = [-0.98, 0, 0.98]; // where the stones sit, turned about the hips from the middle of the back
+// Where the stones sit, turned about the hips from the middle of the back: the first three across her back, then her front right, her front left, and the sixth where the buckle was.
+const AROUND = [[-0.98, 1], [0, 1], [0.98, 1], [2.08, 0.9], [-2.08, 0.9], [Math.PI, 0.96]];
 export class RuneBelt {
   constructor(art, at) {
     const belt = solid((s, w) => {
       const ring = (y, k) => ({ w, pts: ngon(12, 0.13 * k, 0.112 * k).map(([x, z]) => V(x, y, z)) });
       s.loft([ring(-0.004, 1.36), ring(0.1, 1.24)], () => color(LEATHER)); s.loft([ring(-0.012, 1.4), ring(0.008, 1.39)], () => color(BRONZE)); s.loft([ring(0.092, 1.29), ring(0.11, 1.26)], () => color(BRONZE));
-      s.loft([-0.176, -0.156].map((z) => ({ w, pts: ngon(8, 0.046, 0.054).map(([x, y]) => V(x, y + 0.05, z)) })), () => color(BRONZE)); // the buckle
     });
+    this.buckle = solid((s, w) => s.loft([-0.176, -0.156].map((z) => ({ w, pts: ngon(8, 0.046, 0.054).map(([x, y]) => V(x, y + 0.05, z)) })), () => color(BRONZE))); belt.add(this.buckle);
     art.body.attach('pelvis', belt, at);
-    this.stones = AROUND.map((turn, i) => {
+    this.stones = AROUND.map(([turn, size], i) => {
       const g = new THREE.Group(), disc = solid((s, w) => { const ring = (z, r) => ({ w, pts: ngon(8, r).map(([x, y]) => V(x, y, z)) }); s.loft([ring(-0.012, 0.082), ring(0.018, 0.084), ring(0.026, 0.074)], () => color(BRONZE)); s.loft([ring(0.02, 0.07), ring(0.04, 0.064)], () => color(STONE)); });
       const mark = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ userData: SHINE, color: DARK })); mark.scale.set(0.043, 0.043, 0.03); mark.position.z = 0.038;
       const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.z = 0.05;
       const pop = new THREE.Mesh(sparks(), new THREE.MeshBasicMaterial({ userData: SHINE, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); pop.visible = false;
-      g.add(disc, mark, halo, pop); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); belt.add(g); return { mark, halo, pop, on: 1, flash: 0 };
+      g.add(disc, mark, halo, pop); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); g.scale.setScalar(size); belt.add(g); return { g, mark, halo, pop, on: 1, flash: 0 };
     });
   }
   update({ p, dt }) {
-const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt;
+const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt; this.blaze = lerp(this.blaze || 0, p.endless ? 1 : 0, 1 - Math.exp(-(p.endless ? 14 : 5) * dt)); const hot = this.blaze; // in Berserk the whole belt blazes
+    this.buckle.visible = BURST.runes < 6;
     this.stones.forEach((s, i) => {
+      if (!(s.g.visible = i < BURST.runes)) return; // only the ones she has
       // Spent, it goes off as a tiny blast, right there on her belt. Coming back is the same blast run backward, and it lights as the last of it lands.
-      const wild = p.endless ? 0.5 + 0.2 * Math.sin(this.t * 9 - i * 2.1) : 0, /* infinite runes: they blaze, one after the other round the belt */ look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
-      const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
-      if (wild) c.lerp(HOT, wild * 0.8); s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + wild; s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash) + 0.3 * wild); s.halo.visible = s.halo.material.opacity > 0.01;
+      const look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
+      const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash || hot) c.lerp(HOT, Math.max(s.flash, hot * (0.62 + 0.18 * Math.sin(this.t * 17 + i * 2))));
+      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + hot * (0.8 + 0.2 * Math.sin(this.t * 17 + i * 2)); s.halo.scale.setScalar(0.13 + 0.2 * Math.max(Math.sqrt(s.flash), hot * 0.95)); s.halo.visible = s.halo.material.opacity > 0.01;
       const far = 1 - (1 - u) ** (look.out !== null ? 2.5 : 1.7), big = look.out !== null ? 0.34 : 0.28; s.pop.visible = u < 1; s.pop.scale.setScalar(0.05 + big * far); s.pop.position.z = 0.05 + 0.12 * far; s.pop.rotation.z = i + 0.25 * u; s.pop.material.opacity = Math.min(1, 2.2 * (1 - u));
     });
   }
