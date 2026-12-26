@@ -20,19 +20,27 @@ test('A run starts with an empty bar, scoring fills it, more in a streak but onl
   assert.ok(got[0] > 0.1 && got[0] < 0.5, `${got}`); assert.ok(Math.abs(got[1] - got[0] * G.streak) < 0.01 && got[2] === got[1] && got[3] === got[1], `${got}`); g.refill(99); assert.equal(g.gauge.left, G.full);
 });
 // Mike: "we don't need an initial cost of using focus anymore, because the gauge is only for manual".
-test('Holding Focus runs the bar down by the second, until she lets go or it is empty, and a quick tap still lasts a moment', () => {
-  const g = fresh(V(0, 90, 0)), c = new Clock(); c.fuel = g.gauge; let now = 0; const go = (s, focus) => { const seen = []; for (let i = 0; i < s * 60; i++) { now += 1 / 60; c.advance(1 / 60, now, () => { for (const e of step(g, { focus })) { focusTime(e, c); seen.push(e.type); } }); } return seen; };
-  g.gauge.left = 0.1; assert.ok(go(0.2, true).includes('nofocus')); assert.equal(c.pace, 1); go(0.1, false);
-  g.gauge.left = 2; go(0.5, true); assert.equal(c.pace, FOCUS.rate); assert.ok(Math.abs(g.gauge.left - 1.5) < 0.06, `${g.gauge.left}`); go(0.1, false); assert.equal(c.pace, 1); const left = g.gauge.left; go(0.5, false); assert.ok(Math.abs(g.gauge.left - left - 0.5 * G.back) < 0.01);
-  g.gauge.left = 1; const end = go(2, true); assert.deepEqual(end.filter((e) => /focus/.test(e)), ['focushold', 'focushold']); assert.equal(c.pace, 1); go(0.1, false);
-  g.gauge.left = 2; go(0.05, true); go(0.1, false); assert.equal(c.pace, FOCUS.rate, 'a tap'); go(0.2, false); assert.equal(c.pace, 1); assert.ok(Math.abs(g.gauge.left - (2 - G.tap)) < 0.06, `${g.gauge.left}`);
+const flight = (left = 2) => { const g = fresh(V(0, 120, 0)), c = new Clock(); c.fuel = g.gauge; g.gauge.left = left; let now = 0; return { g, c, go: (s, o) => { const seen = []; let taps = o.taps || []; for (let i = 0; i < s * 60; i++) { now += 1 / 60; c.advance(1 / 60, now, () => { for (const e of step(g, { ...o, taps })) { focusTime(e, c); seen.push(e.type); } taps = []; }); } return seen; } }; };
+test('Holding Focus runs the bar down by the second, until she lets go or it is empty', () => {
+  const { g, c, go } = flight(0.1); assert.ok(go(0.2, { focus: true }).includes('nofocus')); assert.equal(c.pace, 1); go(0.1, {});
+  g.gauge.left = 2; go(0.5, { focus: true }); assert.equal(c.pace, FOCUS.rate); assert.ok(Math.abs(g.gauge.left - 1.5) < 0.06, `${g.gauge.left}`); go(0.1, {}); assert.equal(c.pace, 1); const left = g.gauge.left; go(0.5, {}); assert.ok(Math.abs(g.gauge.left - left - 0.5 * G.back) < 0.01);
+  g.gauge.left = 1; assert.deepEqual(go(2, { focus: true }).filter((e) => /focus/.test(e)), ['focushold', 'focushold']); assert.equal(c.pace, 1);
+});
+// Mike: "tapping shift should put you into focus mode until you next do something", "if you hold it, it should like keep focusing while you're held".
+test('A tap of Focus lasts until her next move, and a charged attack after a dash brings it back once', () => {
+  const { g, c, go } = flight(3); go(0.1, { focus: true }); go(1, {}); assert.equal(c.pace, FOCUS.rate, 'still on'); assert.ok(g.player.focus.left > 0, 'she glows');
+  go(0.1, { taps: ['d'] }); assert.equal(g.player.after.by, 'dash', 'one press is a dash, and it pays as one'); assert.equal(c.pace, 1); go(0.3, {}); assert.equal(c.pace, 1); go(0.3, { slash: true }); assert.equal(c.pace, FOCUS.rate); go(1, {}); assert.equal(c.pace, 1, 'over with the swing'); assert.equal(g.shift, null);
+  go(0.1, { focus: true }); go(0.4, {}); go(0.1, { focus: true }); assert.equal(c.pace, 1, 'a second tap ends it'); go(0.3, {}); assert.equal(c.pace, 1);
+  g.gauge.left = 3; go(0.1, { focus: true }); go(0.2, {}); go(0.1, { taps: ['a'] }); go(2, {}); assert.equal(g.shift, null, 'nothing after the dash'); assert.equal(c.pace, 1);
+});
+test('Held, a dash is still at full speed, and time slows again after it', () => {
+  const { g, c, go } = flight(3); go(0.4, { focus: true }); const left = g.gauge.left; go(0.2, { focus: true, taps: ['d'] }); assert.equal(c.pace, 1); assert.ok(g.gauge.left >= left - 0.07); go(0.5, { focus: true }); assert.equal(c.pace, FOCUS.rate); go(0.05, {}); assert.equal(c.pace, 1);
 });
 test('Held as a free one runs, it goes on without a break, and the bar only runs once that one is over', () => {
   const g = fresh(V(0, 90, 0)), c = new Clock(); c.fuel = g.gauge; let now = 0; const pace = [], go = (s, focus) => { for (let i = 0; i < s * 60; i++) { now += 1 / 60; c.advance(1 / 60, now, () => { for (const e of step(g, { focus })) focusTime(e, c); }); pace.push(c.pace); } };
   g.gauge.left = 2; focusTime({ type: 'focus', how: 'followup', time: 0.8 }, c); go(0.3, false); go(0.4, true); assert.ok(g.gauge.left > 1.98, `${g.gauge.left}`); go(0.6, true); assert.ok(Math.abs(g.gauge.left - 1.5) < 0.06, `${g.gauge.left}`); assert.ok(pace.every((v) => v === FOCUS.rate)); go(0.1, false); assert.equal(c.pace, 1);
   g.gauge.left = 0.05; focusTime({ type: 'focus', how: 'followup', time: 0.3 }, c); go(0.6, true); assert.equal(c.pace, 1, 'an empty bar has nothing to go on with');
 });
-test('A dash in Focus she holds herself stays slow', () => { const c = new Clock(); c.fuel = { left: 2 }; focusTime({ type: 'focushold', on: true }, c); focusTime({ type: 'burst' }, c); assert.equal(c.pace, FOCUS.rate); focusTime({ type: 'focushold', on: false }, c); assert.equal(c.pace, 1); });
 test('Kill after kill in the free slow motion alone, the bar is never touched', () => {
   const chain = (react) => { // she waits `react` real seconds in the slow motion, bursts past the next neck and cuts it
     const g = new Game(city, { seed: 1, giants: false }), p = g.player, c = new Clock(); c.fuel = g.gauge; g.spawning = false; p.world = g.world = new World([]); let k = 0, kills = 0, now = 0, since = 0, off = false, out = false;

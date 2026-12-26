@@ -1,4 +1,5 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
+import { askFocus, keepFocus } from './shift.js';
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
 import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, FOCUS } from './config.js';
 import { Player } from './player.js';
@@ -44,15 +45,15 @@ export class Game {
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
-    this.gauge = { left: 0, busy: false }; this.focusing = this.asked = false; this.slowFor = 0; // the slow motion she has, whether she's holding it on, and whether this press has had its answer
+    this.gauge = { left: 0, busy: false }; this.shift = null; this.slowing = this.asked = false; // the slow motion she has, the Focus she's in by her own key (src/shift.js), whether that has time slowed right now, and whether this press has had its answer
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
   tick(input) {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
-    this.holdFocus(input); if (!this.focusing && !this.gauge.busy) this.refill(FOCUS.gauge.back * TICK);
-    if (!this.over) { p.tick(input); this.noteAir(); }
+    askFocus(this, input); if (!this.slowing && !this.gauge.busy) this.refill(FOCUS.gauge.back * TICK);
+    if (!this.over) { p.tick(input); this.noteAir(); } keepFocus(this);
     for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
     if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkGiantHits(); }
@@ -64,13 +65,6 @@ export class Game {
     for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
   }
 
-  // She slows time herself for as long as she holds the key and the bar lasts. While it's slow already, from a kill or a slam, that's free, and it goes on from there.
-  holdFocus(input) {
-    const G = this.gauge, F = FOCUS.gauge, held = !!input.focus && !this.over; if (!held) this.asked = false;
-    if (this.focusing) { this.slowFor += TICK / FOCUS.rate; if (G.left <= 0 || !held && this.slowFor >= F.tap) { this.focusing = false; this.emit('focushold', { on: false }); } return; }
-    if (!held || this.asked || G.busy && G.left <= F.last) return; this.asked = true; if (G.left <= F.last) { this.emit('nofocus'); return; }
-    this.focusing = true; this.slowFor = 0; this.emit('focushold', { on: true });
-  }
   refill(seconds) { this.gauge.left = Math.min(FOCUS.gauge.full, this.gauge.left + seconds); }
   // `air` is how long you've flown on nothing but jumps: a hook, a burst, the ground, a roof or a giant's hand starts it over.
   // Running along a wall and jumping off it counts, and holding still on one only stops the clock.

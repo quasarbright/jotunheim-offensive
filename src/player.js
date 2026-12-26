@@ -377,7 +377,7 @@ export class Player {
     let first = time, key = low ? null : press > 0 ? 'up' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (!low && this.focus?.how === 'followup' && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in the slow motion after a kill one press is enough, whichever way
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (!low && ['followup', 'held'].includes(this.focus?.how) && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way
       else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
@@ -389,8 +389,8 @@ export class Player {
   startBurst(key, first = this.time) {
     this.endBurst(); const low = this.grounded;
     const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0) }[key].clone(); if (low) this.offGround(d);
-    const f = this.focus, strong = f?.how === 'followup' && first <= f.until + 1e-6;
-    if (strong) { this.vel.copy(d.clone().multiplyScalar(Math.max(this.speed, f.speed))); } else if (key === 'w') this.turnTo(d); this.after.by = strong ? 'followup' : 'dash'; this.after.from = null; if (strong || f?.how === 'followup') this.focus = null; // with the speed she went in with, whatever the body took
+    const f = this.focus, strong = !!f && f.how !== 'jump' && first <= f.until + 1e-6;
+    if (strong) { this.vel.copy(d.clone().multiplyScalar(Math.max(this.speed, f.speed))); } else if (key === 'w') this.turnTo(d); this.after.by = strong && f.how === 'followup' ? 'followup' : 'dash'; this.after.from = null; if (f && f.how !== 'jump') this.focus = null; // with the speed she went in with, whatever the body took
     this.through = FOCUS.through; // Mike: "any dash should blow away corpses"
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
