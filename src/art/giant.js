@@ -76,7 +76,7 @@ function buildNorse(i) {
 }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
-  if (FINISH) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: eyes(look, true) }; }
+  if (FINISH) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: cubeEyes(look, new THREE.Color(0x080808)) }; }
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mid = { pelvis: 0.5, chest: 0.5 }, [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips;
   // The light inside, seen wherever two slabs don't quite meet.
   const core = (cuts) => slab(cuts, { rough: 0.05, color: GLOW });

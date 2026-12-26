@@ -30,7 +30,7 @@ function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
     R(at(sh, el, 0.1), el, 0.7 * thick, 0.52, U, 0.3); E(at(sh, el, 0.55, 0, -0.2), [0.68 * thick, 0.74, 0.66 * thick], U, 0.2); E(at(sh, el, 0.48, 0.1, 0.28), [0.62 * thick, 0.86, 0.56 * thick], U, 0.25);
     R(el, at(el, wr, 0.32), 0.52, 0.64, A, 0.2); R(at(el, wr, 0.32), at(el, wr, 1.04), 0.64, 0.38, A, 0.2);
     E(P(k * 0.62, -0.42, 0.5), [0.72, 0.74, 0.66], hips, 0.3); // seat
-    R(at(hip, kn, 0.03), kn, 0.95, 0.56, T, 0.35); E(at(hip, kn, 0.42, 0.12, -0.28), [0.74 * thick, 1.35, 0.68 * thick], T, 0.3); E(at(hip, kn, 0.4, -0.05, 0.36), [0.62, 1.25, 0.55], T, 0.3);
+    R(at(hip, kn, 0.03), kn, 0.95, 0.56, T, 0.35); E(at(hip, kn, 0.42, 0.12, -0.28), [0.74 * Math.min(thick, 1.08), 1.35, 0.68], T, 0.3); E(at(hip, kn, 0.4, -0.05, 0.36), [0.62, 1.25, 0.55], T, 0.3);
     E(at(kn, an, -0.02, 0, -0.2), [0.44, 0.5, 0.42], { ['thigh' + s]: 0.45, ['shin' + s]: 0.55 }, 0.16); // knee
     R(kn, at(kn, an, 0.3, 0.04, 0.06), 0.55, 0.6, S, 0.25); R(at(kn, an, 0.3, 0.04, 0.06), an, 0.6, 0.38, S, 0.25); E(at(kn, an, 0.27, 0.06, 0.36), [0.52, 0.95, 0.48], S, 0.2);
     const F = (x, y, z) => an.clone().add(V(x * k, y, z)); R(F(0, -0.18, 0.42), F(0.06, -0.24, -0.6), 0.4, 0.36, X, 0.3); E(F(0.08, -0.36, -0.5), [0.66, 0.34, 0.72], X, 0.25); R(F(0, 0.05, 0.05), F(0.05, -0.12, -0.6), 0.42, 0.36, X, 0.25);
@@ -72,11 +72,11 @@ const FUR = C(0xa9a3b4);
 export const TONES = { fold: C(0x163f78), deep: C(0x24608f), mid: C(0x4590bb), pale: C(0x8fcbe2), glow: C(0x7fd6ea) };
 
 // A hide round the hips under a plain belt. It hangs from the pelvis, swings with the thighs, and falls in soft folds to a torn hem.
-export function wrap(skin, j, { field, weigh }, { hide = C(0x574a58), band = C(0x33303f), iron = C(0x9fb9cc) } = {}) {
+export function wrap(skin, j, { field, weigh }, { hide = C(0x574a58), band = C(0x33303f), iron = C(0x8f949c) } = {}) {
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), N = 40, from = skin.pos.length, rows = [[0.42, 1.3, 0.96], [0.0, 1.5, 1.14], [-0.35, 1.6, 1.22], [-0.7, 1.68, 1.3], [-1.1, 1.74, 1.36], [-1.5, 1.8, 1.42], [-2.2, 1.88, 1.5], [-2.75, 1.92, 1.54]], turn = (m) => m / N * 6.2832;
   const fold = (a) => 0.5 * Math.sin(a * 7 + 0.6) + 0.35 * Math.sin(a * 11 + 2), hem = (a) => 0.24 * Math.sin(a * 5 + 1) + 0.16 * Math.sin(a * 13);
   const wide = []; // no ring is narrower than the one above it, or the cloth dents
-  const rings = rows.map(([y, x, z], i) => { const t = i / (rows.length - 1), w = []; return { pts: Array.from({ length: N }, (_, m) => { const a = turn(m), c = Math.cos(a), s = Math.sin(a), k = 1 + 0.08 * t * fold(a); const q = P(c * x * k, y + (i === rows.length - 1 ? hem(a) : 0), s * z * k + 0.04), out = V(c, 0, s); for (let n = 0; n < 12 && field(q) < (i ? 0.2 : 0.03); n++) q.addScaledVector(out, 0.06); const o = P(0, 0, 0.04), far = Math.hypot(q.x - o.x, q.z - o.z); if (i && far < wide[m]) q.addScaledVector(out, wide[m] - far); wide[m] = Math.max(far, wide[m] || 0); w.push(weigh(q)); return q; }), w }; });
+  const rings = rows.map(([y, x, z], i) => { const t = i / (rows.length - 1), w = []; return { pts: Array.from({ length: N }, (_, m) => { const a = turn(m), c = Math.cos(a), s = Math.sin(a), k = 1 + 0.08 * t * fold(a); const q = P(c * x * k, y + (i === rows.length - 1 ? hem(a) : 0), s * z * k + 0.04), out = V(c, 0, s); for (let n = 0; n < 12 && field(q) < (i ? 0.3 : 0.03); n++) q.addScaledVector(out, 0.06); const o = P(0, 0, 0.04), far = Math.hypot(q.x - o.x, q.z - o.z); if (i && far < wide[m]) q.addScaledVector(out, wide[m] - far); wide[m] = Math.max(far, wide[m] || 0); w.push(weigh(q)); return q; }), w }; });
   const o = P(0, 0, 0.04), far = (q) => Math.hypot(q.x - o.x, q.z - o.z); // and it hangs taut over any hollow
   for (let n = 0; n < 3; n++) for (const { pts } of rings) { const r = pts.map(far); pts.forEach((q, m) => { const want = (r[(m + 2) % N] + r[(m + N - 2) % N] + r[(m + 1) % N] + r[(m + N - 1) % N]) / 4; if (want > r[m]) { const k = want / r[m]; q.x = o.x + (q.x - o.x) * k; q.z = o.z + (q.z - o.z) * k; } }); }
   skin.loft(rings, (i, m) => hide.clone().multiplyScalar((1.12 - 0.05 * i) * (1 + 0.22 * fold(turn(m)) * Math.min(1, i / 2))).lerp(FUR, i > 5 ? 0.35 : 0), { capStart: false, capEnd: false }); skin.soften(from, 1.2);
