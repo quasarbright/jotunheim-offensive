@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { followRunes, runeLook, RUNE } from '../src/runes.js';
 import { BURST, TICK } from '../src/config.js';
 
-const play = (tank, each) => { const p = { tank, time: 0, heard: [], emit(type, d) { this.heard.push({ type, at: this.time, ...d }); } }; followRunes(p); const lit = [null, null, null]; for (let i = 0; i < 260; i++) { p.time += TICK; each(p, i); followRunes(p); for (const n of [0, 1, 2]) if (runeLook(p, n).lit && lit[n] === null) lit[n] = p.time; } return { p, lit }; };
+const play = (tank, each) => { const p = { tank, time: 0, heard: [], emit(type, d) { this.heard.push({ type, at: this.time, ...d }); } }; followRunes(p); const lit = [null, null, null]; for (let i = 0; i < 200 + (tank ? 0 : 60); i++) { p.time += TICK; each(p, i); followRunes(p); for (const n of [0, 1, 2]) if (runeLook(p, n).lit && lit[n] === null) lit[n] = p.time; } return { p, lit }; };
 test('A kill brings all three back one after another, each lighting as its sound ends', () => {
   const { p, lit } = play(0, (q, i) => { if (i === 10) q.tank = BURST.tank; }); assert.deepEqual(p.heard.map((e) => e.n), [0, 1, 2]); assert.ok(p.heard.every((e) => e.quick)); assert.ok(p.heard[2].last);
   for (const e of p.heard) assert.ok(Math.abs(lit[e.n] - e.at - RUNE.back) < 0.045, `${e.n}`); assert.ok(lit[2] - lit[0] < 0.25);

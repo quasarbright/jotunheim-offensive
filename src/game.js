@@ -44,7 +44,7 @@ export class Game {
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
-    this.gauge = { left: 0, busy: false }; this.focusing = this.asked = false; // the slow motion she has, whether she's holding it on, and whether this press has had its answer
+    this.gauge = { left: 0, busy: false }; this.focusing = this.asked = false; this.slowFor = 0; // the slow motion she has, whether she's holding it on, and whether this press has had its answer
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -64,12 +64,12 @@ export class Game {
     for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
   }
 
-  // She slows time herself for as long as she holds the key and the bar lasts. Each press pays its way in once, or nothing if it's slow already, from a kill or a slam: then it goes on from there, and the bar only runs once that's over.
+  // She slows time herself for as long as she holds the key and the bar lasts. While it's slow already, from a kill or a slam, that's free, and it goes on from there.
   holdFocus(input) {
     const G = this.gauge, F = FOCUS.gauge, held = !!input.focus && !this.over; if (!held) this.asked = false;
-    if (this.focusing) { if (!held || G.left <= 0) { this.focusing = false; this.emit('focushold', { on: false }); } return; }
-    if (!held) return; if (!G.busy || G.left <= F.last) { if (this.asked || G.busy) return; this.asked = true; if (G.left < F.open + F.last) { this.emit('nofocus'); return; } G.left -= F.open; }
-    this.asked = this.focusing = true; this.emit('focushold', { on: true });
+    if (this.focusing) { this.slowFor += TICK / FOCUS.rate; if (G.left <= 0 || !held && this.slowFor >= F.tap) { this.focusing = false; this.emit('focushold', { on: false }); } return; }
+    if (!held || this.asked || G.busy && G.left <= F.last) return; this.asked = true; if (G.left <= F.last) { this.emit('nofocus'); return; }
+    this.focusing = true; this.slowFor = 0; this.emit('focushold', { on: true });
   }
   refill(seconds) { this.gauge.left = Math.min(FOCUS.gauge.full, this.gauge.left + seconds); }
   // `air` is how long you've flown on nothing but jumps: a hook, a burst, the ground, a roof or a giant's hand starts it over.

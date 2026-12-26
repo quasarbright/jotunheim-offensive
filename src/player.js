@@ -448,14 +448,14 @@ export class Player {
   checkSlash() {
     const { input, dt } = this;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
-    this.heldSlash = input.slash; this.slashFor = input.slash && !this.waitSlash ? (this.slashFor || 0) + dt : 0; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
+    this.heldSlash = input.slash; this.slashFor = input.slash && !this.waitSlash ? (this.slashFor || 0) + dt : 0; if (!this.primed) { this.wound = 0; this.charged = this.lent = false; } // every cut earns its charge again
     this.hot = Math.max(0, this.hot - dt); this.supercharge();
     if (this.slash >= 0) {
       this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; this.emit('slashed'); } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
     // Every cut has a wind-up, and one that's nearly charged gets there. Let go early, or press and let go between two ticks, and it still finishes, then swings.
     if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && (this.wound < SLASH.windup - 1e-6 || this.wound >= SLASH.charge - SLASH.nearly - 1e-6 && !this.charged))) {
-      const fresh = !this.primed; if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); if (this.hot) { this.hot = 0; if (this.after.kill) this.after.by ||= 'followup'; if (this.hotBlue) { this.solo = true; this.hotBlue = false; } this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
+      const fresh = !this.primed; if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); if (this.hot) { this.hot = 0; if (this.after.kill) this.after.by ||= 'followup'; this.emit('focuscut'); if (this.hotBlue) { this.solo = true; this.hotBlue = false; } this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
       this.wound += dt; this.waited = input.slash ? 0 : Math.min(this.wound, this.waited + dt); // a tap, and one let go a bit early, is judged from when you let go
       if (!this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
       this.slashTarget = this.nearestGiant(); this.pickSide(fresh);
@@ -475,7 +475,7 @@ export class Player {
   }
   // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
   // A big flip off a wall or a hard landing leaves her charged for as long as a kill does. One she already has from a double kill stays the stronger kind.
-  heat() { if (this.primed) { if (!this.charged) { this.charged = true; this.wound = Math.max(this.wound, SLASH.charge); this.emit('charged'); } } else this.hot = Math.max(this.hot, CHAIN.hot); this.after.by = 'jump'; this.after.from = null; this.emit('slamlate', { used: true }); this.focus = null; }
+  heat() { if (this.primed) { if (!this.charged) { this.charged = true; this.wound = Math.max(this.wound, SLASH.charge); this.emit('charged'); } this.lent = true; } else this.hot = Math.max(this.hot, CHAIN.hot); this.after.by = 'jump'; this.after.from = null; this.emit('slamlate', { used: true }); this.focus = null; }
 killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >= CHAIN.blue; this.burstAt = -9; this.after.kill = true; this.after.by = null; this.startFocus('followup', speed); if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // Focus, one state for both moves: blue, slow motion and one strong move, for a time that grows with how fast she was going (FOCUS). `left` of `of` seconds, in the game's own time.
   startFocus(how, speed) { const time = FOCUS.span(speed, how), of = FOCUS.lasts(time); this.focus = { how, speed, t: 0, left: of, of, until: this.time + of + FOCUS.grace }; this.emit('focus', { how, time, speed, ground: this.grounded }); }
@@ -511,7 +511,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
     this.heavy = this.charged; this.cutBlue = this.super; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
-    this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
+    if (this.lent) { this.lent = false; this.emit('focuscut'); } this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
   }
   // --- the slice: the one direction that the wind-up, the swing and what you see of the hit all share ---

@@ -9,7 +9,7 @@ import { PlayerArt } from '../src/art/player.js';
 import { SCENES } from '../src/scenes.js';
 import { Stage } from '../src/stage.js';
 import { World, prism, hull } from '../src/world.js';
-import { RUNWALL, RUNWALL as R, FOCUS, SPEED } from '../src/config.js';
+import { BURST, RUNWALL, RUNWALL as R, FOCUS, SPEED } from '../src/config.js';
 
 const w = plainWall(city), into = w.out.clone().negate(), flat = (v) => Math.hypot(v.x, v.z);
 // Beside the wall, `off` meters out, with speed along it and into it.
@@ -172,8 +172,8 @@ test('Leaping up a wall lands you in another run up it, as often as you like, an
 test('Backflips off a wall never become a free way up', () => {
   const g = tower(), p = g.player; p.vel.set(0, 0, -15); let top = 0; run(g, 1000, (i) => { top = Math.max(top, p.pos.y); const off = !!p.wallRun && p.wallRun.t > 0.2; return { look: V(0, 0, -1), y: off ? 0 : 1, jumpPressed: off || i === 4 }; }); assert.ok(top < 40, `${top}`);
 });
-test('Climbing again on the same wall gives no gas back', () => {
-  const g = tower(), p = g.player; p.reset(V(0, 5, 0.5)); p.vel.set(0, 28, -6); p.tank = 20; p.wallUsed = { n: V(0, 0, 1), t: 0, up: true }; let climbed = 0; run(g, 100, () => { if (p.wallRun) climbed++; return { y: 1, look: V(0, 0, -1) }; }); assert.ok(climbed > 60, `${climbed}`); assert.equal(p.tank, 20);
+test('Climbing again on the same wall gives runes back no faster than the air', () => {
+  const g = tower(), p = g.player; p.reset(V(0, 5, 0.5)); p.vel.set(0, 28, -6); p.tank = 20; p.wallUsed = { n: V(0, 0, 1), t: 0, up: true }; let climbed = 0; run(g, 100, () => { if (p.wallRun) climbed++; return { y: 1, look: V(0, 0, -1) }; }); assert.ok(climbed > 60, `${climbed}`); assert.ok(p.tank < 20 + 2.1 * BURST.refill.air, `${p.tank}`);
 });
 test('Hanging at a hook, you know which way the wall is and where each foot can stand', () => {
   const hang = (hook, from, world) => { const g = fresh(from), p = g.player; if (world) p.world = world; run(g, 150, () => ({ look: hook.clone().sub(p.pos).lengthSq() > 0.3 ? hook.clone().sub(p.pos).normalize() : V(0, 0, -1), hooks: [true], reel: true })); return p; };

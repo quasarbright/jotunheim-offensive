@@ -5,19 +5,22 @@ export const LONGEST = 0.1; // a frame longer than this slows the game down inst
 
 export class Clock {
   constructor() { this.fuel = null; this.reset(); } // `fuel`: how much slow motion she can hold, as { left } in real seconds, or null for as much as you like. What comes by itself uses none, and the clock says there when that's on (`busy`)
-  reset() { this.left = 0; this.held = 0; this.still = 0; this.slowed = 0; this.rate = 1; this.ease = 0; this.began = 0; this.aim = null; this.all = false; this.own = false; }
+  reset() { this.left = 0; this.held = 0; this.still = 0; this.slowed = 0; this.rate = 1; this.ease = 0; this.kept = 0; this.began = 0; this.aim = null; this.all = false; this.own = false; }
   // Stops time for a moment on a hit. It comes out of the same clock, so it lasts as long at any refresh rate.
   hold(seconds, all = false) { this.held = Math.max(this.held, seconds); if (all) this.all = true; } // `all`: everything thrown into the air stops too (`still`)
   // Runs the game at `rate` of its speed for this many real seconds, while the mouse still turns the view as fast as ever. `hurry` ends it at once.
   // The last `ease` seconds of it climb back to full speed.
   // `began` counts the times it started, for the sound.
-  slow(seconds, rate, ease = 0) { if (!this.remains) this.began++; this.slowed = seconds; this.rate = rate; this.ease = ease; }
+  slow(seconds, rate, ease = 0) { if (!this.remains) this.began++; this.slowed = seconds; this.rate = rate; this.ease = ease; this.kept = 0; }
   // Slow for as long as she holds it and there's fuel, whatever else starts or ends meanwhile.
   holding(on) { if (on === this.own) return; if (on) { if (!this.remains) this.began++; this.rate = FOCUS.rate; this.ease = FOCUS.ease; } this.own = on; }
   // The real seconds until time is back at full speed, if nothing changes.
   get remains() { return Math.max(this.slowed, this.own ? this.fuel ? this.fuel.left : 9 : 0); }
+  // Full speed at once, with what's left of the slow motion kept for `resume`.
+  park() { if (this.slowed > 0) { this.kept = this.slowed; this.slowed = 0; } }
+  resume() { const s = this.kept; this.kept = 0; if (s > 0) { if (!this.remains) this.began++; this.slowed = s; } }
   get pace() { const s = this.remains; return s <= 0 ? 1 : s >= this.ease ? this.rate : 1 + (this.rate - 1) * s / this.ease; }
-  hurry() { this.slowed = 0; }
+  hurry() { this.slowed = this.kept = 0; }
   // How long the next step takes to come due, in real seconds.
   get step() { const s = this.remains, r = this.pace; return s <= 0 ? TICK : s * r >= TICK ? TICK / r : s + TICK - s * r; }
   // Runs `step(at)` once for each step that has come due. `at` is that step's own moment, in seconds on the

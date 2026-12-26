@@ -19,14 +19,15 @@ test('A run starts with an empty bar, scoring fills it, more in a streak but onl
   const g = fresh(V(0, 60, 0)); assert.equal(g.gauge.left, 0); for (let i = 0; i < 100; i++) step(g, {}); assert.ok(Math.abs(g.gauge.left - 2 * G.back) < 1e-6, 'and it creeps back by itself'); const got = []; for (let i = 0; i < 4; i++) { const t = g.addGiant(V(0, 0, -99), 0), was = g.gauge.left = 0; g.swing = { full: true }; g.killGiant(t, 40, 0); got.push(g.gauge.left - was); }
   assert.ok(got[0] > 0.1 && got[0] < 0.5, `${got}`); assert.ok(Math.abs(got[1] - got[0] * G.streak) < 0.01 && got[2] === got[1] && got[3] === got[1], `${got}`); g.refill(99); assert.equal(g.gauge.left, G.full);
 });
-// Mike: "hold shift to focus whenever you want would be good, except when you do it yourself, it has an initial high cost".
-test('Holding Focus costs a lot at once and then runs the bar down, until she lets go or it is empty, and each press pays once', () => {
+// Mike: "we don't need an initial cost of using focus anymore, because the gauge is only for manual".
+test('Holding Focus runs the bar down by the second, until she lets go or it is empty, and a quick tap still lasts a moment', () => {
   const g = fresh(V(0, 90, 0)), c = new Clock(); c.fuel = g.gauge; let now = 0; const go = (s, focus) => { const seen = []; for (let i = 0; i < s * 60; i++) { now += 1 / 60; c.advance(1 / 60, now, () => { for (const e of step(g, { focus })) { focusTime(e, c); seen.push(e.type); } }); } return seen; };
-  g.gauge.left = 0.5; assert.ok(go(0.2, true).includes('nofocus')); assert.equal(c.pace, 1); go(0.1, false);
-  g.gauge.left = 2; go(0.5, true); assert.equal(c.pace, FOCUS.rate); assert.ok(Math.abs(g.gauge.left - (2 - G.open - 0.5)) < 0.06, `${g.gauge.left}`); go(0.1, false); assert.equal(c.pace, 1); const left = g.gauge.left; go(0.5, false); assert.ok(Math.abs(g.gauge.left - left - 0.5 * G.back) < 0.01);
+  g.gauge.left = 0.1; assert.ok(go(0.2, true).includes('nofocus')); assert.equal(c.pace, 1); go(0.1, false);
+  g.gauge.left = 2; go(0.5, true); assert.equal(c.pace, FOCUS.rate); assert.ok(Math.abs(g.gauge.left - 1.5) < 0.06, `${g.gauge.left}`); go(0.1, false); assert.equal(c.pace, 1); const left = g.gauge.left; go(0.5, false); assert.ok(Math.abs(g.gauge.left - left - 0.5 * G.back) < 0.01);
   g.gauge.left = 1; const end = go(2, true); assert.deepEqual(end.filter((e) => /focus/.test(e)), ['focushold', 'focushold']); assert.equal(c.pace, 1); go(0.1, false);
+  g.gauge.left = 2; go(0.05, true); go(0.1, false); assert.equal(c.pace, FOCUS.rate, 'a tap'); go(0.2, false); assert.equal(c.pace, 1); assert.ok(Math.abs(g.gauge.left - (2 - G.tap)) < 0.06, `${g.gauge.left}`);
 });
-test('Held as a free one runs, it goes on without a break, from the bar and with nothing up front', () => {
+test('Held as a free one runs, it goes on without a break, and the bar only runs once that one is over', () => {
   const g = fresh(V(0, 90, 0)), c = new Clock(); c.fuel = g.gauge; let now = 0; const pace = [], go = (s, focus) => { for (let i = 0; i < s * 60; i++) { now += 1 / 60; c.advance(1 / 60, now, () => { for (const e of step(g, { focus })) focusTime(e, c); }); pace.push(c.pace); } };
   g.gauge.left = 2; focusTime({ type: 'focus', how: 'followup', time: 0.8 }, c); go(0.3, false); go(0.4, true); assert.ok(g.gauge.left > 1.98, `${g.gauge.left}`); go(0.6, true); assert.ok(Math.abs(g.gauge.left - 1.5) < 0.06, `${g.gauge.left}`); assert.ok(pace.every((v) => v === FOCUS.rate)); go(0.1, false); assert.equal(c.pace, 1);
   g.gauge.left = 0.05; focusTime({ type: 'focus', how: 'followup', time: 0.3 }, c); go(0.6, true); assert.equal(c.pace, 1, 'an empty bar has nothing to go on with');
