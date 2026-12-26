@@ -3,7 +3,7 @@ import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
 import { V, dir, clamp01 } from './math.js';
 import { MOVES } from './moves.js';
-import { SLASH, TICK } from './config.js';
+import { SLASH, TICK, RUSH } from './config.js';
 import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.giants.length = 0; g.boss = null; g.player.reset(pos, look); if (chase) chase.reset(g.player.pos, look, pitch); };
 const giant = (g, x, z, yaw = 0, alert = 0) => { const t = g.addGiant(V(x, 0, z), yaw); t.alert = alert; return t; };
@@ -124,6 +124,7 @@ export const SCENES = [
   { id: 'supercharged', name: 'Supercharged: held past a full charge with no hook out, and both axes turn blue', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { return superRun(g); } },
   { id: 'supercharged-two', name: 'Supercharged: two giants in one swing, and a bolt hits each at the same instant', states: [], events: ['supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { const i = superRun(g); if (g.giants.length === 1) giant(g, -4.2, 4.6).roam = () => {}; return i; } },
   { id: 'supercharged-fire', name: 'Supercharged on a fifth kill: Penta Kill', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g, 4); }, act(g) { return superRun(g, 4); } },
+  { id: 'berserk', name: `${RUSH.name}: any slash is Supercharged, and its lightning jumps to two giants close by`, states: [], events: ['kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); Object.assign(g.rush, { left: 1, on: true }); }, act(g) { const i = superRun(g); while (g.giants.length < 4) giant(g, [0, -9, 8, 13][g.giants.length], [4, -5, -3, -14][g.giants.length]).roam = () => {}; return i; } },
   { id: 'followup', name: 'Focus Follow-Up: the dash goes right through him, and every piece she touches shatters', states: [], events: ['kill', 'burst'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); followRun(g); }, act(g) { return followRun(g); } },
   { id: 'blowaway', name: 'Any dash blows a dead giant apart', states: ['dead'], events: ['burst'], set(g, c) { corpseRun(g); g.player.look = V(0, 0, -1); }, act(g) { return corpseRun(g); } },
   { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },

@@ -147,7 +147,7 @@ export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to
   span(speed, how) { return Math.max(how === 'jump' ? this.jump : 0, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
   lasts(seconds) { return (seconds - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } };
 
-// Infinite runes for a while (src/rush.js). `full`: the points that fill the gauge, four or five good kills, a streak counting up to `streak` times. It fills by scoring alone, and not while they run. `time`: how many seconds they last.
+// Berserk (src/rush.js): infinite runes and Supercharged slashes for a while. `full`: the points that fill its circle, four or five good kills, a streak counting up to `streak` times. It fills by scoring alone, and not while they run. `time`: how many seconds they last.
 // `name` is what the screen calls it, and this is the only place it's written.
 // In it every slash is Supercharged at once, and its lightning jumps from a giant she kills to up to `most` others within `reach` meters that nothing solid hides, one every `gap` seconds. Mike: "only to nearby things", "a couple max per actual cut kill", "a little bit of staggering".
 export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8, leap: { most: 2, reach: 25, gap: 0.07 } };

@@ -14,7 +14,7 @@ export const controls = () => {
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
     { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Each one uses a rune' },
-    { keys: [keyName('rush')], does: `${RUSH.name}, once its bar is full: infinite runes for ${RUSH.time} seconds` },
+    { keys: [keyName('rush')], does: `${RUSH.name}, once its circle is full: ${RUSH.time} seconds of infinite runes and Supercharged slashes` },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };

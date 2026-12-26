@@ -37,3 +37,16 @@ test('Two necks in one swing both count as a Double Kill', () => {
 test('Only a fully charged swing cuts more than one thing', () => { const g = fresh(V(0, 40, 0)), a = g.addGiant(V(0, 0, 0), 0), b = g.addGiant(V(20, 0, 0), 0); for (const full of [false, true]) { g.swing = { full, landing: [a, 'neckSpot'], from: -1 }; g.passes = [{ t: b, part: 'neckSpot', seen: 0, d: 1, at: 0, speed: 30 }]; let n = 0; g.cut = () => n++; g.sweep(30); assert.equal(n, full ? 1 : 0); delete g.cut; } });
 // Mike: "We could also reward other types of cuts in similar ways", "farming focus off of something that keeps growing back would be fine".
 test('A cut pays a quarter of the bonuses a kill would, every time', () => { const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 0), 0), pay = (move) => { g.swing = { move }; const was = g.score, f = g.rush.left; g.payCut(t.point('eyes')); assert.ok(g.rush.left > f); return g.score - was; }; assert.deepEqual([pay(null), pay(null), pay('jump'), pay('dash')], [30, 30, 80, 110]); });
+
+// Mike: "your attacks should all be like fully supercharged for the whole time".
+test('In Berserk every slash is Supercharged with nothing to charge, a tap and a hooked one too, and it pays no Supercharged bonus', () => {
+  for (const hooked of [false, true]) { const g = fresh(V(0, 200, 0)), p = g.player; Object.assign(g.rush, { left: 1, on: true }); if (hooked) p.hooks[0] = Object.assign(p.hooks[0], { state: 'attached', target: V(0, 230, -20), giant: null }); run(g, 0.1, () => ({ slash: true, hooks: [hooked] })); run(g, 0.16, () => ({ hooks: [hooked] })); assert.ok(p.attacking && p.heavy && p.blue && p.cutRed, `${hooked}`); }
+  const g = fresh(V(0, 60, 0)), pay = (red) => { const t = g.addGiant(V(0, 0, -99), 0); g.streak = 0; g.swing = { full: true, blue: true, red }; g.killGiant(t, 45, 0); return g.events.filter((e) => e.type === 'kill').pop(); }; const [a, b] = [pay(false), pay(true)]; assert.equal(a.points - b.points, 300); assert.ok(b.super && b.red && !a.red);
+  g.rush.on = false; g.player.endless = false; run(g, 2); assert.ok(!g.player.super);
+});
+// Mike: "only to nearby things", "a couple max per actual cut kill".
+test('Its lightning jumps from a giant she kills to the two nearest in the open, one after the other, and no further', () => {
+  const g = fresh(V(0, 60, 0)), at = [[0, 0], [0, 10], [0, -14], [0, 20], [0, 60]].map(([x, z]) => g.addGiant(V(x, 0, 85 + z), 0)); for (const t of at) { t.roam = () => {}; t.tick = () => {}; } g.swing = { full: true, blue: true, red: true }; g.events.length = 0; g.killGiant(at[0], 40, 0);
+  const kills = [...g.events.splice(0)]; for (let i = 0; i < 20; i++) { g.swing = null; kills.push(...step(g).map((e) => ({ ...e, i }))); } const k = kills.filter((e) => e.type === 'kill'); assert.deepEqual(k.map((e) => at.indexOf(e.giant)), [0, 1, 2]); assert.ok(k[2].i > k[1].i && k.slice(1).every((e) => e.chained && e.super && e.red && e.from && e.more)); assert.deepEqual(k.map((e) => e.times), [1, 2, 3]);
+  g.swing = { full: true, blue: true }; g.killGiant(at[3], 40, 0); run(g, 0.4); assert.ok(!at[4].dead && !g.leaps.length, 'a blue one never jumps');
+});
