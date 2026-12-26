@@ -221,11 +221,11 @@ class Glow {
 // `bloom` off leaves out the glow's passes, for a machine that can't keep up. The colors, the dark edge and everything else stay the same.
 export class Storybook {
   constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = lamps(view); this.packs = {}; const first = this.pick(); if (WANTED && view.renderer.capabilities.maxTextureSize >= WIDTH && this.lay()) { this.ready = this.load(this.first = first).then(() => { if (!PHONE && !HOURS[NEW]) setTimeout(() => this.load(first === 'late' ? 'dusk' : 'late'), 4000); }); } this.start(first); } // the other hour comes along once the game is up. A phone keeps to one hour a visit, to save its memory
-  // Gives every face its patch in the light picture.
+  // Gives every face its patch in the light picture. The harbor's ice lies as low as the snow, so it's lit like the ground.
   lay() {
     const { town, snow } = this.view, list = surfaces(town);
     const sets = list.map((o) => charts(o.geometry)), H = pack(sets); if (!fits(sealed(town, sets, H), SEAL)) { console.warn('The town has changed since its light was worked out, so the light is worked out live. Run tools/light.sh to catch up.'); return false; }
-    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); kinds.set(o.material, 0); });
+    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); o.geometry.computeBoundingBox(); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
     for (const m of [snow.ground, snow.patch]) kinds.set(m.material, 1); for (const q of snow.roofs) { kinds.set(q.fine.material, 2); kinds.set(q.plain.material, 2); } return true;
   }
   // Fetches the four pictures of an hour. If one can't be had, the light stays the live kind.

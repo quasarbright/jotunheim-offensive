@@ -2,7 +2,7 @@
 // This lays the patches out. The tool that works out the light and the game both call it, so they agree.
 export const PER = 2.5, WIDTH = 4096; // dots per meter, and how wide the picture is
 // The meshes that get a light picture: the town's own solid faces, not its trees, flames or puddles of light.
-export const surfaces = (town) => { const list = []; town.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && o.material.vertexColors && o.geometry.attributes.normal && o.receiveShadow && !(o.castShadow === false && o.geometry.index.count === 2898)) list.push(o); }); return list; };
+export const surfaces = (town) => { const list = []; town.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && o.material.vertexColors && o.geometry.attributes.normal && o.receiveShadow) list.push(o); }); return list; };
 // What the town was like when its light was worked out: sums over every face, tree and lamp. If this changes, the pictures no longer fit it. The first two must match exactly, and the rest nearly,
 // because browsers round differently.
 export function sealed(town, sets, tall) { const sums = [tall, 0, 0, 0, 0]; let n = 0; const add = (k, x) => { sums[k] += x * (n++ % 97 + 1); }; for (const s of sets) for (const c of s.list) { add(1, c.w * 3 + c.h); add(2, c.u0); add(3, c.v0); } town.traverse((o) => { if (o.isInstancedMesh) for (let k = 0; k < o.count; k++) for (const i of [12, 13, 14]) add(4, o.instanceMatrix.array[k * 16 + i]); }); return sums.map((x) => Math.round(x)); }
