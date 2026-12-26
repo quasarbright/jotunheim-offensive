@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy);
 svg { overflow: visible; }
 /* Words over the picture get a navy outline instead of a box behind them. */
 #hud .tally, #burst, #hint, #tip, #note, .goal, #overTip, #stuck, .screen > p { paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; word-spacing: .14em; }
-kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: #f4faff; color: var(--navy); font: 700 16px/22px var(--font-ui); text-align: center; white-space: nowrap; box-shadow: 0 3px 0 #8fb2d2; -webkit-text-stroke: 0; word-spacing: 0; }
+kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: #f4faff; color: var(--navy); font: 700 16px/22px var(--font-ui); text-align: center; white-space: nowrap; box-shadow: 0 0 0 2px var(--navy), 0 3px 0 1px #8fb2d2, 0 3px 0 3px var(--navy); -webkit-text-stroke: 0; word-spacing: 0; }
 
 /* --- in play ------------------------------------------------------------------------------- */
 #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; font-variant-numeric: tabular-nums; }
@@ -136,7 +136,7 @@ mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !i
   .touch .touches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; font-size: 21px; } .touch .back { margin-top: 6px; }
 }
 @media (max-aspect-ratio: 105/100) and (max-height: 600px) { .for-over h2 { zoom: .7; margin-left: 88px !important; } .for-over .items { zoom: .84; bottom: 56px !important; } #overTip { margin-top: 26px; min-height: 0; } }
-@media (max-aspect-ratio: 105/100) { .for-menu .items { zoom: .78; margin-top: 4px; margin-left: 11px; } } /* a tall window: a tighter list, so you show under it */
+@media (max-aspect-ratio: 105/100) { .for-menu .items { zoom: .78; margin-top: 22px; margin-left: 11px; } } /* a tall window: a tighter list, so you show under it */
 @media (max-aspect-ratio: 105/100) and (max-height: 580px) { body:not(.staged) .for-menu .goal { display: none; } .for-menu .items { zoom: .76; margin-top: 2px; } }
 .touch .item { pointer-events: none; } .touch .item::before { content: ''; position: absolute; inset: 0 104px 0 50px; pointer-events: auto; } /* thumbs press the words, not the empty space beside them */
 body:not(.touch) .thumb-only, body:not(.hold-hook) .by-finger, .hold-hook .auto { display: none !important; }

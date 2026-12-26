@@ -64,7 +64,7 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { #list header button { display: inline-flex !important; } }
 
 /* A hint about dragging would sit on the game's own words. Once you're eaten there's nothing to tap for. */
-.gym.over #grip, .gym #burst em, .gym #grip p { display: none; } .gym.ingame #tell { bottom: 230px; }
+.gym.over #grip, .gym #burst em, .gym #grip p { display: none; } .gym.ingame #tell { bottom: 256px; }
 .gym #look { display: none; }
 .gym #own { background: var(--glass); } .gym #own:hover { background: #33506f; }
 .gym #grip div { bottom: 252px; }
