@@ -3,7 +3,7 @@ import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
 import { MOVES } from './moves.js';
-import { TICK } from './config.js';
+import { SLASH, TICK } from './config.js';
 import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.giants.length = 0; g.boss = null; g.player.reset(pos, look); if (chase) chase.reset(g.player.pos, look, pitch); };
 const giant = (g, x, z, yaw = 0, alert = 0) => { const t = g.addGiant(V(x, 0, z), yaw); t.alert = alert; return t; };

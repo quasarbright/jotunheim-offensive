@@ -4,6 +4,9 @@ import { Game } from '../src/game.js';
 import { ChaseCamera } from '../src/camera.js';
 import { World, prism, closestOnSegment } from '../src/world.js';
 import { city, V, fresh } from './help.js';
+import { Stage } from '../src/stage.js';
+import { SCENES } from '../src/scenes.js';
+import { TICK } from '../src/config.js';
 
 // Walks the camera sideways past one solid standing behind the hero, and says the biggest jump and the closest it came.
 const pass = (kind, w) => {
@@ -37,4 +40,10 @@ test('beside a roof the camera never ends up inside it, where all you would see 
 });
 test('Only the gym’s own camera says it is `free`, so the game’s one comes round when she’s grabbed or knocked down', () => {
   assert.equal(ChaseCamera.prototype.free, undefined);
+});
+// The coordinator saw it in the mantle clip: only her helmet's tip was left, at the bottom edge.
+test('Sliding up a steep roof and off over its ridge she stays in the picture', () => {
+  const s = new Stage(city, SCENES.find((x) => x.id === 'mantle')), p = s.game.player, c = s.chase; let slid = 0;
+  for (let i = 0; i < 150; i++) { s.tick(); c.draw(p, p.pos, 1, TICK); const l = c.look, to = p.pos.clone().sub(c.position), f = to.dot(l), up = l.clone().cross(V(0, 1, 0)).normalize().cross(l), y = to.dot(up) / f / Math.tan(c.fov * Math.PI / 360); if (p.sliding) slid++; assert.ok(f > 0.9 && y > -0.75, `${i}: ${y.toFixed(2)}, ${f.toFixed(1)} m ahead`); }
+  assert.ok(slid > 15);
 });

@@ -2,7 +2,7 @@
 // The joints are the truth for hooks, collisions and cuts. The mesh is drawn from the same joints.
 // Local space: forward is -Z, right is +X, feet on y = 0.
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
-import { TICK, GIANT, SLASH } from './config.js';
+import { TICK, GIANT, SLASH, WATCH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
@@ -15,6 +15,8 @@ export const BODY = {
 };
 // Its arms, and what they can't go through: chest and belly here, the head, legs and other arm wherever they are.
 export const ARM = rig({ shoulder: V(BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0), upper: BODY.upperArm, fore: BODY.foreArm, hand: BODY.hand, fat: 0.42, solid: [[V(0, 2.75, 0), V(1.55, 1.7, 1.15)], [V(0, 0.7, 0), V(1.2, 1.7, 1)]] });
+// How far the jaw is drawn for `pose.jaw`: all the way open is really wide, a little open is only a little.
+export const gapes = (jaw) => jaw * (1 + 0.42 * jaw * jaw);
 export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
   ['pelvis', 'pelvis', 'waist', 1.0], ['chest', 'waist', 'chest', 1.2], ['neck', 'chest', 'neck', 0.55], ['head', 'neck', 'headTop', 0.72],
@@ -56,7 +58,7 @@ export function solvePose(p) {
   j.chest = torso(V(0, B.spine, 0));
   const head = (v) => rotY(rotZ(rotX(v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
   j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.45));
-  j.mouth = head(V(0, B.neck + 0.42, -1.45)); j.face = head(V(0, B.neck + 1.45, -1.75));
+  j.mouth = head(V(0, B.neck + 0.42 - 0.48 * gapes(p.jaw), -1.45)); /* the middle of the gap: it goes down with the jaw */ j.face = head(V(0, B.neck + 1.45, -1.75));
   j.eyes = head(V(0, B.neck + 1.47, -1.4));
   j.neckSpot = torso(V(0, B.spine + 0.85, 0.75));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
@@ -220,6 +222,17 @@ export class Giant {
     this.swipe = { side, both: free.length > 1 && r() < GIANT.bothArms, t: 0, back: r() < 0.5, aim: V(k * (r() * 1.6 - 0.8), r() < 0.25 ? 1 + r() * 2 : 3 + r() * (top - 3), -1.8 - r() * 3.6) }; this.emit('attack', { kind: 'swipe' });
   }
 
+  // Which way its face points, out in the world.
+  get faceWay() { const a = this.yaw + this.pose.twist + this.pose.headYaw; return V(-Math.sin(a), 0, -Math.cos(a)); }
+  // Its mouth: where it is, which way it faces, and how far open it's drawn, 0 to 1. Everything that opens or shuts a jaw goes through `pose.jaw`, whatever the head looks like.
+  get maw() { return { at: this.joints.mouth, way: this.faceWay, open: this.pose.jaw }; }
+  // It sees you flying at its head: in front of its face, in the open, and on a path that goes by close to it. Once its mouth is open it takes a wider miss to shut it.
+  sees(player) {
+    if (!player || player.dead || player.grabbed || player.grounded || this.dead || this.blind > 0 || this.holding || !this.aggro || this.hiddenFor > 0) return false;
+    const at = this.joints.mouth, to = at.clone().sub(player.pos), d = to.length(), v = player.vel, s = v.length(); if (s < WATCH.speed || d > WATCH.sees || d < 0.1) return false;
+    if (dir(flat(to).negate()).dot(this.faceWay) < Math.cos(WATCH.view)) return false;
+    const when = to.dot(v) / (s * s); if (when < 0 || when > WATCH.ahead) return false; return to.addScaledVector(v, -when).length() < (this.gaping ? WATCH.keep : WATCH.path);
+  }
   // How soon your path passes the mouth, if it goes close enough to bite. Only from the front, in the air.
   mouthPass(player) {
     const m = this.local.mouth; if (player.grounded || player.speed < 6 || this.in(player.pos).z > m.z) return null;
@@ -449,6 +462,11 @@ export class Giant {
   kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
   tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.84) { this.thud = true; this.emit('step', { heavy: true }); } }
 
+  // Coming at its face, you see the mouth come open well before you're there: that's your warning.
+  watch(player, p, q) {
+    const open = this.state !== 'eat' && this.state !== 'fall' && this.state !== 'clutch' && this.state !== 'flail' && this.sees(player); if (open && !this.gaping) this.emit('gape'); this.gaping = open; if (!open || this.state === 'attack') return;
+    q.jaw = WATCH.wide + 0.05 * Math.sin(this.sway * 7); q.headPitch -= 0.2; q.pitch += 0.1; q.pelvisZ -= 0.25; // chin up, leaning at you
+  }
   // --- body ---------------------------------------------------------------------------------------
   animate(player, dt) {
     const p = this.pose, q = restPose(), k = (r) => 1 - Math.pow(1 - r, dt * 60 * GIANT.pace);
@@ -466,7 +484,7 @@ export class Giant {
     if (this.state === 'turn') { const s = Math.sin(this.t / GIANT.turnTime * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
     if (this.aggro && player && !this.dead && this.blind <= 0) { // looks at you
       const v = this.in(player.pos).sub(this.local.chest);
-      q.headYaw = clamp(Math.atan2(-v.x, -v.z), -1.1, 1.1); if (v.z > 0) q.headYaw = clamp(-v.x, -1, 1) * 1.1;
+      q.headYaw = clamp(Math.atan2(-v.x, -v.z) - p.twist, -WATCH.far, WATCH.far); if (v.z > 0) q.headYaw = clamp(-v.x * 0.5, -1, 1) * WATCH.far;
       q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7);
       if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); }
     }
@@ -494,8 +512,11 @@ export class Giant {
     } else p.fall = 0;
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
+    this.watch(player, p, q); const eyesOn = this.aggro && player && !this.dead && this.blind <= 0 && !this.holding && this.state !== 'eat', was = p.headYaw, jaw = p.jaw;
     if (this.chipped && !this.dead) this.lockNeck(q, dt);
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(rate)); }
+    if (eyesOn && !this.chipped) { const want = clamp((q.headYaw - was) * 9, -WATCH.turn, WATCH.turn); this.headTurn = (this.headTurn || 0) + clamp(want - (this.headTurn || 0), -WATCH.start * dt, WATCH.start * dt); p.headYaw = was + this.headTurn * dt; } else this.headTurn = 0; // a heavy head: it gets going, keeps up if you're slow enough, and swings past a little when you stop
+    if (this.gaping && this.state !== 'attack') p.jaw = lerp(jaw, q.jaw, k(0.24)); else if (this.state !== 'attack' && jaw > q.jaw) p.jaw = lerp(jaw, q.jaw, k(0.13));
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
   }

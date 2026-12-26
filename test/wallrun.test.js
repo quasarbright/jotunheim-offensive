@@ -240,6 +240,12 @@ test('Looking up to 45 degrees away from the wall keeps you running and still le
   const look = (deg) => { const g = beside(18, 3, { off: 1.2 }), p = g.player; run(g, 30, (i) => ({ y: 1, look: at(i < 15 ? 80 : 90 + deg) })); return g; };
   const near = look(45); assert.ok(near.player.wallRun); assert.ok(has(run(near, 2, () => ({ y: 1, look: at(135), jumpPressed: true })), 'walljump')); assert.ok(!look(65).player.wallRun);
 });
+// Mike, 2026-12-26: "with too much speed you should just fly up. with a little, you shold mantle into a slide on the roof ... this should give you a momentum boost".
+test('At the top of a climb she front flips over the edge into a fast slide on the roof, unless she is going so fast that she flies up', () => {
+  const up = (y, rise, more = {}) => { const g = fresh(w.foot.clone().addScaledVector(w.out, 4).setY(y)), p = g.player; p.vel.copy(into).multiplyScalar(14).setY(rise); let after = 0, jump = 0, last = p.pos.clone(); const log = run(g, 110, () => { jump = Math.max(jump, p.pos.distanceTo(last)); last = p.pos.clone(); if (p.sliding) after = Math.max(after, p.speed); return { y: 1, look: into, ...more }; }); return { log, after, jump, p }; };
+  for (const [y, rise] of [[9, 9], [12, 9], [14, 14]]) { const { log, after, jump } = up(y, rise), t = (n) => log.findIndex((e) => e.type === n); assert.ok(t('vault') > 0 && t('vaultoff') > t('vault') && t('slide') > t('vaultoff'), `${y} ${rise}`); assert.ok(after >= 18, String(after)); assert.ok(jump < 0.75, `she skipped ${jump} m`); }
+  assert.ok(!has(up(12, 20).log, 'vault'));
+});
 test('Flying straight into a wall you slam and hold on a moment, then drop, and Space gets you off it', () => {
   const slam = (keys, y = 0) => { const g = meet(0, 30), p = g.player; let held = 0; const log = run(g, 60, (i) => { if (p.slammed) held++; return { y, look: into, ...keys(p, i) }; }); return { p, log, held }; };
   for (const y of [0, 1]) { const { held, log, p } = slam(() => ({}), y); assert.ok(Math.abs(held / 50 - R.slam.time) < 0.1, String(held)); assert.equal(log.filter((e) => e.type === 'wallslam').length, 1); assert.ok(!p.slammed && p.vel.y < 0); }

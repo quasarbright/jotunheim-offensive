@@ -72,7 +72,7 @@ test('Space in the air bursts up once, and a press that jumps or leaves the grou
   for (const second of [35, 40]) { const l = run(street(), 90, (i) => ({ jumpPressed: i === 0 || i === second })), jump = l.find((e) => e.type === 'jump'), burst = l.filter((e) => e.type === 'burst'); assert.ok(jump && burst.length === 1 && burst[0].i >= jump.i, `second press at ${second}`); }
 });
 test('Holding forward and jumping on every landing never outruns the hooks', () => {
-  const g = street(); let top = 0, jumped = -99; run(g, 1500, (i, p) => { top = Math.max(top, p.speedXZ); const j = p.grounded && i - jumped > 12; if (j) jumped = i; return { y: 1, jumpPressed: j }; }); assert.ok(top < 18, `${top}`);
+  const g = street(); let top = 0, jumped = -99, over = false; run(g, 1500, (i, p) => { over ||= !!p.vault; if (!over) top = Math.max(top, p.speedXZ); /* until the street ends at a wall: the flip over its edge is a boost of its own */ const j = p.grounded && i - jumped > 12; if (j) jumped = i; return { y: 1, jumpPressed: j }; }); assert.ok(top < 18, `${top}`);
   const a = fresh(V(0, 45, 180)), p = a.player; p.vel.set(0, 0, -30); run(a, 25, () => ({ y: 1 })); assert.ok(p.speedXZ > 29, `speed you already have stays: ${p.speedXZ}`);
 });
 // Mike: "I feel like the reeling strength is a little bit too strong where you can't really swing", then "the single hook should pull just as much as the single hook before. Maybe just a tiny bit stronger".

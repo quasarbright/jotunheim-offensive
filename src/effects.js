@@ -31,7 +31,7 @@ function frost() {
 
 export class Effects {
   constructor() {
-    this.calm = false; $('frost').innerHTML = frost(); this.canvas = $('streaks'); this.pen = this.canvas.getContext('2d'); this.fast = 0;
+    this.calm = false; this.age = 9; this.away = false; $('frost').innerHTML = frost(); this.canvas = $('streaks'); this.pen = this.canvas.getContext('2d'); this.fast = 0;
     const r = rng(5); this.lines = Array.from({ length: 44 }, () => ({ a: r() * 6.283, d: r(), v: 0.7 + r() * 0.8, w: 0.6 + r() }));
     $('cutword').onanimationend = (e) => { if (e.target === $('cutword')) this.clear(); };
   }
@@ -39,7 +39,7 @@ export class Effects {
   reset() { this.clear(); this.fast = 0; for (const id of ['frost', 'pop']) $(id).getAnimations().forEach((a) => a.cancel()); $('view').getAnimations().forEach((a) => a.cancel()); this.pen.clearRect(0, 0, this.canvas.width, this.canvas.height); }
   // `size` is a kill's rank, or 'cut' for everything smaller. `great` is a very high score: the number itself becomes the show.
   hit(kind, size, line, count = 0, great = false, bonuses = []) {
-    const e = $('cutword'), many = size === 'cut' ? null : multi(count), fire = many && count >= BURN.blue ? 'blue' : many && count >= BURN.orange ? 'fire' : '', ms = LENGTH[size] + (great ? 500 : 0) + (many ? 350 : 0); e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
+    this.age = 0; this.away = false; const e = $('cutword'), many = size === 'cut' ? null : multi(count), fire = many && count >= BURN.blue ? 'blue' : many && count >= BURN.orange ? 'fire' : '', ms = LENGTH[size] + (great ? 500 : 0) + (many ? 350 : 0); e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
     const small = document.createElement('div'); small.className = 'under'; const said = document.createElement('span'); said.className = 'gain'; said.textContent = line; small.append(said);
     if (many) { const top = document.createElement('div'); top.className = `multi ${fire}`; top.innerHTML = (fire ? flames(fire === 'blue') : '') + word(many); const x = document.createElement('b'); x.textContent = `×${count}`; top.append(x); e.prepend(top); } // the number is what your points are multiplied by
     if (great && !this.calm) for (let i = 0; i < 14; i++) { const c = document.createElement('i'); c.style.setProperty('--a', `${i * 25.7 + (i % 3) * 7}deg`); c.style.setProperty('--far', 1 + (i * 5 % 7) / 7); said.append(c); }
@@ -50,8 +50,11 @@ export class Effects {
     $('pop').animate([{ opacity: 0.75 * k }, { opacity: 0 }], { duration: 260 + 240 * k, easing: 'ease-out' });
     if (size !== 'cut') $('view').animate([{ filter: `saturate(${1 - 0.55 * k}) brightness(${1 + 0.12 * k}) contrast(${1 + 0.2 * k})` }, { filter: 'saturate(1) brightness(1) contrast(1)' }], { duration: 380 + 320 * k, easing: 'ease-out' });
   }
+  // Once you're winding up for the next cut the words get out of its way, but not before you've had time to read them, and they stay away.
+  aside(ready) { this.away ||= ready && this.age > 0.9; return this.away; }
   // Thin streaks rushing outward once you're really moving. They fade in slowly, so they never flicker.
   update(speed, dt, on) {
+    this.age += dt;
     const c = this.canvas, want = on && !this.calm ? clamp01((speed - 34) / 22) : 0, was = this.fast; this.fast += (want - this.fast) * Math.min(1, dt * 3); if (this.fast < 0.01) { if (was >= 0.01) this.pen.clearRect(0, 0, c.width, c.height); return; }
     const w = this.wide || innerWidth, h = innerHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = this.pen, far = Math.hypot(w, h) / 2; g.clearRect(0, 0, w, h); g.fillStyle = '#f4faff';

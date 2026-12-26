@@ -148,6 +148,9 @@ const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: 
 const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; record(e); view.react(e, game); sound.play(e, p); hud.react(e, game);
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
+  if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }

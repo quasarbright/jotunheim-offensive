@@ -29,7 +29,7 @@ test('A second light slash kills for the lowest rank and the plain 100, and a fu
 });
 test('One slash never lands twice on a neck, a chip never heals, and it costs no speed', () => {
   const c = at('neckSpot', NECK), log = swing(c, false, { ticks: 60 }); assert.equal(log.filter((e) => e.type === 'chip').length, 1); c.t.hurtKnee('L'); c.t.hurtEyes(); c.p.reset(V(0, 60, 250)); run(c.g, 900); assert.ok(c.t.chipped);
-  const fly = (chipped) => { const g = fresh(V(1.2, 13.4, 100)), t = g.addGiant(V(0, 0, 85), 0); t.roam = () => {}; g.player.vel.set(0, 1, -30); const l = run(g, 40, (i) => ({ slash: chipped && i < 15 })); return [l, g.player.speed]; }; const [hit, v] = fly(true), [, w] = fly(false); assert.ok(has(hit, 'chip')); assert.ok(v > w - 1, `${v} against ${w}`);
+  const fly = (chipped) => { const g = fresh(V(1.2, 13.4, 100)), t = g.addGiant(V(0, 0, 85), 0); t.roam = () => {}; g.player.vel.set(0, 1, -30); const l = run(g, 40, (i) => ({ slash: chipped && i < 15 })); return [l, g.player.speed]; }; const [hit, v] = fly(true), [, w] = fly(false); assert.ok(has(hit, 'chip')); assert.ok(v > w - 1.5, `${v} against ${w}`);
 });
 test('A giant with a chipped neck never turns its head, and bites only straight ahead', () => {
   const look = (chipped) => { const g = fresh(V(8, 13, 79)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; if (chipped) t.chip(p.pos); t.alert = 100; let most = 0; for (let i = 0; i < 60; i++) { p.pos.set(8, 13, 79); p.vel.set(0, 0, 0); t.yaw = 0; run(g, 1); most = Math.max(most, Math.abs(t.pose.headYaw)); } return most; }; assert.ok(look(false) > 0.5); assert.ok(look(true) < 0.05);

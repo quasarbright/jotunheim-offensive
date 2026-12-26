@@ -3,9 +3,9 @@
 // The rules only know the joints, so this file can change freely.
 import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
 import { TICK } from '../config.js';
-import { PARTS, EAT, restPose, solvePose } from '../giant.js';
+import { PARTS, EAT, gapes, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
-import { BITE, ice, spotColor, Halos, SPOTS } from './look.js';
+import { BITE, ice, cutIce, loose, spotColor, Halos, SPOTS } from './look.js';
 
 const bindPose = () => ({ ...restPose(), pitch: 0, handL: V(-4.9, 8.3, 0), handR: V(4.9, 8.3, 0), footL: V(-1.3, 0, 0), footR: V(1.3, 0, 0), curl: 0 });
 const C = Object.fromEntries(Object.entries({ deep: 0x24609c, mid: 0x4c9bcd, pale: 0xa6dbec, snow: 0xf1f6fb, glow: 0x7ff3ff, dark: 0x0d2140 }).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -175,7 +175,6 @@ function stump(r) {
 }
 
 // A neck cut clean through: one flat, tilted face of pale ice with a crisp white edge, on what's left of the neck and the same again under the head.
-const CLEAN = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3a9cc0, emissiveIntensity: 0.42 });
 const CUT = { lean: 0.45, up: -0.3, under: -1.05, sides: 16 }; // how steep, and where the middle of each face is, from the neck joint
 function cutFace(r, from, at, wide) { // from: where its sides start, at: the height of the middle of the face
   const pos = [], col = [], n = CUT.sides, p = (i, k, y) => { const q = i / n * Math.PI * 2; return V(Math.cos(q) * r * k, y ?? at + Math.cos(q) * r * k * CUT.lean, Math.sin(q) * r * k); }, tri = (c, ...v) => v.forEach((q, i) => { const k = c[i] || c; pos.push(q.x, q.y, q.z); col.push(k.r, k.g, k.b); });
@@ -185,10 +184,10 @@ function cutFace(r, from, at, wide) { // from: where its sides start, at: the he
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
 
-// What you see inside the notch in a chipped neck: two faces of dark ice that meet deep in, with a broken white edge.
-const BITTEN = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+// What you see inside the notch in a chipped neck: two faces of ice that meet deep in, lit red from there, with a broken pale edge.
+const BITTEN = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 function notch(r) {
-  const pos = [], col = [], n = 7, back = -0.12 * r, shades = [0x020a16, 0x0a2c4c, 0xf2fbff].map((c) => new THREE.Color(c)), wide = (d) => Math.sqrt(Math.max(0, r * r - d * d)), jag = (i) => 0.05 * ((i * 7) % 3 - 1);
+  const pos = [], col = [], n = 7, back = -0.12 * r, shades = [0xf08a80, 0x9c5570, 0xf6ecf2].map((c) => new THREE.Color(c)), wide = (d) => Math.sqrt(Math.max(0, r * r - d * d)), jag = (i) => 0.05 * ((i * 7) % 3 - 1);
   for (const up of [1, -1]) for (let i = 0; i < n; i++) {
     const side = (k) => -1 + 2 * k / n, row = [0, 0.8, 0.99, 1.13].map((u) => [i, i + 1].map((k) => { const s = side(k) * r * 0.97, out = Math.max(back, wide(s)), d = back + (out - back) * u; return V(s, up * (d - back) * BITE * 0.98 + (u ? jag(k) : 0), d); }));
     for (let k = 0; k < 3; k++) { const [a, b] = row[k], [c, d] = row[k + 1]; for (const v of [a, b, c, b, d, c]) { pos.push(v.x, v.y, v.z); const h = shades[k === 0 && (v === c || v === d) ? 1 : k]; col.push(h.r, h.g, h.b); } }
@@ -210,7 +209,7 @@ export class GiantArt {
     const i = id % LOOKS.length, m = cache[i] || (cache[i] = build(LOOKS[i])); this.scene = scene; this.model = m;
     this.material = ice(); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const on = (g) => { const q = new THREE.Mesh(g, this.material); q.castShadow = q.receiveShadow = true; this.skull.add(q); return q; }; this.skull = this.body.attach('head', new THREE.Group(), m.bind.neck.clone().add(inHead(V()))); this.skull.scale.set(FACE.big, FACE.big * FACE.tall, FACE.big); // the jaw and eyes are built small, like the head
-    this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); this.eyes = on(m.eyes); this.lids = on(m.lids); this.stump = this.body.attach('neck', new THREE.Mesh(cutFace(m.look.neck * 1.12, -1.5, CUT.up, 1.12), CLEAN), m.bind.neck); this.stump.visible = false; this.stubs = Object.fromEntries(['L', 'R'].map((s) => { const q = this.body.attach('foreArm' + s, new THREE.Mesh(stump(m.look.fist * 0.68), this.material), m.bind['elbow' + s].clone().lerp(m.bind['wrist' + s], 0.97)); q.quaternion.setFromUnitVectors(UP, dir(m.bind['wrist' + s].clone().sub(m.bind['elbow' + s]))); q.visible = false; return [s, q]; })); this.soles = Object.fromEntries(['L', 'R'].map((s) => { const kn = m.bind['knee' + s], an = m.bind['ankle' + s], q = this.body.attach('shin' + s, new THREE.Mesh(stump(m.look.leg * 0.7), this.material), kn.clone().lerp(an, 0.93)); q.quaternion.setFromUnitVectors(UP, dir(an.clone().sub(kn))); q.visible = false; return [s, q]; })); this.feet = { L: 1, R: 1 }; this.roared = 9; this.lift = 0; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map(() => 1); scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
+    this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); this.eyes = on(m.eyes); this.lids = on(m.lids); this.clean = cutIce(this.material); this.stump = this.body.attach('neck', new THREE.Mesh(cutFace(m.look.neck * 1.12, -1.5, CUT.up, 1.12), this.clean), m.bind.neck); this.stump.visible = false; this.stubs = Object.fromEntries(['L', 'R'].map((s) => { const q = this.body.attach('foreArm' + s, new THREE.Mesh(stump(m.look.fist * 0.68), this.material), m.bind['elbow' + s].clone().lerp(m.bind['wrist' + s], 0.97)); q.quaternion.setFromUnitVectors(UP, dir(m.bind['wrist' + s].clone().sub(m.bind['elbow' + s]))); q.visible = false; return [s, q]; })); this.soles = Object.fromEntries(['L', 'R'].map((s) => { const kn = m.bind['knee' + s], an = m.bind['ankle' + s], q = this.body.attach('shin' + s, new THREE.Mesh(stump(m.look.leg * 0.7), this.material), kn.clone().lerp(an, 0.93)); q.quaternion.setFromUnitVectors(UP, dir(an.clone().sub(kn))); q.visible = false; return [s, q]; })); this.feet = { L: 1, R: 1 }; this.roared = 9; this.lift = 0; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map(() => 1); scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
   }
 
   // A single cut takes a bite out of the neck where it landed, and it stays. `a` is which side, round the neck from its right.
@@ -251,12 +250,12 @@ export class GiantArt {
   // A crack that runs out from a joint. Slots: 0 the neck, 1 the eyes, 2 the leg, 3 and 4 the hands.
   crack(slot, joint, reach, time) { this.cracks[slot] = { at: this.bind[joint], reach, time, age: 0 }; }
   // How it goes: 'melted', 'iced' or 'shattered', from the plainest cut to the best one.
-  // `from` is where you're seen from: the cut slopes down that way, so you see its face.
+  // `from` is where you're seen from: the cut slopes that way on both halves, so you see both faces.
   die(rank, t, from = this.group.position) {
     this.off = this.slabs().find((s) => s.bone === 'head'); this.headless = this.stump.visible = true; // `off` is the head, for whoever throws it
     const at = this.bind.neck, r = this.model.look.neck, way = from.clone().sub(this.group.position).setY(0).applyAxisAngle(UP, -this.group.rotation.y), turn = way.length() > 0.1 ? Math.atan2(way.z, -way.x) : 0; this.stump.rotation.y = turn;
-    this.off.cap = { geometry: cutFace(r * 1.1, 0.4, CUT.under, 1).rotateY(turn).translate(at.x, at.y, at.z), material: CLEAN }; const cut = this.material.userData, up = V(-CUT.lean, 1, 0).applyAxisAngle(UP, turn).normalize(); cut.cut.value.set(up.x, up.y, up.z, r * 1.7); cut.cutAt.value.copy(at).add(V(0, CUT.up - 0.12, 0)); SPOTS.forEach((n, i) => { if (n === 'neckSpot' || n === 'eyes') this.spots[i] = 0; });
-    this.rank = rank; if (this.bitten) { this.bitten.visible = false; this.material.userData.bite.value.w = 0; } if (rank === 'killed') this.cracks[0] = null; else if (rank !== 'melted') this.crack(0, 'neckSpot', { iced: 7, shattered: 30 }[rank], rank === 'shattered' ? 0.2 : 0.45);
+    this.off.cap = { geometry: cutFace(r * 1.1, 0.4, CUT.under, 1).rotateY(turn + Math.PI).translate(at.x, at.y, at.z), material: cutIce(this.off.material = loose(this.material, 2.2)) }; const cut = this.material.userData, up = V(-CUT.lean, 1, 0).applyAxisAngle(UP, turn).normalize(); cut.cut.value.set(up.x, up.y, up.z, r * 1.7); cut.cutAt.value.copy(at).add(V(0, CUT.up - 0.12, 0)); SPOTS.forEach((n, i) => { if (n === 'neckSpot' || n === 'eyes') this.spots[i] = 0; });
+    this.rank = rank; if (this.bitten) { this.bitten.visible = false; this.material.userData.bite.value.w = 0; } if (rank === 'killed') this.cracks[0] = null; else if (rank === 'shattered') this.crack(0, 'neckSpot', 30, 0.2);
     if (rank !== 'shattered') { this.still = {}; for (const k in t.local) this.still[k] = t.local[k].clone(); }
   }
   // Where each piece of the body is right now.
@@ -289,7 +288,7 @@ export class GiantArt {
   // You broke free: the fingers fly open.
   letGo(s) { this.sprung = { s, left: 0.5 }; }
   update(t, alpha, dt = 1 / 60) {
-    if (t.chipped && !this.bitten) this.chip(t.chipped.a);
+    if (t.chipped && !this.bitten) this.chip(t.chipped.a); this.hurt = Math.min(1, (this.hurt || 0) + (t.chipped ? dt / 0.35 : 0)); this.material.userData.hurt.value = this.hurt;
     const j = {}, melt = this.rank === 'melted' ? clamp01((t.deadFor - 0.2) / 2.5) : 0, sag = melt * melt * (3 - 2 * melt); this.melt = sag; this.sunk = 14.5 * melt ** 1.7; // how far it has gone down into its own puddle, feet first, keeping its size
     for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); const stiff = this.rank === 'iced' || this.rank === 'killed'; if (stiff && t.downAs) { const v = j[k], a = t.pose.fall * 1.1 * (t.pose.pelvisX < 0 ? 1 : -1), { x, y } = v; v.x = x * Math.cos(a) - y * Math.sin(a); v.y = Math.max(0.3, y * Math.cos(a) + x * Math.sin(a)); } else if (stiff) { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } } if (melt) slump(j, smooth((t.deadFor - 0.1) / 1.5));
     this.group.position.lerpVectors(t.prevPos, t.pos, alpha);
@@ -301,7 +300,7 @@ export class GiantArt {
     if (t.chipped) { yaw = 0; nod = Math.max(nod, 0) * 0.25; } this.gaze = (this.gaze || 0) + (yaw - (this.gaze || 0)) * (1 - 0.85 ** (dt * 60)); this.nod = (this.nod || 0) + (nod - (this.nod || 0)) * (1 - (t.holding ? 0.88 : 0.6) ** (dt * 60));
     const face = p.twist + p.headYaw + this.gaze, tip = (n) => { if (j[n]) j[n].sub(j.neck).applyAxisAngle(V(Math.cos(face), 0, -Math.sin(face)), this.nod).add(j.neck); }; tip('headTop'); this.face = V(-Math.sin(face), 0.1 + this.nod * 0.6, -Math.cos(face));
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
-    this.body.pose(j, { pelvis: p.twist * 0.4 + (p.turn || 0) * 0.6, ...(p.turn ? Object.fromEntries(['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'].map((n) => [n, p.turn])) : {}), chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); const gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(p.jaw * (t.state === 'eat' ? 1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4) : 1), roar); this.lumpAt(g); this.roaring = roar;
+    this.body.pose(j, { pelvis: p.twist * 0.4 + (p.turn || 0) * 0.6, ...(p.turn ? Object.fromEntries(['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'].map((n) => [n, p.turn])) : {}), chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); const gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(gapes(p.jaw), t.state === 'eat' ? p.jaw * (1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4)) : 0, roar); this.lumpAt(g); this.roaring = roar;
     for (const s of ['L', 'R']) { this.hand(t, s, j, dt, t.t - (1 - alpha) * TICK); this.foot(t, s, dt); }
     this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back
     this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
@@ -317,7 +316,7 @@ export class GiantArt {
     SPOTS.forEach((name, i) => { // a wounded spot goes dark until it heals
       const s = name.slice(-1), hurt = t.dead || (name === 'eyes' ? t.blind > 0 : /^calf/.test(name) ? t.injured.knee > 0 && t.cutLegs[s] : /^hand/.test(name) && t.injured[s] > 0), on = this.spots[i] += ((hurt ? 0 : 1) - this.spots[i]) * Math.min(1, dt * (hurt ? 14 : 2.5)); this.material.userData.weak.value[i] = this.headless && name === 'neckSpot' ? -1 : on;
       const wrist = /^hand/.test(name), at = name === 'eyes' ? this.on('head', this.bind.neck.clone().add(inHead(V(0, 0.85, -this.model.look.head[1] * 1.15)))) : wrist ? this.on('foreArm' + s, this.bind['elbow' + s].clone().lerp(this.bind['wrist' + s], 0.84)) : this.on(name === 'neckSpot' ? 'neck' : 'shin' + s, this.model.at[name]), out = name === 'eyes' ? look : wrist || name === 'neckSpot' ? null : back;
-      (this.now || (this.now = {}))[name] = at; this.halos.set(name, at, out, { neckSpot: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { neckSpot: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * this.lit); });
+      (this.now || (this.now = {}))[name] = at; this.halos.set(name, at, out, { neckSpot: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { neckSpot: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * this.lit, name === 'neckSpot' ? this.hurt : 0); });
     const live = [t.dead || !!t.chipped, t.blind > 0, t.injured.knee > 0, t.injured.L > 0, t.injured.R > 0]; // cracks heal with the wound
     for (let i = 0; i < 5; i++) { const c = this.cracks[i], u = this.material.userData.cracks.value[i]; if (!c) continue; c.age += dt; const r = live[i] || t.dead ? c.reach * clamp01(c.age / c.time) ** 0.7 : u.w - dt * 2.5; u.set(c.at.x, c.at.y, c.at.z, Math.max(0, r)); if (r <= 0) this.cracks[i] = null; }
   }

@@ -41,6 +41,7 @@ export const RUNWALL = {
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
   brake: { slow: 35, look: 0.5 }, // running along a wall and pressing back the way she came, she loses this much speed a second (m/s) until she only slides. Turning just the camera round, with the same keys held, does nothing for the first `look` seconds
   slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 1.1, window: 0.8, aimed: { from: 0.15, out: 0.3, rise: 0.25 }, gap: 0.6, hardest: 45, most: 90 }, // hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back all the speed she came in with, up to `most`, and a burst's surge on top. Slower than a burst, there's no big one
+  mantle: { over: 15, reach: 0.85, time: 0.6, off: 0.66, arm: 1.02, round: 3.5, out: 21, up: 1.3, in: 1.9 }, // at the top of a climb: rising faster than `over` you just fly up off it. Slower, or stalling within `up` of the edge, she takes hold of it, `reach` over her middle, and front flips over her hand onto the roof, `in` meters along it. She swings round it on a straight arm, `arm` from her middle, and it lets go at `off` of the way, `round` radians over, and she slides on at `out`
   slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   next: { step: 1.2, gap: 1, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
@@ -156,6 +157,8 @@ export const CAMERA = {
   rumble: { from: [48, 62], most: 0.28 }, // flying this fast the picture starts to shake, and shakes this much at the second speed. Plain swinging tops 48 about a tenth of the time
 };
 
+// How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
+export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
