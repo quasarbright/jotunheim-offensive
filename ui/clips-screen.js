@@ -6,7 +6,7 @@ const make = (tag, className, text) => Object.assign(document.createElement(tag)
 export function clipsScreen(kept, watch, tops = {}) {
   const box = document.querySelector('.clips'), all = Object.keys(NAMES).filter((k) => kept[k]); document.getElementById('clipsItem').hidden = !all.length;
   box.replaceChildren(...all.map((k) => {
-    const { value, says, on } = kept[k], older = tops[k] > value ? `Your record, ${SAYS[k](tops[k])}, is from before clips were kept` : '', row = make('div', 'clip-row', ''), b = make('button', 'plain', 'Watch'), day = new Date(on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); b.setAttribute('aria-label', `Watch ${NAMES[k]}`);
+    const { value, says, on } = kept[k], older = tops[k] > value ? `Your record is ${SAYS[k](tops[k])}, with no clip` : '', row = make('div', 'clip-row', ''), b = make('button', 'plain', 'Watch'), day = new Date(on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).replace(' ', '\u00a0'); b.setAttribute('aria-label', `Watch ${NAMES[k]}`);
     b.onclick = async () => { b.disabled = true; try { await watch(k); } catch (e) { console.error(e); b.textContent = 'Can’t Play'; return; } b.disabled = false; }; row.append(make('b', '', NAMES[k]), make('span', '', SAYS[k](value)), make('small', '', [says, day].filter(Boolean).join(' · ')), b); if (older) row.append(make('small', 'older', older)); return row;
   })); dispatchEvent(new Event('refit'));
 }
