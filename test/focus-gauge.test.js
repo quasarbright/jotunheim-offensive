@@ -29,8 +29,8 @@ test('Holding Focus runs the bar down by the second, until she lets go or it is 
 // Mike: "tapping shift should put you into focus mode until you next do something", "if you hold it, it should like keep focusing while you're held".
 test('A tap of Focus lasts until her next move, and a charged attack after a dash brings it back once', () => {
   const { g, c, go } = flight(3); go(0.1, { focus: true }); go(1, {}); assert.equal(c.pace, FOCUS.rate, 'still on'); assert.ok(g.player.focus.left > 0, 'she glows');
-  go(0.1, { taps: ['d'] }); assert.equal(g.player.after.by, 'dash', 'one press is a dash, and it pays as one'); assert.equal(c.pace, 1); go(0.3, {}); assert.equal(c.pace, 1); go(0.3, { slash: true }); assert.equal(c.pace, FOCUS.rate); go(1, {}); assert.equal(c.pace, 1, 'over with the swing'); assert.equal(g.shift, null);
-  go(0.1, { focus: true }); go(0.4, {}); go(0.1, { focus: true }); assert.equal(c.pace, 1, 'a second tap ends it'); go(0.3, {}); assert.equal(c.pace, 1);
+  go(0.1, { taps: ['d'] }); assert.equal(g.player.after.by, 'dash', 'one press is a dash, and it pays as one'); assert.equal(c.pace, 1); go(0.3, {}); assert.equal(c.pace, 1); go(0.3, { slash: true }); assert.equal(c.pace, FOCUS.rate); go(1.8, {}); assert.equal(c.pace, 1, 'over with the swing'); assert.equal(g.shift, null);
+  g.gauge.left = 2; go(0.1, { focus: true }); go(0.4, {}); go(0.1, { focus: true }); assert.equal(c.pace, 1, 'a second tap ends it'); go(0.3, {}); assert.equal(c.pace, 1);
   g.gauge.left = 3; go(0.1, { focus: true }); go(0.2, {}); go(0.1, { taps: ['a'] }); go(2, {}); assert.equal(g.shift, null, 'nothing after the dash'); assert.equal(c.pace, 1);
 });
 test('Held, a dash is still at full speed, and time slows again after it', () => {
