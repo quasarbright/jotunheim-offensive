@@ -4,7 +4,7 @@ import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET, onFoot } from '../player.js';
 import { OBSTACLE, GIANT } from '../world.js';
-import { SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
+import { LAND, SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
 import { pace, sideways } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
@@ -420,7 +420,7 @@ export class PlayerArt {
     const sliding = !p.grabbed && !!p.wallSlide; this.across = lerp(this.across || 0, sliding ? sideways(p.wallSlide) : 0, 1 - Math.exp(-12 * dt)); if (!sliding) this.near = 0; else if (Math.abs(this.across) > 0.1 || !this.near) this.near = this.across > 0.02 ? -1 : this.across < -0.02 ? 1 : -1; // which way she slides along it, and which side of her is on the wall: 1 is her right
     const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, (side - (sliding ? this.across : 0)) * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
     // The backflip whips round and is upright again before it's over, so she opens out of it ready. Cut short, she snaps the rest of the way round, or back if she'd barely begun.
-    const spun = clamp01(flipping / 0.84), turned = this.turned || 0; const slung = flipping >= 0 && p.flip.slam, whip = slung ? clamp01((p.flip.t + (alpha - 1) * TICK - 0.2) / 0.45) : 0; if (slung && this.turned !== undefined && p.flip.t <= 2 * TICK) this.tipped = 0.25; /* off a slam she starts flat out from the wall, lines up with the way she flies, holds it, and only then whips over */ if (slung) this.tipped = lerp(this.tipped ?? 0.25, clamp(Math.atan2(flat(p.vel).dot(p.flip.n), Math.max(0.1, p.vel.y)) / (Math.PI * 2), 0.1, 0.25), whip > 0 ? 0 : 1 - Math.exp(-14 * dt)); this.turned = slung ? lerp(this.tipped, 1, 0.3 * whip + 0.7 * smooth(whip)) : flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; const over = p.vault && p.vault.flip ? -lerp(p.vault.was, p.vault.turn, alpha) : this.turned * Math.PI * 2;
+    const spun = clamp01(flipping / 0.84), turned = this.turned || 0; const slung = flipping >= 0 && p.flip.slam, line = slung && p.flip.ground ? LAND.jump.straight : 0.2, whip = slung ? clamp01((p.flip.t + (alpha - 1) * TICK - line) / 0.45) : 0; if (slung && this.turned !== undefined && p.flip.t <= 2 * TICK) this.tipped = p.flip.ground ? 0.02 : 0.25; /* off a slam she starts flat out from the wall, or upright off the ground, lines up with the way she flies, holds it, and only then whips over */ if (slung) this.tipped = lerp(this.tipped ?? 0.25, clamp(Math.atan2(flat(p.vel).dot(p.flip.n), Math.max(0.1, p.vel.y)) / (Math.PI * 2), p.flip.ground ? 0.04 : 0.1, 0.25), whip > 0 ? 0 : 1 - Math.exp(-14 * dt)); this.turned = slung ? lerp(this.tipped, 1, 0.3 * whip + 0.7 * smooth(whip)) : flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; const over = p.vault && p.vault.flip ? -lerp(p.vault.was, p.vault.turn, alpha) : this.turned * Math.PI * 2;
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
     if (!p.landing) this.slam = 0; const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
       if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
@@ -486,6 +486,12 @@ export class PlayerArt {
       q['hand' + near].copy(wallAt(side * 0.41, 0.45 + 0.03 * w, 0.24)); q['blade' + near].copy(wallDir(-side * 0.38, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
       q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
     };
+    // Braking along a wall: both boots jammed against it out ahead of her, knees bent, hips low, leaning back over them, with the near axe dragging behind.
+    const skid = (q, side, k) => {
+      const near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R', shake = 0.02 * Math.sin(p.time * 70) * clamp01(p.speedXZ / 20), to = (n, v) => q[n].lerp(v, k); feet = 44; q.moves = 1;
+      to('foot' + near, wallAt(side * 0.3, -0.82, -0.62)); to('foot' + far, wallAt(side * 0.3, -0.5 + shake, -0.74)); q.y = lerp(q.y, -0.2 + shake, k); q.pitch = lerp(q.pitch, -0.42, k); q.twist = lerp(q.twist, -side * 0.35, k); q.hips = lerp(q.hips, -0.1, k); q.head = lerp(q.head, 0.3, k); q.toe = lerp(q.toe || 0, -0.4, k);
+      to('hand' + near, wallAt(side * 0.44, 0.34 + shake, 0.42)); to('blade' + near, wallDir(side * 0.25, -0.3, 0.9)); to('hand' + far, V(-side * 0.66, 0.42, -0.2)); to('blade' + far, V(-side * 0.6, 0.6, -0.4));
+    };
     const arms = (hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
     if (chop) { cleave(q, chopping, chop.arm); rate = 60; fast = 90; feet = 40; }
     else if (p.grabbed || down) {
@@ -515,12 +521,13 @@ export class PlayerArt {
       q['foot' + s].set(-k * lerp(-0.12, 0.42, over), lerp(-0.86, -0.44, over) - 0.2 * off, lerp(0.35, -0.12, up) - 0.2 * off); q['foot' + f].set(-k * lerp(0.12, 0.7, over), lerp(-0.62, -0.26, over) - 0.4 * off, lerp(0.05, -0.38, up) + 0.6 * off);
     } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
       feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side);
+      const dug = this.braked = wr.braking ? Math.min(1, (this.braked || 0) + dt / 0.12) : Math.max(0, (this.braked || 0) - dt / 0.15); if (dug > 0) skid(q, side, smooth(dug)); // pressing back: she digs in
     } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
       feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
       q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.sole = 1; q.y = 0.05 * Math.abs(w); q.pitch = 0.4; q.twist = 0.18 * w; q.hips = 0.4; q.head = 0.36;
       q.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); q.handR.set(0.36, -0.06, 0.3 - 0.1 * w); q.bladeL.set(-0.3, -0.72, 0.62); q.bladeR.set(0.3, -0.72, 0.62);
     } else if (flipping >= 0 && p.flip.slam) { // the big one, off a slam: she fires off dead straight, boots together and arms swept back, holds the line, then snaps shut and whips over
-      const s = p.flip.t + (alpha - 1) * TICK, tuck = smooth((s - 0.19) / 0.09) * (1 - smooth((s - 0.55) / 0.12)), long = 1 - smooth((s - 0.19) / 0.09); feet = 60; fast = 48; rate = 48; q.twist = 0; q.y = 0; q.pitch = lerp(lerp(-0.1, -0.16, long), 1.05, tuck); q.head = lerp(lerp(0.3, -0.05, long), -0.1, tuck); q.toe = lerp(0.6, 1, long);
+      const s = p.flip.t + (alpha - 1) * TICK - (line - 0.2), tuck = smooth((s - 0.19) / 0.09) * (1 - smooth((s - 0.55) / 0.12)), long = 1 - smooth((s - 0.19) / 0.09); feet = 60; fast = 48; rate = 48; q.twist = 0; q.y = 0; q.pitch = lerp(lerp(-0.1, -0.16, long), 1.05, tuck); q.head = lerp(lerp(0.3, -0.05, long), -0.1, tuck); q.toe = lerp(0.6, 1, long);
       q.footL.set(-0.1, lerp(-1.02, -0.3, tuck), lerp(lerp(-0.12, 0.06, long), -0.32, tuck)); q.footR.set(0.1, lerp(lerp(-0.92, -1.04, long), -0.33, tuck), lerp(lerp(0.2, 0.02, long), -0.28, tuck));
       arms([lerp(lerp(0.56, 0.4, long), 0.36, tuck), lerp(lerp(0.4, -0.3, long), -0.02, tuck), lerp(lerp(-0.15, 0.26, long), -0.24, tuck)], [lerp(0.85, 0.35, long), lerp(lerp(0.3, -0.75, long), -0.25, tuck), lerp(0.1, 0.6, long)]);
     } else if (flipping >= 0) { // a backflip: she snaps into a tight tuck right off the wall, whips over, and kicks open at the end

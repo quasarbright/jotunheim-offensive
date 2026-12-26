@@ -97,7 +97,7 @@ export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8,
 
 export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { window: 0.8, rise: 0.64, low: 0.17 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: the way the keys say, or where you look with none held, never flatter than `rise` (40 degrees) by the keys, or `low` by the crosshair, with as much of the speed she landed with as that one gives and a burst's surge. `hold`: how long the picture stops as a hard one hits (s)
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { window: 0.8, rise: 0.64, low: 0.17, straight: 0.42 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: the way the keys say, or where you look with none held, never flatter than `rise` (40 degrees) by the keys, or `low` by the crosshair, with as much of the speed she landed with as that one gives and a burst's surge. `straight`: how long she flies stretched out before she whips over. `hold`: how long the picture stops as a hard one hits (s)
 
 // Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both, so a full charge calls it back.
 export const HANDS = {

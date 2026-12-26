@@ -213,7 +213,7 @@ export class View {
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
     this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke
-    if (!dead) this.scuff(p, dt); if (!dead && p.wallSlide) this.carve(p, dt);
+    if (!dead) this.scuff(p, dt); if (!dead && (p.wallSlide || p.wallRun && p.wallRun.braking)) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; if (on) { const blue = p.blue ? 1 : 0; t.mesh.material.color.setHex(TRAIL.axe[blue][i]); this.air[i].mesh.material.color.setHex(TRAIL.air[blue][i]); t.life = blue ? 0.24 : 0.15; } t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
@@ -229,11 +229,11 @@ export class View {
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
   }
-  // Sliding on a wall: her arm and her boots rub off a little dust and snow, and now and then a splinter.
+  // Sliding on a wall: her arm and her boots rub off a little dust and snow, and now and then a splinter. Braking there, a lot more.
   carve(p, dt) {
-    const { n, speed = 0, along = 0, on } = p.wallSlide, w = this.wounds, art = this.player, fast = clamp01(Math.hypot(speed, along) / 10), few = w.few ?? 1, hand = art.near > 0 ? 'wristR' : 'wristL', rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), from = (k) => art.group.localToWorld(art.joints[k].clone());
+    const run = p.wallSlide ? null : p.wallRun, { n, speed = run ? p.speedXZ : 0, along = 0, on } = run || p.wallSlide, w = this.wounds, art = this.player, fast = clamp01(Math.hypot(speed, along) / 10), few = (w.few ?? 1) * (run ? 1.5 : 1), hand = (run ? run.side : art.near) > 0 ? 'wristR' : 'wristL', rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), from = (k) => art.group.localToWorld(art.joints[k].clone());
     if (Math.random() < dt * few * (4 + 14 * fast)) w.chip(from(hand), n.clone().multiplyScalar(1 + 2 * Math.random()).addScaledVector(rand(), 2).add(V(0, 1 + 1.5 * Math.random(), 0)), 0.03 + Math.random() * 0.05, { color: on ? (Math.random() < 0.5 ? 0xbfe6f5 : 0x8fd0ea) : WOOD[Math.floor(Math.random() * 3)], life: 0.5 });
-    for (const k of ['toeL', 'toeR', hand]) if (Math.random() < dt * few * (6 + 20 * fast)) this.puffs.add(from(k), n.clone().multiplyScalar(0.5 + Math.random()).add(V(0, 0.8, 0)), { size: 0.03, grow: 0.12, life: 0.35 + Math.random() * 0.2, color: Math.random() < 0.6 ? 0xffffff : 0xe2d3c0, alpha: 0.6, puff: true });
+    for (const k of ['toeL', 'toeR', hand]) if (Math.random() < dt * few * (6 + 20 * fast)) this.puffs.add(from(k).addScaledVector(rand(), run ? 0.35 : 0), n.clone().multiplyScalar(0.5 + Math.random()).add(V(0, 0.8, 0)).addScaledVector(rand(), run ? 2.5 : 0), { size: run ? 0.015 + 0.04 * Math.random() : 0.03, grow: 0.12, life: 0.35 + Math.random() * 0.2, color: Math.random() < 0.6 ? 0xffffff : 0xe2d3c0, alpha: 0.6, puff: true });
   }
   // Knocked down, the picture looks down at you from behind, from wherever the giant isn't in the way. Your aim stays where it was.
   floor(game, chase, dt) {

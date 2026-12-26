@@ -239,7 +239,7 @@ export class Sound {
     if (!this.ctx) return; if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.footstep(her.footfall.on, her.footfall.k); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);
-    const on = p.wallRun || p.skim, drag = !dead && (on && on.kind === 'side' || p.wallSlide), knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
+    const on = p.wallRun || p.skim, dug = on && on.braking, drag = !dead && (on && on.kind === 'side' || p.wallSlide), knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, dug ? 0.3 + 0.35 * fast : drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, dug ? 700 + 900 * fast : drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
     if (this.lit && !dead && !(her.burning && her.burning.level)) this.play({ type: 'fireout' }, her); this.lit = !dead && !!(her.burning && her.burning.level);
     const fire = !dead && her.burning && her.burning.level ? her.burning : null; set(this.blaze.g.gain, fire ? (0.1 + 0.1 * (fire.level - 1)) * fire.k * (0.75 + 0.25 * Math.sin(t * 23) * Math.sin(t * 9.1)) * (1 + 0.8 * fire.flare) : 0, 0.05); set(this.blaze.b.frequency, fire && fire.level > 1 ? 300 : 520, 0.1); set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);
     // It stops the moment you let go.

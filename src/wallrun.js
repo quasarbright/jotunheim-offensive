@@ -199,7 +199,7 @@ export function tickWallRun(p) {
     if (hit.normal.y < 0 && !w.on) p.vel.addScaledVector(n, -hit.normal.y / Math.sqrt(1 - hit.normal.y ** 2) * p.vel.y); // a wall that leans out over her doesn't wear her down
   }
   const at = hit.point.clone().addScaledVector(n, R.gap), k = lerpPerFrame(0.25, TICK); p.pos.x = lerp(p.pos.x, at.x, k); p.pos.z = lerp(p.pos.z, at.z, k); ride(p, w, hit);
-  const was = Math.floor(w.steps); w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
+  const was = Math.floor(w.steps); if (!w.braking) w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
   p.face(w.heading, 12); p.wallNormal = n;
   return true;
 }

@@ -23,7 +23,7 @@ test('Every gym scene shows what it promises before it starts over', () => {
 });
 test('Every move the hero has is in the gym', () => {
   const have = seen((r) => r.moves);
-  for (const m of ['stand', 'run', 'jump-stand', 'jump-run', 'rise', 'fall', 'land-soft', 'land-hard', 'land-fall', 'land-rise', 'slide-front', 'slide-back', 'slide-left', 'slide-right', 'hook', 'burst-w', 'burst-a', 'burst-s', 'burst-d', 'burst-up', 'burst-down', 'chop', 'wall-left', 'wall-right', 'climb', 'kick-off', 'flip', 'slam', 'perch', 'ready-left', 'ready-right', 'cut-left', 'cut-right', 'grabbed', 'stunned', 'dead']) assert.ok(have.has(m), `no scene shows ${m}`);
+  for (const m of ['stand', 'run', 'jump-stand', 'jump-run', 'rise', 'fall', 'land-soft', 'land-hard', 'land-fall', 'land-rise', 'slide-front', 'slide-back', 'slide-left', 'slide-right', 'hook', 'burst-w', 'burst-a', 'burst-s', 'burst-d', 'burst-up', 'burst-down', 'chop', 'wall-left', 'wall-right', 'wall-brake', 'climb', 'kick-off', 'flip', 'slam', 'perch', 'ready-left', 'ready-right', 'cut-left', 'cut-right', 'grabbed', 'stunned', 'dead']) assert.ok(have.has(m), `no scene shows ${m}`);
 });
 test('Every attack a giant has is in the gym', () => {
   const kinds = new Set([...src('giant.js').matchAll(/kind(?::| ===) '(\w+)'/g)].map((m) => m[1])), have = seen((r) => r.log.filter((e) => e.type === 'attack').map((e) => e.kind)); assert.ok(kinds.size >= 6, [...kinds].join());
