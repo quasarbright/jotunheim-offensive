@@ -6,7 +6,7 @@ import { TICK, GIANT, SLASH, WATCH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
-import { DOWN, TURNS, between, caught, needs, plan } from './art/falls.js';
+import { DOWN, RISE, TURNS, between, caught, needs, plan } from './art/falls.js';
 import { rig, arm, place, move, eager, fling } from './arms.js';
 
 export const BODY = {
@@ -436,6 +436,12 @@ export class Giant {
     q.twist = clamp(q.twist + q.headYaw * 0.75, -0.85, 0.85); q.pitch += clamp(q.headPitch, -0.6, 0.6) * 0.45; const side = -Math.cos(this.chipped.a), ahead = Math.sin(this.chipped.a), strain = Math.sin(this.sway * 31) * 0.012 * clamp01(far / 0.5);
     q.headYaw = strain; q.headRoll = side * 0.13 + 0.35 * hurt * side; q.headPitch = -ahead * 0.1 - 0.3 * hurt * ahead; // propped a little toward the side that's gone
   }
+  // A new one climbs up out of the snow where it stands. Until its hands are through there's nothing of it to hit, and it does nothing else till it's on its feet.
+  climbOut() {
+    this.downAs = 'snow'; this.at = 0; this.goneDown = { ...plan('snow'), landed: 0 }; this.goneDown.from = caught({ ...this.goneDown.rise[0] }); this.go('rise');
+    for (const n of Object.keys(this.goneDown.from)) if (n !== 't') { const v = this.goneDown.from[n]; if (v.isVector3) this.pose[n].copy(v); else this.pose[n] = v; } this.pose.flat = true; this.local = this.prevLocal = solvePose(this.pose); this.refresh(); this.emit('burrow', { point: this.pos.clone(), dig: 0 });
+  }
+  get buried() { return this.downAs === 'snow' && this.t < RISE.out; }
   // `side` is L, R, or both at once. One leg puts it on a knee, both put it on all fours, and the other leg while it's on a knee tips it over that way.
   hurtKnee(side) {
     const second = this.down && this.injured.knee > 0 && !this.downAs && !this.dead, other = this.cutLegs.L ? 'R' : 'L';
@@ -523,7 +529,7 @@ export class Giant {
   // Both heels cut (art/falls.js): the whole body follows a set way down, holds there on its hands, and follows one back up.
   lieDown(p, q, player, k, dt) {
     const d = this.goneDown, up = this.state === 'rise', frames = up ? d.rise : d.fall, was = this.at || 0, t = this.at = this.dead ? was : up || this.state === 'fall' ? this.t : 99, f = between(frames, d.from, t), biting = this.state === 'attack', ache = this.dead ? 0 : clamp01((t - 1.2) / 0.5) * (up ? 0 : 1);
-    if (!up && !this.dead) for (; d.landed < frames.length && frames[d.landed].t <= t; d.landed++) { const hit = frames[d.landed].hit; if (hit) d.thud = { hit, k: frames[d.landed].k }; }
+    if ((!up || this.downAs === 'snow') && !this.dead) for (; d.landed < frames.length && frames[d.landed].t <= t; d.landed++) { const { hit, dig } = frames[d.landed]; if (dig) this.emit('burrow', { point: this.out(this.local[['', 'wristR', 'wristL', 'headTop'][dig]]).setY(this.pos.y), dig }); if (hit) d.thud = { hit, k: frames[d.landed].k }; }
     const handRate = { L: 0.3, R: 0.3 }, breath = Math.sin(this.sway * 2.1) * ache, shiver = (Math.sin(this.sway * 17) + Math.sin(this.sway * 23.7)) * 0.006 * ache; // it breathes hard, and its arms shake
     f.pitch += breath * 0.035 + shiver; f.pelvisY += this.downAs === 'fours' ? breath * 0.06 : 0; f.headPitch += breath * 0.05; f.jaw = Math.max(f.jaw, 0.12 * ache * (1 + breath));
     let yaw = 0; if (this.aggro && player && !this.dead && this.blind <= 0) { const v = this.in(player.pos).sub(this.local.chest); yaw = clamp(Math.atan2(Math.sin(Math.atan2(-v.x, -v.z) - f.twist), Math.cos(Math.atan2(-v.x, -v.z) - f.twist)), -0.9, 0.9) * (0.3 + 0.7 * ache); }

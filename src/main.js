@@ -152,6 +152,7 @@ function happened(e) {
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if ((e.type === 'strike' || e.type === 'kill' && !e.more && !e.light && !steps.slowed)) steps.slow(CHAIN.slow, CHAIN.rate, CHAIN.ease); // from the moment the blades are about to go in
   if (CHAIN.over.includes(e.type)) steps.hurry(); // her next move ends it

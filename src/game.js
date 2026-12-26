@@ -108,7 +108,7 @@ export class Game {
   // The whole path since the last step is checked, so nothing is too fast to hit.
   partsInReach(t) {
     const p = this.player, by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part, p.pos)), now = t.in(p.pos).z, was = t.in(p.prevPos).z, out = [];
-    if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
+    if (t.buried || Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
     const neckSpot = by('neckSpot'); if (neckSpot <= REACH.neckSpot * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
     const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes * p.reach && p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5 && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.

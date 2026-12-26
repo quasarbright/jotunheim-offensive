@@ -44,3 +44,10 @@ test('Every cut takes the foot or hand clean off, and it grows back in time', ()
   let bare = 0; run(t, 12, () => { if (t.state === 'rise' || t.state === 'idle') { assert.ok(!t.footless.L && !t.footless.R, 'it never stands on a stump'); } else bare++; }); assert.equal(t.state, 'idle'); assert.ok(bare > 100);
   t.hurtHand('R'); assert.ok(t.severed.R && !t.severed.L); while (t.injured.R > 0) t.tick(null, []); assert.ok(!t.severed.R);
 });
+
+test('a new giant climbs out of the snow: nothing to cut at first, then its head and hands, and it ends on its feet where it began', () => {
+  const t = make(); const from = t.pos.clone(); t.climbOut(); const heard = []; t.events.length = 0; let seen = false, held = null;
+  for (let i = 0; i < 50 * 4.3; i++) { t.tick(null, []); for (const e of t.events) heard.push(e.type + (e.dig || '')); t.events.length = 0;
+    if (t.downAs) { if (t.t < 0.5) { assert.ok(t.buried); for (const n of ['headTop', 'fingersL', 'fingersR', 'neckSpot']) assert.ok(t.local[n].y < 0, `${n} shows too early`); } if (t.t > 1.75 && t.t < 2.8) { held ||= t.local; for (const n of ['wristL', 'wristR']) assert.ok(t.local[n].distanceTo(held[n]) < 0.03, `${n} slides`); } if (t.t > 2.2 && !t.buried) seen ||= t.local.neckSpot.y > 0; } }
+  assert.ok(seen); assert.deepEqual(heard.filter((n) => n.startsWith('burrow')), ['burrow1', 'burrow2', 'burrow3']); assert.equal(t.state, 'idle'); assert.equal(t.downAs, null); assert.ok(t.pos.distanceTo(from) < 0.3); assert.ok(t.local.headTop.y > 14);
+});
