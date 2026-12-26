@@ -35,7 +35,7 @@ export class Touch {
   clear() { this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
   // Fills in the hook for a step. In a giant's hand only Slice does anything, so it calls for you and the rest fades.
   step(p, i, at, dt, game = null) {
-    if (game) { const { left, on } = game.rush, is = on ? 'going' : left >= 1 ? 'full' : 'filling'; if (this.rush !== is) { this.rush = is; this.keys.drop.classList.remove('going', 'full', 'filling'); this.keys.drop.classList.add(is); } } // dim until it's full, then it beats, and lit for as long as they run
+    if (game) { const { left, on } = game.rush, is = on ? 'raging' : left >= 1 ? 'full' : 'filling'; if (this.rush !== is) { this.rush = is; this.keys.drop.classList.remove('raging', 'full', 'filling'); this.keys.drop.classList.add(is); } const at = left.toFixed(2); if (this.filled !== at) { this.filled = at; this.keys.drop.style.setProperty('--left', at); } } // dim until it's full, then it beats, and lit for as long as they run
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
     if (this.label.step(p.wouldJump, at)) this.keys.jump.classList.toggle('jumps', this.label.on);

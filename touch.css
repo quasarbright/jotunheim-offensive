@@ -19,6 +19,9 @@
 #touch .pad, #touch .grapple, #touch .jump, #touch .drop { transition: opacity .15s; } #touch.held :is(.pad, .grapple, .jump, .drop) { opacity: .3; }
 #touch.held .slice { animation: call .24s infinite alternate; } #touch.held .slice .rim { fill: var(--ember); fill-opacity: .9; } @keyframes call { to { transform: scale(1.08); } } body.calm #touch.held .slice { animation: none; }
 #touch.held .slice.on { animation: none; transform: scale(.9); } #touch.held .slice.on .rim { fill: #fff1c9; }
+/* Berserk's button is its own gauge: red goes round it as it fills, it beats when it's full, and it runs down again */
+.touch #gauge { display: none; } #touch .drop::before { content: ''; position: absolute; inset: 3px; clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); background: conic-gradient(#e2432b calc(var(--left, 0) * 360deg), var(--navy) 0); opacity: .9; } #touch .drop svg:not(.carve) { position: relative; } #touch .drop .carve { z-index: 1; } #touch .drop .rim { fill-opacity: 0; }
+#touch .drop.full { animation: call .45s infinite alternate; } #touch .drop:is(.full, .raging)::before { filter: brightness(1.25); } #touch .drop:is(.full, .raging) { filter: drop-shadow(0 0 7px #ff3b1f); } body.calm #touch .drop.full { animation: none; }
 /* a tap with nothing in reach */
 #cross.nothing path { animation: nothing .3s; } @keyframes nothing { 0%, 70% { fill: #ff8f7a; } 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
 .touch #hint { text-wrap: balance; } @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #hint { padding: 8px 20px; } }

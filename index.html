@@ -25,11 +25,11 @@
 <canvas id="view"></canvas>
 
 <div id="hud" aria-hidden="true">
-  <canvas id="streaks"></canvas><div id="pop"></div><div id="frost"></div>
+  <div id="tint"></div><canvas id="streaks"></canvas><div id="pop"></div><div id="frost"></div>
   <div id="grip"><div><p>Tap <kbd></kbd> fast to break free</p><i><b></b></i></div></div>
   <div class="tally top-left"><span>Time</span><b id="time">00:00</b><span>Giants</span><b id="giants">0</b><span>Nearest</span><b id="nearest">-</b></div>
   <div class="tally top-right"><span>Score</span><b id="score">0</b><span>Kills</span><b id="kills">0</b></div>
-  <div id="burst"><div id="gauge"><span></span><b><i></i></b><em><kbd>Q</kbd></em></div><span>Runes</span><em><kbd>Space</kbd> Burst Up</em></div>
+  <div id="burst"><span>Runes</span><div id="gauge"><span></span><svg viewBox="0 0 72 72"><circle class="disc" cx="36" cy="36" r="34"/><circle class="track" cx="36" cy="36" r="26"/><circle class="fill" cx="36" cy="36" r="26" pathLength="100"/></svg><b id="gaugeAt">0</b><kbd>Q</kbd></div><em><kbd>Space</kbd> Burst Up</em></div>
   <svg id="cross" viewBox="-20 -20 40 40"><path d="M0-3.8L3.8 0L0 3.8L-3.8 0Z"/></svg>
   <svg id="mark" class="mark" viewBox="-20 -20 40 40"><g><path class="reach" d="M-9-10h-7v20h7"/><path class="miss" d="M-17-4l7 8M-10-4l-7 8"/></g><g><path class="reach" d="M9-10h7v20h-7"/><path class="miss" d="M17-4l-7 8M10-4l7 8"/></g></svg>
   <svg id="neckSpot" viewBox="-24 -24 48 48"><path class="l" d="M0 17.6L-7.3 17.6L-17.6 7.3L-17.6-7.3L-7.3-17.6L0-17.6"/><path class="r" d="M0-17.6L7.3-17.6L17.6-7.3L17.6 7.3L7.3 17.6L0 17.6"/></svg>
