@@ -2,20 +2,20 @@
 #streaks, #pop, #frost { position: absolute; inset: 0; width: 100%; height: 100%; } #pop, #frost { opacity: 0; } #frost { overflow: hidden; } #frost svg { width: 100%; height: 100%; display: block; }
 #pop { background: radial-gradient(ellipse at center, transparent 42%, rgba(166, 219, 236, .55) 78%, rgba(25, 200, 242, .8)); }
 #frost .s0 { fill: rgba(166, 219, 236, .85); } #frost .s1 { fill: rgba(76, 155, 205, .7); } #frost .s2 { fill: rgba(36, 96, 156, .5); }
-#cutword { position: absolute; left: 0; right: 0; top: 9.5%; text-align: center; opacity: 0; --u: clamp(.4px, min(.156vh, .091vw), 1.8px); --size: calc(74 * var(--u)); } #cutword.on { opacity: 1; animation: cutfade var(--ms) linear forwards; }
+#cutword { position: absolute; left: 0; right: 0; top: calc(100% - var(--low)); display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 0 calc(24 * var(--u)); text-align: center; opacity: 0; --u: clamp(.4px, min(.156vh, .091vw), 1.8px); --size: calc(48 * var(--u)); } #cutword > :is(.under, .bonuses) { flex: 0 0 100%; } #cutword.on { opacity: 1; animation: cutfade var(--ms) linear forwards; }
 #cutword .word { display: inline-block; height: var(--size); width: calc(var(--size) * var(--wide)); max-width: 92vw; overflow: visible; }
-#cutword.cut { --size: calc(62 * var(--u)); } #cutword.melted { --size: calc(78 * var(--u)); } #cutword.iced { --size: calc(80 * var(--u)); } #cutword.shattered { --size: calc(110 * var(--u)); }
+#cutword.cut { --size: calc(46 * var(--u)); } #cutword.shattered { --size: calc(54 * var(--u)); }
 #cutword .lean { transform: skewX(-9deg); transform-origin: 50% 50%; transform-box: fill-box; }
 #cutword .rim path { fill: #dcebff; stroke: #dcebff; stroke-width: 25; stroke-linejoin: round; } #cutword .edge path { fill: #14263d; stroke: #14263d; stroke-width: 15; stroke-linejoin: round; }
 #cutword .ice { fill: #a6dbec; } #cutword .lit { fill: #f4faff; } #cutword .mid { fill: #4c9bcd; } #cutword .deep { fill: #24609c; opacity: .8; } #cutword .glow { fill: #ff7a1f; }
 #cutword.melted .ice { fill: #7ff3ff; } #cutword.melted .lit { fill: #e3fdff; } #cutword.melted .mid { fill: #19c8f2; } #cutword.melted .deep { fill: #1187c4; }
-#cutword.killed { --size: calc(62 * var(--u)); } #cutword.killed .ice { fill: #b9c4d0; } #cutword.killed .lit { fill: #dfe6ee; } #cutword.killed .mid { fill: #8b99a9; } #cutword.killed .deep { fill: #647386; }
-#cutword .under { margin-top: -9px; font-size: max(16px, calc(22 * var(--u))); font-weight: 800; color: #f4faff; paint-order: stroke; -webkit-text-stroke: 7px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .under b { margin-left: 14px; color: #ffb52e; font-size: max(16px, calc(28 * var(--u))); }
-#cutword .bonuses { margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: max(14px, calc(17 * var(--u))); font-weight: 700; color: #dcebff; paint-order: stroke; -webkit-text-stroke: 6px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .bonuses b { color: #f4faff; margin-left: 4px; } #cutword .bonuses .big { font-size: max(18px, calc(26 * var(--u))); font-weight: 800; color: #ffc23d; } #cutword .bonuses .big b { color: #ffc23d; } #cutword .bonuses .record { font-size: max(16px, calc(21 * var(--u))); font-weight: 800; color: #ffc23d; }
+#cutword.killed { --size: calc(44 * var(--u)); } #cutword.killed .ice { fill: #b9c4d0; } #cutword.killed .lit { fill: #dfe6ee; } #cutword.killed .mid { fill: #8b99a9; } #cutword.killed .deep { fill: #647386; }
+#cutword .under { margin-top: -4px; font-size: max(16px, calc(20 * var(--u))); font-weight: 800; color: #f4faff; paint-order: stroke; -webkit-text-stroke: 7px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .under b { margin-left: 14px; color: #ffb52e; font-size: max(16px, calc(28 * var(--u))); }
+#cutword .bonuses { box-sizing: border-box; padding: 0 max(3vw, 50vw - 470px); display: flex; flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 0 16px; font-size: max(14px, calc(14 * var(--u))); font-weight: 700; color: #dcebff; paint-order: stroke; -webkit-text-stroke: 6px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .bonuses b { color: #f4faff; margin-left: 4px; } #cutword .bonuses .big { font-size: max(15px, calc(17 * var(--u))); font-weight: 800; color: #ffc23d; } #cutword .bonuses .big b { color: #ffc23d; } #cutword .bonuses .record { font-size: max(15px, calc(17 * var(--u))); font-weight: 800; color: #ffc23d; }
 #cutword .bonuses .super, #cutword .bonuses .super b { color: #8fd4ff; } #cutword:not(.calm) .bonuses span { animation: bonus .22s calc(.35s + var(--i) * .1s) ease-out both; } @keyframes bonus { 0% { opacity: 0; transform: translateY(-8px); } }
-#cutword.shattered .under { font-size: max(16px, calc(28 * var(--u))); } #cutword.shattered .under b { font-size: max(16px, calc(38 * var(--u))); }
+#cutword.shattered .under { font-size: max(16px, calc(22 * var(--u))); }
 /* A very high score: the number turns gold, lands after the word with its own slam, and throws chips of light. */
-#cutword .gain { position: relative; display: inline-block; } #cutword.great .gain { color: #ffc23d; font-size: max(30px, calc(62 * var(--u))); font-weight: 900; line-height: 1.1; -webkit-text-stroke-width: 9px; } #cutword.great .under b { color: #f4faff; vertical-align: .25em; }
+#cutword .gain { position: relative; display: inline-block; } #cutword.great .gain { color: #ffc23d; font-size: max(24px, calc(32 * var(--u))); font-weight: 900; line-height: 1.1; -webkit-text-stroke-width: 9px; } #cutword.great .under b { color: #f4faff; vertical-align: .25em; }
 #cutword.great:not(.calm) .gain { animation: strike .34s .3s cubic-bezier(.2, 1.7, .4, 1) both, heat 1.1s .3s ease-out both; }
 #cutword .gain i { position: absolute; left: 50%; top: 50%; width: calc(44 * var(--u)); height: calc(10 * var(--u)); margin: calc(-5 * var(--u)) 0 0; background: #ffd97a; clip-path: polygon(0 50%, 30% 0, 100% 50%, 30% 100%); transform-origin: 0 50%; opacity: 0; z-index: -1; animation: chip .75s .42s cubic-bezier(.1, .7, .3, 1) both; }
 @keyframes strike { 0% { transform: scale(3.4) rotate(6deg); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; opacity: 1; } } @keyframes heat { 0%, 30% { color: #fffbe6; } 100% { color: #ffc23d; } }
@@ -24,11 +24,11 @@
 #cutword .letter { transform-box: fill-box; transform-origin: 50% 100%; } #cutword .cut { fill: #14263d; transform-box: fill-box; transform-origin: 0 50%; }
 #cutword.on.off { animation: none; opacity: 0; transition: opacity .15s; }
 /* A run of kills, above the rank: it lands just after it, harder each time. Flames stand behind it from the third, blue ones from the fifth. */
-#cutword .multi { position: relative; width: max-content; max-width: 96vw; margin: 0 auto calc(-6 * var(--u)); --size: calc(60 * var(--u)); } #cutword .multi.fire { --size: calc(68 * var(--u)); } #cutword .multi.blue { --size: calc(80 * var(--u)); } #cutword:has(.multi):not(.cut) { top: 6%; } #cutword:has(.multi.blue):not(.cut) { top: 10%; } #cutword:has(.multi) > .word { --size: calc(66 * var(--u)); } #cutword.shattered:has(.multi) > .word { --size: calc(76 * var(--u)); } #cutword:has(.multi) .bonuses { flex-flow: row wrap; justify-content: center; gap: 0 14px; width: min(calc(520 * var(--u)), 94vw); margin-inline: auto; } #cutword.great:has(.multi) .gain { font-size: max(26px, calc(48 * var(--u))); }
-#cutword .multi > b { position: absolute; left: 100%; bottom: 12%; margin-left: 6px; font-size: calc(34 * var(--u)); font-weight: 900; color: #f4faff; paint-order: stroke; -webkit-text-stroke: 7px #14263d; stroke-linejoin: round; }
+#cutword .multi { position: relative; width: max-content; max-width: 96vw; margin-right: calc(44 * var(--u)); --size: calc(48 * var(--u)); } #cutword .multi.blue { --size: calc(54 * var(--u)); }
+#cutword .multi > b { position: absolute; left: 100%; bottom: 12%; margin-left: 6px; font-size: calc(28 * var(--u)); font-weight: 900; color: #f4faff; paint-order: stroke; -webkit-text-stroke: 7px #14263d; stroke-linejoin: round; }
 #cutword:not(.calm) .multi { animation: land .3s .13s cubic-bezier(.3, 1.5, .5, 1) both; } #cutword:not(.calm) .multi .word { animation: none; transform: rotate(-2deg); } #cutword .multi .letter { animation: none !important; }
 @keyframes land { 0% { transform: scale(1.7) translateY(10%) rotate(4deg); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; } }
-#cutword .multi .word { position: relative; } #cutword .flames { position: absolute; left: 1%; width: 98%; bottom: 22%; height: 150%; overflow: visible; transform: rotate(-2deg); } #cutword .blue .flames { height: 165%; left: -3%; width: 106%; }
+#cutword .multi .word { position: relative; } #cutword .flames { position: absolute; left: 1%; width: 98%; bottom: 22%; height: 112%; overflow: visible; transform: rotate(-2deg); } #cutword .blue .flames { height: 122%; left: -3%; width: 106%; }
 #cutword .flames g { transform-box: fill-box; transform-origin: 50% 100%; } #cutword:not(.calm) .flames g { animation: lick var(--d) var(--o) ease-in-out infinite alternate; } @keyframes lick { 0% { transform: scaleY(.62) skewX(7deg); } 100% { transform: scaleY(1.05) skewX(-8deg); } }
 #cutword .flames .rim { fill: #f0430c; } #cutword .flames .mid { fill: #ff8a1c; } #cutword .flames .hot { fill: #ffe08a; } #cutword .blue .flames .rim { fill: #1436e0; } #cutword .blue .flames .mid { fill: #2f7bff; } #cutword .blue .flames .hot { fill: #cfeeff; }
 #cutword .multi.fire .ice { fill: #ffd98a; } #cutword .multi.fire .lit { fill: #fff6dc; } #cutword .multi.fire .face .mid { fill: #ffa93a; } #cutword .multi.fire .deep { fill: #e05a14; opacity: .85; }
@@ -44,8 +44,7 @@
 @keyframes burst { 12% { transform: translate(calc(var(--x) * 9px), calc(var(--y) * 9px)); opacity: 1; } 100% { transform: translate(calc(var(--x) * 60px), calc(var(--y) * 34px - 74px)) rotate(calc(var(--x) * 110deg)) scale(.5); opacity: 0; } }
 @keyframes ember { 0% { fill: #fff0c9; } 30% { fill: #ffb52e; } 100% { fill: #ff7a1f; } }
 #cutword.shattered:not(.calm) :is(.rim, .edge) { animation: gone .22s 1.02s ease-in forwards; } #cutword.shattered:not(.calm) .face .glow { animation: ember 1.1s .2s ease-out both, gone .3s 1.05s ease-in forwards; } @keyframes gone { 100% { opacity: 0; } }
-#hud:has(#cutword.on) #hint, #hud:has(#cutword.on) #note { opacity: 0; }
-@media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { top: 124px; --u: clamp(.5px, .13vw, 1.1px); } } /* below the panels, where the words can't fit between them */
+@media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { --u: clamp(.5px, .13vw, 1.1px); } }
 /* Hook brackets on a neck sit outside the ring drawn there. */
 #hud .mark.wide { z-index: 1; } .mark.wide g { transform: translateX(-17px); } .mark.wide g + g { transform: translateX(17px); }
 /* Stunned stays up until you can move again. */
@@ -54,6 +53,6 @@
 #burst { z-index: 1; }
 /* Once you're dead only the counts stay up. In a lesson the words fade while you hold a slash, so they never hide the ring. */
 #hud :is(#burst, #cross, #finder) { transition: opacity .4s; } #hud.dead :is(#burst, #cross, #finder) { opacity: 0; } .teaching #hud.ready #hint.on { opacity: .25; }
-/* With a thumb the runes are at the top, so every report goes below them, and flames take their place for a moment. */
-.touch #cutword, .touch #cutword:has(.multi):not(.cut) { top: 74px; } .touch #hud:has(#cutword.on .multi:is(.fire, .blue)) #burst { opacity: 0; }
-@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #cutword, .touch #cutword:has(.multi):not(.cut) { top: 172px; } }
+/* With a thumb the runes are at the top and the buttons in the two bottom corners. On its side the words go between those, at the bottom; upright there's no room for that, so they go in a small block under the runes, well above her. */
+.touch #cutword { top: auto; bottom: 10px; left: 190px; right: 190px; } .touch #cutword .bonuses { padding: 0; }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #cutword { bottom: auto; left: 0; right: 0; } .touch #cutword .bonuses { max-height: 34px; line-height: 17px; overflow: hidden; } .touch #hud:has(#cutword.on) :is(#hint, #note) { opacity: 0; } }

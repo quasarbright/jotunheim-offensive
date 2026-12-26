@@ -37,7 +37,7 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed kept', super: 'Supercharged' };
+const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed kept', super: 'Supercharged', focusJump: 'Focus Jump', followUp: 'Focus Follow-Up' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
 export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
@@ -67,9 +67,9 @@ export class Hud {
   }
   // Kills in one swing share a report: the best word, what each one paid, and their bonuses added up.
   reportKill(e) {
-    const r = this.report = e.more && this.report || { gains: [], bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
+    const r = this.report = e.more && this.report || { gains: [], bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not fully charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...bonusLines(r.bonuses, r.speed)]);
+    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not fully charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
   }
   keep(k, v) { if (this.remember) try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }

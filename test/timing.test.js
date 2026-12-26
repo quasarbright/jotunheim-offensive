@@ -8,7 +8,7 @@ import { bonusLines } from '../src/hud.js';
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
 const past = (speed, off, dx = 0.9, dy = 0.4, hold = 9) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), n = t.point('neckSpot').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; if (hold > 1) charge(p); const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when && i >= when - hold * 50 }))); } return log; };
 test('A neck cut counts if you come close enough during the swing, or were up to 0.2 s before it', () => { for (const v of [22, 35, 55]) { for (const off of [-0.3, -0.2, -0.1, 0, 0.06, Math.min(0.17, 7.6 / v)]) assert.ok(has(past(v, off), 'kill'), `${v} m/s, ${off} s`); for (const off of [-0.6, -0.54, 0.32, 0.4]) assert.ok(!has(past(v, off), 'kill'), `${v} m/s, ${off} s`); } });
-test('A miss is only ever about where you were, never about when you let go or what you bumped', () => { const said = new Set(); for (const v of [22, 35, 55]) for (const off of [-0.7, -0.5, 0.3, 0.45]) for (const dx of [0, 0.9, 3]) for (const e of past(v, off, dx)) if (e.type === 'miss') said.add(e.why); assert.ok(said.size); for (const w of said) assert.ok(['Too far away', 'Too far to the side', 'Too high', 'Too low'].includes(w), w); });
+test('A swing that goes by a neck says nothing about why it missed', () => { let n = 0; for (const v of [22, 35, 55]) for (const off of [-0.7, -0.5, 0.3, 0.45]) for (const dx of [0, 0.9, 3]) for (const e of past(v, off, dx)) if (e.type === 'miss') { n++; assert.equal(e.why, undefined); } assert.ok(n); });
 test('A late release can’t save a pass that was too wide', () => { assert.ok(!has(past(35, 0.06, 3.1, 0, 0.3), 'kill')); assert.ok(!has(past(35, 0.06, 3.7, 0), 'kill')); });
 // Hangs at a spot, not moving at all, and lets go.
 const still = (spot, prep = () => {}) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; prep(t, g); p.reset(spot(t)); g.events.length = 0; charge(p); const at = p.pos.clone(), log = []; for (let i = 0; i < 20; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); log.push(...run(g, 1, () => ({ slash: i < 5 }))); } return { log, g, t }; };
@@ -20,10 +20,6 @@ test('One pass gives one cut, however often you tap', () => { const g = fresh(),
 test('A decent player’s aim and timing kills most of the time, a sloppy one’s often', () => {
   const r = rng(9), gauss = () => { let s = 0; for (let i = 0; i < 12; i++) s += r(); return s - 6; }, rate = (late, spread, aim) => { let k = 0; for (let i = 0; i < 60; i++) if (has(past([22, 35, 55][i % 3], late + spread * gauss(), 0.7 + aim * 0.7 * gauss(), 0.3 + aim * 0.7 * gauss()), 'kill')) k++; return k / 60; };
   const decent = rate(-0.03, 0.09, 0.8), sloppy = rate(-0.03, 0.14, 1.1), late = rate(0.05, 0.09, 0.8); assert.ok(decent > 0.85, `decent ${decent}`); assert.ok(sloppy > 0.65 && sloppy < 1, `sloppy ${sloppy}`); assert.ok(late > 0.75, `late ${late}`);
-});
-test('A miss gives the true reason', () => {
-  const why = (off, dx, dy) => past(35, off, dx, dy, 0.3).find((e) => e.type === 'miss')?.why;
-  assert.equal(why(-0.1, 3.4, 0), 'Too far to the side'); assert.equal(why(-0.1, -3.4, 0), 'Too far to the side'); assert.equal(why(0, 4.2, 0.2), 'Too far to the side'); assert.equal(why(-0.55, 0.5, 0.2), 'Too far away'); assert.equal(why(-0.1, 0, 3.4), 'Too high');
 });
 test('Speed alone sets the rank, unless she loses it on the giant, and speed kept pays up to 300', () => {
   const pay = (speed, kept = 1, o = {}) => gradeKill({ speed, kept, ...o }); assert.equal(pay(45).rank, 'shattered'); assert.equal(pay(44).rank, 'iced'); assert.equal(pay(35).rank, 'iced'); assert.equal(pay(34).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);

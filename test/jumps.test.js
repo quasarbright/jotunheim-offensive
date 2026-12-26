@@ -52,8 +52,8 @@ test('Sliding and jumping over and over never gets you going faster than the hoo
 });
 test('Early in a slam a jump is the big flip, later it is the plain one, and the window says so on the exact step', () => {
   const go = (at) => { const g = slam(), p = g.player; let t = null; const log = run(g, 90, () => { if (p.slammed && t === null) t = 0; else if (t !== null) t++; return { ...none, jumpPressed: t === at }; }); return { log, how: (log.find((e) => e.type === 'walljump') || {}).how }; };
-  for (const at of [0, 5, 16, 36]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [43, 48, 52]) assert.equal(go(at).how, 'flip', `${at} steps in`);
-  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'slamready'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
+  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [24, 36, 48]) assert.equal(go(at).how, 'flip', `${at} steps in`);
+  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'focus'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
 });
 test('Early in a slam Space is the big flip with forward held too', () => { for (const keys of [none, up]) assert.equal(jump(slam(), keys, (p) => p.slammed && p.slammed.t > 0.1).e.how, 'slam'); });
 test('Every punchy jump makes its sound', () => {
@@ -61,20 +61,20 @@ test('Every punchy jump makes its sound', () => {
 });
 test('Early in a hard landing on the ground a jump is the big flip too, later it is the plain one', () => {
   const go = (at, fall = 32, keys = none) => { const g = fresh(V(0, 6, 95)), p = g.player; p.vel.set(0, -fall, -4); let t = null, now = null; const log = run(g, 90, () => { if (p.landing && t === null) t = 0; else if (t !== null) t++; const b = { ...keys, look: V(0, 0, -1), jumpPressed: t !== null && t === at }; return b; }, (i) => { if (!now && t !== null && t === at) now = p.vel.clone(); }); return { log, p, now, how: log.find((e) => e.type === 'walljump' || e.type === 'jump') }; };
-  for (const at of [1, 8, 36]) for (const fall of [26, 45]) { const r = go(at, fall); assert.equal(r.how?.how, 'slam', `${at} steps in at ${fall}: ${JSON.stringify(r.how)}`); }
-  for (const at of [44, 52]) assert.equal(go(at).how?.type, 'jump', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'slamready'), 'a soft landing has no ghost');
-  const quiet = go(-1).log; assert.ok(quiet.find((e) => e.type === 'slamready').ground); assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
+  for (const at of [1, 8, 16]) for (const fall of [26, 45]) { const r = go(at, fall); assert.equal(r.how?.how, 'slam', `${at} steps in at ${fall}: ${JSON.stringify(r.how)}`); }
+  for (const at of [40, 52]) assert.equal(go(at).how?.type, 'jump', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'focus'), 'a soft landing has no ghost');
+  const quiet = go(-1).log; assert.ok(quiet.find((e) => e.type === 'focus').ground); assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
 });
 test('Turned away from the wall the big flip goes where she looks, with as much speed however late it is in the window', () => {
   const go = (at, look) => { const g = slam(), p = g.player; let t = null, hit = 0, v = null; run(g, 90, () => { if (!p.slammed && t === null) hit = p.speed; if (p.slammed && t === null) t = 0; else if (t !== null) t++; if (p.flip && !v) v = p.vel.clone(); return { look: t === null ? into.clone() : look.clone(), jumpPressed: t === at }; }); return { v, hit }; };
-  const early = go(3, w.out).v.length(); for (const [side, y] of [[0, 0.3], [0.8, 0.5], [-1.2, 0.3]]) for (const at of [3, 20, 38]) { const look = w.out.clone().addScaledVector(w.along, side).setY(y).normalize(), { v } = go(at, look); assert.ok(v.angleTo(look) < 0.16, /* a little over it, as she falls on the way there */ `${side} ${at}: ${(v.angleTo(look) * 57.3).toFixed(0)} degrees off`); assert.ok(Math.abs(v.length() - early) < 1.5, `${at}: ${v.length()} against ${early}`); }
+  const early = go(3, w.out).v.length(); for (const [side, y] of [[0, 0.3], [0.8, 0.5], [-1.2, 0.3]]) for (const at of [3, 10, 18]) { const look = w.out.clone().addScaledVector(w.along, side).setY(y).normalize(), { v } = go(at, look); assert.ok(v.angleTo(look) < 0.16, /* a little over it, as she falls on the way there */ `${side} ${at}: ${(v.angleTo(look) * 57.3).toFixed(0)} degrees off`); assert.ok(Math.abs(v.length() - early) < 1.5, `${at}: ${v.length()} against ${early}`); }
 });
 test('However fast she slams into a wall she sticks to it, and the big flip gives most of that speed back', () => {
-  for (const v of [30, 50, 70, 88]) { const g = beside(0, v, { off: 14, y: 14, rise: 2 }), p = g.player; let hit = 0, own = 0; run(g, 70, () => { if (!p.slammed && !p.flip && !own) hit = p.speed; if (p.flip && !own) own = p.ownSpeed; return { look: p.slammed ? w.out.clone() : into.clone(), jumpPressed: !!p.slammed && p.slammed.t > 0.5 }; }); assert.ok(Math.abs(own - Math.max(Math.min(hit, 40), hit * 0.9)) < 2.5, `${v}: in at ${hit}, out at ${own}`); }
+  for (const v of [30, 50, 70, 88]) { const g = beside(0, v, { off: 14, y: 14, rise: 2 }), p = g.player; let hit = 0, own = 0; run(g, 70, () => { if (!p.slammed && !p.flip && !own) hit = p.speed; if (p.flip && !own) own = p.ownSpeed; return { look: p.slammed ? w.out.clone() : into.clone(), jumpPressed: !!p.slammed && p.slammed.t > 0.3 }; }); assert.ok(Math.abs(own - Math.max(Math.min(hit, 40), hit * 0.9)) < 2.5, `${v}: in at ${hit}, out at ${own}`); }
 });
 test('Almost straight off the ground the blue jump is a spin, and any other way it is a flip', async () => {
   const { Player } = await import('../src/player.js'), { V } = await import('../src/math.js');
   for (const [look, keys, spin] of [[V(0, 1, 0.2), [0, 0], true], [V(0, 1, 0.2), [0, -1], false], [V(0, 1, 0.2), [1, 0], false], [V(0, 0, 1), [0, 1], false]]) {
-    const p = Object.create(Player.prototype); Object.assign(p, { pos: V(), world: { giants: [], raycast: () => null }, input: { look: look.normalize(), x: keys[0], y: keys[1] }, landing: { speed: 25 }, vel: V(), time: 0, emit() {}, punchy() {} }); p.groundFlip(); assert.equal(p.flip.spin, spin, `${look.toArray()} ${keys}`); assert.ok(p.flip.time > 0.9);
+    const p = Object.create(Player.prototype); Object.assign(p, { pos: V(), world: { giants: [], raycast: () => null }, input: { look: look.normalize(), x: keys[0], y: keys[1] }, landing: { speed: 25 }, vel: V(), time: 0, after: {}, emit() {}, punchy() {} }); p.groundFlip(); assert.equal(p.flip.spin, spin, `${look.toArray()} ${keys}`); assert.ok(p.flip.time > 0.9);
   }
 });

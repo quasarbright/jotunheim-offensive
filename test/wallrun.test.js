@@ -9,7 +9,7 @@ import { PlayerArt } from '../src/art/player.js';
 import { SCENES } from '../src/scenes.js';
 import { Stage } from '../src/stage.js';
 import { World, prism, hull } from '../src/world.js';
-import { RUNWALL, RUNWALL as R, SPEED } from '../src/config.js';
+import { RUNWALL, RUNWALL as R, FOCUS, SPEED } from '../src/config.js';
 
 const w = plainWall(city), into = w.out.clone().negate(), flat = (v) => Math.hypot(v.x, v.z);
 // Beside the wall, `off` meters out, with speed along it and into it.
@@ -249,7 +249,7 @@ test('At the top of a climb she front flips over the edge into a fast slide on t
 test('Flying straight into a wall you slam and hold on a moment, then drop, and Space gets you off it', () => {
   const slam = (keys, y = 0) => { const g = meet(0, 30), p = g.player; let held = 0; const log = run(g, 60, (i) => { if (p.slammed) held++; return { y, look: into, ...keys(p, i) }; }); return { p, log, held }; };
   for (const y of [0, 1]) { const { held, log, p } = slam(() => ({}), y); assert.ok(Math.abs(held / 50 - R.slam.time) < 0.1, String(held)); assert.equal(log.filter((e) => e.type === 'wallslam').length, 1); assert.ok(!p.slammed && p.vel.y < 0); }
-  const flip = (after) => { let q = null; slam((p) => { if (p.flip && !q) q = { slam: p.flip.slam, v: p.speed }; return { jumpPressed: !!p.slammed && p.slammed.t > after }; }); return q; }, early = flip(0.2), late = flip(R.slam.window + 0.02); assert.ok(early.slam && !late.slam && early.v > late.v * 1.1, JSON.stringify([early, late])); // only a jump in time is the big flip
+  const flip = (after) => { let q = null; slam((p) => { if (p.flip && !q) q = { slam: p.flip.slam, v: p.speed }; return { jumpPressed: !!p.slammed && p.slammed.t > after }; }); return q; }, early = flip(0.2), late = flip(FOCUS.lasts(FOCUS.span(30, 'jump')) + 0.01); assert.ok(early.slam && !late.slam && early.v > late.v * 1.1, JSON.stringify([early, late])); // only a jump in time is the big flip
   const off = (y) => slam((p) => ({ jumpPressed: !!p.slammed && p.slammed.t > 0.2 }), y).log.find((e) => e.type === 'walljump').kind; assert.equal(off(0), 'flip'); assert.equal(off(1), 'flip'); assert.equal(off(-1), 'flip');
 });
 test('The big flip gives back nine tenths of the speed she came in with, but all of it up to 40, and a burst’s surge that is soon gone', () => {
