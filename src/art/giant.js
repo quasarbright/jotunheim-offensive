@@ -70,7 +70,7 @@ const cache = []; // the three giants and the three warriors, built once
 // The new look's giants (norse.js) on the same bones.
 function buildNorse(i) {
   const look = norseLook(i), j = solvePose(bindPose(buildOf(i, true))), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead });
-  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, guard: helmet(look, look.seed, look.top), armor: armor(look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) }, jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
+  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, guard: helmet(look, look.seed, look.top), armor: armor(look.whole ? { ...look, arm: 0.56, fist: 0.53, leg: 0.64 } : look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) }, jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
 }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);

@@ -71,8 +71,8 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #if BAKED == 0
   albedo = worn(albedo, vSpot, n, dot(albedo, vec3(0.3, 0.5, 0.2)), line, fold);
   #elif BAKED != 3
-  vec3 tri = fPlane(vSpot.xz, BAKED == 1 ? 7.5 : 5.0); vec3 flat_ = n; n = normalize(n + vec3(tri.x, 0.0, tri.y) * (BAKED == 1 ? 0.17 : 0.11));
-  { float far_ = 1.0 - smoothstep(10.0, 45.0, distance(vSpot, cameraPosition)); if (far_ > 0.0) { vec3 small = fPlane(vSpot.xz + 90.0, 2.3); n = normalize(n + vec3(small.x, 0.0, small.y) * 0.13 * far_); } }
+  vec3 tri = fPlane(vSpot.xz, BAKED == 1 ? 7.5 : 5.0); vec3 flat_ = n; n = normalize(n + vec3(tri.x, 0.0, tri.y) * (BAKED == 1 ? 0.27 : 0.14));
+  { float far_ = 1.0 - smoothstep(8.0, 50.0, distance(vSpot, cameraPosition)); if (far_ > 0.0) { vec3 small = fPlane(vSpot.xz + 90.0, 3.1); n = normalize(n + vec3(small.x, 0.0, small.y) * (BAKED == 1 ? 0.24 : 0.13) * far_); } }
   #endif` : ''}
   vec3 p = vSpot, b = baked(p, n), light = b, glowing = vec3(0.0); float vis = sunny(albedo, direct, sunIn), lit = min(vis * 1.45, 1.0), full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   #if BAKED != 3
@@ -97,7 +97,7 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
     light += (vec3(0.19, 0.105, 0.20) + tUp * 0.10) * (1.0 - smoothstep(0.0, 0.30, dim)) * (1.0 - 0.6 * lit); // the darkest places keep the color of what they're made of
     body *= 1.0 - 0.3 * fold * vec3(1.0, 0.9, 0.7); body += (body * 0.8 + 0.035) * line; } // a worn corner is paler
   #elif BAKED != 3
-  { float turn = dot(n.xz - flat_.xz, tToSun.xz); warm *= 1.0 + 0.9 * turn; light *= 1.0 + 0.5 * turn; float hue = fNoise(p.xz * 0.035); light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.24) * mix(vec3(1.02, 1.13, 1.09), vec3(1.30, 1.10, 1.08), hue); } // shade drifts between blue and violet
+  { float turn = dot(n.xz - flat_.xz, tToSun.xz); warm *= 1.0 + 0.9 * turn; light *= 1.0 + 0.5 * turn; light = mix(light, light * vec3(1.22, 1.08, 0.98), smoothstep(0.0, 0.28, turn)); light = mix(light, light * vec3(0.84, 0.92, 1.02), smoothstep(0.0, 0.28, -turn)); float hue = fNoise(p.xz * 0.035); light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.24) * mix(vec3(1.02, 1.13, 1.09), vec3(1.30, 1.10, 1.08), hue); } // shade drifts between blue and violet
   #endif` : ''}
   warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                    // the edge of a shadow blushes
   return haze(p) + body * (light + warm) + glowing + tLift * ${FINISH ? '(BAKED == 0 ? 0.0 : 1.1)' : '1.1'} * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown
