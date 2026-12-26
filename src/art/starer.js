@@ -48,7 +48,7 @@ export class Starer extends Giant {
     p.pelvisY = 8.62; p.pelvisZ = 0.1; p.pelvisX = 0; p.pitch = 0.42 + 0.02 * breath + 0.1 * l; p.roll = 0.04; p.twist = yaw * 0.35; p.headYaw = yaw * 0.65; p.headPitch = down - p.pitch * 0.55 - 0.02 - 0.06 * fire + shake; p.headRoll = -0.05 * (1 - l);
     // Legs over the edge, one hanging a little lower. One hand on the wall beside him, the other over his knee. As he strikes, both hold on.
     p.footL.set(-1.7, 3.95, -4.35); p.footR.set(1.55, 3.6, -3.7 + 0.08 * Math.sin(this.time * 0.7)); p.toesL = p.toesR = 0; p.curl = 0.1;
-    p.handL.set(-3.35, 7.95, -1.1); p.gripL = 1; p.flatL = 1; const knee = V(1.95, 9.75, -2.5), edge = V(3.2, 7.95, -1.35), g = smooth(l * 2 - 0.1); p.handR.copy(knee).lerp(edge, g).add(V(0.5, 0.9, -0.2).multiplyScalar(Math.sin(g * Math.PI))); p.gripR = 1; p.flatR = 1;
+    p.handL.set(-3.35, 7.95, -1.1); p.gripL = 1; p.flatL = 1; const knee = V(1.95, 9.3, -3.15), edge = V(3.2, 7.95, -1.35), g = smooth(l * 2 - 0.1); p.handR.copy(knee).lerp(edge, g).add(V(0.5, 0.9, -0.2).multiplyScalar(Math.sin(g * Math.PI))); p.gripR = 1; p.flatR = 1;
     this.prevLocal = this.local; this.local = solvePose(p); this.prevLocal = this.local; this.refresh();
   }
 }

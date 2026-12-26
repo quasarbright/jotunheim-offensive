@@ -44,7 +44,7 @@ export const SHOTS = {
   'witch-crown': witch((o, T, at) => look(at(-0.6, 2.7, -2.6), at(0, 2.3, 0), 36)),
   'witch-hand': witch((o, T, at) => look(at(-0.9, 2.9, 2), at(-0.75, 2.8, 0), 30), () => still({ charge: { L: 0, R: 0 } })),
   // The whole stare, cut like a trailer: his face, from the wall's foot, from the street, and the eye shutting again.
-  'starer-stare': starer((o, T, at) => { if (T < 2.7) look(at(21 - T * 0.5, 5, 57), at(5.5, 0, 57.4), 27); else if (T < 4.5) look(at(34, 11, 38), at(4, 1.5, 53), 36); else if (T < 6.75) look(at(92, 9, 11), at(20, 2, 31), 52); else look(at(24, 7, 54), at(4.5, 0, 55.6), 34); }),
+  'starer-stare': starer((o, T, at) => { if (T < 2.7) look(at(21 - T * 0.5, 5, 57), at(5.5, 0, 57.4), 27); else if (T < 4.5) look(at(34, 11, 38), at(4, 1.5, 53), 36); else if (T < 6.75) look(at(87, 5, 7), at(4, 0, 22), 60); else look(at(24, 7, 54), at(4.5, 0, 55.6), 34); }),
   'starer-scale': Object.assign(starer((o, T, at) => look(at(27, -4, 54), at(3, -2.2, 54.8), 40)), { stand() { const s = this.s; pin(s.at.clone().addScaledVector(s.n, 1.5).addScaledVector(this.right, -6.2).setY(51.2), s.yaw); } }),
   'witch-scale': Object.assign(witch((o, T, at) => look(V(-1, 3.6, 91), V(0.4, 5.2, 70), 42), () => still({ charge: { L: 0.7, R: 0.7 } }), V(-3.6, 1.7, 77)), { giants: true, stand() { if (!J.game.giants.length) { const t = J.game.addGiant(V(8.5, 0, 56), Math.PI, false); t.roam = () => {}; } J.game.giants[0].alert = 0; pin(V(0.6, 1.05, 78), 0); } }),
   'starer-front': starer((o, T, at) => look(at(27, 6, 54), at(4, 0, 55), 42)),
