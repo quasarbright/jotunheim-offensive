@@ -4,7 +4,7 @@
 #frost .s0 { fill: rgba(166, 219, 236, .85); } #frost .s1 { fill: rgba(76, 155, 205, .7); } #frost .s2 { fill: rgba(36, 96, 156, .5); }
 #cutword { position: absolute; left: 0; right: 0; top: calc(100% - var(--low)); display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 0 calc(24 * var(--u)); text-align: center; opacity: 0; --u: clamp(.4px, min(.156vh, .091vw), 1.8px); --size: calc(48 * var(--u)); } #cutword > :is(.under, .bonuses) { flex: 0 0 100%; } #cutword.on { opacity: 1; animation: cutfade var(--ms) linear forwards; }
 #cutword .word { display: inline-block; height: var(--size); width: calc(var(--size) * var(--wide)); max-width: 92vw; overflow: visible; }
-#cutword.cut { --size: calc(46 * var(--u)); } #cutword.shattered { --size: calc(54 * var(--u)); }
+#cutword.cut { --size: calc(46 * var(--u)); } #cutword .lines { display: flex; flex-flow: column; align-items: center; --size: calc(42 * var(--u) * var(--grow, 1)); } #cutword:is(.sit, .evade, .sever) .lines { --size: calc(50 * var(--u) * var(--grow, 1)); } #cutword .lines .word + .word { margin-top: calc(var(--size) * -.24); } #cutword.shattered { --size: calc(54 * var(--u)); }
 #cutword .lean { transform: skewX(-9deg); transform-origin: 50% 50%; transform-box: fill-box; }
 #cutword .rim path { fill: #dcebff; stroke: #dcebff; stroke-width: 25; stroke-linejoin: round; } #cutword .edge path { fill: #14263d; stroke: #14263d; stroke-width: 15; stroke-linejoin: round; }
 #cutword .ice { fill: #a6dbec; } #cutword .lit { fill: #f4faff; } #cutword .mid { fill: #4c9bcd; } #cutword .deep { fill: #24609c; opacity: .8; } #cutword .glow { fill: #ff7a1f; }
@@ -36,7 +36,7 @@
 @keyframes cutfade { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes slam { 0% { transform: scale(1.9) rotate(-5deg); opacity: 0; } 45% { opacity: 1; } 100% { transform: scale(1) rotate(-2deg); } } @keyframes slambig { 0% { transform: scale(2.6) rotate(5deg); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1) rotate(-2deg); } }
 #cutword.melted:not(.calm) .letter { animation: melt .8s calc(.4s + var(--i) * .05s) cubic-bezier(.4, 0, .8, .8) forwards; } @keyframes melt { 40% { transform: scale(1.02, 1.12); } 100% { transform: translateY(26px) scale(1.12, .25); opacity: 0; } }
-#cutword.cut:not(.calm) .letter { animation: drop .5s calc(.75s + var(--i) * .025s) cubic-bezier(.5, 0, 1, .7) forwards; } @keyframes drop { 100% { transform: translateY(60px) rotate(calc(var(--k) * 12deg)); opacity: 0; } }
+#cutword.cut:not(.calm) .letter { animation: drop .5s calc(var(--ms) * .58 + var(--i) * .025s) cubic-bezier(.5, 0, 1, .7) forwards; } @keyframes drop { 100% { transform: translateY(60px) rotate(calc(var(--k) * 12deg)); opacity: 0; } }
 #cutword.iced:not(.calm) .up { animation: slideup 1.2s .44s cubic-bezier(.15, .9, .3, 1) forwards; } #cutword.iced:not(.calm) .low { animation: slidelow 1.2s .44s cubic-bezier(.15, .9, .3, 1) forwards; } @keyframes slideup { 30% { transform: translate(16px, -4px); } 100% { transform: translate(34px, -12px); } } @keyframes slidelow { 30% { transform: translate(-16px, 4px); } 100% { transform: translate(-34px, 14px); } }
 #cutword .shard { transform-box: fill-box; transform-origin: 50% 50%; transform: translate(calc(var(--x) * 2.6px), calc(var(--y) * 2.6px)); }
 #cutword.shattered:not(.calm) .shard { animation: crack .16s .2s cubic-bezier(.2, 1.6, .4, 1) both, burst .95s calc(.95s + var(--i) * .02s) cubic-bezier(.2, .1, .7, .6) forwards; }
@@ -44,7 +44,7 @@
 @keyframes burst { 12% { transform: translate(calc(var(--x) * 9px), calc(var(--y) * 9px)); opacity: 1; } 100% { transform: translate(calc(var(--x) * 60px), calc(var(--y) * 34px - 74px)) rotate(calc(var(--x) * 110deg)) scale(.5); opacity: 0; } }
 @keyframes ember { 0% { fill: #fff0c9; } 30% { fill: #ffb52e; } 100% { fill: #ff7a1f; } }
 #cutword.shattered:not(.calm) :is(.rim, .edge) { animation: gone .22s 1.02s ease-in forwards; } #cutword.shattered:not(.calm) .face .glow { animation: ember 1.1s .2s ease-out both, gone .3s 1.05s ease-in forwards; } @keyframes gone { 100% { opacity: 0; } }
-@media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { --u: clamp(.5px, .13vw, 1.1px); } }
+@media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { --u: clamp(.5px, .13vw, 1.1px); --grow: 1.18; } }
 /* Hook brackets on a neck sit outside the ring drawn there. */
 #hud .mark.wide { z-index: 1; } .mark.wide g { transform: translateX(-17px); } .mark.wide g + g { transform: translateX(17px); }
 /* Stunned stays up until you can move again. */
