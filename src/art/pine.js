@@ -2,6 +2,7 @@
 // so any number of them can be drawn at once at any size.
 import { THREE, V, clamp01, rng } from '../math.js';
 import { poly } from './look.js';
+import { SIMPLE, simpleBoughs } from './simple.js';
 
 const TRUNK = new THREE.Color(0x5a4038), GREEN = [0x23564a, 0x2b6553, 0x1d4a42].map((c) => new THREE.Color(c)), SNOW = new THREE.Color(0xf1f6fd);
 const PALE = new THREE.Color(0xf0cf98), HEART = new THREE.Color(0xc48b52);
@@ -35,7 +36,7 @@ export function pineGeometry(cut = null) {
   const A = ring(5, 0.022, 0, 0), B = ring(5, 0.016, 0.2, 0), M = cut && A.map((a, i) => { const p = a.clone().lerp(B[i], cut.at / 0.2); p.y += p.x * cut.lean[0] + p.z * cut.lean[1]; return p; }), low = cut && !cut.stump ? M : A, high = cut && cut.stump ? M : B;
   for (let i = 0; i < 5; i++) { const j = (i + 1) % 5; tri(low[i], low[j], high[j], TRUNK, 0.9 + 0.1 * (i % 2)); tri(low[i], high[j], high[i], TRUNK, 0.9 + 0.1 * (i % 2)); }
   if (cut) { const mid = V(0, cut.at, 0), jag = [0.028, 0.006, 0.02, 0.003, 0.034]; for (let i = 0; i < 5; i++) { const j = (i + 1) % 5, [p, q] = cut.stump ? [M[i], M[j]] : [M[j], M[i]], u = p.clone().lerp(mid, 0.45), v = q.clone().lerp(mid, 0.45); if (cut.broken) { const k = cut.stump ? 1 : -1, n = cut.stump ? [i, j] : [j, i]; u.y += k * jag[n[0]]; v.y += k * jag[n[1]]; } tri(p, q, v, PALE, 1); tri(p, v, u, PALE, 1); tri(u, v, mid, HEART, 1); } } // pale wood round a darker heart
-  if (!cut || !cut.stump)
+  if (SIMPLE && !(cut && cut.stump)) simpleBoughs(tri); else if (!cut || !cut.stump)
   for (const [y0, y1, rad] of [[0.12, 0.46, 0.138], [0.31, 0.64, 0.112], [0.5, 0.81, 0.083], [0.68, 1, 0.054]]) {
     const turn = r() * 3, low = ring(10, rad, y0, turn, 0.16), tip = V((r() - 0.5) * 0.01, y1, (r() - 0.5) * 0.01), base = V(0, y0 + 0.035, 0);
     for (let i = 0; i < 10; i++) {

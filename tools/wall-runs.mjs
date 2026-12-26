@@ -16,7 +16,7 @@ if (process.env.GAP) RUNWALL.gap = +process.env.GAP; // run this far off the wal
 export const SPEED = 26, AFTER = 1; // m/s, and how many seconds past the wall's end still count
 export function faces(city) {
   const list = [];
-  for (const c of city.houses) if (/hall|store|stave/.test(c.kind)) for (const [u, v, l, off] of [[c.ax, c.az, c.w, c.d / 2], [c.az, c.ax, c.d, c.w / 2]]) for (const s of [1, -1]) list.push({ kind: c.kind, top: c.y1, l, n: V(v.x * s, 0, v.z * s), along: V(u.x, 0, u.z), at: V(c.x + v.x * s * off, 0, c.z + v.z * s * off) });
+  for (const c of city.houses) if ((/hall|store|stave|spire/.test(c.kind) || c.big)) for (const [u, v, l, off] of [[c.ax, c.az, c.w, c.d / 2], [c.az, c.ax, c.d, c.w / 2]]) for (const s of [1, -1]) list.push({ kind: c.kind, top: c.y1, l, n: V(v.x * s, 0, v.z * s), along: V(u.x, 0, u.z), at: V(c.x + v.x * s * off, 0, c.z + v.z * s * off) });
   RING.forEach((_, i) => { const a = joint(i, WALL_THICK / 2), b = joint(i + 1, WALL_THICK / 2), l = a.distanceTo(b); for (let k = 0, m = Math.round(l / 30); k < m; k++) list.push({ kind: 'wall', top: 50, l: l / m, n: INWARD[i].clone(), along: b.clone().sub(a).normalize(), at: a.clone().lerp(b, (k + 0.5) / m) }); });
   return list.filter((f) => f.l >= 7);
 }

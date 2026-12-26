@@ -16,7 +16,7 @@ const air = (g, y = 45) => { g.player.reset(V(0, y, 150)); };
 const taps = (...at) => (i) => ({ taps: at.includes(i) ? ['d'] : at.includes(i - 1) ? ['D'] : [] });
 
 test('Hooking a house passes the first lesson, and looking at it does not', () => {
-  const at = (on) => () => ({ look: V(-0.45, 0.3, -0.85).normalize(), hooks: [on], reel: true });
+  const at = (on) => () => ({ look: V(0.4, 0.1, -0.85).normalize(), hooks: [on], reel: true });
   const a = lesson(); a.go(150, at(false)); assert.equal(a.t.step.id, 'hook');
   const b = lesson(); b.go(150, at(true)); assert.equal(b.t.step.id, 'air');
 });

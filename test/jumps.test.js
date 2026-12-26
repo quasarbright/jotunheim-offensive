@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { V, fresh, run, city } from './help.js';
 import { plainWall } from '../src/wallrun.js';
 import { PUNCH, RUNWALL as R, SLIDEJUMP } from '../src/config.js';
+import { openRoofs } from '../src/moves.js';
 import { ChaseCamera } from '../src/camera.js';
 import { rightOf } from '../src/math.js';
 
@@ -27,7 +28,7 @@ const JUMPS = {
   rest: () => { const g = beside(0, 10, { off: 5, y: 4, rise: 5 }), at = w.foot.clone().setY(11), keys = { get look() { return g.player.rest ? into.clone() : at.clone().sub(g.player.pos).normalize(); }, hooks: [true], reel: true }; return jump(g, keys, (p, i) => p.perched && p.speed < 1 && i > 60, { ...up, hooks: [true] }); },
   slide: () => jump(slide(), along, (p) => p.sliding),
   slideback: () => jump(slide(), { look: w.along.clone().negate() }, (p) => p.sliding),
-  roof: () => { const h = city.houses.find((x) => x.kind === 'hall' && x.roof > 2), g = fresh(V(h.x, h.y1 + h.roof + 3, h.z)); const d = h.az.clone(); g.player.pos.addScaledVector(d, 1); g.player.vel.copy(d).multiplyScalar(24).setY(-9); return jump(g, { look: d }, (p) => p.sliding); },
+  roof: () => { const h = openRoofs(city)[0], g = fresh(V(h.x, h.y1 + h.roof + 3, h.z)); const d = h.az.clone().negate(); g.player.pos.addScaledVector(d, 1); g.player.vel.copy(d).multiplyScalar(24).setY(-9); return jump(g, { look: d }, (p) => p.sliding); },
 };
 test('Every jump but the plain one off the ground is a punchy jump, with all its speed on the first step', () => {
   for (const [name, go] of Object.entries(JUMPS)) { const j = go(); assert.ok(j, `${name} never jumped`); assert.equal(j.e.punch, PUNCH[j.e.how], name); assert.ok(j.e.punch >= 0.5 && j.e.dir && j.e.n, name); const gain = j.now.clone().sub(j.was).length(); assert.ok(gain > 8, `${name}: only ${gain.toFixed(1)} m/s`); }

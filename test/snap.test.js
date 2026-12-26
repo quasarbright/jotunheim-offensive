@@ -17,7 +17,7 @@ test('Aiming just off a giant’s side snaps to its body, and well off it does n
   assert.ok(last - plain >= 1 && last - plain <= 4, `snaps from ${first}, holds to ${last} degrees, without it ${plain}`);
 });
 test('From the front a hook never snaps to the neck, only from behind or beside', () => {
-  for (const [from, want] of [[V(0, 16, 55), false], [V(12, 16, 62), false], [V(0, 16, 115), true], [V(24, 16, 92), true]]) { const { t, aim } = look(neckSpot, 1, { from }); assert.equal(!!aim.snapped && aim.point.distanceTo(neckSpot(t)) < 1.6, want, `${from.toArray()}`); }
+  for (const [from, want] of [[V(0, 16, 55), false], [V(12, 16, 62), false], [V(0, 16, 115), true], [V(11, 16, 95), true]]) { const { t, aim } = look(neckSpot, 1, { from }); assert.equal(!!aim.snapped && aim.point.distanceTo(neckSpot(t)) < 1.6, want, `${from.toArray()}`); }
 });
 test('With the setting off, or a dead giant, nothing snaps', () => { assert.ok(!look(neckSpot, 3, { o: { snap: false } }).aim.snapped); assert.ok(!look(neckSpot, 3, { prep: (t) => t.kill() }).aim.snapped); });
 test('It never snaps to a giant behind a wall, or to one far behind the wall you are aiming at', () => {

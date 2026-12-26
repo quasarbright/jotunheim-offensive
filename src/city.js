@@ -38,7 +38,8 @@ export function buildCity(town = layTown()) {
       if (d < 0) { pos.x -= nx * d; pos.z -= nz * d; const v = vel.x * nx + vel.z * nz; if (v < 0) { vel.x -= nx * v; vel.z -= nz * v; } }
     }
   };
-  const world = new World([...houses, ...extras, ...pines, ...wall, ...more], bounds);
+  // The little smoke holes on the roofs aren't solid, or they'd stop a slide over the ridge.
+  const world = new World([...houses, ...extras.filter((c) => c.kind !== 'vent'), ...pines, ...wall, ...more], bounds);
   world.eaves = [...houses, ...extras].filter((c) => c.kind === 'hall' || c.kind === 'store').map((c) => { const over = 0.9, u = c.w / 2 + 0.75, v = c.d / 2, y = c.y1 - c.roof / v * over, at = (x, y, z) => V(c.x + c.ax.x * x + c.az.x * z, y, c.z + c.ax.z * x + c.az.z * z); return hull([-u, u].flatMap((x) => [at(x, y, v + over), at(x, y, -v - over), at(x, c.y1 + c.roof, 0)]), { kind: 'eaves', w: c.w, d: c.d }); }); // each roof with its overhang, for the camera
   return { world, houses, extras, pines, wall, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), giantSpawns: spawns };
 }

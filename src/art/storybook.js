@@ -8,23 +8,35 @@ const HALF = 212;
 // Every color the light can be, for each hour. sun; shade on top, on the side facing the sun and on the side away from it; what sunlit snow throws back up a wall; the darkest shade; corners;
 // fire on a wall; the figures' own light in shade; the edge of a shadow; the sun low on a wall; the cuts in the standing stones; the picture's edge; the haze round the sun; powder and puffs; how far washes drift; the giants' inner light.
 export const HOURS = {
-  late: { at: [-0.78, 0.36, 0.42], sun: [0.92, 0.86, 0.84], up: [0.110, 0.205, 0.470], side: [0.115, 0.180, 0.390], away: [0.060, 0.115, 0.310], warm: [0.10, 0.13, 0.26], lift: [0.006, 0.018, 0.052], deep: [0.40, 0.48, 0.66], fire: [1.05, 0.46, 0.16], skin: [0.19, 0.16, 0.145], blush: [0.96, 0.90, 1.06], low: [0.95, 0.93, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.56, 0.64, 0.84], wash: 0.3, inner: 0.8, beam: [0.10, 0.075, 0.055], puff: [0.60, 0.70, 0.94],
+  late: { at: [-0.78, 0.36, 0.42], sun: [0.92, 0.86, 0.84], up: [0.135, 0.235, 0.490], side: [0.155, 0.220, 0.420], away: [0.105, 0.165, 0.350], warm: [0.10, 0.13, 0.26], lift: [0.012, 0.026, 0.060], deep: [0.40, 0.44, 0.70], fire: [1.05, 0.46, 0.16], skin: [0.19, 0.16, 0.145], blush: [0.96, 0.90, 1.06], low: [0.95, 0.93, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.56, 0.64, 0.84], wash: 0.9, inner: 0.8, beam: [0.10, 0.075, 0.055], puff: [0.60, 0.70, 0.94],
     haze: 0x7f9dcc, cloud: [0.62, 0.72, 1.0], glow: 0xf2ead8, sky: [[-0.1, 0xb9c6de], [0.02, 0xc3cbe0], [0.1, 0x9db3dc], [0.24, 0x7196d2], [0.5, 0x4470b8], [1, 0x24488c]] },
-  dusk: { at: [-0.84, 0.25, 0.44], sun: [0.44, 0.36, 0.46], up: [0.075, 0.135, 0.360], side: [0.075, 0.115, 0.290], away: [0.042, 0.075, 0.225], warm: [0.08, 0.08, 0.19], lift: [0.005, 0.012, 0.044], deep: [0.36, 0.42, 0.64], fire: [1.35, 0.60, 0.20], skin: [0.30, 0.24, 0.27], blush: [0.98, 0.84, 1.06], low: [0.98, 0.88, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.50, 0.56, 0.80], wash: 0.3, inner: 1.15, beam: [0.135, 0.055, 0.07], puff: [0.40, 0.46, 0.80],
+  dusk: { at: [-0.84, 0.25, 0.44], sun: [0.44, 0.36, 0.46], up: [0.090, 0.155, 0.380], side: [0.105, 0.145, 0.320], away: [0.075, 0.110, 0.265], warm: [0.08, 0.08, 0.19], lift: [0.010, 0.019, 0.052], deep: [0.38, 0.40, 0.68], fire: [1.35, 0.60, 0.20], skin: [0.30, 0.24, 0.27], blush: [0.98, 0.84, 1.06], low: [0.98, 0.88, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.50, 0.56, 0.80], wash: 0.9, inner: 1.15, beam: [0.135, 0.055, 0.07], puff: [0.40, 0.46, 0.80],
     haze: 0x52649e, cloud: [0.42, 0.44, 0.78], glow: 0xf0b8a8, sky: [[-0.1, 0xb48aa0], [0.02, 0xc093a4], [0.08, 0x8f82b4], [0.2, 0x4f63a8], [0.45, 0x2b4088], [1, 0x162560]] },
 };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `
-uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire; uniform vec4 uFeet[6]; varying vec3 vSpot;
-float above(sampler2D t, vec3 p, float bias) { vec2 m = texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).rg * 40.0; float v = max(texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).b * 1600.0 - m.x * m.x, 0.25), d = m.x - p.y - bias; return 0.5 + 0.5 * d / sqrt(v + d * d); }
+uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire, uHigh; uniform vec4 uFeet[6]; varying vec3 vSpot;
+#ifdef MOVES
+uniform vec4 uBeside[4]; uniform float uReach[4]; uniform vec3 uFacing[4];
+#endif
+float above(sampler2D t, vec3 p, float bias) { vec3 h = texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).rgb; float m = h.r * 40.0, v = max(h.b * 1600.0 - m * m, 0.25), d = m - p.y - bias; return 0.5 + 0.5 * d / sqrt(v + d * d); }
+// The light of the fires around a spot. Every place in the map holds how much light there is, how high it comes from, and which way.
+float pool(sampler2D map, vec3 p, vec3 n) {
+  vec4 f = texture2D(map, p.xz / ${(HALF * 2).toFixed(1)} + 0.5); float lamp = f.r * exp(-pow((p.y - f.g / max(f.r, 1e-3) * 40.0) / 5.0, 2.0));
+  #ifdef MOVES
+  vec3 to = vec3(f.b * 10.0, f.g * 40.0 - p.y * f.r, f.a * 10.0) / max(f.r, 1e-3); float far = length(to), near = smoothstep(0.3, 1.2, far), side = dot(n, to) / max(far, 1e-3);
+  lamp *= mix(0.6, 2.6 * smoothstep(-0.25, 0.95, side), near); // her near side is lit and her far side is in shade
+  #endif
+  return lamp;
+}
 vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   if (!(dot(n, n) > 0.5)) n = vec3(0.0, 1.0, 0.0); // a sliver with no direction of its own
   vec3 p = vSpot; float vis = clamp(dot(direct, vec3(1.0)) / max(dot(albedo * sunIn, vec3(1.0)) * 0.3183, 1e-5), 0.0, 1.0);
   float inside = step(max(abs(p.x), abs(p.z)), 208.0);
   float corner = inside * smoothstep(0.16, 0.95, above(uLow, p + n * 1.1 + vec3(0.0, 0.2, 0.0), 0.8)), street = inside * smoothstep(0.12, 1.0, above(uWide, p + n * 3.0, 1.5));
-  float foot = 0.0; for (int i = 0; i < 6; i++) { vec3 d = p - uFeet[i].xyz; foot = max(foot, exp(-dot(d.xz, d.xz) / (uFeet[i].w * uFeet[i].w)) * exp(-abs(d.y) * 0.8) * max(n.y, 0.0)); }
+  float foot = 0.0; for (int i = 0; i < 6; i++) { vec3 d = p - uFeet[i].xyz; if (dot(d.xz, d.xz) < 36.0) foot = max(foot, exp(-dot(d.xz, d.xz) / (uFeet[i].w * uFeet[i].w)) * exp(-abs(d.y) * 0.8) * max(n.y, 0.0)); }
   float dark = 1.0 - (1.0 - 0.80 * corner) * (1.0 - 0.50 * street) * (1.0 - 0.5 * foot);
   float toSun = dot(n, tToSun), up = max(n.y, 0.0), wall = 1.0 - abs(n.y), high = smoothstep(0.0, 17.0, p.y);
   float wash = sin(p.x * 0.043 + 1.4 * sin(p.z * 0.027)) * sin(p.z * 0.037 + 1.1 * sin(p.x * 0.021));                       // slow drifts of color over the ground and long walls
@@ -36,10 +48,15 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #endif
   vis = smoothstep(0.3, 1.0, vis); float day = min(vis * 1.45, 1.0) * (1.0 - 0.35 * dark); vec3 key = tSun * day * (1.0 + 0.1 * tWash * wash * vec3(0.2, 0.5, -1.4)) * mix(tLow, vec3(1.0), mix(1.0, high, wall));
   key = mix(key, key * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                                              // the edge of a shadow blushes
-  float lamp = 0.0;
-  vec4 f = texture2D(uFire, p.xz / ${(HALF * 2).toFixed(1)} + 0.5); lamp = f.r * exp(-pow((p.y - f.g / max(f.r, 1e-3) * 40.0) / 5.0, 2.0)); // light pools round the fires
+  float lamp = pool(uFire, p, n) + pool(uHigh, p, n); lamp = min(lamp, 0.45 + (lamp - 0.45) * 0.25); // close to a fire it levels off, or the snow turns yellow
+  #ifdef MOVES
+  { float close = 1.0 - smoothstep(4.0, 7.0, distance(p, uFeet[0].xyz)), beam = 0.0; // round the hero the map is too coarse to say which side a window is on, so the nearest lights shine on her from where they really are
+    if (close > 0.0) { for (int i = 0; i < 4; i++) { vec3 to = uBeside[i].xyz - p; float far = max(length(to), 0.05), out_ = dot(uFacing[i], uFacing[i]) > 0.5 ? 1.0 : 0.0, front = max(-dot(to, uFacing[i]), 0.0); vec3 from = mix(to, 0.35 * to - 0.65 * front * uFacing[i], out_); // a window shines straight out of its wall, so it reaches her side and hardly her back
+      beam += uBeside[i].w * exp(-far * far / (uReach[i] * uReach[i])) * mix(1.0, smoothstep(0.3, 0.8, front / far), out_) * smoothstep(0.0, 0.7, dot(n, normalize(from))); } lamp = mix(lamp, min(beam, 1.4), close); } }
+  #endif
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
-  return body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
+  float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
+  return air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
 }
 `;
 
@@ -50,19 +67,21 @@ const SOFT = `
 float softShadow(sampler2D map, vec2 size, float bias, vec4 at) {
   vec3 p = at.xyz / at.w; p.z += bias; if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
   vec2 q = p.xy * size - 0.5, o = floor(q), f = q - o; float lit = 0.0, sum = 0.0;
-  for (int j = ${1 - WIDE}; j <= ${WIDE}; j++) for (int i = ${1 - WIDE}; i <= ${WIDE}; i++) { vec2 d = (vec2(float(i), float(j)) - f) / ${WIDE}.0; float w = max(0.0, 1.0 - dot(d, d)); w *= w; sum += w; lit += w * step(p.z, unpackRGBAToDepth(texture2D(map, (o + vec2(float(i), float(j)) + 0.5) / size))); }
+  for (int i = ${1 - WIDE}; i <= ${WIDE}; i++) for (int k = 0; k < 2; k++) { int j = ${1 - WIDE} + ((i + ${WIDE - 1}) * 2 + (i + ${WIDE - 1}) / ${WIDE} + k * ${WIDE}) % ${WIDE * 2}; lit += step(p.z, unpackRGBAToDepth(textureLod(map, (o + vec2(float(i), float(j)) + 0.5) / size, 0.0))); }
+  if (lit < 0.5) return 0.0; if (lit > ${WIDE * 4 - 1}.5) return 1.0; lit = 0.0; // two dots in every row and column. If they all agree this isn't an edge, and the rest needn't be read
+  for (int j = ${1 - WIDE}; j <= ${WIDE}; j++) for (int i = ${1 - WIDE}; i <= ${WIDE}; i++) { vec2 d = (vec2(float(i), float(j)) - f) / ${WIDE}.0; float w = 1.0 - dot(d, d); if (w <= 0.0) continue; w *= w; sum += w; lit += w * step(p.z, unpackRGBAToDepth(textureLod(map, (o + vec2(float(i), float(j)) + 0.5) / size, 0.0))); } // the corners weigh nothing, so they aren't read
   return lit / sum; }`;
 const SHADOWS = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', SOFT + '\nfloat getShadow('), LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \], directionalLightShadow\.shadowMapSize, directionalLightShadow\.shadowIntensity, directionalLightShadow\.shadowBias, directionalLightShadow\.shadowRadius, vDirectionalShadowCoord\[ i \] \)/, '( dot( normal, directLight.direction ) <= 0.0 ) ? 1.0 : softShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] )');
 
 // Puts the light into a material the game already made. The picture's alpha says what glows: 0 on fires, lit windows and weak spots, 1 on everything else.
-const done = new WeakSet();
+const done = new WeakSet(), still = new WeakSet(); // `still` is what the town and the snow are made of. Everything else moves, and lamps light it from their own side
 function change(m, name, f) { const before = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.onBeforeCompile = (s, r) => { before.call(m, s, r); f(s); }; m.customProgramCacheKey = () => 'new' + name + key; m.needsUpdate = true; }
 const END = '#include <opaque_fragment>', flame = (m) => m.isMeshBasicMaterial && m.vertexColors && !m.transparent && m.side === THREE.FrontSide && m.fog;
 function paint(m) {
   if (done.has(m)) return; done.add(m);
   if (m.userData.shine) { // runes: the brighter they are, the more they glow
     if (m.transparent) { const add = m.blending === THREE.AdditiveBlending; Object.assign(m, { blending: THREE.CustomBlending, blendSrc: add ? THREE.OneFactor : THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
-      if (add) change(m, 'add', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n { float most = max(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 1e-4), k = smoothstep(0.0, 0.7, most * gl_FragColor.a); gl_FragColor = vec4(gl_FragColor.rgb / most * k, k); }'); }); } // light laid over things glows only as much as it lights them, or a halo that fades to nothing makes what's behind it glow in a disc. It covers what it lights, so orange light on blue snow is orange and not white
+      if (add) change(m, 'add', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n { float most = max(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 1e-4), k = smoothstep(0.0, 0.7, most * gl_FragColor.a); gl_FragColor = vec4(gl_FragColor.rgb / most * k * vec3(0.8, 0.86, 0.8), k * 0.65); }'); }); } // light laid over things glows only as much as it lights them, or a halo that fades to nothing makes what's behind it glow in a disc. It covers what it lights, so orange light on blue snow is orange and not white, but only about half, so the axe's own shape still shows
     else change(m, 'shine', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n gl_FragColor.a = 1.0 - 0.3 * smoothstep(0.2, 0.9, diffuse.b);'); }); return;
   }
   if (flame(m)) return change(m, 'flame', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n gl_FragColor.a = 0.0;'); });
@@ -70,7 +89,7 @@ function paint(m) {
     s.fragmentShader = s.fragmentShader.replace('vec4(1.0, 1.0, 1.0, vA', 'vec4(tPuff, 0.5 * vA'); s.vertexShader = s.vertexShader.replace('min(look.x, far * 0.5)', 'min(look.x * 2.5 + 0.8, far * 0.5)'); });
   if (m.isMeshBasicMaterial && m.vertexColors && m.transparent && m.blending === THREE.NormalBlending) return change(m, 'puff', (s) => { s.uniforms.tPuff = U.tPuff; s.fragmentShader = 'uniform vec3 tPuff;\n' + s.fragmentShader.replace(END, 'outgoingLight *= tPuff;\n' + END); }); // puffs of snow, steam and ice, white as the hour lets them be
   if (!m.isMeshLambertMaterial) return;
-  change(m, m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : 'light', (s) => { Object.assign(s.uniforms, U);
+  change(m, m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves', (s) => { Object.assign(s.uniforms, U); if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
     s.vertexShader = 'varying vec3 vSpot;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vSpot = (modelMatrix * w).xyz; }');
     s.fragmentShader = s.fragmentShader.replace('void main() {', PARS + 'void main() {').replace('#include <shadowmap_pars_fragment>', SHADOWS).replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', 'vec3 outgoingLight = storybook(diffuseColor.rgb, reflectedLight.directDiffuse, directionalLights[0].color, inverseTransformDirection(normal, viewMatrix)) + totalEmissiveRadiance;'
@@ -88,13 +107,14 @@ function survey(view) {
   const raw = target(1024), old = r.getRenderTarget(), shadows = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate, back = view.scene.background, color = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), culled = [];
   hidden.forEach((o) => { o.visible = false; }); view.scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; view.scene.overrideMaterial = top; view.scene.background = null; r.setClearColor(0, 0); r.setRenderTarget(raw); r.clear(); r.render(view.scene, view.camera); view.scene.overrideMaterial = null; view.scene.background = back; hidden.forEach((o) => { o.visible = true; }); culled.forEach((o) => { o.frustumCulled = true; });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), eye = new THREE.Camera(), blur = (from, n, sigma) => { let src = from; for (const d of [[1, 0], [0, 1]]) { const out = target(n), px = sigma / (HALF * 2) / 4; quad.material = new THREE.ShaderMaterial({ uniforms: { t: { value: src.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `uniform sampler2D t; varying vec2 u; void main() { vec4 a = vec4(0.0); float w = 0.0; for (int i = -10; i <= 10; i++) { float k = exp(-float(i * i) / 32.0); a += k * texture2D(t, u + vec2(${d}) * float(i) * ${px.toFixed(7)}); w += k; } gl_FragColor = a / w; }` }); r.setRenderTarget(out); r.render(quad, eye); src = out; } return src.texture; };
-  U.uLow.value = blur(raw, 1024, 1.5); U.uWide.value = blur(raw, 256, 8);
+  U.uLow.value = blur(raw, 1024, 2.6); U.uWide.value = blur(raw, 256, 9);
   // Every fire, lantern and lit window.
-  const N = 256, sum = new Float32Array(N * N * 4), spots = new Map(), add = (x, y, z, k, wide) => { const q = [x, y, z].map((c) => Math.round(c / 1.5)).join(); if (!spots.has(q)) spots.set(q, [x, y, z, k, wide]); };
-  town[0].traverse((o) => { if (!o.isMesh) return; if (o.isInstancedMesh && o.material.isMeshBasicMaterial) { const m = new THREE.Matrix4(), a = V(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const s = Math.hypot(m.elements[0], m.elements[2]); a.setFromMatrixPosition(m); add(a.x, a.y + 0.5, a.z, 0.55 + 0.2 * s, 4 + 2.2 * s); } } else if (o.geometry.attributes.color && !o.isInstancedMesh) { const c = o.geometry.attributes.color, p = o.geometry.attributes.position, n = o.geometry.attributes.normal; for (let i = 0; i < c.count; i++) if (c.getX(i) > 1.5) add(p.getX(i) + n.getX(i), p.getY(i), p.getZ(i) + n.getZ(i), 0.09, 2.4); } });
-  for (const [x, y, z, k, wide] of spots.values()) { const s = N / (HALF * 2), R = Math.ceil(wide * 2 * s), cx = (x + HALF) * s, cz = (z + HALF) * s; for (let j = Math.floor(cz) - R; j <= cz + R; j++) for (let i = Math.floor(cx) - R; i <= cx + R; i++) if (i >= 0 && j >= 0 && i < N && j < N) { const w = k * Math.exp(-((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2) / (wide * s) ** 2), q = (j * N + i) * 4; sum[q] += w; sum[q + 1] += w * y / 40; } }
-  const fire = U.uFire.value = new THREE.DataTexture(Uint16Array.from(sum, (x) => THREE.DataUtils.toHalfFloat(x)), N, N, THREE.RGBAFormat, THREE.HalfFloatType); fire.minFilter = fire.magFilter = THREE.LinearFilter; fire.needsUpdate = true;
-  quad.geometry.dispose(); top.dispose(); r.setRenderTarget(old); r.setClearColor(color, alpha); r.shadowMap.autoUpdate = shadows; r.shadowMap.needsUpdate = need; raw.dispose();
+  const N = 256, low = new Float32Array(N * N * 4), high = new Float32Array(N * N * 4), spots = new Map(), lights = [], add = (x, y, z, k, wide, back = [0, 0]) => { const q = [x, y, z].map((c) => Math.round(c / 1.5)).join(); if (!spots.has(q)) spots.set(q, [x, y, z, k, wide, back]); };
+  town[0].traverse((o) => { if (!o.isMesh) return; if (o.isInstancedMesh && o.material.isMeshBasicMaterial) { const m = new THREE.Matrix4(), a = V(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const s = Math.hypot(m.elements[0], m.elements[2]); a.setFromMatrixPosition(m); add(a.x, a.y + 0.5, a.z, 0.55 + 0.2 * s, 4 + 2.2 * s); lights.push({ at: V(a.x, a.y + 0.5, a.z), k: 0.75 + 0.2 * s, size: 3 + 1.6 * s, n: 0, out: V() }); } } else if (o.geometry.attributes.color && !o.isInstancedMesh) { const c = o.geometry.attributes.color, p = o.geometry.attributes.position, n = o.geometry.attributes.normal; for (let i = 0; i < c.count; i++) if (c.getX(i) > 1.5) { const v = V().fromBufferAttribute(p, i); let l = lights.find((q) => q.n && q.at.distanceTo(v) < 1.7); if (!l) lights.push(l = { at: v.clone(), k: 1.7, size: 2.3, n: 0, out: V() }); l.at.lerp(v, 1 / ++l.n); l.out.lerp(V(n.getX(i), 0, n.getZ(i)), 1 / l.n); // the corners of one window or lantern make one light in its middle
+    add(p.getX(i) + n.getX(i), p.getY(i), p.getZ(i) + n.getZ(i), 0.09, 2.4, [n.getX(i) * -1.2, n.getZ(i) * -1.2]); } } });
+  for (const [x, y, z, k, wide, [bx, bz]] of spots.values()) { const sum = y < 14 ? low : high, s = N / (HALF * 2), R = Math.ceil(wide * 2 * s), cx = (x + HALF) * s, cz = (z + HALF) * s; for (let j = Math.floor(cz) - R; j <= cz + R; j++) for (let i = Math.floor(cx) - R; i <= cx + R; i++) if (i >= 0 && j >= 0 && i < N && j < N) { const w = k * Math.exp(-((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2) / (wide * s) ** 2), q = (j * N + i) * 4; sum[q] += w; sum[q + 1] += w * y / 40; sum[q + 2] += w * (x + bx - (i + 0.5) / s + HALF) / 10; sum[q + 3] += w * (z + bz - (j + 0.5) / s + HALF) / 10; } }
+  for (const [name, sum] of [['uFire', low], ['uHigh', high]]) { const fire = U[name].value = new THREE.DataTexture(Uint16Array.from(sum, (x) => THREE.DataUtils.toHalfFloat(x)), N, N, THREE.RGBAFormat, THREE.HalfFloatType); fire.minFilter = fire.magFilter = THREE.LinearFilter; fire.needsUpdate = true; } // lamps up on the pillars have a map of their own, or they'd pull the light off the ground
+  quad.geometry.dispose(); top.dispose(); r.setRenderTarget(old); r.setClearColor(color, alpha); r.shadowMap.autoUpdate = shadows; r.shadowMap.needsUpdate = need; raw.dispose(); return lights;
 }
 
 
@@ -102,49 +122,54 @@ function dome(mesh, hour) { const stops = hour.sky.map(([y, h]) => [y, new THREE
 
 // The glow. The picture is halved again and again with a wide filter, then added back up from the smallest, so light falls off smoothly over a third of the screen with no edge, no blocks
 // and nothing that flickers as you move. This is the method from Call of Duty: Advanced Warfare (Jorge Jimenez, SIGGRAPH 2014).
-const GLOW = { all: 0.5, own: 4.5, wide: 0.7, power: 1 }, FEW = 6; // how much very bright snow and sky add, how much lamps and spots do, how far it spreads, and how many halvings
+const GLOW = { all: 0.8, own: 4.5, wide: 0.7, power: 1, bleed: 0.45 }, FEW = 6; // how much very bright snow and sky add, how much lamps and spots do, how far it spreads, and how many halvings
 class Glow {
   constructor() {
     this.eye = new THREE.Camera(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     const mat = (body, u) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { px: { value: new THREE.Vector2() }, t: { value: null }, ...Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 px; ${body}` });
-    const half = (first) => mat(`${first ? `vec3 at(vec2 o) { vec4 c = texture2D(t, u + o * px); float l = dot(c.rgb, vec3(0.25, 0.5, 0.25)); if (!(l >= 0.0 && l < 100.0)) return vec3(0.0); return min(c.rgb, vec3(2.0)) * ${GLOW.all.toFixed(3)} * smoothstep(0.35, 1.2, l) + c.rgb / max(max(c.r, max(c.g, c.b)), 0.2) * ${GLOW.own.toFixed(3)} * clamp(1.0 - c.a, 0.0, 1.0); } // a lamp's glow goes by how much of the dot it fills, and by nothing else, so far lamps don't flicker as you move` : 'vec3 at(vec2 o) { return texture2D(t, u + o * px).rgb; }'}
-      void main() { vec3 a = at(vec2(-2.0, 2.0)), b = at(vec2(0.0, 2.0)), c = at(vec2(2.0, 2.0)), d = at(vec2(-2.0, 0.0)), e = at(vec2(0.0)), f = at(vec2(2.0, 0.0)), g = at(vec2(-2.0)), h = at(vec2(0.0, -2.0)), i = at(vec2(2.0, -2.0)), j = at(vec2(-1.0, 1.0)), k = at(vec2(1.0)), l = at(vec2(-1.0)), m = at(vec2(1.0, -1.0));
-        gl_FragColor = vec4((j + k + l + m) * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + e * 0.125, 1.0); }`, {});
+    const half = (first) => mat(`${first ? `vec4 at(vec2 o) { vec4 c = texture2D(t, u + o * px); float l = dot(c.rgb, vec3(0.25, 0.5, 0.25)); if (!(l >= 0.0 && l < 100.0)) return vec4(0.0); return vec4(min(c.rgb, vec3(2.0)) * ${GLOW.all.toFixed(3)} * smoothstep(0.35, 1.2, l) + c.rgb / max(max(c.r, max(c.g, c.b)), 0.2) * ${GLOW.own.toFixed(3)} * clamp(1.0 - c.a, 0.0, 1.0), min(l, 1.0)); } // a lamp's glow goes by how much of the dot it fills, and by nothing else, so far lamps don't flicker as you move` : 'vec4 at(vec2 o) { return texture2D(t, u + o * px); }'}
+      void main() { vec4 a = at(vec2(-2.0, 2.0)), b = at(vec2(0.0, 2.0)), c = at(vec2(2.0, 2.0)), d = at(vec2(-2.0, 0.0)), e = at(vec2(0.0)), f = at(vec2(2.0, 0.0)), g = at(vec2(-2.0)), h = at(vec2(0.0, -2.0)), i = at(vec2(2.0, -2.0)), j = at(vec2(-1.0, 1.0)), k = at(vec2(1.0)), l = at(vec2(-1.0)), m = at(vec2(1.0, -1.0));
+        gl_FragColor = (j + k + l + m) * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + e * 0.125; }`, {});
     this.first = half(true); this.half = half(false);
-    const tent = 'vec3 tent(sampler2D s, vec2 p) { return (4.0 * texture2D(s, u).rgb + 2.0 * (texture2D(s, u + vec2(p.x, 0.0)).rgb + texture2D(s, u - vec2(p.x, 0.0)).rgb + texture2D(s, u + vec2(0.0, p.y)).rgb + texture2D(s, u - vec2(0.0, p.y)).rgb) + texture2D(s, u + p).rgb + texture2D(s, u - p).rgb + texture2D(s, u + vec2(p.x, -p.y)).rgb + texture2D(s, u + vec2(-p.x, p.y)).rgb) / 16.0; }';
-    this.up = mat(`uniform sampler2D own; uniform float wide; ${tent} void main() { gl_FragColor = vec4(mix(texture2D(own, u).rgb, tent(t, px), wide), 1.0); }`, { own: null, wide: GLOW.wide });
-    this.last = mat(`uniform sampler2D g; uniform vec3 rim; uniform float power; uniform vec4 sun; uniform vec3 beam; ${tent}
-      void main() { vec3 c = texture2D(t, u).rgb, w = tent(g, px); c += w * power * (1.0 - 0.88 * clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); // less where it's bright already, so a flame keeps its own colors
-         vec2 far = (u - sun.xy) * vec2(sun.z, 1.0); c += beam * sun.w * exp(-dot(far, far) * 1.1) * (1.0 - 0.6 * clamp(c, 0.0, 1.0)); float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), rim, smoothstep(0.35, 0.95, e)); gl_FragColor = sRGBTransferOETF(vec4(c, 1.0)); { vec3 s = clamp(gl_FragColor.rgb, 0.0, 1.0); gl_FragColor.rgb = mix(s, s * s * (3.0 - 2.0 * s), 0.28); } // a little more depth between light and shade
-        gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { g: null, rim: U.tRim.value, power: GLOW.power, sun: new THREE.Vector4(), beam: U.tBeam.value }); // half a step of even noise, so slow changes of color never show bands
+    const tent = 'vec4 tent(sampler2D s, vec2 p) { return (4.0 * texture2D(s, u) + 2.0 * (texture2D(s, u + vec2(p.x, 0.0)) + texture2D(s, u - vec2(p.x, 0.0)) + texture2D(s, u + vec2(0.0, p.y)) + texture2D(s, u - vec2(0.0, p.y))) + texture2D(s, u + p) + texture2D(s, u - p) + texture2D(s, u + vec2(p.x, -p.y)) + texture2D(s, u + vec2(-p.x, p.y))) / 16.0; }';
+    this.up = mat(`uniform sampler2D own; uniform float wide; ${tent} void main() { vec4 o = texture2D(own, u), w = tent(t, px); gl_FragColor = vec4(mix(o.rgb, w.rgb, wide), mix(o.a, w.a, 0.5)); }`, { own: null, wide: GLOW.wide });
+    this.last = mat(`uniform sampler2D g; uniform vec3 rim; uniform float power, bleed; uniform vec4 sun; uniform vec3 beam; ${tent}
+      void main() { vec3 c = texture2D(t, u).rgb; vec4 far = tent(g, px); vec3 w = far.rgb; float own = dot(c, vec3(0.25, 0.5, 0.25)); c *= mix(1.0, clamp((far.a + 0.03) / (own + 0.03), 0.7, 2.2), bleed); // light bleeds softly from bright places into dark ones next to them, so no edge is hard. It's in the glow's own pictures already, so it costs nothing
+        c += w * power * (1.0 - 0.88 * clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); // less where it's bright already, so a flame keeps its own colors
+         vec2 off = (u - sun.xy) * vec2(sun.z, 1.0); c += beam * 0.12 * sun.w * exp(-dot(off, off) * 1.1) * (1.0 - 0.6 * clamp(c, 0.0, 1.0)); float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), rim, smoothstep(0.35, 0.95, e)); gl_FragColor = sRGBTransferOETF(vec4(c, 1.0)); { vec3 s = clamp(gl_FragColor.rgb, 0.0, 1.0); gl_FragColor.rgb = mix(s, s * s * (3.0 - 2.0 * s), 0.5); gl_FragColor.rgb = max(mix(vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2))), gl_FragColor.rgb, 1.12), 0.0); } // a little more depth between light and shade
+        gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { g: null, rim: U.tRim.value, power: GLOW.power, bleed: GLOW.bleed, sun: new THREE.Vector4(), beam: U.tBeam.value }); // half a step of even noise, so slow changes of color never show bands
   }
-  size(w, h) { if (this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; const make = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
-    this.full = make(w, h, { depthBuffer: true, samples: 4 }); this.down = Array.from({ length: FEW }, (_, i) => make(w / 2 ** (i + 1), h / 2 ** (i + 1))); this.back = this.down.slice(0, -1).map((t) => make(t.width, t.height)); }
+  size(r, w, h) { if (this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; const make = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
+    this.full = make(w, h, { depthBuffer: true, samples: r.getPixelRatio() > 1.5 ? 2 : 4 }); this.down = Array.from({ length: FEW }, (_, i) => make(w / 2 ** (i + 1), h / 2 ** (i + 1))); this.back = this.down.slice(0, -1).map((t) => make(t.width, t.height)); }
   free() { for (const t of [this.full, ...(this.down || []), ...(this.back || [])]) if (t) t.dispose(); }
   // Looking toward the sun, the whole picture warms and lifts softly from that side.
   toSun(camera) { const to = SUN.clone().transformDirection(camera.matrixWorldInverse), z = Math.max(0.35, -to.z), k = 0.5 / Math.tan(camera.fov * Math.PI / 360), a = camera.aspect; this.last.uniforms.sun.value.set(0.5 + to.x / z * k / a, 0.5 + to.y / z * k, a, clamp01(0.35 - to.z * 0.9)); }
   pass(r, m, from, to) { m.uniforms.t.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); this.quad.material = m; r.setRenderTarget(to); r.render(this.quad, this.eye); }
-  draw(r, scene, camera) {
-    const s = r.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y); const shadows = r.shadowMap.autoUpdate; r.setRenderTarget(this.full); r.render(scene, camera); r.shadowMap.autoUpdate = false;
-    this.down.forEach((t, i) => this.pass(r, i ? this.half : this.first, i ? this.down[i - 1] : this.full, t));
-    let small = this.down.at(-1); for (let i = FEW - 2; i >= 0; i--) { this.up.uniforms.own.value = this.down[i].texture; this.pass(r, this.up, small, this.back[i]); small = this.back[i]; }
-    const m = this.last; m.uniforms.g.value = small.texture; m.uniforms.t.value = this.full.texture; m.uniforms.px.value.set(1 / small.width, 1 / small.height); this.toSun(camera); this.quad.material = m; r.setRenderTarget(null); r.render(this.quad, this.eye); r.shadowMap.autoUpdate = shadows;
+  draw(r, scene, camera, bloom = true) {
+    const s = r.getDrawingBufferSize(new THREE.Vector2()); this.size(r, s.x, s.y); const shadows = r.shadowMap.autoUpdate; r.setRenderTarget(this.full); r.render(scene, camera); r.shadowMap.autoUpdate = false;
+    const m = this.last, off = !bloom; if (bloom) this.down.forEach((t, i) => this.pass(r, i ? this.half : this.first, i ? this.down[i - 1] : this.full, t));
+    let small = this.down.at(-1); if (bloom) for (let i = FEW - 2; i >= 0; i--) { this.up.uniforms.own.value = this.down[i].texture; this.pass(r, this.up, small, this.back[i]); small = this.back[i]; }
+    m.uniforms.power.value = off ? 0 : GLOW.power; m.uniforms.bleed.value = off ? 0 : GLOW.bleed; m.uniforms.g.value = small.texture; m.uniforms.t.value = this.full.texture; m.uniforms.px.value.set(1 / small.width, 1 / small.height); this.toSun(camera); this.quad.material = m; r.setRenderTarget(null); r.render(this.quad, this.eye); r.shadowMap.autoUpdate = shadows;
   }
 }
 
-// `bloom` off draws straight to the page, for a machine that can't keep up; everything else stays the same, so nothing is built again when it changes.
+// `bloom` off leaves out the glow's passes, for a machine that can't keep up. The colors, the dark edge and everything else stay the same.
 export class Storybook {
-  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; survey(view); this.start(); }
+  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = survey(view); this.start(); }
   // A new run: late in the day or dusk, whichever the dice say, unless the address or `name` says which.
   start(name = HOURS[NEW] ? NEW : Math.random() < 0.5 ? 'late' : 'dusk') {
     const h = HOURS[this.hour = name], { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
     this.sky[0].geometry.setAttribute('color', this.domes[name] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
   }
   draw() {
-    const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); // every frame, because giants and broken pieces come along later
-    if (this.bloom) return this.glow.draw(r, scene, camera);
-    r.setRenderTarget(null); r.render(scene, camera); const gl = r.getContext(), was = r.getClearAlpha(); gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true); r.setClearAlpha(was); // the marks for what glows would show through to the page
+    const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later
+    this.glow.draw(r, scene, camera, this.bloom);
   }
 }
 // Soft dark spots where the hero and the nearest giants stand.
 function feet(view) { const p = view.player.group.position, all = [[p.x, p.y - 1, p.z, 0.75]]; for (const [t] of view.giants) for (const s of ['L', 'R']) { const h = t.point('heel' + s); all.push([h.x, h.y, h.z, 2.2]); } U.uFeet.value.forEach((f, i) => f.set(...(all[i] || [0, -99, 0, 1]))); }
+// The four lights that count most for the hero, each fading out before another takes its place. A window's light comes from a bit inside the wall, because she runs so close that her shoulder is past the opening.
+function near(view, lights) {
+  const p = view.player.group.position, best = []; for (const l of lights) { const far = l.at.distanceTo(p), reach = l.size * 2.6; if (far < reach) best.push([l, l.k * clamp01((reach - far) / l.size), far / l.size]); }
+  best.sort((a, b) => a[2] - b[2]); const next = best[4] ? best[4][2] : Infinity; U.uBeside.value.forEach((q, i) => { const b = best[i]; if (!b) return q.set(0, -99, 0, 0); const { at, out } = b[0]; q.set(at.x - out.x * 0.6, at.y, at.z - out.z * 0.6, b[1] * clamp01((next - b[2]) * 4)); U.uReach.value[i] = b[0].size; U.uFacing.value[i].copy(b[0].out); });
+}

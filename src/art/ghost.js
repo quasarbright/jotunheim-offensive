@@ -14,7 +14,7 @@ export class Ghost {
       const mesh = new THREE.SkinnedMesh(body.mesh.geometry, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2; mesh.bind(body.mesh.skeleton, body.mesh.bindMatrix); body.group.add(mesh); return { mesh, m, wide, out, a };
     }); this.shells.at(-1).m.color.set(0xa8ecff); this.t = 9; this.k = 0; this.soft = 1;
   }
-  set glow(on) { this.soft = on ? 0.6 : 1; for (const { m } of this.shells) { m.blendDstAlpha = on ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor; m.needsUpdate = true; } }
+  set glow(on) { this.soft = on ? 0.6 : 1; for (const [i, { m }] of this.shells.entries()) { m.blendDstAlpha = on && i < 2 ? /* only the faint outer ones glow, or the light spills over her and hides her */ THREE.OneMinusSrcAlphaFactor : THREE.OneFactor; m.needsUpdate = true; } }
   // `slammed` is the rules' own clock: `left` is the seconds that are left of it. `big` is true through a flip that was jumped in time.
   update({ slammed, big, dead }, dt, calm) {
     const rest = slammed && !dead ? slammed.left ?? slammed.window - slammed.t : 0, left = rest > 0 ? clamp01(rest / WINDOW) : 0; let wide = 0, a = 0;

@@ -8,6 +8,7 @@ import { SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
 import { pace, sideways } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
+import { SIMPLE, simpleHero } from './simple.js';
 import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE } from './hook.js';
 import { STRANDS, STRAND_PARTS, Strands, hangs, along } from './strands.js';
 import { RuneBelt } from './runes.js';
@@ -153,9 +154,19 @@ const ringAt = (z, pts, w) => ({ w, pts: pts.map(([x, y]) => V(x, y, z)) });
 const ngon = (n, r, ry = r, cx = 0, cy = 0, turn = 0) => Array.from({ length: n }, (_, i) => { const a = (i + turn) / n * Math.PI * 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * ry]; });
 
 let shared = null;
+// Her braid and the scarf's two ends, which swing by themselves (see strands.js).
+function dangling(skin, j, root, C, vary) {
+  Object.assign(j, hangs(j, root)); const L = STRANDS.braid.n, knot = (t, k = 1) => ({ w: along('braid', t * L), pts: ngon(6, (t > 0.95 ? 0.014 : 0.034 - t * 0.008) * k, (t > 0.95 ? 0.012 : 0.028 - t * 0.006) * k).map(([x, z]) => root.clone().add(V(x * SKULL, -t * L * STRANDS.braid.link, z * SKULL))) });
+  skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => knot(t, i % 2 ? 0.68 : 1)), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
+  for (const name of ['scarfL', 'scarfR']) { // the scarf's two ends, one longer than the other
+    const { n } = STRANDS[name], end = (t, a, b = 0.007) => { const i = Math.min(n - 1, Math.floor(t)), c = j[name + i].clone().lerp(j[name + (i + 1)], t - i); return { w: along(name, t), pts: [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, z]) => c.clone().add(V(x, 0, z))) }; };
+    skin.loft(Array.from({ length: n * 2 }, (_, i) => end(i / 2, 0.034 + i * 0.0016)), (i) => C.scarf.clone().multiplyScalar(i >> 1 & 1 ? 0.92 : 1)); skin.loft([end(n - 0.5, 0.044), end(n, 0.046)], () => C.scarf.clone().multiplyScalar(1.25));
+  }
+}
 function build() {
   const j = joints({ ...rest(), y: 0, pitch: 0, twist: 0, handL: V(-0.7, -0.05, 0), handR: V(0.7, -0.05, 0), footL: V(-0.15, -1, 0), footR: V(0.15, -1, 0) }), skin = new Skin(PLAYER_PARTS.map((p) => p[0])), rand = rng(9);
   const vary = (c, k = 1) => c.clone().multiplyScalar(k * (0.94 + rand() * 0.12)), spine = (y) => (y < 0.09 ? { pelvis: 1 } : y < 0.2 ? { pelvis: 0.45, chest: 0.55 } : { chest: 1 }), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z));
+  if (SIMPLE) { simpleHero({ skin, j, mirror, limb: around, hex, ngon, HORN, HEAD, SKULL, tails: (root, colors) => dangling(skin, j, root, { ...C, ...colors }, vary) }); for (const s of ['L', 'R']) j['thumb' + s] = V(0, 0, -1); return { geometry: skin.geometry(), bind: j }; }
   skin.loft(HIPS.map(([y, h]) => mirror(h, y, { pelvis: 1 }, 1, j.pelvis)), () => vary(C.cloth));
   skin.loft([mirror(HIPS[2][1], 0.012, { pelvis: 1 }, 1.12, j.pelvis), mirror(HIPS[2][1], 0.05, { pelvis: 1 }, 1.12, j.pelvis)], () => C.belt); // belt
   // The coat is closed, with a flared skirt trimmed in fur.
@@ -186,12 +197,7 @@ function build() {
     for (const k of [-1, 1]) { const line = new THREE.CatmullRomCurve3(HORN.map(([x, y, z]) => V(x * k, y, z))), wide = [0.036, 0.034, 0.03, 0.0245, 0.0175, 0.003];
       const horn = (u, r) => { const c = line.getPoint(u), d = line.getTangent(u), a = V(0, 0, 1), b = d.clone().cross(a).normalize(); return { w: W, pts: ngon(6, r, r).map(([x, y]) => { const v = c.clone().addScaledVector(b, x * k).addScaledVector(a, y); return h(v.x, v.y, v.z); }) }; };
       skin.loft(wide.map((r, i) => horn(i / 5, r)), (i) => vary(C.horn, 1.06 - i * 0.1)); skin.loft([horn(0.1, 0.042), horn(0.2, 0.041)], () => C.edge); }
-    const root = h(0, 0.13, 0.112); Object.assign(j, hangs(j, root)); const L = STRANDS.braid.n, knot = (t, k = 1) => ({ w: along('braid', t * L), pts: ngon(6, (t > 0.95 ? 0.014 : 0.034 - t * 0.008) * k, (t > 0.95 ? 0.012 : 0.028 - t * 0.006) * k).map(([x, z]) => root.clone().add(V(x * SKULL, -t * L * STRANDS.braid.link, z * SKULL))) });
-    skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => knot(t, i % 2 ? 0.68 : 1)), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
-  }
-  for (const name of ['scarfL', 'scarfR']) { // the scarf's two ends, one longer than the other
-    const { n } = STRANDS[name], end = (t, a, b = 0.007) => { const i = Math.min(n - 1, Math.floor(t)), c = j[name + i].clone().lerp(j[name + (i + 1)], t - i); return { w: along(name, t), pts: [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, z]) => c.clone().add(V(x, 0, z))) }; };
-    skin.loft(Array.from({ length: n * 2 }, (_, i) => end(i / 2, 0.034 + i * 0.0016)), (i) => C.scarf.clone().multiplyScalar(i >> 1 & 1 ? 0.92 : 1)); skin.loft([end(n - 0.5, 0.044), end(n, 0.046)], () => C.scarf.clone().multiplyScalar(1.25));
+    dangling(skin, j, h(0, 0.13, 0.112), C, vary);
   }
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), Q = 'collar' + s, U = 'upperArm' + s, F = 'foreArm' + s, H = 'hand' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');

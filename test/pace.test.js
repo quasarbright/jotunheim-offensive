@@ -25,3 +25,14 @@ test('A machine that is only just too slow settles: a step that slows it down ag
   const p = glowing(2, false), cost = (l) => (l.ratio > 1.7 ? 1 / 40 : 1 / 60), seen = play(p, 600, cost); assert.ok(changes(seen) <= 3, seen.join()); assert.equal(p.at, 1); p.fresh(); play(p, 60, cost); assert.equal(p.at, 1);
 });
 test('Held to 30 frames a second with the glow on, it stays sharp and glowing', () => { const p = glowing(2, true); play(p, 50, () => 1 / 30); assert.equal(p.at, 0); });
+
+// Sixty frames a second is the aim, whatever the screen can show.
+test('Held at 50 frames a second it draws less until it reaches 60, on a 60 and on a 120 screen', () => {
+  for (const screen of [60, 120]) { const p = glowing(2, false), cost = (l) => Math.max(1 / screen, 0.004 + 0.016 * (l.ratio / 2) ** 2 + (l.bloom ? 0 : -0.002)); play(p, 40, cost); assert.ok(p.at > 0 && cost(p.now) < 1 / 55, `${screen}: ${p.at}`); const seen = play(p, 600, cost); assert.ok(changes(seen) <= 3, seen.join()); }
+});
+test('A screen that waits for its next turn hides the first step, so it looks further down', () => {
+  const p = glowing(2, false), cost = (l) => Math.ceil(Math.round((0.005 + 0.025 * (l.ratio / 2) ** 2) * 6e4) / 1e3) / 60; assert.equal(cost(p.now), 2 / 60); play(p, 60, cost); assert.equal(cost(p.now), 1 / 60);
+});
+test('A 120 screen that runs at 70 is left alone', () => { const p = glowing(2, false); assert.deepEqual(play(p, 60, () => 1 / 70), [0]); });
+test('Held to 30 by the browser saving battery, it looks once, comes back sharp, and hardly ever looks again', () => { const p = glowing(2, false), seen = play(p, 900, () => 1 / 30); assert.equal(p.at, 0); assert.ok(seen.filter((a, i) => !a && i).length <= 5, seen.join()); });
+test('Plugged in again, the picture comes all the way back', () => { const p = glowing(2, false); play(p, 60, (l) => (l.ratio > 1.1 ? 1 / 40 : 1 / 60)); assert.ok(p.at >= 3); p.fresh(); play(p, 60 * p.at + 60, () => 1 / 60); assert.equal(p.at, 0); });

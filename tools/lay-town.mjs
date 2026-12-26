@@ -1,6 +1,6 @@
 // Sets out the town, and writes src/town-plan.js. Houses go in blocks along the streets, so that a run along any wall ends in the open or carries on along the next one.
-//   node tools/lay-town.mjs 14          writes the town from seed 14
-//   node tools/lay-town.mjs 14 --look   only says how good it is
+//   node tools/lay-town.mjs 9          writes the town from seed 14
+//   node tools/lay-town.mjs 9 --look   only says how good it is
 // Afterwards it runs along every wall with the real player, and takes out the trees and pillars that end a run.
 import fs from 'node:fs';
 import { V, rng } from '../src/math.js';
@@ -16,8 +16,9 @@ function overlap(a, b, gap) { // do two footprints come closer than `gap`?
 }
 
 const FRONT = 1.3; // how far the houses' fronts stand back from the street's edge. Every row along a street shares this line, so a wall run carries on from house to house.
-const AHEAD = 12.5; // how far past the end of a wall the way is kept open
-const LANE = 7; // the back lanes and the alleys between blocks: room to run, jump and swing through
+const AHEAD = 10; // how far past the end of a wall the way is kept open
+const SIDE = 8; // between neighbors in a row: room to swing and fly through, and short enough to leap from one wall to the next
+const LANE = 10.5; // the back lanes and the alleys between blocks: a giant fits, and a run out of a gap doesn't end on the wall across
 const RAMPART = 9; // open ground between the outermost houses and the great wall
 function layTown(seed) {
   const rand = rng(seed), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
@@ -33,6 +34,9 @@ function layTown(seed) {
   [[34, 0, 9.5, 9.5], [10.6, 9.5, 21, 8], [7, 21, 29, 6.5], [4, 29, 35.5, 12.5]].forEach(([w, y0, y1, roof], i) => add({ kind: 'stave', tier: i, x: 1, z: -38, w, d: i ? w : 15, y0, y1, roof, taper: i > 0 }, i ? extras : houses));
   for (const [x, z] of [[-35.5, 39.5], [35.5, 39.5], [-41, -20], [45, -18]]) add({ kind: 'beacon', x, z, w: 6.4, d: 6.4, y1: 30 });
   for (const [x, z, yaw] of [[-12.5, -23, 0.25], [13.5, -23.5, -0.2], [-22, 29, -0.5], [22, 29.5, 0.55]]) add({ kind: 'stone', x, z, yaw, w: 3.4, d: 1.3, y1: 7.6 }, extras);
+  // Two towers higher than the great wall, one each side of the main street, near enough to swing from one to the other. Mike: "let's add one or two larger towers".
+  // Their walls are smooth all the way up. The log one has a flat top with a fire on it, the plank one a ledge halfway and a spire.
+  const towers = [add({ kind: 'beacon', big: true, x: 36, z: 62, w: 12, d: 12, y1: 58 }), add({ kind: 'spire', tier: 0, x: -38, z: 62, w: 15, d: 15, y1: 36 })]; add({ kind: 'spire', tier: 1, x: -38, z: 62, w: 9.5, d: 9.5, y0: 36, y1: 52, roof: 13, taper: true }, extras);
   // A tall storehouse with a long flat side to the main street, and the boat shed facing it.
   const stores = [add({ kind: 'store', x: -20.8, z: 94, yaw: Math.PI / 2, w: 36, d: 15, y1: 23, roof: 8 }), add({ kind: 'store', x: 21.3, z: 116, yaw: Math.PI / 2, w: 26, d: 16, y1: 15, roof: 9 })];
   // Two carved gateways stand over the main street, high enough for a giant to walk under. Their posts stand in line with the houses.
@@ -54,7 +58,7 @@ function layTown(seed) {
     for (const [p, d, h] of [[a, da, c.w / 2 + 0.3], [b, db, c.d / 2 + 0.3]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(p) > h) return false; continue; } const n = (-Math.sign(d) * h - p) / d, f = (Math.sign(d) * h - p) / d; if (n > t0) { t0 = n; flat = Math.abs(d); } t1 = Math.min(t1, f); if (t0 > t1) return false; }
     return flat === 0 ? true : flat > 0.45;
   };
-  const solids = () => [...houses, ...extras].filter((c) => !c.y0 && !(c.kind === 'stave' && c.tier)), flows = (c, own = true) => !ways4.some((w) => faces(w, c)) && !(own && sides(c).some((w) => solids().some((o) => faces(w, o))));
+  const solids = () => [...houses, ...extras].filter((c) => !c.y0 && !((c.kind === 'stave' || c.kind === 'spire') && c.tier)), flows = (c, own = true) => !ways4.some((w) => faces(w, c)) && !(own && sides(c).some((w) => solids().some((o) => faces(w, o))));
   const wall = (c) => { ways4.push(...sides(c)); };
   // Where a row can stand: a straight front along `line` from `s` meters down it, `l` long, on one side. It touches the houses' line and never crosses it.
   const ways = STREETS.map(([half, p]) => { const far = [0]; for (let i = 1; i < p.length; i++) far.push(far[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const at = (s) => { let i = 1; while (i < p.length - 1 && far[i] < s) i++; const t = (s - far[i - 1]) / (far[i] - far[i - 1]); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; }; return { half, at, long: far.at(-1) }; });
@@ -63,17 +67,22 @@ function layTown(seed) {
     return { x: a[0] + nx * (half + FRONT + out), z: a[1] + nz * (half + FRONT + out), ux, uz, nx, nz, l: n };
   };
   // One row of a block: houses side by side with their fronts in one line and their backs in another, `back` meters behind the block's front. Roofs, heights and widths are where they differ.
-  const lots = [], row = (f, back, deep, list) => {
-    const wide = deep <= 14.5, made = []; let u = 0;
-    while (u < f.l - 1) {
-      let w = wide && rand() < 0.55 ? pick(17, 24) : pick(10, 14.5), eave = w > 15; const rest = f.l - u; if (rest - w - 1.2 < 10) { if (rest <= (wide ? 24 : 16)) w = rest; else w = (rest - 1.2) / 2; eave = w > 15; }
-      const m = u + w / 2, o = back + deep / 2, tall = rand() < 0.3, along = Math.atan2(-f.uz, f.ux);
-      made.push({ kind: 'hall', x: f.x + f.ux * m + f.nx * o, z: f.z + f.uz * m + f.nz * o, yaw: eave ? along : along + Math.PI / 2, w: eave ? w : deep, d: eave ? deep : w, y1: tall ? pick(14, 18) : pick(8.5, 12), roof: Math.min(eave ? deep : w, 15) * pick(0.62, 0.8), tint: rand() }); u += w + 1.2;
+  // Behind each other the gaps line up, so they lead straight through the block: `cuts` is where the first row has its houses.
+  const lots = [], row = (f, back, deep, list, cuts = []) => {
+    const lot = [...cuts], made = []; let u = 0;
+    if (!lot.length) while (u < f.l - 1) {
+      let w = rand() < 0.7 ? pick(18, 28) : pick(11, 15); const rest = f.l - u; if (rest < 10) break; if (rest - w - SIDE < 10) { if (rest <= 30) w = rest; else if (rest < 20 + SIDE) w = 28; else w = (rest - SIDE) / 2; }
+      lot.push([u, w]); u += w + SIDE;
     }
-    const all = made.map((c) => prism(c)); if (!all.length || !all.every((c) => free(c, list))) return false; const whole = prism({ kind: 'row', x: f.x + f.ux * f.l / 2 + f.nx * (back + deep / 2), z: f.z + f.uz * f.l / 2 + f.nz * (back + deep / 2), yaw: Math.atan2(-f.uz, f.ux), w: f.l, d: deep, y1: 9 }); if (!flows(whole)) return false; houses.push(...all); wall(whole); lots.push({ f, back, deep, l: f.l }); return true;
+    for (const [u, w] of lot) {
+      const m = u + w / 2, o = back + deep / 2, tall = rand() < 0.3, along = Math.atan2(-f.uz, f.ux), eave = w > Math.max(15, deep);
+      made.push({ kind: 'hall', x: f.x + f.ux * m + f.nx * o, z: f.z + f.uz * m + f.nz * o, yaw: eave ? along : along + Math.PI / 2, w: eave ? w : deep, d: eave ? deep : w, y1: tall ? pick(14, 18) : pick(8.5, 12), roof: Math.min(eave ? deep : w, 15) * pick(0.62, 0.8), tint: rand() });
+    }
+    const all = made.map((c) => prism(c)).filter((c) => free(c, list) && flows(c)); if (!all.length || (!cuts.length && all.length < made.length)) return false;
+    houses.push(...all); all.forEach(wall); lots.push({ f, back, deep, l: f.l, cuts: lot }); if (!cuts.length) cuts.push(...lot); return true;
   };
-  const depth = () => (rand() < 0.5 ? pick(12.5, 14.5) : pick(16, 20)); let last = []; // the rows of the block next door, so back lanes run straight on
-  const rows = (f, back, most, was = []) => { for (let n = 0; n < most; n++) { let deep = 0, ok = false; for (const d of [last[n + 1], depth(), 18, 13, 10.5].filter(Boolean)) if (row(f, back, deep = d, LANE - 1)) { ok = true; break; } if (!ok) break; was.push(deep); back += deep + LANE; } last = was; };
+  const depth = () => pick(11.5, 15.5); let last = []; // the rows of the block next door, so back lanes run straight on
+  const rows = (f, back, most, was = [], cuts = []) => { for (let n = 0; n < most; n++) { let deep = 0, ok = false; for (const d of [last[n + 1], depth(), 13, 10.5].filter(Boolean)) if (row(f, back, deep = d, SIDE - 0.5, cuts)) { ok = true; break; } if (!ok) break; was.push(deep); back += deep + LANE; } last = was; };
 
   // Longships hauled up for the winter, their masts and yards reaching over the streets, then more watch fires and carved pillars.
   // Each stands in line with the houses, at the free spot nearest to where it is wanted.
@@ -89,22 +98,22 @@ function layTown(seed) {
   add({ kind: 'pillar', x: CLEARING.x, z: CLEARING.z, yaw: 0.6, w: 3, d: 3, y1: 25 }, extras);
 
   // Blocks of houses along both sides of every street: a front row, then more behind it across a back lane, all ending at the same alleys.
-  for (const c of [...stores, houses[0]]) wall(c);
+  for (const c of [...stores, ...towers, houses[0]]) wall(c);
   for (const c of stores) rows({ x: Math.sign(c.x) * 13.3, z: c.z - c.w / 2, ux: 0, uz: 1, nx: Math.sign(c.x), nz: 0, l: c.w }, c.d + LANE, 1); let cabins = 0;
   const blocks = (lengths) => { for (const w of ways) for (const side of [1, -1]) for (let s = 2; s < w.long - 11;) {
     let done = 0; for (const l of lengths()) {
       if (s + l > w.long) continue; const f = front(w, side, s, l), mid = [f.x + f.ux * f.l / 2 + f.nx * 8, f.z + f.uz * f.l / 2 + f.nz * 8], woods = offWood(...mid); if (woods < 6 && (l > 13 || cabins >= 2 || woods > -8)) continue;
-      let deep = 0; if (![last[0], depth(), 18, 13].some((d) => d && row(f, 0, deep = d, 1))) continue; if (woods < 6) cabins++;
-      rows(f, deep + LANE, 2, [deep]); done = l; break;
+      let deep = 0; const cuts = []; if (![last[0], depth(), 13].some((d) => d && row(f, 0, deep = d, SIDE - 0.5, cuts))) continue; if (woods < 6) cabins++;
+      rows(f, deep + LANE, 2, [deep], cuts); done = l; break;
     }
-    if (!done) last = []; s += done ? done + (rand() < 0.6 ? LANE : 1.2) : 1.5;
+    if (!done) last = []; s += done ? done + (rand() < 0.5 ? LANE : SIDE) : 1.5;
   } };
-  blocks(() => [pick(38, 48), 34, 26, 20, 13]);
+  blocks(() => [pick(50, 62), 44, 36, 28, 20, 13]);
   // Then more wherever they still fit: beside a row, in line with it, or behind it across a lane.
   ahead = AHEAD * 0.8;
-  for (let k = 0; k < lots.length; k++) for (const [du, dn] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const gap of dn ? [LANE] : [1.2, LANE]) for (const l of dn ? [0] : [28, 20, 15, 12]) {
+  for (let k = 0; k < lots.length; k++) for (const [du, dn] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const gap of dn ? [LANE] : [SIDE, LANE]) for (const l of dn ? [0] : [28, 20, 15, 12]) {
     const o = lots[k], w = dn ? o.l : l, off = (o.l + w) / 2 + gap, u = o.l / 2 + du * off - w / 2; let ok = false;
-    for (const deep of dn ? [o.deep, 13, 10.5] : [o.deep]) { const back = dn > 0 ? o.back + o.deep + gap : dn < 0 ? o.back - gap - deep : o.back, f = { ...o.f, x: o.f.x + o.f.ux * u, z: o.f.z + o.f.uz * u, l: w }; if (offWood(f.x + f.ux * w / 2 + f.nx * (back + deep / 2), f.z + f.uz * w / 2 + f.nz * (back + deep / 2)) > 6 && row(f, back, deep, gap < 2 ? 1 : LANE - 1)) { ok = true; break; } }
+    for (const deep of dn ? [o.deep, 13, 10.5] : [o.deep]) { const back = dn > 0 ? o.back + o.deep + gap : dn < 0 ? o.back - gap - deep : o.back, f = { ...o.f, x: o.f.x + o.f.ux * u, z: o.f.z + o.f.uz * u, l: w }; if (offWood(f.x + f.ux * w / 2 + f.nx * (back + deep / 2), f.z + f.uz * w / 2 + f.nz * (back + deep / 2)) > 6 && row(f, back, deep, SIDE - 0.5, dn ? [...o.cuts] : [])) { ok = true; break; } }
     if (ok) break;
   }
   ahead = AHEAD;
@@ -123,11 +132,12 @@ function layTown(seed) {
   return { houses, extras, pines };
 }
 
-const seed = +process.argv[2], town = layTown(seed), keys = ['kind', 'x', 'z', 'yaw', 'w', 'd', 'y0', 'y1', 'roof', 'taper', 'tint', 'h', 'tier', 'iced'], round = (v) => (typeof v === 'number' ? +v.toFixed(3) : v), given = (c) => Object.fromEntries(keys.filter((k) => c[k] !== undefined && c[k] !== false && !(c[k] === 0 && /yaw|y0|roof/.test(k))).map((k) => [k, round(c[k])]));
+const seed = +process.argv[2], town = layTown(seed); if (process.argv.includes('--count')) { const H = town.houses.filter((h) => h.kind === 'hall'); console.log(seed, 'houses', H.length, 'ground', Math.round(H.reduce((a, h) => a + h.w * h.d, 0)), 'trees', town.pines.length); process.exit(); }
+const keys = ['kind', 'x', 'z', 'yaw', 'w', 'd', 'y0', 'y1', 'roof', 'taper', 'tint', 'h', 'tier', 'iced', 'big'], round = (v) => (typeof v === 'number' ? +v.toFixed(3) : v), given = (c) => Object.fromEntries(keys.filter((k) => c[k] !== undefined && c[k] !== false && !(c[k] === 0 && /yaw|y0|roof/.test(k))).map((k) => [k, round(c[k])]));
 const { buildCity } = await import('../src/city.js'), { runs, count, soon } = await import('./wall-runs.mjs'), house = (l) => l.filter((r) => r.kind !== 'wall');
 let list = [], out = 0; for (let n = 0; n < 3; n++) {
   list = runs(buildCity(town), [3, 6]); const bad = new Set(list.filter((r) => soon(r) && r.hit && (r.hit.kind === 'pine' || r.hit.kind === 'pillar' && Math.abs(r.hit.y1 - 27) < 0.1)).map((r) => r.hit)); if (!bad.size) break;
   out += bad.size; for (const k of ['pines', 'extras']) town[k] = town[k].filter((c) => !bad.has(c));
 }
-console.log(seed, 'houses', town.houses.filter((h) => h.kind === 'hall').length, 'trees', town.pines.length, 'taken out', out, 'house walls', JSON.stringify(count(house(list))), 'all', count(list).share);
+const H = town.houses.filter((h) => h.kind === 'hall'); console.log(seed, 'houses', H.length, 'ground', Math.round(H.reduce((a, h) => a + h.w * h.d, 0)), 'trees', town.pines.length, 'taken out', out, 'house walls', JSON.stringify(count(house(list))), 'all', count(list).share);
 if (!process.argv.includes('--look')) fs.writeFileSync(new URL('../src/town-plan.js', import.meta.url), `// Where everything in the town stands. Written by tools/lay-town.mjs ${seed}: change that, not this.\nexport const PLAN = {\n${['houses', 'extras', 'pines'].map((k) => `  ${k}: [\n${town[k].map((c) => '    ' + JSON.stringify(given(c)).replace(/"(\w+)":/g, '$1:').replace(/"/g, "'") + ',\n').join('')}  ],\n`).join('')}};\n`);

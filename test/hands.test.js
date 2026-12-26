@@ -43,7 +43,7 @@ test('The free hand can cut the hand that reaches for you, and the rope holds', 
   assert.ok(cut); assert.ok(p.hooked); run(g, 45, () => ({ hooks: [true] })); assert.ok(p.hooked);
 });
 test('A hook pressed in the middle of a swing waits for the swing, then fires', () => {
-  const g = fresh(V(0, 20, 150)), log = run(g, 40, (i) => ({ slash: i < 10, hooks: [i > 10], look: V(-0.8, 0, -0.6) })), fired = log.find((e) => e.type === 'fire')?.i ?? -1, cut = log.find((e) => e.type === 'slash').i; assert.ok(fired >= 0 && (fired - cut) / 50 >= HANDS.busy - 0.021 && (fired - cut) / 50 < HANDS.busy + 0.05, `slash ${cut}, fire ${fired}`);
+  const g = fresh(V(0, 20, 150)), log = run(g, 40, (i) => ({ slash: i < 10, hooks: [i > 10], look: V(-0.3, -0.05, -1).normalize() })), fired = log.find((e) => e.type === 'fire')?.i ?? -1, cut = log.find((e) => e.type === 'slash').i; assert.ok(fired >= 0 && (fired - cut) / 50 >= HANDS.busy - 0.021 && (fired - cut) / 50 < HANDS.busy + 0.05, `slash ${cut}, fire ${fired}`);
 });
 test('On a touch screen a slice lets go of the hook, and a charged one breaks the neck', () => { const c = at('neckSpot', NECK); rope(c.p); const log = run(c.g, FULL + 16, (i, p) => { p.pos.copy(c.spot()); p.vel.set(0, 0, 0); return { slash: i < FULL, hooks: [i < FULL], cutDrops: true }; }); assert.ok(has(log, 'kill')); assert.ok(!c.p.hooked); });
 test('Her arm stays a hook after a throw until she swings, then stays an axe until she throws, and nothing waits for it', () => {

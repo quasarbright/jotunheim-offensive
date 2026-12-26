@@ -2,27 +2,29 @@
 // as on a phone saving its battery, which holds every page to 30 frames a second however little there is to draw.
 import { lerp } from './math.js';
 
-const SLOW = 1 / 48, ENOUGH = 0.6, SETTLE = 90, HELPED = 0.93, AGAIN = 60; // frames longer than SLOW count, in s; frames to wait before judging a step; what's left of a frame's time if it helped; seconds until it may try again
-const EASY = 45, LONG = 0.007; // with the new look's glow: seconds without slow frames before it tries a step back up, and how slowly it makes up its mind (about 2 s of mostly slow frames)
+// The aim is 60 frames a second. It goes by whole seconds, so a hitch when something breaks never changes the picture, and a screen that draws 120 times a second is held to the same aim.
+const AIM = 1 / 55, BLOCK = 1, SLOW = 4, OF = 5, HELPED = 0.93, AGAIN = 60, EASY = 45; // a second is slow if its frames last longer than this on average; steps down when SLOW of the last OF seconds were, or the first two after a step down; what's left of a frame's time if a step helped; seconds until it may try again after nothing helped (doubles each time); easy seconds before it tries a step back up
 // Sharpness (pixels drawn per screen pixel), and how many frames each picture of the shadows lasts. With `glow` there's one more step: the glow goes off, once the picture is down to a pixel per screen pixel or so.
 export function levels(ratio, phone, glow = false) {
   const list = [{ ratio, shadows: 1 }]; for (let r = ratio * 0.8; r > (phone ? 0.9 : 0.6); r *= 0.8) list.push({ ratio: Math.max(phone ? 1 : 0.7, r), shadows: phone && r < 1.4 ? 2 : 1 }); if (!glow) return list;
   const i = Math.max(1, list.findLastIndex((l) => l.ratio > 0.95)); return [...list.slice(0, i + 1).map((l) => ({ ...l, bloom: true })), ...list.slice(i).map((l) => ({ ...l, bloom: false }))];
 }
 export class Pace {
-  constructor(list) { this.list = list; this.at = 0; this.slow = 0; this.mean = 1 / 60; this.test = null; this.rest = 0; this.glow = 'bloom' in list[0]; this.easy = 0; this.top = 0; }
+  constructor(list) { this.list = list; this.at = 0; this.mean = 1 / 60; this.top = 0; this.easy = 0; this.rest = 0; this.wait = AGAIN; this.from = null; this.up = 0; this.skip = 0; this.need = SLOW; this.again(); }
   get now() { return this.list[this.at]; }
+  again() { this.sum = 0; this.count = 0; this.last = []; }
   fresh() { this.top = 0; } // a new run may try again what was too much for the last one
+  go(to) { this.need = to > this.at ? 2 : SLOW; this.at = to; this.again(); this.skip = 0.5; this.easy = 0; return true; } // the frames right after a change don't count
   // Takes how long the last frame lasted. True when `now` has changed.
   frame(dt) {
-    this.slow = lerp(this.slow, dt > SLOW ? 1 : 0, this.glow ? LONG : 0.02); this.mean = lerp(this.mean, dt, 0.04); this.easy = dt > SLOW ? Math.max(0, this.easy - 3) : this.easy + dt;
-    if (this.test) {
-      if (--this.test.left > 0) return false; const { before, up, bad } = this.test, helped = this.mean < before * HELPED; this.test = null;
-      if (up) { if (this.easy > bad) return false; this.at++; this.top = this.at; this.slow = 0; return true; } // it slowed down again: back, and it stays there for this run
-      this.slow = 0; if (helped) return false; this.at--; this.rest = AGAIN; return true;
-    }
-    if (this.glow && this.at > this.top && this.easy > EASY) { this.at--; this.easy = 0; this.slow = 0; this.test = { before: this.mean, left: SETTLE * 2, up: true, bad: 1 }; return true; }
-    if ((this.rest -= dt) > 0 || this.slow < ENOUGH || this.at === this.list.length - 1) return false;
-    this.easy = 0; this.test = { before: this.mean, left: SETTLE }; this.at++; return true;
+    this.mean = lerp(this.mean, dt, 0.04); this.rest -= dt; if ((this.skip -= dt) > 0) return false;
+    this.sum += dt; if (++this.count < 8 || this.sum < BLOCK) return false;
+    const block = this.sum / this.count, slow = block > AIM; this.sum = 0; this.count = 0; this.last = [...this.last, { block, slow }].slice(-OF); this.easy = slow ? Math.max(0, this.easy - 5) : this.easy + 1; if (this.up) this.up--; if (this.last.length === OF) this.need = SLOW;
+    if (this.last.filter((b) => b.slow).length < this.need) { if (this.from && this.last.length === OF) this.from = null; // it keeps up now
+      if (!this.from && this.at > this.top && this.easy >= EASY) { this.up = 10; return this.go(this.at - 1); } return false; }
+    if (this.up) { this.up = 0; this.top = this.at + 1; return this.go(this.at + 1); } // it slowed down again: back, and it stays there for this run
+    const took = this.last.reduce((a, b) => a + b.block, 0) / this.last.length; if (this.from && took < this.from.took * HELPED) this.from = null; // it helped, though not enough yet
+    if (this.at < this.list.length - 1 && (this.from || this.rest <= 0)) { this.from ||= { at: this.at, took }; return this.go(this.at + 1); } // one step may not show, since a screen waits for its next turn, so it looks further down before it gives up
+    if (!this.from) return false; const { at } = this.from; this.from = null; this.rest = this.wait; this.wait *= 2; return this.go(at); // drawing less doesn't help here
   }
 }
