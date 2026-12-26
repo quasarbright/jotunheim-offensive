@@ -26,11 +26,11 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 #hud { --low: max(142px, 18.5vh); } /* how much of the bottom the kill words get, below the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
 #burst { position: absolute; left: 50%; bottom: calc(var(--low) + 6px); width: 150px; height: 50px; margin-left: -75px; line-height: 50px; font-weight: 700; display: flex; }
 #burst span { position: absolute; right: calc(100% + 12px); } #burst em { position: absolute; left: calc(100% + 12px); top: -1px; font-style: normal; white-space: nowrap; }
-#burst em kbd { min-width: 26px; padding: 0 7px 1px; line-height: 21px; margin: 0 3px 0 6px; } #burst.known em, .touch #burst em { display: none; }
+#burst em kbd { min-width: 26px; padding: 0 7px 1px; line-height: 21px; margin: 0 3px 0 6px; } #burst.known > em, #gauge.known em, .touch #burst em { display: none; }
 /* The slow motion she has left: a cut bar over the runes, brighter while it runs down. hud.js sets --left, 0 to 1. */
-#gauge { position: absolute; left: 1px; right: 1px; top: -19px; height: 13px; } #burst #gauge span { right: calc(100% + 11px); line-height: 13px; font-size: 15px; }
+#gauge { position: absolute; left: 1px; right: 1px; top: -21px; height: 15px; } #burst #gauge span { right: calc(100% + 11px); line-height: 15px; font-size: 17px; } #burst #gauge em { left: calc(100% + 11px); top: -6px; line-height: 21px; }
 #gauge b { display: block; height: 100%; padding: 3px 4px; background: var(--navy); clip-path: polygon(0 50%, 4% 0, 96% 0, 100% 50%, 96% 100%, 4% 100%); } #gauge i { display: block; height: 100%; background: #35bdf0; clip-path: polygon(0 50%, 3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%); transform: scaleX(var(--left, 1)); transform-origin: left; }
-#gauge.on i { background: #d9fbff; } #gauge.on { filter: drop-shadow(0 0 5px #35cfff) drop-shadow(0 0 10px #1fb4ff); } #gauge.dry span { opacity: .55; }
+#gauge.on i { background: #d9fbff; } #gauge.on { filter: drop-shadow(0 0 5px #35cfff) drop-shadow(0 0 10px #1fb4ff); } #gauge.dry span { opacity: .55; } #gauge.dry:not(.on) i { background: #2c7a9e; }
 /* Three stones like the ones on her belt. Each rune fills from the bottom, and lights up once it's ready. */
 .rune { position: relative; width: 50px; height: 50px; } .rune svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .rune path { stroke-linejoin: miter; stroke-linecap: square; }
 .rune .rim { fill: none; stroke: var(--navy); stroke-width: 9; } .rune .well { fill: #4d5a70; stroke: #d99a45; stroke-width: 4; } .rune .sign { fill: none; stroke: #25324a; stroke-width: 5; }
@@ -43,7 +43,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 @keyframes flash { 0% { opacity: 1; transform: scale(.75); background: radial-gradient(#fff 0, #9cf0ff 34%, transparent 68%); } 35% { opacity: .8; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.35); background: radial-gradient(#fff 0, #35cfff 24%, transparent 68%); } }
 @keyframes sparks { 0% { opacity: 1; transform: scale(.3); } 40% { opacity: 1; transform: scale(.82); } 100% { opacity: 0; transform: scale(1.12) rotate(10deg); } }
 #burst.flash .well { animation: empty .5s; } @keyframes empty { 0%, 60% { stroke: #ff5a2e; } }
-#gauge.flash b { animation: short .5s; } @keyframes short { 0%, 60% { background: #ff5a2e; } }
+#gauge.flash b { animation: short .5s; } @keyframes short { 0%, 60% { background: #ff5a2e; } } #gauge.look { animation: look 1s 4 ease-in-out; } @keyframes look { 50% { filter: drop-shadow(0 0 5px #35cfff) drop-shadow(0 0 10px #1fb4ff); } }
 /* the tutorial's double-tap prompt: data-state is waiting, one, done or late, and hud.js plays the demo with it */
 #taps { position: absolute; left: 50%; bottom: 66px; width: max-content; max-width: 92vw; transform: translateX(-50%); text-align: center; font-size: 21px; font-weight: 700; } #taps span { display: block; margin-top: 10px; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); }
 #taps kbd { min-width: 56px; margin: 0 5px; padding: 8px 14px 9px; font-size: 25px; line-height: 30px; box-shadow: 0 0 0 3px var(--navy), 0 5px 0 2px #8fb2d2; }
@@ -68,7 +68,7 @@ body.calm #grip kbd { animation: none; }
 #shout b { font: 400 clamp(34px, 5vw, 72px)/1.15 Cut, Barlow; -webkit-text-stroke: 12px var(--navy); } #shout span { font-size: 22px; font-weight: 700; -webkit-text-stroke: 6px var(--navy); }
 #shout.on { animation: shout 1.5s forwards; } #shout.good b { color: #ffe2a0; } #shout.bad b { color: #ffb52e; } #shout.why span { font-size: 18px; opacity: .8; } #shout.quiet b { font-size: 34px; } #shout.quiet span { font-size: 20px; }
 @keyframes shout { 0% { opacity: 0; transform: scale(1.2); } 9% { opacity: 1; transform: none; } 65% { opacity: 1; } 100% { opacity: 0; } }
-#hint, #note, #tip { text-wrap: balance; position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .25s; } #hint kbd { margin: 0 5px; } #hint { padding: 8px 70px; margin-top: -8px; font-size: 23px; background: radial-gradient(closest-side, #14263dc0 45%, transparent); }
+#hint, #note, #tip { text-wrap: balance; position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .25s; } :is(#hint, #tip) kbd { margin: 0 5px; } #hint { padding: 8px 70px; margin-top: -8px; font-size: 23px; background: radial-gradient(closest-side, #14263dc0 45%, transparent); }
 #hint.on { opacity: 1; } #hint.covered { opacity: 0; transition: none; } #tip.on { animation: note 1.8s forwards; } #note { top: 84px; } #note.on { animation: note 6s forwards; }
 @keyframes note { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -95,7 +95,7 @@ body.calm #grip kbd { animation: none; }
 .key small { margin-left: 6px; font-size: 16px; color: #e3b999; } .keys .key kbd { min-width: 44px; } .said { white-space: pre-line; line-height: 24px; min-height: 48px; display: grid; align-content: center; } .bursts p { line-height: 34px; } .plain { position: relative; } .fitting .rope { transition: none !important; }
 .swapped { animation: swapped 1.4s; } @keyframes swapped { 0%, 60% { background: var(--ember); } } .touches { display: none; margin: 0; font-size: 19px; } .touches div { display: flex; gap: 18px; padding: 7px 0; } .touches dt { flex: 0 0 82px; text-transform: uppercase; font: 400 21px/28px Cut, Barlow; color: #bfe6fb; } .touches dd { margin: 0; line-height: 28px; text-wrap: balance; }
 .touch .keys, .touch .bursts, .touch .said, .touch #resetKeys { display: none; } .touch .touches { display: block; } .touch .panel.wide { width: 620px; }
-.bursts { margin-top: 16px; padding-top: 16px; box-shadow: inset 0 3px 0 #6b4334; } .bursts b { font: 400 24px/30px Cut, Barlow; color: #bfe6fb; } .bursts p { margin: 4px 0; } .bursts kbd { margin: 0 2px; }
+.bursts { margin-top: 16px; padding-top: 16px; box-shadow: inset 0 3px 0 #6b4334; } .bursts b { font: 400 24px/30px Cut, Barlow; color: #bfe6fb; } .bursts p { margin: 4px 0; } .bursts p + b { display: block; margin-top: 14px; } .bursts kbd { margin: 0 2px; }
 .said { color: var(--ember); } .panel > p, .bursts p { -webkit-text-stroke: 0; }
 .settings label { position: relative; display: grid; grid-template-columns: 206px 224px 44px; gap: 22px; align-items: center; height: 52px; font-size: 19px; white-space: nowrap; } .settings output { font: 400 20px Cut, Barlow; text-align: right; }
 .track { position: relative; height: 34px; } .track > i { position: absolute; left: 0; top: 9px; } .track svg { display: block; }
@@ -129,7 +129,7 @@ mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !i
 @media (max-width: 420px) { .for-fail { left: 8px; } }
 /* on a touch screen the thumbs have the bottom, and the pause button (src/touch.js) has the top right corner */
 .touch .top-left { left: max(18px, env(safe-area-inset-left)); } .touch .top-right { right: calc(76px + env(safe-area-inset-right)); } .touch #burst { top: 22px; bottom: auto; } .touch .screen { left: max(64px, env(safe-area-inset-left)); } .touch #grip div { bottom: 32%; }
-@media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #burst { zoom: .7; } .touch #hint, .touch #tip, .touch #note { top: 54px; font-size: 16px; max-width: 60vw; } .touch #grip div { bottom: 24%; } }
+@media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #burst { zoom: .7; top: 42px; } .touch #hint, .touch #tip, .touch #note { top: 70px; font-size: 16px; max-width: 60vw; } .touch #grip div { bottom: 24%; } }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #burst { top: 152px; } .touch #hint, .touch #tip { top: 186px; } .touch #note { top: 228px; } }
 @media (max-width: 480px) { /* a phone held upright: boards take the whole width, so their text stays full size */
   .touch .in-controls, .touch .in-settings { left: 14px; top: 20px; } .touch .in-controls .panel, .touch .in-settings .panel { width: 346px; padding: 24px 24px 20px 28px; } .touch .in-controls .back, .touch .in-settings .back { margin-left: 28px; }

@@ -13,7 +13,7 @@ export const controls = () => {
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
     { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Each one uses a rune' },
-    { keys: [keyName('focus')], does: 'Focus: slow time (hold), as long as your Focus bar lasts' },
+    { keys: [keyName('focus')], does: 'Focus: slow time until your next move (tap) or for as long as you hold it' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };

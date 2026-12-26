@@ -57,14 +57,15 @@ test('Hanging fully reeled in, D and A swing her, W and S too, it dies down when
   }
   const { g, p } = beam(); let gone = false; run(g, 400, (i) => { gone ||= i > 200 && p.sway && p.sway.v.x > 2.5; return gone ? {} : { reel: true, hooks: [true], x: i > 100 ? 1 : 0 }; }).length; assert.ok(gone);
 });
-// Mike: "slow rune regen in air while charging".
-test('Runes come back slowly in the air while a slash is held, never without one, and never fast enough to stay up', () => {
-  const up = (slash, ticks = 200) => { const g = place([{ x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], V(0, 900, 0), V()), p = g.player; p.tank = 0; run(g, ticks, () => ({ slash })); return p.tank; }; assert.equal(up(false), 0); assert.ok(up(true, 260) > BURST.cost && up(true, 190) < BURST.cost);
-  const g = place([{ x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], V(0, 120, 0), V()), p = g.player; let i = 0; for (; i < 3000 && !p.grounded; i++) run(g, 1, () => ({ slash: true, vertical: p.tank >= BURST.cost && p.vel.y < -12 && i % 3 === 0 ? 1 : 0 })); assert.ok(i < 2500, 'she comes down');
+// Mike: "you shouldn't gain runes when you are charging an attack", and in the air "slower than the ground".
+test('Runes come back by themselves, slower in the air, never while a slash is held, and never fast enough to stay up', () => {
+  const ground = [{ x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], back = (y, slash) => { const g = place(ground, V(0, y, 0), V()), p = g.player; run(g, 90, () => ({ slash })); p.tank = 0; run(g, 100, () => ({ slash })); return p.tank / BURST.cost; };
+  assert.ok(Math.abs(back(900, false) - 0.5) < 0.03, `${back(900, false)}`); assert.equal(back(1.05, false), 3); assert.equal(back(900, true), 0); assert.equal(back(1.05, true), 0);
+  const g = place(ground, V(0, 120, 0), V()), p = g.player; let i = 0; for (; i < 3000 && !p.grounded; i++) run(g, 1, () => ({ vertical: p.tank >= BURST.cost && p.vel.y < -12 && i % 3 === 0 ? 1 : 0 })); assert.ok(i < 2500, 'she comes down');
 });
 test('Every bonus a kill can pay has a name in the kill report', () => {
   const g = gradeKill({ speed: 60, kept: 1, knee: false, move: 'dash' }); const all = Object.fromEntries([...Object.keys(g.bonuses), 'jump', 'followup'].map((k) => [k, 500])); for (const [name] of bonusLines(all, 60)) assert.ok(name, JSON.stringify(all));
-  const names = bonusLines({ dash: 300, jump: 200, followup: 100, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Dash', 'Focus Jump', 'Focus Follow-Up']);
+  const names = bonusLines({ dash: 300, jump: 200, followup: 100, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Burst', 'Focus Jump', 'Focus Follow-Up']);
   const used = fs.readFileSync(new URL('../src/scenes.js', import.meta.url), 'utf8').match(/bonuses: \{[^}]*\}/g) || []; for (const b of used) for (const [, k] of b.matchAll(/(\w+):\s*[\d(]/g)) assert.ok(bonusLines({ [k]: 500 }, 40)[0][0], k);
 });
 test('Parked slow motion waits, and comes back for what was left', () => {

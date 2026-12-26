@@ -122,7 +122,7 @@ export function playOn(city, clip, i) {
   Object.defineProperty(g, 'pace', { value: p.more.clock }); return g; // not one of the rules' own, so it isn't filmed
 }
 // Focus runs out by the real clock, and the rules ask how much is left, so playing on needs that clock as it stood too.
-export const paceOf = ({ slowed, rate, ease, kept, cost, own, aim }) => ({ slowed, rate, ease, kept, cost, own, aim });
+export const paceOf = ({ slowed, rate, ease, kept, own, aim }) => ({ slowed, rate, ease, kept, own, aim });
 export const pacing = (g) => Object.assign(new Clock(), g.pace, { fuel: g.gauge });
 // Plays the steps in `keys` with nobody watching. `each(events, n)` hears what happened in each.
 export function goOn(g, clock, keys, each = () => {}) { for (const n of keys) clock.advance(clock.step, 0, () => { g.tick(n.look ? n : asked(n)); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); each(events, n); }); }
