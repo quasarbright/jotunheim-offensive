@@ -123,9 +123,9 @@ export class Wounds {
     for (let i = 0; i < 2 * this.few; i++) { const o = out(); this.puffs.add(p.center.clone().addScaledVector(o, 1.6), go(o, 1.3).multiplyScalar(0.5), { size: 0.2, grow: 0.7, life: 0.35, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.35, puff: true, drag: 2 }); }
   }
   // Everything lying or flying about that she touches on the way from `a` to `b` breaks, and the big pieces near her path are blown along it. Gives back what broke.
-  plow(a, b, vel, reach) {
+  plow(a, b, vel, reach, near = 7) {
     const hit = this.slabs.list.filter((o) => o.life > 0 && !o.melt && between(o.g.position, a, b) < o.r * 0.8 + reach); for (const o of hit) { o.life = 0; this.scene.remove(o.g); this.crush({ center: o.g.position, r: o.r }, vel); }
-    this.slabs.list = this.slabs.list.filter((o) => o.life > 0); if (vel.length() > 1) { const f = dir(vel); for (const o of this.slabs.list) { if (o.melt || o.blown || between(o.g.position, a, b) > 7 + o.r) continue; o.blown = true; const side = o.g.position.clone().sub(a); side.addScaledVector(f, -side.dot(f)); if (side.length() < 0.3) side.copy(jit()); side.setY(Math.abs(side.y)).normalize(); o.down = false; o.jolt = null; o.life = Math.max(o.life, 2.4); o.spin = 5 + Math.random() * 6; o.v.copy(f).multiplyScalar(vel.length() * (0.6 + Math.random() * 0.6)).addScaledVector(side, 8 + Math.random() * 8); o.v.y = Math.max(o.v.y, 5 + Math.random() * 7); } }
+    this.slabs.list = this.slabs.list.filter((o) => o.life > 0); if (vel.length() > 1) { const f = dir(vel); for (const o of this.slabs.list) { if (o.melt || o.blown || between(o.g.position, a, b) > near + o.r) continue; o.blown = true; const side = o.g.position.clone().sub(a); side.addScaledVector(f, -side.dot(f)); if (side.length() < 0.3) side.copy(jit()); side.setY(Math.abs(side.y)).normalize(); o.down = false; o.jolt = null; o.life = Math.max(o.life, 2.4); o.spin = 5 + Math.random() * 6; o.v.copy(f).multiplyScalar(vel.length() * (0.6 + Math.random() * 0.6)).addScaledVector(side, 8 + Math.random() * 8); o.v.y = Math.max(o.v.y, 5 + Math.random() * 7); } }
     return hit.map((o) => ({ at: o.g.position.clone(), r: o.r }));
   }
   // The head comes off whole and turns over in the air. It goes most of the way with you, like the shards, so you see it's off and cut clean. Melted: it slides off and melts where it lands. Iced: it flies and

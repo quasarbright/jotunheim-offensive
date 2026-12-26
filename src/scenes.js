@@ -45,11 +45,11 @@ function followRun(g) {
   const i = sliceRun(g, 'side', 0.7), r = g.run, t = g.giants.find((x) => x.dead); if (!t) { r.t0 = null; return i; } r.t0 ??= g.time;
   const n = Math.round((g.time - r.t0) * 50); if (n < 2) r.aim = dir(t.point('chest').add(V(0, -0.4, 0)).sub(g.player.pos)); return { look: r.aim, taps: n === 1 ? ['w'] : [], x: 0, y: 0 };
 }
-// Two dead giants down the street, one still falling and one already down, and an ordinary dash straight through both. Over and over.
+// A dead giant down the street and an ordinary dash straight through him, over and over.
 const fell = (g, t) => { t.kill(); t.rank = 'iced'; g.emit('kill', { giant: t, points: 640, rank: 'iced', bonuses: [], more: true, point: t.point('neckSpot'), dir: V(0, 0, -1), speed: 30 }); };
 function corpseRun(g) {
-  const p = g.player; let r = g.run; if (!r || g.time - r.at > 3.4) { g.giants.length = 0; r = g.run = { at: g.time, one: giant(g, 0, 22), two: giant(g, 0, -16) }; r.one.roam = r.two.roam = () => {}; fell(g, r.two); p.reset(V(1.5, 13, 62)); }
-  const n = Math.round((g.time - r.at) * 50); if (n < 46) { p.pos.set(1.5, 13, 62 - 26 * n / 50); p.vel.set(0, 0.5, -26); } if (n === 30) fell(g, r.one); return { look: V(-0.04, n < 60 ? 0 : -0.3, -1).normalize(), taps: { 43: ['w'], 44: ['W'], 46: ['w'], 71: ['w'], 72: ['W'], 74: ['w'] }[n] || [], x: 0, y: 1 };
+  const p = g.player; let r = g.run; if (!r || g.time - r.at > 3.4) { g.giants.length = 0; r = g.run = { at: g.time, one: giant(g, 0, 22) }; r.one.roam = () => {}; p.reset(V(1.5, 13, 62)); }
+  const n = Math.round((g.time - r.at) * 50); if (n < 46) { p.pos.set(1.5, 13, 62 - 26 * n / 50); p.vel.set(0, 0.5, -26); } if (n === 30) fell(g, r.one); return { look: V(-0.04, 0, -1).normalize(), taps: { 43: ['w'], 44: ['W'], 46: ['w'] }[n] || [], x: 0, y: 1 };
 }
 // A knee slide past a giant's heels, over and over. `x` is how far to the side of its middle you go: between the legs, or past the outside of one.
 function slideRun(g, x, every = 3.2, from = 33) {
@@ -125,7 +125,7 @@ export const SCENES = [
   { id: 'supercharged-two', name: 'Supercharged: two giants in one swing, and a bolt hits each at the same instant', states: [], events: ['supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { const i = superRun(g); if (g.giants.length === 1) giant(g, -4.2, 4.6).roam = () => {}; return i; } },
   { id: 'supercharged-fire', name: 'Supercharged on a fifth kill: Penta Kill', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g, 4); }, act(g) { return superRun(g, 4); } },
   { id: 'followup', name: 'Focus Follow-Up: the dash goes right through him, and every piece she touches shatters', states: [], events: ['kill', 'burst'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); followRun(g); }, act(g) { return followRun(g); } },
-  { id: 'blowaway', name: 'Any dash blows a dead giant apart: one falling, then one lying down', states: ['dead'], events: ['burst'], set(g, c) { corpseRun(g); g.player.look = V(0, 0, -1); }, act(g) { return corpseRun(g); } },
+  { id: 'blowaway', name: 'Any dash blows a dead giant apart', states: ['dead'], events: ['burst'], set(g, c) { corpseRun(g); g.player.look = V(0, 0, -1); }, act(g) { return corpseRun(g); } },
   { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   { id: 'slide-both', name: 'Slice: a full charge in a knee slide takes both heels', states: ['fall', 'kneel', 'rise'], events: ['slide', 'charged', 'knee', 'drop'], set(g, c) { spot(g, c, V(0, 2.2, 45), 0, -0.1); g.run = null; slideRun(g, 0, 11, 45); }, act(g) { const k = slideRun(g, 0, 11, 45), t = g.run.t; if (t.injured.knee > 3.2) t.injured.knee = 3.2; return k; } },
