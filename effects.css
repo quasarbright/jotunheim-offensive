@@ -56,3 +56,5 @@
 /* With a thumb the runes are at the top and the buttons in the two bottom corners. On its side the words go between those, at the bottom; upright there's no room for that, so they go in a small block under the runes, well above her. */
 .touch #cutword { top: auto; bottom: 10px; left: 190px; right: 190px; } .touch #cutword .bonuses { padding: 0; }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #cutword { bottom: auto; left: 0; right: 0; } .touch #cutword .bonuses { max-height: 34px; line-height: 17px; overflow: hidden; } .touch #hud:has(#cutword.on) :is(#hint, #note) { opacity: 0; } }
+/* A folded phone: one word and one row, or they'd cover her. */
+@media (max-width: 760px) and (max-height: 600px) and (max-aspect-ratio: 1) { .touch #cutword { --u: .56px; } .touch #cutword .multi ~ .word { display: none; } .touch #cutword .bonuses { max-height: 17px; } }

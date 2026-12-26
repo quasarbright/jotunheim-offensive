@@ -24,6 +24,18 @@ test('A reeling hook pulls a wall run up or down its way, and one level with her
   const end = (tow) => { const { g, p, look } = along(35, 0, tow), y = p.pos.y; run(g, 30, () => ({ y: 1, look, hooks: [true], reel: true })); assert.ok(p.wallRun); return p.pos.y - y; };
   assert.ok(end([60, 40, 0]) > 4); assert.ok(end([60, -40, 0]) < -4); assert.ok(Math.abs(end([80, 3, 0])) < 3);
 });
+// Mike: "reel should generally have influence on wallrun".
+test('A reeling hook behind a wall run slows her and then runs her back, and one ahead speeds her up', () => {
+  const go = (tow, n) => { const { g, p, look } = along(30, 0, tow), v = p.speed, way = Math.sign(p.vel.x); let on = 0; run(g, n, () => { if (p.wallRun) on++; return { y: 1, look, hooks: [true], reel: true }; }); return { v, now: p.vel.x * way, on: on / n }; };
+  const slow = go([-60, 0, 0], 40), back = go([-60, 0, 0], 130), fast = go([90, 0, 0], 40); assert.ok(slow.now > 5 && slow.now < slow.v - 8, `${slow.now}`); assert.ok(back.now < -5 && back.on > 0.95, `${back.now} ${back.on}`); assert.ok(fast.now >= fast.v, `${fast.now}`);
+});
+// Mike: "neutral focus jump should not go with the camera, it should go normal and for a wall, a little up".
+test('A Focus Jump with no key held ignores the camera: straight off a wall and a little up, and straight up off the ground', () => {
+  for (const look of [V(1, 0, 0), V(0, 0.8, 0.6), V(0, 0, -1)]) {
+    const g = place([{ x: 0, z: -5, w: 400, d: 10, y1: 300 }], V(0, 100, 3), V(0, 0, -30)), p = g.player; let done = null; run(g, 40, () => { if (p.flip && !done) done = p.vel.clone().normalize(); return { look: done || p.slammed ? look : V(0, 0, -1), jumpPressed: !!p.slammed && !done }; });
+    assert.ok(done && done.z > 0.92 && done.y > 0.25 && done.y < 0.4 && Math.abs(done.x) < 0.02, `${done && done.toArray()}`);
+  }
+});
 const over = (dy, v = 30, shapes = [{ x: 0, z: 0, w: 20, d: 20, y1: 10 }]) => { const g = place(shapes, V(-18, 10 + dy, 0), V(v, 2, 0)), p = g.player, log = run(g, 24, () => ({ y: 1, look: V(1, 0, 0) })); return { p, log }; };
 test('Clipping a roof’s edge she vaults it with a hand and keeps her speed, and a ledge with more wall behind it stays a wall', () => {
   for (const dy of [0.7, 0.2, -0.2]) for (const v of [16, 30, 60]) { const { p, log } = over(dy, v); assert.equal(log.filter((e) => e.type === 'vault').length, 1, `${dy} at ${v}`); assert.ok(Math.max(p.speedXZ, p.runSpeed) > v * 0.9 && p.pos.x > -11, `${dy}: ${v} to ${p.speedXZ}`); }

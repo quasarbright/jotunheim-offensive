@@ -37,10 +37,10 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed kept', super: 'Supercharged', focusJump: 'Focus Jump', followUp: 'Focus Follow-Up' };
+const BONUS = { none: 'No Hook', giant: 'No Hook on Giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed Kept', super: 'Supercharged', focusJump: 'Focus Jump', followUp: 'Focus Follow-Up' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
-export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
+export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
@@ -67,9 +67,9 @@ export class Hud {
   }
   // Kills in one swing share a report: the best word, what each one paid, and their bonuses added up.
   reportKill(e) {
-    const r = this.report = e.more && this.report || { gains: [], bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
+    const r = this.report = e.more && this.report || { gains: [], paid: 0, bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.paid += e.points; r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not fully charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
+    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not Fully Charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
   }
   keep(k, v) { if (this.remember) try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }

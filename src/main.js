@@ -66,7 +66,7 @@ function boot() {
     set(store.get(key, d));
   }
   if (scene && scene.feel) feelPanel();
-  addEventListener('resize', resize); resize(); toMenu();
+  addEventListener('resize', resize); resize();
   $('noGpu').hidden = !view.software || !!store.get('noGpuSeen', 0); $('noGpuOk').onclick = () => { store.set('noGpuSeen', 1); $('noGpu').hidden = true; };
   $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
   $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
@@ -86,9 +86,9 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
-  if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city };
+  const open = () => { toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city }; requestAnimationFrame(loop); };
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
-  requestAnimationFrame(loop);
+  if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
 // The gym's feel page: sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
 function feelPanel() {
@@ -141,7 +141,7 @@ function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); settle();
   $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
-  const best = bestBefore; keepBest(); const fresh = game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
+  const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
   $('runName').textContent = long ? 'New longest streak' : 'Longest streak'; $('endRun').textContent = `${run} kills`; $('runNote').textContent = runBefore ? long ? `Old best ${runBefore}` : `Best ${runBefore}` : '';
   $('killName').textContent = one ? 'New best kill' : 'Best kill'; $('endKill').textContent = top.points.toLocaleString('en-US'); $('killNote').textContent = killBefore && !one ? `Best ${killBefore.toLocaleString('en-US')}` : killName(top) + (killBefore ? `\nOld best ${killBefore.toLocaleString('en-US')}` : '');
