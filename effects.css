@@ -54,6 +54,8 @@
 /* Once you're dead only the counts stay up. In a lesson the words fade while you hold a slash, so they never hide the ring. */
 #hud :is(#burst, #cross, #finder) { transition: opacity .4s; } #hud.dead :is(#burst, #cross, #finder) { opacity: 0; } .teaching #hud.ready #hint.on { opacity: .25; }
 /* With a thumb the runes are at the top and the buttons in the two bottom corners. On its side the words go between those, at the bottom; upright there's no room for that, so they go in a small block under the runes, well above her. */
+/* Two rows at most, records first and then the biggest. */
+#cutword .bonuses { line-height: 19px; max-height: 38px; overflow: hidden; }
 .touch #cutword { top: auto; bottom: 10px; left: 190px; right: 190px; } .touch #cutword .bonuses { padding: 0; }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #cutword { bottom: auto; left: 0; right: 0; } .touch #cutword .bonuses { max-height: 34px; line-height: 17px; overflow: hidden; } .touch #hud:has(#cutword.on) :is(#hint, #note) { opacity: 0; } }
 /* A folded phone: one word and one row, or they'd cover her. */

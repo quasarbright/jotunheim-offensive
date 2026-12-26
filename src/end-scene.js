@@ -40,7 +40,7 @@ function paint(rows, lit) {
   const parts = ([label, value]) => { const [n, unit] = value.split(' '); return [[label, '700', 50, 'Barlow'], [n, '400', 78, 'Cut'], ...(unit && unit !== 'kills' ? [[unit, '700', 50, 'Barlow']] : [])]; }, font = ([, bold, px, face], k) => { g.font = `${bold} ${px * k}px ${face}`; }, wide = (b, k = 1) => parts(b).reduce((w, q) => { font(q, k); return w + g.measureText(q[0]).width + 16; }, -16);
   best.forEach((b, i) => { if (best.length < 3 || !i) { y += 72; put(b, 112); return; }
     // All three: the last two are a line each.
-    y += i === 1 ? 104 : 88; const k = Math.min(1, ...best.slice(1).map((b) => 430 / wide(b))), bits = parts(b); let at = mid - wide(b, k) / 2; g.fillStyle = gold(b[0]); g.textAlign = 'left'; for (const q of bits) { font(q, k); g.fillText(q[0], at, y + 230); at += g.measureText(q[0]).width + 16; } g.textAlign = 'center'; });
+    y += i === 1 ? 104 : 88; const k = Math.min(1, ...best.slice(1).map((b) => 475 / wide(b))), bits = parts(b); let at = mid - wide(b, k) / 2; g.fillStyle = gold(b[0]); g.textAlign = 'left'; for (const q of bits) { font(q, k); g.fillText(q[0], at, y + 230); at += g.measureText(q[0]).width + 16; } g.textAlign = 'center'; });
   return cv;
 }
 const texture = (cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };

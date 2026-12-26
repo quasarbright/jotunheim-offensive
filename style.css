@@ -23,7 +23,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 .top-left { left: 28px; } .top-right { right: 28px; }
 .thin { position: absolute; left: 0; right: 0; bottom: -7px; height: 5px; background: var(--navy); box-shadow: 0 0 0 2px var(--navy); opacity: 0; } .thin.on { opacity: 1; }
 .thin i { display: block; height: 100%; background: var(--ember); transform-origin: left; }
-#hud { --low: max(150px, 19.5vh); } /* how much of the bottom the kill words get, below the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
+#hud { --low: max(142px, 18.5vh); } /* how much of the bottom the kill words get, below the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
 #burst { position: absolute; left: 50%; bottom: calc(var(--low) + 6px); width: 150px; height: 50px; margin-left: -75px; line-height: 50px; font-weight: 700; display: flex; }
 #burst span { position: absolute; right: calc(100% + 12px); } #burst em { position: absolute; left: calc(100% + 12px); top: -1px; font-style: normal; white-space: nowrap; }
 #burst em kbd { min-width: 26px; padding: 0 7px 1px; line-height: 21px; margin: 0 3px 0 6px; } #burst.known em, .touch #burst em { display: none; }
