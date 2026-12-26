@@ -1,7 +1,7 @@
 // The look: the same town in low light. Shade that goes to blue and violet instead of gray, slow washes of
 // color over big faces, soft dark corners where things meet, soft-edged shadows, light pools round the fires, and a wide glow round the few things that shine.
 // The light itself is worked out ahead of time for the whole town (tools/light-bake.cpp) and kept in four pictures an hour, in light/: how much reaches every spot of the walls, the ground and the snow on the roofs, and
-// what hangs in the air for things that move. Only the sun and its shadows are drawn live. For now only ?light=sim asks for it, till Mike has tried how it runs. Everything else works it all out live, as before, and so does a machine that can't load the pictures.
+// what hangs in the air for things that move. Only the sun and its shadows are drawn live. ?light=today works it all out live, as before, and so does a machine that can't load the pictures.
 // Every run is late in the day or at dusk (?look=late or ?look=dusk keeps to one). Nothing here changes a shape or a rule.
 import { charts, pack, fits, sealed, surfaces, WIDTH } from './bake.js';
 import { SEAL } from './light-seal.js';
@@ -9,7 +9,7 @@ import { THREE, V, clamp01, dir, flat } from '../math.js';
 import { SUN, NEW } from './look.js';
 
 const HALF = 212, ASK = typeof location === 'undefined' ? null : new URLSearchParams(location.search), PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-const WANTED = ASK !== null && ASK.get('light') === 'sim', AIR = [142, 16, 142]; // AIR: how many spots across, up and along the light in the air is known at, 3 m apart and 2 m up
+const WANTED = ASK !== null && ASK.get('light') !== 'today', AIR = [142, 16, 142]; // AIR: how many spots across, up and along the light in the air is known at, 3 m apart and 2 m up
 let ahead = false; // whether the light worked out ahead of time is the one in use
 // Every color the light can be, for each hour. sun; shade on top, on the side facing the sun and on the side away from it; what sunlit snow throws back up a wall; the darkest shade; corners;
 // fire on a wall; the figures' own light in shade; the edge of a shadow; the sun low on a wall; the cuts in the standing stones; the picture's edge; the haze round the sun; powder and puffs; how far washes drift; the giants' inner light.

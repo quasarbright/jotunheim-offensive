@@ -111,6 +111,8 @@ export const HANDS = {
   busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };
 
+// How near she must come to a part for a plain slash to cut it, and other reaches (m).
+export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
@@ -123,6 +125,7 @@ export const SLASH = {
   near: 12, turnIn: 0.2, swingIn: 0.45, yaw: 80, pitch: 55, free: 60, // with a target this close the body turns to it (share per step), never further than this from where you look
   lands: 0.04,             // what a cut hits is settled when you let go, and it breaks this much later, as the blades get there
   range: 30,
+  ahead: 0.7, look: 0.1,   // a full charge goes for the neck if her flight comes close enough to it within this long (s), checked this often
   tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
 // Chopping a pine, which takes one slash: how far from its bark a swing reaches. `low` is the lowest cut, just over the
@@ -158,6 +161,7 @@ export const SCORE = {
   move: { dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a dash, a Focus Jump or a Focus Follow-Up. With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
+  front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
   frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing
   cut: 30, share: 0.25, // eyes, a leg and a hand, each time, and how much of a kill's bonuses for the way she got there they pay too
