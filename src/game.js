@@ -1,7 +1,7 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { freshRush, fillRush, runRush, leap, runLeaps } from './rush.js';
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
@@ -167,7 +167,7 @@ export class Game {
       return;
     }
     const frames = p.slashFrames;
-    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, perfect: p.cutRed && !p.endless, auto: p.cutAuto, /* Supercharged without having to hold it, so it pays nothing extra */ move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false, both: p.twoHanded };
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, perfect: p.cutRed && !p.endless, auto: p.cutAuto, held: p.cutHeld, /* Supercharged without having to hold it, so it pays nothing extra */ move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false, both: p.twoHanded };
     if (p.deadly) this.swing.full = true; // a full charge cuts a neck in one go. Anything less only chips it
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
@@ -268,7 +268,7 @@ export class Game {
     const times = this.streak, own = Math.max(10, Math.round(worth / 10) * 10), swing = !from && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red; if (swing.perfect && bonuses.super) { bonuses.perfect = bonuses.super; delete bonuses.super; } // the same points, by the name of what she did
     if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; if (!from) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
-    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from) this.player.killed(t, this.streak, speed);
+    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from) this.player.killed(t, this.streak, speed, FOCUS.again === 'super' ? !!swing.held : ['shattered', 'pulverized'].includes(rank));
     fillRush(this, own * Math.min(times, RUSH.streak));
     this.heal(); t.kill(); t.rank = rank; if (!more) this.shove(); // on to the next one
     if (red && !light && !from) leap(this, t);

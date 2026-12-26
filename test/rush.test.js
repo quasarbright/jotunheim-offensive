@@ -13,8 +13,8 @@ const run = (g, s, o = () => ({})) => { const seen = []; for (let i = 0; i < Mat
 const kill = (g) => { const t = g.addGiant(V(0, 0, -99), 0), was = g.rush.left; g.swing = { full: true }; g.killGiant(t, 45, 0); return g.rush.left - was; };
 // Mike: "there could be a gauge that fills up. And once that fills up, you could press Q".
 test('The gauge starts empty, only scoring fills it, more in a streak but only so much more, and it says so once it is full', () => {
-  const g = fresh(V(0, 60, 0)); run(g, 2); assert.equal(g.rush.left, 0); const got = [kill(g), kill(g), kill(g)]; assert.ok(got[0] > 0.15 && got[0] < 0.3, `${got}`); assert.ok(Math.abs(got[1] - got[0] * RUSH.streak) < 1e-9 && Math.abs(got[2] - got[1]) < 1e-9, `${got}`);
-  g.events.length = 0; kill(g); kill(g); assert.equal(g.rush.left, 1); assert.equal(g.events.filter((e) => e.type === 'rushready').length, 1);
+  const g = fresh(V(0, 60, 0)); run(g, 2); assert.equal(g.rush.left, 0); const got = [kill(g), kill(g), kill(g)]; assert.ok(got[0] > 0.08 && got[0] < 0.15, `${got}`); assert.ok(Math.abs(got[1] - got[0] * RUSH.streak) < 1e-9 && Math.abs(got[2] - got[1]) < 1e-9, `${got}`);
+  g.events.length = 0; for (let i = 0; i < 5; i++) kill(g); assert.equal(g.rush.left, 1); assert.equal(g.events.filter((e) => e.type === 'rushready').length, 1);
 });
 test('Its key does nothing until it is full. Then runes never run out for as long as it says, points fill nothing meanwhile, and it ends empty', () => {
   const g = fresh(V(0, 300, 0)), p = g.player; g.rush.left = 0.99; assert.deepEqual(run(g, 0.02, () => ({ rush: true })), ['norush']); assert.ok(!g.rush.on);

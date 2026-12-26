@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.saved = this.blaze = this.lent = false; this.perfectFor = { rage: PERFECT.rage, parry: PERFECT.parry }; this.hotBlue = this.cutBlue = this.cutRed = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.saved = this.blaze = this.lent = false; this.perfectFor = { rage: PERFECT.rage, parry: PERFECT.parry }; this.hotBlue = this.cutBlue = this.cutRed = this.cutHeld = this.given = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -97,7 +97,7 @@ export class Player {
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); if (FOCUS.park.includes(type)) { this.slowed = 0; if (this.primed) this.lent = true; } else if (FOCUS.over.includes(type)) this.slowed = 0; } // the same moves that end the slow motion (src/focus.js)
   // Focus: `slowed` is how long the slow motion still lasts, in the game's own time. While it does, her slashes run on her own clock, at normal speed while the world is slow, and every one is charged.
-  // Mike: "any attack moves should happen at normal speed for you, including charging". `saved` is a Focus whose charge attack she hasn't used. It waits for her next one, however long that takes.
+  // Mike: "any attack moves should happen at normal speed for you, including charging". `saved` is a Focus for a charge attack that she hasn't used. It waits for her next one, however long that takes. A Supercharged kill gives it, and so does a Focus Jump.
   get own() { return this.slowed > 0 ? 1 / FOCUS.rate : 1; }
   get hot() { return this.slowed; }
   get focusSaved() { return this.saved && !this.slowed && !this.endless && !this.dead; }
@@ -482,15 +482,16 @@ export class Player {
     this.perfect = this.primed && !this.endless && !this.blaze ? Math.max(0, this.perfect - dt / PERFECT.window) : 0; if (this.perfect < 1e-6) this.perfect = 0;
     if (this.endless || this.blaze) { this.super = true; this.superAt = 1; this.solo = false; if (this.primed) this.charged = true; return; } // Berserk, and a blue streak: every slash is all the way there from the start, hook or no hook
     if (['attached', 'flying'].includes(this.hooks[0].state)) this.solo = this.hotBlue = false; else if (!this.primed && !this.attacking) this.solo = true;
-    if (this.hotBlue && (this.primed ? this.charged : this.slowed)) { if (this.primed) this.hotBlue = false; this.superAt = 1; if (!this.super) { this.super = true; this.emit('supercharged'); } return; }
+    if (this.hotBlue && (this.primed ? this.charged : this.slowed)) { if (this.primed) this.hotBlue = false; this.superAt = 1; if (!this.super) { this.super = this.given = true; this.emit('supercharged'); } return; }
     if (!this.solo || !this.primed && !this.attacking) { this.super = false; this.superAt = 0; return; }
     if (this.super || !this.primed) return; this.superAt = this.charged && this.heldSlash ? clamp01((this.wound - SLASH.charge) / (this.slowed ? SLASH.charge : SLASH.super - SLASH.charge) + 1e-6) : 0;
-    if (this.superAt >= 1) { this.super = true; this.perfect = 1; this.emit('supercharged'); } // let go right now and it's perfect
+    if (this.superAt >= 1) { this.super = true; this.given = false; this.perfect = 1; this.emit('supercharged'); } // let go right now and it's perfect
   }
   // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
   // A big flip off a wall or a hard landing leaves her charged for as long as a kill does. One she already has from a double kill stays the stronger kind.
   heat() { if (this.primed) { if (!this.charged) { this.charged = true; this.wound = Math.max(this.wound, SLASH.charge); this.emit('charged'); } this.lent = true; } this.saved = true; this.after.by = 'jump'; this.after.from = null; this.emit('slamlate', { used: true }); this.focus = null; }
-killed(t, n = 1, speed = this.speed) { this.saved = true; this.hotBlue = n >= CHAIN.blue; this.burstAt = -9; this.after.kill = true; this.after.by = null; this.startFocus('followup', speed); if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
+  // `again`: it leaves her a second Focus, for a charge attack. A game decides that by FOCUS.again.
+  killed(t, n = 1, speed = this.speed, again = false) { if (again) this.saved = true; this.hotBlue = n >= CHAIN.blue; this.burstAt = -9; this.after.kill = true; this.after.by = null; this.startFocus('followup', speed); if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // Focus, one state for both moves: blue, slow motion and one strong move, for a time that grows with how fast she was going (FOCUS). `left` of `of` seconds, in the game's own time.
   startFocus(how, speed) { const time = FOCUS.span(speed, how), of = FOCUS.lasts(time); this.focus = { how, speed, t: 0, left: of, of, until: this.time + of + FOCUS.grace }; this.slowed = of; this.emit('focus', { how, time, speed, ground: this.grounded }); }
   focusing(how) { return this.focus?.how === how && this.focus.left > 0; }
@@ -532,7 +533,7 @@ killed(t, n = 1, speed = this.speed) { this.saved = true; this.hotBlue = n >= CH
   // A tree close by, when no giant is near enough to be what you're after.
   get wood() { const t = this.slashTarget; return this.world.trees && !(t && t.dist < Math.max(SLASH.near, this.speed * 0.45)) ? this.world.trees.near(this, 3.2) : null; }
   releaseSlash() {
-    this.heavy = this.charged; this.cutBlue = this.super; this.perfectCut = this.perfect > 0; this.cutAuto = this.endless || this.blaze; this.cutRed = this.endless || this.perfectCut && this.perfectFor.rage; this.cutHands = [this.free(0), this.free(1)];
+    this.heavy = this.charged; this.cutBlue = this.super; this.perfectCut = this.perfect > 0; this.cutAuto = this.endless || this.blaze; this.cutHeld = this.super && !this.cutAuto && !this.given; /* she held it all the way herself */ this.cutRed = this.endless || this.perfectCut && this.perfectFor.rage; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     if (this.saved && this.charged) this.spendFocus(); this.lent = false; this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();

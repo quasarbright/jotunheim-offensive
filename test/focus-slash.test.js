@@ -4,9 +4,20 @@ import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
 import { FOCUS, PERFECT, RUSH, SCORE, SLASH, TICK } from '../src/config.js';
 
-const air = () => { const g = fresh(V(0, 300, 0)); g.player.vel.set(0, 0, -20); return g; };
-const kills = (g, n = 1) => { for (let i = 0; i < n; i++) g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); g.events.length = 0; };
 const secs = (s) => Math.round(s / TICK);
+const air = () => { const g = fresh(V(0, 300, 0)); g.player.vel.set(0, 0, -20); return g; };
+const kills = (g, n = 1) => { for (let i = 0; i < n; i++) { g.swing = { held: true }; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); } g.events.length = 0; };
+// Mike: "for any kill, you get the dash, but you only get the second slowmo if it was a supercharge kill".
+test('Any kill slows time for the dash, and only one she Supercharged herself leaves a second Focus for the slash', () => {
+  for (const [swing, kept] of [[null, false], [{ blue: false }, false], [{ blue: true, held: true }, true], [{ blue: true, perfect: true, held: true }, true], [{ blue: true, auto: true, held: false }, false]]) {
+    const g = air(), p = g.player; g.swing = swing; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); assert.ok(p.slowed > 0 && p.focus, 'time slows'); assert.equal(p.saved, kept, JSON.stringify(swing)); run(g, 3); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focusSaved, kept);
+    assert.equal(has(run(g, 40, (i) => ({ slash: i < 30 })), 'focuscut'), kept);
+  }
+});
+test('A Supercharge she held counts, and one a double kill, a blue streak or Berserk handed her doesn’t', () => {
+  const swung = (ready, hold) => { const g = air(), p = g.player; g.world.gravity = 0; ready(p, g); run(g, hold, () => ({ slash: true })); run(g, 1); assert.ok(p.attacking && p.cutBlue); return p.cutHeld; }, long = secs(SLASH.super) + 3;
+  assert.equal(swung(() => {}, long), true); assert.equal(swung((p) => { p.hotBlue = true; p.slowed = 1; }, 12), false); assert.equal(swung((p, g) => { g.streak = SCORE.blaze; g.streakLeft = 9; }, long), false); assert.equal(swung((p, g) => { g.rush.on = true; g.rush.left = 1; }, long), false);
+});
 // Mike: "if you're in focus mode, you should be able to attack at normal speed", "spam attack with your charge attack".
 test('In Focus a whole swing takes as long as a normal one on her own clock, and she gets in several charged ones', () => {
   const time = (g) => { const p = g.player; let n = 0, on = 0; run(g, 60, (i) => { if (p.attacking) n++; if (p.attacking && p.slowed) on++; return { slash: i < (p.slowed ? 1 : 28) }; }); return { n, on }; };
