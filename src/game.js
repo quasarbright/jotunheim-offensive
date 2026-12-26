@@ -30,7 +30,7 @@ export function cutsNow({ giant, part, point }, p) {
   if (part === 'neckSpot' && !p.deadly && !(giant && giant.chipped)) return false; // a neck takes a full charge, or one light slash more once it's chipped
   if (p.primed && p.wound < SLASH.windup - 1e-6) return false; // still winding up
   const to = point.clone().sub(p.pos), v = p.vel, s2 = v.lengthSq(), when = clamp(to.dot(v) / Math.max(1, s2), 0, SLASH.releaseTime);
-  return to.addScaledVector(v, -when).length() <= (part === 'neckSpot' ? REACH.neckSpot : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
+  return to.addScaledVector(v, -when).length() <= (part === 'neckSpot' || part === 'guard' ? REACH.neckSpot : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
 }
 
 // Which way a giant's palm faces, level with the ground.
@@ -125,7 +125,11 @@ export class Game {
   }
   // Everything letting go right now would cut, for the marks on screen: what she's going for first. `now`: it's in reach. Without it, it only will be if she goes on like this.
   // A light slash takes one thing. A full charge also takes the other heel and one spot on every other giant, by the same rules as `sweep` and `cut`. A hand on its way to her comes before the rest of that giant, unless that is in reach already.
-  slashTargets() {
+  // Where a warrior's hand is in the way of his neck, that hand is what gets cut, so that's what it shows.
+  guarded(c) { const p = this.player; return c.part === 'neckSpot' && !p.blue && c.giant.guards(p.pos); }
+  guardNow(c) { return this.guarded(c) && cutsNow({ part: 'guard', point: c.point }, this.player); } // any slash takes a hand, charged or not
+  slashTargets() { return this.picks().map((c) => (this.guarded(c) ? { ...c, part: 'hand' + c.giant.coverSide, now: c.now || this.guardNow(c), point: c.giant.hand(c.giant.coverSide) } : c)); }
+  picks() {
     const p = this.player; if (p.attacking || p.grabbed || p.evade) return []; const aim = p.nearestGiant(), hand = p.handComing(), list = aim ? [{ giant: aim.giant, part: aim.part, point: aim.point, now: cutsNow(aim, p) }] : [];
     if (hand && !list.some((c) => c.giant === hand.giant && c.now)) { const h = { ...hand, now: this.handNow(hand) }, i = list.findIndex((c) => c.giant === hand.giant); if (i < 0) list.push(h); else list[i] = h; }
     if (!aim || !p.primed || !p.deadly) return list;
@@ -167,7 +171,7 @@ export class Game {
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
       this.swing.both = p.twoHanded;
-      if (!this.swing.landing && aim && !aim.giant.dead && aim.giant.contact <= 0 && cutsNow(aim, p)) this.swing.sure = { ...aim, near: Infinity, speed }; // its circle was red
+      if (!this.swing.landing && aim && !aim.giant.dead && aim.giant.contact <= 0 && (cutsNow(aim, p) || this.guardNow(aim))) { this.swing.sure = { ...aim, near: Infinity, speed }; if (aim.part === 'neckSpot') this.settle(aim.giant); } // its circle was red
       const good = !this.swing.landing && this.passes.filter((w) => !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0 && this.wanted(w)).sort((a, b) => this.closer(a.t)(a, b))[0]; // just past it
       if (good && !(aim && reached.some((c) => c.t === aim.giant && c.part === aim.part))) { // what you're going for is still in reach, so that comes first
         const late = this.time - good.at;
@@ -184,9 +188,12 @@ export class Game {
     } }
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0], e = this.swing.eyes; if (!c && e && !this.holdsOff(e)) { this.land(e.t, 'eyes', e.speed, e.d); return; } if (c && !this.holdsOff({ ...c, speed })) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
+  // Whether a warrior's hand takes this cut instead of his neck. Decided once in a swing, by what the mark showed or as she gets there.
+  settle(t) { const s = this.swing; s.guard ||= new Map(); if (!s.guard.has(t)) s.guard.set(t, !s.blue && t.guards(this.player.pos)); return s.guard.get(t); }
+  // A swing let go on the skull never takes that giant's eyes. Mike: "my crosshair said skull, but I ended up hitting the eyes".
   // A full charge that has reached the eyes leaves them for now if the neck is still to come, or was what the mark showed. If it doesn't come after all, it was the eyes.
   holdsOff(w) {
-    const p = this.player, s = this.swing, aim = p.slashTarget; if (w.part !== 'eyes' || !p.takesNecks || w.t.covers(p.pos) || !(aim && aim.giant === w.t && aim.part === 'neckSpot') && !p.neckAhead(w.t)) return false;
+    const p = this.player, s = this.swing, aim = p.slashTarget, skull = !!aim && aim.giant === w.t && aim.part === 'neckSpot'; if (w.part !== 'eyes' || !skull && (!p.takesNecks || w.t.covers(p.pos) || !p.neckAhead(w.t))) return false; s.skull ||= skull;
     if (!s.eyes || s.eyes.t === w.t) s.eyes = { t: w.t, part: 'eyes', speed: Math.max(w.speed, s.eyes?.speed || 0), d: w.d }; return true;
   }
   // A fully charged swing goes through everything it reaches, and a light one cuts one thing. Mike: "charge attacks should be the only thing that can multi-hit". Once what you aimed at is cut, it takes a target on every other giant that was in reach at any moment of it.
@@ -195,7 +202,7 @@ export class Game {
     const s = this.swing; if (!s.full) return; const first = s.landing[0], open = this.passes.filter((w) => !w.used && w.t !== first && !w.t.dead && w.t.contact <= 0 && w.seen >= s.from && !s.more?.has(w.t) && this.wanted(w));
     for (const t of new Set(open.map((w) => w.t))) {
       const on = open.filter((w) => w.t === t).sort((a, b) => (s.full ? (b.part === 'neckSpot') - (a.part === 'neckSpot') : 0) || this.closer(t)(a, b))[0]; if (s.full && !over && on.part === 'eyes') continue;
-      (s.more ||= new Set()).add(t); this.cut(t, on.part, Math.max(speed, on.speed), on.d, true);
+      (s.more ||= new Set()).add(t); this.cut(t, on.part === 'eyes' && this.player.takesNecks && this.nearNeck(t) ? 'neckSpot' : on.part, Math.max(speed, on.speed), on.d, true);
     }
   }
   // How far from you this slash cuts: what it's going for decides, or what your axes could cut if it's going for nothing.
@@ -205,11 +212,12 @@ export class Game {
     const s = this.swing, p = this.player; if (!s) return;
     if (s.landing) { if (!s.landed) { s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing); } this.sweep(0, true); return; }
     const a = s.sure; if (a && !s.hit && !a.giant.dead && a.giant.contact <= 0 && a.near <= REACH.sure * s.big) { this.cut(a.giant, a.part, a.speed, REACH.neckSpot); }
-    const e = s.eyes; if (e && !s.hit && !e.t.dead && e.t.contact <= 0) this.cut(e.t, !e.t.covers(p.pos) && e.t.point('neckSpot', p.pos).distanceTo(p.pos) <= REACH.sure * s.big ? 'neckSpot' : 'eyes', e.speed, e.d);
+    const e = s.eyes, neck = e && this.nearNeck(e.t); if (e && !s.hit && !e.t.dead && e.t.contact <= 0 && (neck || !s.skull)) this.cut(e.t, neck ? 'neckSpot' : 'eyes', e.speed, e.d);
   }
+  nearNeck(t) { const p = this.player; return !t.covers(p.pos) && t.point('neckSpot', p.pos).distanceTo(p.pos) <= REACH.sure * this.swing.big; }
   // A hit is settled at once, then breaks when the blades reach it, so the axes come first and the ice after.
   land(t, part, speed, off = null) {
-    const p = this.player, s = this.swing; if (t) { s.landing = [t, part, speed, off]; s.hit = true; t.contact = 1; p.aimSlice(t.point(part)); if (part === 'neckSpot' && s.full) this.emit('strike', { giant: t }); }
+    const p = this.player, s = this.swing; if (t) { s.landing = [t, part, speed, off]; s.hit = true; t.contact = 1; p.aimSlice(t.point(part)); if (part === 'neckSpot' && s.full && !this.settle(t)) this.emit('strike', { giant: t }); }
     if (p.slash < SLASH.lands - 1e-6 || s.landed) return; s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing);
   }
   // Whether a swing that touched nothing went by a neck, which has a sound of its own. Nothing says why it missed. Mike: "no more any of those miss notices".
@@ -224,7 +232,7 @@ export class Game {
     t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
     if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(t.point(part)); // the axes go through whatever broke
     if (/^wrist/.test(part)) return this.cutHand(t, part.slice(5), more);
-    if (part === 'neckSpot' && t.covered && !this.swing.blue) return this.cutHand(t, t.cover.side, more); // his hand is in the way
+    if (part === 'neckSpot' && this.settle(t) && t.coverSide) return this.cutHand(t, t.coverSide, more); // his hand is in the way
     if (part === 'neckSpot' && t.helmet && !this.swing.blue) return this.breakHelmet(t, more); // Supercharged goes straight through
     if (part === 'neckSpot') return this.swing.full || t.chipped ? this.killGiant(t, speed, off, !this.swing.full, more) : this.chip(t, more);
     if (part === 'eyes' && t.helmet) { this.breakHelmet(t, more); if (!this.swing.blue) return; } // it covers his eyes too

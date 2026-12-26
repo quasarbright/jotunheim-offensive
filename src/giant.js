@@ -233,12 +233,20 @@ export class Giant {
   get gulping() { return this.hauling && this.t - this.attack.at > GIANT.rope.haul; }
   // A hand over the bare neck, on and off. A cut that lands on it takes the hand, and the neck is open again.
   guardNeck(player, dt) {
-    const C = GIANT.cover, free = ['idle', 'turn', 'kneel'].includes(this.state) && this.blind <= 0 && !this.downAs; if (this.helmet || !player) { this.cover = null; return; }
-    if (this.cover) { this.cover.left -= dt; if (!free || this.injured[this.cover.side] > 0 || this.cover.left <= 0) { this.cover = null; this.uncovered = C.off; } return; }
-    this.uncovered = Math.max(0, (this.uncovered || 0) - dt); if (!free || this.uncovered > 0 || !this.aggro || this.pos.distanceTo(player.pos) > C.near) return; this.coverNeck(C.on);
+    const C = GIANT.cover, free = (['idle', 'turn', 'kneel'].includes(this.state) || this.state === 'attack' && this.attack.kind === 'bite') && this.blind <= 0 && !this.downAs; if (this.helmet || !player) { this.cover = null; return; }
+    const c = this.cover; if (c) { c.left -= dt; if (!free || this.injured[c.side] > 0) { this.cover = null; this.uncovered = C.off; } else if (c.left <= 0) { this.lowering = c.side; this.cover = null; this.uncovered = C.rest; } else if ((c.look -= dt) <= 0) { c.look = C.react; this.coverNeck(c.left, player); this.cover.look = C.react; } return; }
+    if (this.lowering && !this.covered) this.lowering = null; this.uncovered = Math.max(0, (this.uncovered || 0) - dt); if (!free || this.uncovered > 0 || !this.aggro || this.pos.distanceTo(player.pos) > C.near) return; this.coverNeck(C.on, player);
   }
-  coverNeck(time) { const side = this.injured.L > 0 ? 'R' : 'L'; if (!this.warrior || this.injured[side] > 0 || this.downAs) return; this.cover = { side, left: time }; }
-  get covered() { const c = this.cover; return !!c && this.hand(c.side).distanceTo(this.joints.neckSpot) < GIANT.cover.hand; }
+  // `side`: the hand, the one on her side while he has it. `front`: over his throat instead of the back of his neck.
+  coverNeck(time, player = null) {
+    if (!this.warrior || this.downAs) return; const at = player && this.in(player.pos), was = this.cover?.side, near = at && at.x > (was === 'R' ? -1.5 : was === 'L' ? 1.5 : 0) ? 'R' : 'L', side = this.injured[near] > 0 ? (near === 'L' ? 'R' : 'L') : near; if (this.injured[side] > 0) return; // the hand that's up stays till she's clearly on the other side
+    this.cover = { side, front: !!at && at.z < this.local.neck.z - 0.5 * Math.abs(at.x), left: time, look: 0 };
+  }
+  // The side of the hand that's at his neck. A hand on its way back down still counts while it's in front of it.
+  get coverSide() { return this.cover?.side || (this.lowering && !(this.injured[this.lowering] > 0) && !this.ouch ? this.lowering : null); }
+  get covered() { const s = this.coverSide; if (!s) return false; const h = this.hand(s); return h.distanceTo(this.point('neckSpot', h)) < GIANT.cover.hand; }
+  // Whether that hand is between `from` and his neck.
+  guards(from) { if (!this.covered) return false; const h = this.hand(this.coverSide), n = this.point('neckSpot', from); return closestOnSegment(h, n, n.clone().addScaledVector(dir(from.clone().sub(n)), 4)).distanceTo(h) < GIANT.cover.wide; }
   get aggro() { return this.alert >= GIANT.alertLimit; }
   // It takes a giant a few seconds to notice you: sooner when you are close, in front of it or hooked
   // to it, and hardly ever from behind. Losing sight of you for a while makes it forget.
@@ -602,9 +610,11 @@ export class Giant {
     } else p.fall = 0;
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
-    if (this.cover && this.state !== 'attack') { const s = this.cover.side, x = s === 'L' ? -1 : 1, n = this.local.neckSpot; q['hand' + s] = V(n.x + x * 0.8, n.y + 0.7, n.z + 0.75); handRate[s] = 0.2; this.zone = { side: s, up: 1 }; q.curl = 0.55; q.pitch += 0.12; q.headPitch += 0.12; q.roll -= x * 0.05; } // elbow up beside its head, palm on the back of its neck
+    if (this.cover) { const s = this.cover.side, x = s === 'L' ? -1 : 1, n = this.local.neckSpot, w = this.local.neck; handRate[s] = 0.2; q.roll -= x * 0.05;
+      if (this.cover.front) { const at = player ? this.in(player.pos) : V(0, 0, -9), over = clamp((at.x - w.x) / Math.max(1, w.z - at.z), -1, 1); q['hand' + s] = V(w.x + x * (1 - 0.4 * Math.abs(over)) + over * 1.35, w.y - 0.95, w.z - 1.45 + Math.abs(over) * 0.35); q.curl = 0.4; } // forearm up its chest, the hand across the front of its throat, on the line between it and her
+      else { q['hand' + s] = V(n.x + x * 0.8, n.y + 0.7, n.z + 0.75); this.zone = { side: s, up: 1 }; q.curl = 0.55; q.pitch += 0.12; q.headPitch += 0.12; } } // elbow up beside its head, palm on the back of its neck
     if (this.calling > 0 && !this.dead && ['idle', 'turn'].includes(this.state)) { const u = clamp01((GIANT.call.time - this.calling) / 0.4), low = u < 1 && this.calling > GIANT.call.time - 0.35; q.pitch = low ? 0.3 : -0.2; q.pelvisY -= low ? 0.7 : 0.1; q.headPitch = low ? 0.35 : -0.4; q.headYaw *= 0.4; for (const [n, x] of [['L', -1], ['R', 1]]) if (this.injured[n] <= 0 && this.cover?.side !== n) { q['hand' + n] = low ? V(x * 2.6, 6.4, -2) : V(x * 5.2, 8.6, 0.6); handRate[n] = low ? 0.2 : 0.3; } q.curl = 0.8; rate = 0.18; }
-    this.watch(player, p, q); const eyesOn = this.aggro && player && !this.dead && this.blind <= 0 && !this.holding && this.state !== 'eat', was = p.headYaw, jaw = p.jaw;
+    this.watch(player, p, q); if (this.cover && this.cover.front && this.state !== 'attack') { q.jaw = Math.min(q.jaw, 0.2); q.headPitch = Math.min(q.headPitch, -0.1); } /* it only bares its teeth over the hand: a wide open jaw would come down on it */ const eyesOn = this.aggro && player && !this.dead && this.blind <= 0 && !this.holding && this.state !== 'eat', was = p.headYaw, jaw = p.jaw;
     if (this.chipped && !this.dead) this.lockNeck(q, dt);
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) p[n] = lerp(p[n], q[n], k(this.loose && /^head/.test(n) && this.state !== 'eat' ? 0.035 : n === 'jaw' && this.build.out ? Math.max(rate, 0.25) : rate));
     if (eyesOn && !this.chipped) { const want = clamp((q.headYaw - was) * 9, -WATCH.turn, WATCH.turn); this.headTurn = (this.headTurn || 0) + clamp(want - (this.headTurn || 0), -WATCH.start * dt, WATCH.start * dt); p.headYaw = was + this.headTurn * dt; } else this.headTurn = 0; // a heavy head: it gets going, keeps up if you're slow enough, and swings past a little when you stop

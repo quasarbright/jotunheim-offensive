@@ -48,15 +48,22 @@ export class Pieces {
 
 // The body's own slabs, once it has come apart: rigid pieces that fly, land and sink into the snow.
 const between = (p, a, b) => { const d = b.clone().sub(a), k = clamp01(p.clone().sub(a).dot(d) / Math.max(d.lengthSq(), 1e-6)); return p.distanceTo(a.clone().addScaledVector(d, k)); }; // how far a point is from the line a to b
+const FLASH = { full: 0.1, fade: 0.25 }; // seconds a piece of armor stays white after the hit that broke it, and takes to go black again
+// Plain white over a piece of armor, whatever the light. Like the piece itself it melts away right at the lens.
+const white = () => {
+  const m = poly({ near: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), build = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => { build(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(1.0);\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'white'; return m;
+};
 export class Slabs {
-  constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; }
+  constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; this.first = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([V(), V(), V()]), white()); this.first.frustumCulled = false; scene.add(this.first); this.age = 0; } // the white is drawn once at the start, unseen, so the first armor to break doesn't make the game wait for it
   add({ geometry, material, matrix, center, r, cap }, v, spin, life = 4.6, more = {}) {
     const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; g.add(m); if (cap) { const q = new THREE.Mesh(cap.geometry, cap.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrix); g.add(q); } this.scene.add(g);
+    if (more.flash) { more.lit = new THREE.Mesh(geometry, white()); more.lit.matrixAutoUpdate = false; more.lit.matrix.copy(m.matrix); g.add(more.lit); } // armor just hit: white, then black again as it flies
     this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }
   update(dt, eye) {
-    flicker(dt, eye); for (const o of this.list) {
-      o.life -= dt; o.age += dt; if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
+    flicker(dt, eye); if (this.first.parent && (this.age += dt) > 0.5) this.scene.remove(this.first); for (const o of this.list) {
+      o.life -= dt; o.age += dt; if (o.lit) { o.lit.material.opacity = 1 - clamp01((o.age - FLASH.full) / FLASH.fade); if (o.lit.material.opacity <= 0) { o.g.remove(o.lit); o.lit.material.dispose(); o.lit = null; } } if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
       if (o.jolt) { const k = Math.min(o.jolt.left, dt); o.jolt.left -= k; p.addScaledVector(o.jolt.v, k); if (o.jolt.left <= 0) o.jolt = null; } if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.pool) { o.pool(p); o.pool = null; } if (o.breaks) { o.life = 0; this.scene.remove(o.g); o.then(p.clone(), o.v); continue; } if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
       if (o.life < 1.3) p.y -= o.r * 1.5 * dt; if (o.hot) halo(o, eye); o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
     }
@@ -144,14 +151,14 @@ export class Wounds {
     const back = dir(eye.clone().sub(middle).setY(0)), side = V(back.z, 0, -back.x);
     for (const p of pieces) {
       const out = dir(p.center.clone().sub(middle).setY(0)), near = Math.max(0, out.dot(back)); out.addScaledVector(back, -1.15 * near).addScaledVector(side, (out.dot(side) < 0 ? -1 : 1) * near * 1.1); // round you, never over your view
-      this.slabs.add(p, out.multiplyScalar((10 + Math.random() * 7) * k).addScaledVector(way, 6 * k).add(V(0, 3 + Math.random() * 5, 0)), 3 + Math.random() * 3, 5);
+      this.slabs.add(p, out.multiplyScalar((10 + Math.random() * 7) * k).addScaledVector(way, 6 * k).add(V(0, 3 + Math.random() * 5, 0)), 3 + Math.random() * 3, 5, { flash: true });
       for (let i = 0; i < 5 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r), jit().multiplyScalar(14).add(V(0, 3, 0)), 0.14 + Math.random() * 0.2, { color: 0xf2f9ff });
     }
   }
   // Arm or leg armor bursts straight off the limb, every piece away from its middle, so it's gone at once and you see what was under it.
   burst(pieces, middle, way) {
     for (const p of pieces) {
-      this.slabs.add(p, dir(p.center.clone().sub(middle).add(V(0, 0.2, 0))).multiplyScalar(15 + Math.random() * 7).addScaledVector(way, 5).add(V(0, 4, 0)), 2.5 + Math.random() * 3, 9);
+      this.slabs.add(p, dir(p.center.clone().sub(middle).add(V(0, 0.2, 0))).multiplyScalar(15 + Math.random() * 7).addScaledVector(way, 5).add(V(0, 4, 0)), 2.5 + Math.random() * 3, 9, { flash: true });
       for (let i = 0; i < 5 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r), jit().multiplyScalar(14).add(V(0, 3, 0)), 0.12 + Math.random() * 0.18, { color: 0xf2f9ff });
     }
   }

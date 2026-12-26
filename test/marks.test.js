@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MARK, PRONGS, TARGET, DRAWINGS, drawingOf, spread, circleBy, clearOfDot, above, ringAt } from '../src/marks.js';
 import { SLASH } from '../src/config.js';
-import { V, fresh, run, has, FORWARD } from './help.js';
+import { V, fresh, run, has, charge, FORWARD } from './help.js';
 
 // How the marks are laid out.
 test('Every part a slash can cut has a drawing of its own', () => { const names = ['neckSpot', 'eyes', 'calfL', 'calfR', 'handL', 'handR'].map(drawingOf); assert.deepEqual(names, ['skull', 'eye', 'leg', 'leg', 'hand', 'hand']); assert.ok(names.every((n) => DRAWINGS[n])); assert.match(TARGET, /pathLength="1"/); });
@@ -38,4 +38,10 @@ test('Reading the marks changes nothing in the game', () => { const go = (look) 
 const reach = (press) => { const g = fresh(), t = g.addGiant(V(0, 0, 4), 0), p = g.player; p.reset(V(0, 11, -3), Math.PI); let red = null, marked = 0; for (let i = 0; i < 300; i++) { const list = g.slashTargets(), h = list.find((c) => c.part.startsWith('hand')); if (h) marked++; if (h?.now) red ??= i; const log = run(g, 1, () => { p.pos.set(0, 11, -3); p.vel.set(0, 0, 0); return { look: V(0, 0, 1), ...press(red !== null, i) }; }); if (has(log, 'evade')) return { cut: true, marked, t }; if (p.grabbed) return { cut: false, marked, red }; } return { marked }; };
 test('A hand reaching for her gets a mark, and slashing once it’s red cuts it, held or fresh', () => {
   const held = reach((red, i) => ({ slash: !red && i > 40 })); assert.ok(held.cut, 'held'); assert.ok(held.marked > 10); const tap = reach((red) => ({ slashTap: red, slash: false })); assert.ok(tap.cut, 'a fresh press');
+});
+// Mike: "my crosshair said skull, but I ended up hitting the eyes".
+test('A slash let go while the mark shows the skull never cuts the eyes, from anywhere in front', () => {
+  let cut = 0; for (const full of [true, false]) for (const x of [-3, -1.5, 0, 1.5, 3]) for (const y of [-1, 1, 3]) for (const at of [4, 6, 8]) { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; t.tryBite = t.tryAttack = () => false; const e = t.point('eyes'), from = e.clone().add(V(x * 3, y * 2, -16)), way = e.clone().sub(from).normalize(); p.reset(from); p.vel.copy(way).multiplyScalar(28); if (full) charge(p); let shown = null, go = false;
+    const log = run(g, 70, () => { if (!go) { shown = g.slashTargets()[0]?.part; go = p.pos.distanceTo(e) < at; } return { look: way, slash: !go }; }); if (shown === 'neckSpot') { cut += log.some((k) => k.type === 'kill' || k.type === 'chip'); assert.ok(!log.some((k) => k.type === 'eyes'), `${full} ${x} ${y} ${at}`); } }
+  assert.ok(cut > 5, `${cut}`);
 });

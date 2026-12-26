@@ -92,7 +92,7 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; if (screen === 'play') { if (!document.pointerLockElement) pause(); } else if (screen === 'pause' && performance.now() - pausedAt > 250) resume(); });
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
-  if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
+  if (params.has('dev')) for (const row of document.querySelectorAll('.devRow')) { row.hidden = false; const b = row.firstElementChild, say = b.textContent; b.onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => 'Copied', () => 'The browser blocked it').then((t) => { b.textContent = t; setTimeout(() => { b.textContent = say; }, 1500); }); }
   const open = () => { if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: watchText }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
   if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();

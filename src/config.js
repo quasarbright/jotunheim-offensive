@@ -172,7 +172,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
-  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 2, /* how hard they go off: 1 is strong, 2 is over the top */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
+  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 1, /* how hard they go off: 1 is strong, 2 is over the top */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -201,7 +201,7 @@ export const GIANT = {
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
   rope: { after: 3, look: 0.5, close: 2.3, late: 0.7, haul: 1.7, dangle: 2.4, bite: 5.2 }, // a warrior: a rope on him this long and he goes for it. He looks at it, his hand gets there at `close` (or up to `late` after), and he hauls you to his mouth over `haul`, where you dangle this far off his hand, and he eats you from this close
   ouch: { time: 0.65, leg: 0.9, arm: 0.12, attack: 0.25 }, // arm or leg armor breaks: how long it flinches, how fast the arm jerks back, and how soon after that it can come for you again
-  cover: { first: 2.4, on: 2.4, off: 2.6, near: 24, hand: 2.1 }, // a warrior with a bare neck keeps a hand over it: straight after the helmet breaks, then on and off while you're about
+  cover: { first: 3, on: 3.6, rest: 1, off: 2.6, near: 34, hand: 2.4, wide: 1.55, react: 0.7 }, // a warrior with a bare neck keeps a hand over the side she's on: straight after the helmet breaks, then on and off while she's about, longer off after a cut. A cut that passes within `wide` m of the hand on its way to the neck takes the hand. He sees that she's gone round every `react` seconds
   call: { far: 55, at: 0.55, time: 1.6 }, // a warrior who sees you roars, and every giant this near has seen you too
   chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
