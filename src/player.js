@@ -63,7 +63,7 @@ export class Player {
     this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = this.skimmed = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
-    this.tank = BURST.tank; this.runes = null; this.tankWait = 0; this.heldVertical = 0;
+    this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null }; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
@@ -380,7 +380,7 @@ export class Player {
     let first = time, key = low ? null : press > 0 ? 'up' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (['followup', 'held'].includes(this.focus?.how) && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way, on the ground too
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (this.focus?.how === 'followup' && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way, on the ground too
       else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
@@ -399,7 +399,7 @@ export class Player {
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
     this.dash = { key, t: 0, focus: strong, d: d.clone(), rise: d.y, face: key === 'up' ? dir(flat(this.forward)) : look }; this.chop = null;
-    this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
+    this.burstAt = this.time; if (!this.endless) this.tank -= BURST.cost;
     this.emit('burst', { key, dir: d.clone(), ground: low });
   }
   // A dash off the ground skims it for a moment and comes down into a slide or a run. Along a roof it follows the slope, and with the crosshair well up it takes off that way.
@@ -439,12 +439,10 @@ export class Player {
   push(d, a) { this.accel.addScaledVector(d, a); }
   setXZ(v) { this.vel.x = v.x; this.vel.z = v.z; }
 
-  // Runes come back by themselves, slowly in the air, but not while she holds a slash. Every cut and every kill gives one too.
-  earnRunes(n = 1) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
+  // Runes come back by themselves, slowly, but not while she holds a slash. A cut gives one and a kill two. `endless`: they never run out for now (src/rush.js).
+  earnRunes(n = BURST.cut) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
   fillTank() {
-    const wall = this.skim || this.wallRun && !this.wallRun.again || !this.wallRun && this.wall || this.perched && this.hang && this.hang.feet.some(Boolean), air = !this.grounded && !wall; // feet on a wall. A hook alone is no help
-    this.tankWait += this.dt; if (air) this.tankWait = Math.min(this.tankWait, BURST.refillDelay - this.dt); if (this.primed && this.heldSlash || !air && this.tankWait < BURST.refillDelay) return;
-    this.tank = Math.min(BURST.tank, this.tank + (air ? BURST.air : BURST.refill) * this.dt);
+    if (this.endless) this.tank = BURST.tank; else if (!(this.primed && this.heldSlash)) this.tank = Math.min(BURST.tank, this.tank + BURST.back * this.dt);
   }
 
   // --- slash: hold to ready, release to cut ---------------------------------------------------

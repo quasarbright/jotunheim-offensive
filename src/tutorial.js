@@ -6,14 +6,14 @@ import { walksTo } from './giant.js';
 import { BURST } from './config.js';
 
 const START = V(0, 1.03, 188), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
-export const DONE = 'Giants never stop coming, so score all you can. Fast, clean cuts score more, and so do kills straight out of a burst. Cutting a leg first halves the score. Watch out for their hands and mouths, and burst away in time. Scoring also fills your Focus bar, and with that you can slow time.';
+export const DONE = 'Giants never stop coming, so score all you can. Fast, clean cuts score more, and so do kills straight out of a burst. Cutting a leg first halves the score. Watch out for their hands and mouths, and burst away in time. Scoring also fills the bar over your runes, and once it’s full you can have infinite runes for a while.';
 const HOLD = 1, HOOKS = 2, APART = 8, COAST = 0.4, RUN = 0.35, LOST = 55, READ = 1.5, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key, says) => ({ key, says }); // `says` is for a button that says something else in that lesson
 
 // Why a double tap didn't become a burst.
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
-  empty: 'Out of runes. Land, run on a wall or cut a giant.',
+  empty: 'Out of runes. One comes back every 4 seconds.',
 };
 
 const hold = () => ({ start(t) { t.held = 0; }, tick(t, g) { t.held = g.player.hooks.some((h) => h.state === 'attached') ? t.held + t.dt : 0; if (t.held > HOLD) t.done(); } });
@@ -32,7 +32,7 @@ const tight = (g) => { const at = g.player.pos.clone().setY(3), far = (a) => g.c
 // Stuck to a wall by a hook, instead of running on it.
 const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && !p.skim && p.speed < 4 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`${p.hooks.some((h) => h.state === 'attached' && h.target.y < 1.2) ? 'You hooked the ground' : 'You’re hanging, not running'}. Let go, then hook a wall well ahead of you and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
 
-export const BUTTONS = { hook: 'Hook', jump: 'Up', focus: 'Focus', slash: 'Slice' }; // what the on-screen buttons say
+export const BUTTONS = { hook: 'Hook', jump: 'Up', slash: 'Slice' }; // what the on-screen buttons say
 // `thumb` is how a lesson goes on a touch screen, where it's different.
 export const STEPS = [
   { id: 'hook', held: { line: ['Drag to look at a house. When a green mark shows, hold', k('hook'), 'for a second to hook it.'] }, thumb: { line: ['Drag to look at a house. When a green mark shows, tap', k('hook'), 'to shoot a hook there.'] }, line: ['Look at a house until a green mark shows, then hold', k('hook'), 'for a second to hook it'], ...hold() },
@@ -79,7 +79,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air. Each burst uses a rune. Runes come back by themselves, faster on the ground or a wall, and every cut and kill lights one.'] }, line: ['In the air, press', k('jump'), 'again to burst up. Each burst uses a rune. Runes come back by themselves, faster on the ground or a wall, and every cut and kill lights one.'], start() {},
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air. Each burst uses a rune. One comes back every 4 seconds. A cut lights one, and a kill two.'] }, line: ['In the air, press', k('jump'), 'again to burst up. Each burst uses a rune. One comes back every 4 seconds. A cut lights one, and a kill two.'], start() {},
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 'up') t.done(REST); } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],
     start(t) { t.dodged = false; t.quiet = 0; },

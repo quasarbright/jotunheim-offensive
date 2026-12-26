@@ -1,6 +1,6 @@
-// What drives her bursts: a belt of three carved runes, one for each burst she has left. The one she spends flares, and hangs in the
+// What drives her bursts: a belt of carved runes, one for each burst she has left. The one she spends flares, and hangs in the
 // air where she was before it breaks up into frost. The belt is drawn in her own space: hips near 0, front is -Z.
-import { runeLook } from '../runes.js';
+import { runeLook, RUNES } from '../runes.js';
 import { THREE, V, clamp, clamp01, dir, lerp, rng } from '../math.js';
 import { BURST } from '../config.js';
 import { Skin } from './body.js';
@@ -22,13 +22,6 @@ function rune(strokes, w, deep) {
 }
 
 // --- the rune belt ------------------------------------------------------------------------------
-// The three runes on the belt, as strokes between points, in a box 2 tall: Ansuz (breath), Raidho (the ride) and Ehwaz (the horse).
-// None of the ones the far right has taken up: no Othala, Sowilo, Algiz, Tiwaz, Hagalaz or Eihwaz.
-export const RUNES = [
-  [[[-0.32, -1], [-0.32, 1], [0.38, 0.56]], [[-0.32, 0.42], [0.38, -0.02]]],
-  [[[-0.38, -1], [-0.38, 1], [0.38, 0.52], [-0.38, 0.06], [0.44, -1]]],
-  [[[-0.5, -1], [-0.5, 1], [0, 0.36], [0.5, 1], [0.5, -1]]],
-];
 const STONE = 0x4d5a70, BRONZE = 0xd99a45, LEATHER = 0x5d3c28, DARK = color(0x25324a), LIT = color(0x5fe6ff), HOT = color(0xffffff);
 const AROUND = [-0.98, 0, 0.98]; // where the stones sit, turned about the hips from the middle of the back
 export class RuneBelt {
@@ -51,9 +44,9 @@ export class RuneBelt {
 const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt;
     this.stones.forEach((s, i) => {
       // Spent, it goes off as a tiny blast, right there on her belt. Coming back is the same blast run backward, and it lights as the last of it lands.
-      const look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
+      const wild = p.endless ? 0.5 + 0.2 * Math.sin(this.t * 9 - i * 2.1) : 0, /* infinite runes: they blaze, one after the other round the belt */ look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
       const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
-      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash; s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash)); s.halo.visible = s.halo.material.opacity > 0.01;
+      if (wild) c.lerp(HOT, wild * 0.8); s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + wild; s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash) + 0.3 * wild); s.halo.visible = s.halo.material.opacity > 0.01;
       const far = 1 - (1 - u) ** (look.out !== null ? 2.5 : 1.7), big = look.out !== null ? 0.34 : 0.28; s.pop.visible = u < 1; s.pop.scale.setScalar(0.05 + big * far); s.pop.position.z = 0.05 + 0.12 * far; s.pop.rotation.z = i + 0.25 * u; s.pop.material.opacity = Math.min(1, 2.2 * (1 - u));
     });
   }
@@ -90,7 +83,7 @@ export class Kicks {
   burst(p, d, calm, spent = true) {
     { const b = this.blast; b.t = 0; b.k = calm ? 0.5 : 1; b.d = d.clone(); b.ring.quaternion.setFromUnitVectors(V(0, 0, 1), d); }
     const [x, y] = across(d), few = calm ? 0.5 : 1, ring = (n, each) => { for (let i = 0; i < n * few; i++) { const a = (i + Math.random() * 0.8) / (n * few) * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); each(out, i); } };
-    const left = Math.min(2, Math.round(p.tank / BURST.cost)), m = this.marks[left]; if (m && spent) { m.t = 0; m.d = d.clone(); m.g.position.copy(p.pos).addScaledVector(d, -0.9); const top = Math.abs(d.y) > 0.9 ? V(0, 0, -1).applyQuaternion(p.rot).setY(0).normalize() : V(0, 1, 0); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(top.clone().cross(d.clone().negate()).normalize(), top, d.clone().negate())); }
+    const left = Math.min(BURST.runes - 1, Math.round(p.tank / BURST.cost)), m = this.marks[left]; if (m && spent) { m.t = 0; m.d = d.clone(); m.g.position.copy(p.pos).addScaledVector(d, -0.9); const top = Math.abs(d.y) > 0.9 ? V(0, 0, -1).applyQuaternion(p.rot).setY(0).normalize() : V(0, 1, 0); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(top.clone().cross(d.clone().negate()).normalize(), top, d.clone().negate())); }
     ring(20, (out, i) => this.wounds.chip(p.pos.clone().addScaledVector(d, -0.7).addScaledVector(out, 0.9), out.clone().multiplyScalar(9 + Math.random() * 7).addScaledVector(d, -4 - Math.random() * 6), 0.07 + Math.random() * 0.12, { color: FROST[i % 3], life: 0.5 + Math.random() * 0.4 })); // splinters of frost, thrown wide
     ring(26, (out) => this.puffs.add(p.pos.clone().addScaledVector(d, -0.8).addScaledVector(out, 0.8), out.multiplyScalar(8 + Math.random() * 6).addScaledVector(d, -3 - Math.random() * 5), { size: 0.06, grow: 0.14 + Math.random() * 0.22, life: 0.25 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xffffff : 0xbfeaff, alpha: 0.85, puff: true, drag: 6 }));
   }

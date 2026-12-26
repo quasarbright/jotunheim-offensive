@@ -188,7 +188,7 @@ function frame(raw, now = Infinity) {
   const dt = Math.min(LONGEST, raw);
   const p = game.player, k = settings.sens * 0.005 * Math.PI / 180;
   if (screen === 'play') {
-    steps.fuel = game.gauge; steps.advance(dt, now, (at) => {
+    steps.advance(dt, now, (at) => {
       let i = quiet;
       if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK, game); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
       const { numbers, input: asked } = steady(i); i = asked; // what a copied clip can say again exactly

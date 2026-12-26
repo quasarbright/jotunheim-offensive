@@ -173,7 +173,7 @@ test('Backflips off a wall never become a free way up', () => {
   const g = tower(), p = g.player; p.vel.set(0, 0, -15); let top = 0; run(g, 1000, (i) => { top = Math.max(top, p.pos.y); const off = !!p.wallRun && p.wallRun.t > 0.2; return { look: V(0, 0, -1), y: off ? 0 : 1, jumpPressed: off || i === 4 }; }); assert.ok(top < 40, `${top}`);
 });
 test('Climbing again on the same wall gives runes back no faster than the air', () => {
-  const g = tower(), p = g.player; p.reset(V(0, 5, 0.5)); p.vel.set(0, 28, -6); p.tank = 20; p.wallUsed = { n: V(0, 0, 1), t: 0, up: true }; let climbed = 0; run(g, 100, () => { if (p.wallRun) climbed++; return { y: 1, look: V(0, 0, -1) }; }); assert.ok(climbed > 60, `${climbed}`); assert.ok(p.tank < 20 + 2.1 * BURST.air, `${p.tank}`);
+  const g = tower(), p = g.player; p.reset(V(0, 5, 0.5)); p.vel.set(0, 28, -6); p.tank = 20; p.wallUsed = { n: V(0, 0, 1), t: 0, up: true }; let climbed = 0; run(g, 100, () => { if (p.wallRun) climbed++; return { y: 1, look: V(0, 0, -1) }; }); assert.ok(climbed > 60, `${climbed}`); assert.ok(p.tank < 20 + 2.1 * BURST.back, `${p.tank}`);
 });
 test('Hanging at a hook, you know which way the wall is and where each foot can stand', () => {
   const hang = (hook, from, world) => { const g = fresh(from), p = g.player; if (world) p.world = world; run(g, 150, () => ({ look: hook.clone().sub(p.pos).lengthSq() > 0.3 ? hook.clone().sub(p.pos).normalize() : V(0, 0, -1), hooks: [true], reel: true })); return p; };

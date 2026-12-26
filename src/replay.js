@@ -39,7 +39,7 @@ export class Replay {
   // --- time --------------------------------------------------------------------------------------
   step(quiet = false) {
     const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.city.world.giants = g.giants; this.wasLook = this.look; this.look = { yaw: more.yaw, pitch: more.pitch };
-    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock, { fuel: g.gauge }); /* slow for just as long as it was then */ return true;
+    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock); /* slow for just as long as it was then */ return true;
   }
   draw(dt, a = 1) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, turn = this.look.yaw - this.wasLook.yaw; c.yaw = this.wasLook.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * a; c.pitch = lerp(this.wasLook.pitch, this.look.pitch, a);
@@ -53,7 +53,7 @@ export class Replay {
       chase.reset(p.pos, more.yaw, more.pitch); hud.reset(); this.winder.cancel(); chase.apply(view.camera); view.moment(g, this.clip.marks.filter((m) => m.what === 'hole' && m.step <= start).map((m) => [{ id: m.id, pos: V(...m.at), yaw: m.yaw }, (start - m.step) * TICK])); this.draw(0);
     }
     this.loose = rough; let owed = 0; while (this.i < to) { this.step(true); this.time = this.i * TICK; if (++owed < 3 && this.i < to) continue; clock.still = 0; this.draw(owed * TICK); owed = 0; }
-    clock.reset(); Object.assign(clock, this.film.more.clock, { fuel: this.film.game.gauge }); clock.began = this.sound.began || 0; [view.onShed, view.timber.onBrush] = this.sheds; this.line();
+    clock.reset(); Object.assign(clock, this.film.more.clock); clock.began = this.sound.began || 0; [view.onShed, view.timber.onBrush] = this.sheds; this.line();
   }
   frame(raw) {
     if (this.want !== null) { const [to, rough] = this.want; this.want = null; this.seek(to, rough); }

@@ -4,6 +4,7 @@ import { V, fresh, run, has, charge, input as inputOf } from './help.js';
 import { rng } from '../src/math.js';
 import { gradeKill, cutsNow } from '../src/game.js';
 import { bonusLines } from '../src/hud.js';
+import { RANK } from '../src/config.js';
 
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
 const past = (speed, off, dx = 0.9, dy = 0.4, hold = 9) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), n = t.point('neckSpot').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; if (hold > 1) charge(p); const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when && i >= when - hold * 50 }))); } return log; };
@@ -21,8 +22,8 @@ test('A decent player’s aim and timing kills most of the time, a sloppy one’
   const r = rng(9), gauss = () => { let s = 0; for (let i = 0; i < 12; i++) s += r(); return s - 6; }, rate = (late, spread, aim) => { let k = 0; for (let i = 0; i < 60; i++) if (has(past([22, 35, 55][i % 3], late + spread * gauss(), 0.7 + aim * 0.7 * gauss(), 0.3 + aim * 0.7 * gauss()), 'kill')) k++; return k / 60; };
   const decent = rate(-0.03, 0.09, 0.8), sloppy = rate(-0.03, 0.14, 1.1), late = rate(0.05, 0.09, 0.8); assert.ok(decent > 0.85, `decent ${decent}`); assert.ok(sloppy > 0.65 && sloppy < 1, `sloppy ${sloppy}`); assert.ok(late > 0.75, `late ${late}`);
 });
-test('Speed alone sets the rank, unless she loses it on the giant, and speed kept pays up to 300', () => {
-  const pay = (speed, kept = 1, o = {}) => gradeKill({ speed, kept, ...o }); assert.equal(pay(45).rank, 'shattered'); assert.equal(pay(44).rank, 'iced'); assert.equal(pay(35).rank, 'iced'); assert.equal(pay(34).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);
+test('A kill’s own points set the rank, off the hook too, and speed kept pays up to 300', () => {
+  const pay = (speed, kept = 1, o = {}) => gradeKill({ speed, kept, ...o }); assert.equal(pay(45).rank, 'shattered'); assert.equal(pay(44).rank, 'iced'); assert.equal(pay(35).rank, 'iced'); assert.equal(pay(33).rank, 'melted'); assert.equal(pay(40, 1, { move: 'dash' }).rank, 'shattered'); assert.equal(pay(33, 1, { move: 'dash' }).rank, 'iced'); assert.equal(pay(60, 1, { knee: true }).rank, 'melted'); for (const o of [{}, { move: 'jump', far: 60 }, { front: 1, charged: true }]) for (const v of [20, 36, 50]) { const { points, rank } = pay(v, 0.8, o); assert.equal(rank, points >= RANK.shattered ? 'shattered' : points >= RANK.iced ? 'iced' : 'melted'); } assert.ok(pay(48).great && !pay(30).great);
   assert.equal(pay(60, 0.5).rank, 'iced'); assert.equal(pay(60, 0.97).rank, 'shattered'); assert.equal(pay(20, 0.5).rank, 'melted'); assert.equal(pay(50).bonuses.kept, 300); assert.equal(pay(50, 0.5).bonuses.kept, 0); assert.equal(pay(25).bonuses.kept, 0);
   for (let v = 32; v <= 60; v++) assert.ok(pay(v).points > pay(v - 1).points, `${v}`); for (let v = 0; v <= 30; v++) assert.equal(pay(v).bonuses.speed, 0); /* a sprint, a jump and a burst give 30 */ assert.equal(pay(0).points, 100);
 });
@@ -44,7 +45,7 @@ const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85)
 // Mike: "a focus jump kill should be worth more than a focus kill", "a regular dash should be worth more than that", "Grapple hook kill worth less than all those".
 test('The move that carried her in pays: a dash most, then a Focus Jump, then a Follow-Up, and the hook nothing', () => {
   const kill = (move, down) => { const { g, t } = stage(); g.swing = { full: true, move }; t.down = down; g.killGiant(t, 40, 0.5); return g.events.find((e) => e.type === 'kill'); }, hook = kill(null);
-  assert.deepEqual(['dash', 'jump', 'followup'].map((m) => kill(m).points - hook.points), [300, 200, 100]); assert.ok(Math.abs(kill('dash', true).points * 2 - kill('dash').points) <= 20); assert.equal(kill('dash').rank, hook.rank);
+  assert.deepEqual(['dash', 'jump', 'followup'].map((m) => kill(m).points - hook.points), [300, 200, 100]); assert.ok(Math.abs(kill('dash', true).points * 2 - kill('dash').points) <= 20); assert.deepEqual([hook.rank, kill('dash').rank], ['iced', 'shattered']);
   const { p, g } = stage(), by = (o) => { run(g, 1, () => o); return p.after.by; }; p.grounded = false; p.vel.set(0, 0, -30); by({}); p.killed({}, 1); assert.equal(by({ taps: ['d'] }), 'followup'); run(g, 40); by({ taps: ['d'] }); by({ taps: ['D'] }); assert.equal(by({ taps: ['d'] }), 'dash'); p.hooks[0].state = 'attached'; assert.equal(p.hooked, true); p.hooks[0].giant = null; p.hooks[0].target = p.pos.clone().add(V(0, 20, -20)); assert.equal(by({ hooks: [true] }), null);
 });
 // Mike: "if the ray of the dash is really close and then it ends up being a strike with no dashes or any other stuff in between, then we could do a dash distance reward".
