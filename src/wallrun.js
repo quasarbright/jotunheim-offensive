@@ -329,11 +329,11 @@ function leave(p, over = false) {
 // Hanging still at the end of a cable, a jump goes off the wall the same way.
 export function pushOff(p) { const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(flat(p.forward)), 1.5, WALLS); if (steep(hit)) jumpOff(p, { kind: 'up', n: dir(flat(hit.normal)), still: true }); }
 const awayFrom = (p, w) => { const want = wish(p); return w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : flat(p.input.look).dot(w.n) > -0.2); };
-// How much of the speed she hit with a big flip gives her again.
-export const givenBack = (v) => Math.max(Math.min(v, R.slam.whole), Math.min(v, R.slam.most) * R.slam.back);
-// The big flip off a slam throws her out with most of the speed she came in with, and a burst's surge on top. With no key held it goes straight off the wall and a little up, wherever the camera is. With one, it goes where you look once you've turned away from the wall, and straight out and up while still facing it.
+// The speed a big flip gives her again: all she came in with. Mike: "focus jumps/bursts should retain all velocity now".
+export const givenBack = (v) => Math.min(v, R.slam.most);
+// The big flip off a slam throws her out with most of the speed she came in with, and a burst's surge on top. With no key held it goes straight off the wall and a little up, wherever the camera is, unless the crosshair is on a giant. With one, it goes where you look once you've turned away from the wall, and straight out and up while still facing it.
 function bigFlip(p, w) { p.heat();
-  const A = R.slam.aimed, plain = !p.input.x && !p.input.y, d = plain ? dir(w.n.clone().setY(Math.tan(A.plain))) : dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (!plain && p.input.look.dot(w.n) > A.from) { d.copy(p.aimAt(givenBack(w.slammed) + 5)); if (p.height < 2) d.y = Math.max(0, d.y); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } w.spin = d.dot(w.n) > R.slam.spin; p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
+  const A = R.slam.aimed, plain = !p.input.x && !p.input.y && !p.onGiant, d = plain ? dir(w.n.clone().setY(Math.tan(A.plain))) : dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (!plain && p.input.look.dot(w.n) > A.from) { d.copy(p.aimAt(givenBack(w.slammed))); if (p.height < 2) d.y = Math.max(0, d.y); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } w.spin = d.dot(w.n) > R.slam.spin; p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
 }
 // Off a side run: a strong kick along and away, nearly a burst. Off a climb, still holding a key into the wall, it's a big leap further up it and a little way out, and she drifts back in with enough speed to run up it again. With no key held it's a backflip, and aiming or steering away makes that a long one. From hanging still it's only a hop unless you steer away.
 function jumpOff(p, w) { p.jumpUsed = true; // early in a slam it's always the big flip, whatever key is held

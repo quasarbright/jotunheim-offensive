@@ -36,6 +36,14 @@ test('A Focus Jump with no key held ignores the camera: straight off a wall and 
     assert.ok(done && done.z > 0.92 && done.y > 0.25 && done.y < 0.4 && Math.abs(done.x) < 0.02, `${done && done.toArray()}`);
   }
 });
+// Mike: "I aim right at a guy's neck, and then when I jump off, I end up going way above it".
+test('A Focus Jump off a wall with the crosshair on a neck passes within reach of it, with W or with no key', () => {
+  for (const y of [0, 1]) for (const v of [30, 50]) for (const high of [8, 14, 25]) for (const far of [15, 30, 60]) {
+    const g = place([{ x: 0, z: -5, w: 400, d: 10, y1: 200 }, { x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], V(0, high, 3), V(0, 1, -v)), p = g.player, t = g.addGiant(V(3, 0, far), 0); g.world.giants = p.world.giants = g.giants; t.tick = () => {}; let slam = false, jumped = false, near = 99;
+    run(g, 170, () => { const n = t.point('neckSpot'); slam ||= !!p.slammed; const eye = p.pos.clone().add(V(0.8, 0.9, slam ? -4 : 4)), look = slam ? n.clone().sub(eye).normalize() : V(0, 0, -1), jump = !!p.slammed && !jumped && p.slammed.t > 0.2; jumped ||= jump; if (jumped) near = Math.min(near, n.distanceTo(p.pos)); return { look, eye, y: slam ? y : 1, jumpPressed: jump }; });
+    assert.ok(near < (v < 40 && far > 50 ? 3 : 2.4), `${y ? 'W' : 'no key'}, ${v} m/s from ${high} m up, ${far} m away: ${near.toFixed(1)} m`);
+  }
+});
 const over = (dy, v = 30, shapes = [{ x: 0, z: 0, w: 20, d: 20, y1: 10 }]) => { const g = place(shapes, V(-18, 10 + dy, 0), V(v, 2, 0)), p = g.player, log = run(g, 24, () => ({ y: 1, look: V(1, 0, 0) })); return { p, log }; };
 test('Clipping a roof’s edge she vaults it with a hand and keeps her speed, and a ledge with more wall behind it stays a wall', () => {
   for (const dy of [0.7, 0.2, -0.2]) for (const v of [16, 30, 60]) { const { p, log } = over(dy, v); assert.equal(log.filter((e) => e.type === 'vault').length, 1, `${dy} at ${v}`); assert.ok(Math.max(p.speedXZ, p.runSpeed) > v * 0.9 && p.pos.x > -11, `${dy}: ${v} to ${p.speedXZ}`); }

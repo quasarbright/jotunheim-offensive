@@ -60,7 +60,7 @@ export class Player {
     this.aim = [{ ok: false, inRange: false }];
     this.grounded = false; this.sloped = false; this.height = 99; this.takeOff = false; this.takeOffTimer = 0;
     this.stationary = false; this.stillTicks = 0;
-    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = -9;
+    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = this.skimmed = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.runes = null; this.tankWait = 0; this.heldVertical = 0;
@@ -199,7 +199,7 @@ export class Player {
 
   // Early in a hard landing a jump is the big flip off a slam (see bigFlip), with the ground for a wall. No key held: straight up. W: at the crosshair.
   groundFlip() {
-    const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, back = givenBack(this.landing.speed), aim = x || y <= 0 ? null : this.aimAt(back + 5), up = !x && !y ? 1 : aim ? Math.max(L.low, Math.min(0.98, aim.y)) : L.rise, d = (aim ? dir(flat(aim)) : go.clone()).multiplyScalar(Math.sqrt(1 - up * up)).setY(up);
+    const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, back = givenBack(this.landing.speed), aim = !x && y > 0 || !x && !y && this.onGiant ? this.aimAt(back) : null, up = !x && !y && !aim ? 1 : aim ? Math.max(L.low, Math.min(0.98, aim.y)) : L.rise, d = (aim ? dir(flat(aim)) : go.clone()).multiplyScalar(Math.sqrt(1 - up * up)).setY(up);
     this.vel.copy(d).multiplyScalar(back + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: L.straight + 0.55, n: go, slam: true, ground: true, spin: up > RUNWALL.slam.spin, roped: null }; this.heat();
     this.jumpUsed = true; this.landing = this.jump = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
   }
@@ -241,7 +241,7 @@ export class Player {
     if (this.speedXZ >= this.slideStart()) this.runSpeed += SLIDEIN * Math.max(0, Math.hypot(Math.max(this.speedXZ, this.landV || 0), Math.max(0, -(this.landVy || 0))) - this.runSpeed);
     if (this.runSpeed < this.slideStart()) this.runSpeed *= a <= 135 ? 1 - a / 135 : 0;
   }
-  slideStart() { return KNEE.start; }
+  slideStart() { return this.time - this.skimmed < 0.5 ? KNEE.end + 1 : KNEE.start; } // a dash along the ground ends in a slide, however slowly she set off
   slideEnd() { return KNEE.end; }
 
   runOnGround() {
@@ -373,22 +373,22 @@ export class Player {
   // A burst is one kick, all at once. Up and down take a single press, the movement keys a double tap.
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
-    if (this.grounded) { this.endBurst(); if (press) this.emit('noburst', { ground: true }); return; }
-    let first = time, key = press > 0 ? 'up' : press < 0 ? 'down' : null;
+    const low = this.grounded; if (low) this.endBurst(); // on the ground the four ways work, and up is a jump
+    let first = time, key = low ? null : press > 0 ? 'up' : press < 0 ? 'down' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (this.focus?.how === 'followup' && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in the slow motion after a kill one press is enough, whichever way
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (!low && this.focus?.how === 'followup' && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in the slow motion after a kill one press is enough, whichever way
       else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
-    if (this.tank < BURST.cost - 0.01) this.emit('noburst', { ground: false }); else this.startBurst(key, first);
+    if (this.tank < BURST.cost - 0.01) this.emit('noburst'); else this.startBurst(key, first);
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
   // and everything across it is left alone, except that forward turns it along (see turnTo). On top comes a short surge that's over in a moment.
   // Right after a kill, while time runs slow or just after, any burst turns all of it: she goes exactly that way, forward being where you look. A double tap counts from its first tap.
   startBurst(key, first = this.time) {
-    this.endBurst();
-    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
+    this.endBurst(); const low = this.grounded;
+    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone(); if (low) this.offGround(d);
     const f = this.focus, strong = f?.how === 'followup' && first <= f.until + 1e-6;
     if (strong) { this.vel.copy(d.clone().multiplyScalar(Math.max(this.speed, f.speed))); this.after.chain = true; } else if (key === 'w') this.turnTo(d); if (strong || f?.how === 'followup') this.focus = null; // with the speed she went in with, whatever the body took
     this.through = FOCUS.through; // Mike: "any dash should blow away corpses"
@@ -397,7 +397,12 @@ export class Player {
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
     this.dash = { key, t: 0, focus: strong, d: d.clone(), rise: d.y, face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.chop = null;
     this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
-    this.emit('burst', { key, dir: d.clone() });
+    this.emit('burst', { key, dir: d.clone(), ground: low });
+  }
+  // A dash off the ground skims it for a moment and comes down into a slide or a run. Along a roof it follows the slope, and with the crosshair well up it takes off that way.
+  offGround(d) {
+    const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID), n = h ? h.normal : V(0, 1, 0); if (d.y < BURST.off) { d.y = 0; d.normalize(); if (d.dot(n) < 0 || n.y < 0.99) d.addScaledVector(n, -d.dot(n)); } d.normalize();
+    this.landing = this.jump = null; this.slideRise = 0; this.skimmed = this.time; this.grounded = this.sliding = false; this.launched = this.time; this.landDir = dir(flat(d)); this.vel.y = Math.max(0, this.vel.y);
   }
   // Forward turns the speed she has toward where you look, without losing any: by `turn` of the way, which is all of it. Mike: "allow all W dashes to just go right where you're aiming".
   turnTo(d) { const v = this.speed, off = angle(this.vel, d), k = ratio(v, 4, 12); if (k && off > 0.1) this.vel.copy(rotateTowards(this.vel, d, THREE.MathUtils.degToRad(k * off * BURST.turn))); }
@@ -409,8 +414,10 @@ export class Player {
   }
   // The way a big flip at `speed` takes her where you look: at whatever the crosshair is on, with a little for how far she falls on the way. Close to a giant's neck it goes for a pass
   // beside that, on the side you're aiming, and not into the body.
+  // Whether the crosshair is on a giant, or about on its neck. Then a Focus Jump goes for it, whatever key is held.
+  get onGiant() { const { look, eye } = this.input, A = RUNWALL.slam.aimed, hit = this.world.raycast(eye, look, A.range, HOOKABLE); return !!hit?.giant && !hit.giant.dead || this.world.giants.some((g) => { if (g.dead) return false; const to = g.point('neckSpot', this.pos).sub(eye), along = to.dot(look); return along > 5 && along < A.range && to.addScaledVector(look, -along).length() < Math.min(A.most, along * A.wide); }); }
   aimAt(speed) {
-    const { look, eye } = this.input, A = RUNWALL.slam.aimed, lead = (to) => { const t = to.length() / speed; return dir(to.setY(to.y + GRAVITY / 2 * t * t)); }; let best = null;
+    const { look, eye } = this.input, A = RUNWALL.slam.aimed, lead = (to) => { let up = 0; for (let i = 0; i < 4; i++) { const t = Math.max(0, (Math.hypot(to.x, to.y + up, to.z) - BURST.surge * BURST.time / 3) / speed - BURST.time); /* she doesn't fall while the surge lasts */ up = Math.min(GRAVITY / 2 * t * t, to.length()); } return dir(to.setY(to.y + up)); }; let best = null;
     for (const g of this.world.giants) { if (g.dead) continue; const neck = g.point('neckSpot', this.pos), to = neck.clone().sub(eye), along = to.dot(look), off = to.clone().addScaledVector(look, -along), far = off.length(); if (along < 5 || along > A.range || far > Math.min(A.most, along * A.wide) || best && far > best.far) continue; const hit = this.world.raycast(this.pos, dir(neck.clone().sub(this.pos)), neck.distanceTo(this.pos) - 1.5, HOOKABLE); if (!hit || hit.giant === g) best = { neck, off, far }; }
     if (best) { const to = best.neck.clone().sub(this.pos), r = rightOf(dir(flat(to))); return lead(to.addScaledVector(r, (best.off.dot(r) > 0 ? -1 : 1) * A.beside).setY(to.y + A.over)); }
     const hit = this.world.raycast(eye, look, A.range, HOOKABLE), to = hit && hit.point.clone().sub(this.pos); return to && to.length() > BURST.aim && dir(to.clone()).dot(look) > 0.7 ? lead(to) : look.clone();
