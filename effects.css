@@ -53,6 +53,10 @@
 /* Once you're dead only the counts stay up. In a lesson the words fade while you hold a slash, so they never hide the ring. */
 #hud :is(#burst, #cross, #finder) { transition: opacity .4s; } #hud.dead :is(#burst, #cross, #finder) { opacity: 0; } .teaching #hud.ready #hint.on { opacity: .25; }
 /* With a thumb the runes are at the top and the buttons in the two bottom corners. On its side the words go between those, at the bottom; upright there's no room for that, so they go in a small block under the runes, well above her. */
+/* With a mouse the words stand on both sides of the dial: what it's called on the left, what it paid on the right. */
+body:not(.touch) #cutword { height: var(--low); box-sizing: border-box; padding: 0 20px; display: grid; grid-template: auto auto / 1fr var(--mid) 1fr; align-content: center; align-items: center; gap: 0; }
+body:not(.touch) #cutword > :is(.word, .multi) { grid-column: 1; justify-self: end; max-width: 100%; } body:not(.touch) #cutword > .word { grid-row: 1 / 3; height: auto; aspect-ratio: var(--wide); } body:not(.touch) #cutword .multi { grid-row: 1; margin: 0 calc(44 * var(--u)) 0 0; } body:not(.touch) #cutword .multi ~ .word { grid-row: 2; }
+body:not(.touch) #cutword > .under { grid-area: 1 / 3 / 3; justify-self: start; text-align: left; margin: 0; } body:not(.touch) #cutword > .under:has(~ .bonuses) { grid-row: 1; align-self: end; } body:not(.touch) #cutword > .bonuses { grid-area: 2 / 3; align-self: start; justify-content: flex-start; padding: 0; max-height: 76px; }
 /* Two rows at most, records first and then the biggest. */
 #cutword .bonuses { line-height: 19px; max-height: 38px; overflow: hidden; }
 .touch #cutword { top: auto; bottom: 10px; left: 190px; right: 190px; } .touch #cutword .bonuses { padding: 0; }
@@ -62,3 +66,4 @@
 #cutword.pulverized { --size: calc(84 * var(--u)); } #cutword.pulverized > .word .ice { fill: #e9f8ff; } #cutword.pulverized > .word .lit { fill: #fff; } #cutword.pulverized > .word .mid { fill: #7fd0ff; } #cutword.pulverized > .word .deep { fill: #1f63ff; opacity: .9; }
 #cutword.pulverized > .word { filter: drop-shadow(0 0 calc(10 * var(--u)) #4fc3ff) drop-shadow(0 0 calc(26 * var(--u)) #2b7bff); } #cutword.pulverized:not(.calm) > .word { animation: doom .7s cubic-bezier(.2, 1.4, .4, 1) both; }
 #cutword.pulverized:not(.calm) .shard { animation-delay: .34s, calc(1.7s + var(--i) * .02s); } #cutword.pulverized:not(.calm) :is(.rim, .edge) { animation-delay: 1.8s; } #cutword.pulverized:not(.calm) .face .glow { animation-delay: .3s, 1.8s; }
+body:not(.touch) #cutword.pulverized { --size: calc(66 * var(--u)); }
