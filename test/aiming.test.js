@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { V, fresh, run, charge, city } from './help.js';
 import { World } from '../src/world.js';
 import { plainWall } from '../src/wallrun.js';
-import { RUNWALL, BURST } from '../src/config.js';
+import { CHAIN, BURST } from '../src/config.js';
 import { Hud } from '../src/hud.js';
 
 // Going where you look: wall runs that bend, big flips through the crosshair, and one press of any key after a kill.
@@ -48,4 +48,12 @@ test('A kill keeps its words on screen when a smaller cut lands with it, and the
   try { for (const type of ['eyes', 'knee', 'evade', 'sever', 'chip']) for (const up of [true, false]) {
     const said = [], hud = Object.create(Hud.prototype); Object.assign(hud, { report: up ? {} : null, effects: { killUp: up, also: (n, v) => said.push(['also', v]), hit: (k) => said.push(['hit', k]) } }); hud.react({ type, points: 30, both: false }, {}); assert.deepEqual(said, up ? [['also', 30]] : [['hit', type]], type);
   } } finally { globalThis.document = saved; }
+});
+// Mike: "blue jumps should have the same short term charge thing".
+test('A big flip off a wall or a hard landing leaves her charged like a kill does, a late jump doesn’t, and a stronger charge she has stays', () => {
+  const jump = (wait, how = () => {}) => { const g = fresh(at(10, 14, 12)), p = g.player; g.spawning = false; p.vel.copy(into).multiplyScalar(40).setY(2); p.lastVel.copy(p.vel); let slam = 0, gone = 0; how(p); run(g, 110, () => { if (p.slammed) slam++; if (p.flip) gone++; if (gone === 10) how(p, true); return { look: slam ? w.out.clone() : into.clone(), jumpPressed: slam === wait && !!p.slammed, slash: gone > 40 && gone < 45 }; }); return { p, gone }; };
+  let hot = 0; const early = jump(10, (p, now) => { if (now) hot = p.hot; }); assert.ok(early.gone && hot > 1, `${hot}`);
+  let late = 1; jump(48, (p, now) => { if (now) late = p.hot; }); assert.equal(late, 0);
+  const g = fresh(at(10, 14, 12)), p = g.player; p.hot = CHAIN.hot; p.hotBlue = true; p.heat(); assert.ok(p.hotBlue); p.hot = 0; p.primed = true; p.charged = false; p.heat(); assert.ok(p.charged && !p.hot);
+  const land = fresh(V(0, 25, 120)), q = land.player; land.spawning = false; q.grounded = false; q.vel.set(0, -38, -14); let down = 0, had = 0; run(land, 80, () => { if (q.landing) down++; if (q.flip) had = Math.max(had, q.hot); return { jumpPressed: down === 6 }; }); assert.ok(had > 1, `${had}`);
 });

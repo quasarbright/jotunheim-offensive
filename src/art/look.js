@@ -2,8 +2,9 @@
 // that lifts shapes off whatever is behind them. No outlines.
 import { THREE, V } from '../math.js';
 
-// The new look, being tried out: on with ?look in the address. ?look=late or ?look=dusk also keeps to one time of day. See storybook.js.
-export const NEW = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('look');
+// Which look the page asks for: ?look=late or ?look=dusk keeps to one time of day, ?look=old brings back the look from before storybook.js. The tests have no page, so they get the old one.
+export const ASKED = typeof location === 'undefined' ? 'old' : new URLSearchParams(location.search).get('look') ?? '';
+export const NEW = ASKED === 'old' ? null : ASKED;
 export const SUN = V(-0.72, 0.62, 0.3).normalize();
 export const LIGHT = { sun: 0xffdcb4, sunPower: 2.7, sky: 0xb9caf2, bounce: 0x8193bd, fill: 1.7, haze: 0xd6dcee };
 

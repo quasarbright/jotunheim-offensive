@@ -16,7 +16,7 @@ import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
-import { NEW } from './art/look.js';
+import { NEW, ASKED } from './art/look.js';
 import { ABOUT } from './moves.js';
 import { MenuScene } from './menu-scene.js';
 import { EndScene } from './end-scene.js';
@@ -34,7 +34,7 @@ if (scene) {
   document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gallery, with you at the controls.'); });
   $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = 'Gallery'; for (const b of [$('menu1'), $('menu2'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
 }
-if (NEW !== null) for (const b of document.querySelectorAll('[data-page^="gallery.html"]')) b.dataset.page = b.dataset.page.replace('gallery.html', `gallery.html?look${NEW && '=' + NEW}`); // the gym in the new look too
+if (ASKED) for (const b of document.querySelectorAll('[data-page^="gallery.html"]')) b.dataset.page = b.dataset.page.replace('gallery.html', `gallery.html?look=${ASKED}`); // the gym in the same look
 keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
@@ -139,7 +139,7 @@ function finish() {
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills;
-  $('killName').textContent = one ? 'New best kill' : 'Best kill'; $('endKill').textContent = top.points.toLocaleString('en-US'); $('killNote').textContent = killBefore && !one ? `Best ${killBefore.toLocaleString('en-US')}` : killName(top);
+  $('killName').textContent = one ? 'New best kill' : 'Best kill'; $('endKill').textContent = top.points.toLocaleString('en-US'); $('killNote').textContent = killBefore && !one ? `Best ${killBefore.toLocaleString('en-US')}` : killName(top) + (killBefore ? `\nOld best ${killBefore.toLocaleString('en-US')}` : '');
   $('fastName').textContent = two ? 'New fastest kill' : 'Fastest kill'; $('endFast').textContent = `${fast} m/s`; $('fastNote').textContent = fastBefore ? two ? `Old best ${fastBefore} m/s` : `Best ${fastBefore} m/s` : '';
   end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [...d.children].map((c) => c.textContent))); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }

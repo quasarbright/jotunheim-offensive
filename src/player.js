@@ -200,7 +200,7 @@ export class Player {
   // Early in a hard landing a jump is the big flip off a slam (see bigFlip), with the ground for a wall.
   groundFlip() {
     const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, back = givenBack(this.landing.speed), aim = x || y ? null : this.through(back + 5), up = aim ? Math.max(L.low, Math.min(0.98, aim.y)) : L.rise, d = (aim ? dir(flat(aim)) : go.clone()).multiplyScalar(Math.sqrt(1 - up * up)).setY(up); this.emit('slamlate', { used: true });
-    this.vel.copy(d).multiplyScalar(back + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null };
+    this.vel.copy(d).multiplyScalar(back + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null }; this.heat();
     this.jumpUsed = true; this.landing = this.jump = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
   }
   // Out of a slide, ground or roof, the jump also throws her on the way she's going.
@@ -456,6 +456,8 @@ export class Player {
   }
   // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
   // For the slow motion, a forward burst takes all her speed with it.
+  // A big flip off a wall or a hard landing leaves her charged for as long as a kill does. One she already has from a double kill stays the stronger kind.
+  heat() { if (this.primed) { if (!this.charged) { this.charged = true; this.wound = Math.max(this.wound, SLASH.charge); this.emit('charged'); } } else this.hot = Math.max(this.hot, CHAIN.hot); }
   killed(t, n = 1) { this.hot = CHAIN.hot; this.hotBlue = n >= CHAIN.blue; this.burstAt = -9; this.oneTap = this.time + CHAIN.lasts - SLASH.lands; this.aimed = this.oneTap + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.blue ? SLASH.biggest : SLASH.bigger) : 1; }

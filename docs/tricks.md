@@ -3,7 +3,8 @@
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
 - **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
-- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. Look at the next neck, burst forward (it sends you exactly there), and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. One press of any direction bursts you that way with all your speed, forward being where you look. Look at the next neck, press W, and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Slice past, not into.** Speed sets a kill's rank: 45 m/s or more is Shattered. Bonking into the giant just before or after the cut costs you Shattered, and passing beside the neck keeps your speed and pays up to 300 more.
 - **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
 - **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
 - **Supercharge it.** Hold the slash on for 1.2 seconds with no hook out from start to finish and both axes turn blue. Every giant that slash kills pays 300 more, on top of the no-hook bonuses, and it reaches 1.8 times as far as a quick slash, where a full charge reaches 1.3. Hook at any moment and it drops back to a plain full charge.
@@ -28,11 +29,11 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
 - **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime on top, and wall runs count as air.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
-- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
+- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
-- **Slam, then flip.** Fly straight into a wall and you stick to it. Space while the blue ghost is around you is the big flip, whatever you hold: it gives back the speed you came in with, up to 40, with a burst's kick on top. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
+- **Slam, then flip.** Fly straight into a wall and you stick to it. Space while the blue ghost is around you is the big flip, whatever you hold: it gives back the speed you came in with (all of it up to 40, three quarters above that), with a burst's kick on top. Turn round first and it goes where your crosshair is, just beside a neck if you aim at one, and your axes are charged for 1.5 seconds. So a wall, or a hard landing, is a way to aim a kill. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
 - **Slide, then run.** Come down into a wall and you slide. Hold A or D to build speed along it until you're running.
-- **Round the corner.** Look round the end of a wall as you run off it and you carry on along the next one.
+- **Round the corner.** Look round the end of a wall as you run off it, well round it, and you carry on along the next one. Look or steer less than that and you fly straight on.
 - **Wall to wall.** In a narrow street, kick from one side to the other. Space just before you touch counts too.
 - **Burst up a wall.** Fly at a wall while you're rising, or burst up next to one, and you run up it with all of that upward speed. No key needed.
 - **Hook into a wall and keep W held.** Reeling into a wall turns your speed along it or up it. Run past your hook and it lets go when the wall ends, so the next one fires ahead of you. With no key held you come to rest at the hook instead.

@@ -33,9 +33,9 @@ function paint(rows, lit) {
   fill(inset(0.74, 0.76), lit ? '#9c2c17' : '#c8402a'); fill(inset(0.6216, 0.6688), lit ? '#2e2a36' : '#5a5462');
   g.textAlign = 'center';
   // The score, then giants and time side by side, then the best kill and the fastest one if there were any.
-  const [score, giants, time, ...best] = rows, few = !best.length; let y = few ? 470 : 375, x = mid; const gold = (l) => l.startsWith('New') ? '#ffd257' : PAINT, line = () => { g.fillStyle = PAINT; g.fillRect(mid - 220, y + 225, 440, 9); };
+  const [score, giants, time, ...best] = rows, few = !best.length; let y = few ? 470 : best.some((b) => b[2].includes('\n')) ? 325 : 375, x = mid; const gold = (l) => l.startsWith('New') ? '#ffd257' : PAINT, line = () => { g.fillStyle = PAINT; g.fillRect(mid - 220, y + 225, 440, 9); };
   const put = ([label, value, note], big, wide = 440) => { const say = (t, size, font) => { g.font = `${font === 'Cut' ? 400 : 700} ${size}px ${font}`; g.fillText(t, x, y + 230, wide); }; g.fillStyle = gold(label); say(label, 62, 'Barlow'); y += big * 0.86; const [n, unit] = value.split(' '); if (unit) { g.font = `400 ${big}px Cut`; const w = g.measureText(n).width; g.font = '700 62px Barlow'; const u = g.measureText(unit).width, at = x; x = at - (u + 14) / 2; say(n, big, 'Cut'); x = at + (w + 14) / 2; say(unit, 62, 'Barlow'); x = at; } else say(value, big, 'Cut'); // the carved letters have no small ones
-    if (note) { y += 66; g.fillStyle = PAINT; say(note, 58, 'Barlow'); } };
+    if (note) for (const line of note.split('\n')) { y += 62; g.fillStyle = PAINT; say(line, 58, 'Barlow'); } };
   put(score, 160); y += 40; line(); y += 80; const row = y; x = mid - 112; put(giants, 120, 205); y = row; x = mid + 112; put(time, 120, 205); x = mid; if (!few) { y += 44; line(); } for (const b of best) { y += 84; put(b, 112); }
   return cv;
 }

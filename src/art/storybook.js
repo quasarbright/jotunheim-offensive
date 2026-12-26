@@ -1,4 +1,4 @@
-// The new look, on with ?look in the address: the same town in low light. Shade that goes to blue and violet instead of gray, slow washes of
+// The look: the same town in low light. Shade that goes to blue and violet instead of gray, slow washes of
 // color over big faces, soft dark corners where things meet, soft-edged shadows, light pools round the fires, and a wide glow round the few things that shine.
 // Every run is late in the day or at dusk (?look=late or ?look=dusk keeps to one). Nothing here changes a shape or a rule.
 import { THREE, V, clamp01, dir, flat } from '../math.js';

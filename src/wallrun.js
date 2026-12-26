@@ -316,7 +316,7 @@ const awayFrom = (p, w) => { const want = wish(p); return w.kind === 'up' && (wa
 // How much of the speed she hit with a big flip gives her again.
 export const givenBack = (v) => Math.max(Math.min(v, R.slam.whole), Math.min(v, R.slam.most) * R.slam.back);
 // The big flip off a slam throws her out with most of the speed she came in with, and a burst's surge on top. Once you've turned away from the wall it goes where you look; still facing it, straight out and up.
-function bigFlip(p, w) {
+function bigFlip(p, w) { p.heat();
   const A = R.slam.aimed, d = dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (p.input.look.dot(w.n) > A.from) { d.copy(p.through(givenBack(w.slammed) + 5)); if (p.height < 2) d.y = Math.max(0, d.y); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
 }
 // Off a side run: a strong kick along and away, nearly a burst. Off a climb, still holding a key into the wall, it's a big leap further up it and a little way out, and she drifts back in with enough speed to run up it again. With no key held it's a backflip, and aiming or steering away makes that a long one. From hanging still it's only a hop unless you steer away.
