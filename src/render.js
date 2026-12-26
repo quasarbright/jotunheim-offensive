@@ -106,7 +106,17 @@ export class View {
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = this.player.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.storm.clear(); this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.fire.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); for (const b of this.burrows) b.dispose(); this.burrows = []; }
+  reset() { this.sweep(); this.snow.clear(); this.loose.clear(); this.timber.clear(); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); for (const b of this.burrows) b.dispose(); this.burrows = []; }
+  // Everything that's only in the air for a moment.
+  sweep() { this.storm.clear(); this.sparks.clear(); this.kicks.clear(); this.clods.clear(); this.fire.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); this.eater = this.bitten = this.scene3 = this.fallen = this.trod = this.spot = null; }
+  // Jumps to another moment of a run, for a replay: what's lying about is worked out from how the giants stand. Tracks in the snow stay. `holes` are the ones giants climbed out of, as [giant, seconds since].
+  moment(game, holes = []) {
+    this.sweep(); for (const [t, a] of this.giants) if (!game.giants.includes(t) || a.rank || a.bitten && !t.chipped) { a.dispose(); this.giants.delete(t); }
+    for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, new GiantArt(this.scene, t.id)); const a = this.giants.get(t); a.update(t, 1, 0); if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.rank === 'shattered' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
+    for (const b of this.burrows) b.dispose(); this.burrows = holes.map(([t, age]) => Object.assign(new Burrow(this.scene, t), { giant: game.giants.find((q) => q.id === t.id) || t, age })).filter((b) => b.stays || b.dispose());
+  }
+  // The same moment in another copy of the game, so its picture carries on: `same` finds a giant's or a tree's twin there.
+  adopt(same) { this.giants = new Map([...this.giants].map(([t, a]) => [same(t), a])); for (const b of this.burrows) b.giant = same(b.giant); if (this.scene3) this.scene3.t = same(this.scene3.t); this.timber.shown = new Map([...this.timber.shown].map(([t, s]) => [same(t), s])); }
 
   // What just happened, as things to see.
   react(e, game) {

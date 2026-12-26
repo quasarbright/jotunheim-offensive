@@ -1,0 +1,39 @@
+/* The replay screen: the picture fills the window, with a line to scrub along and a row of buttons under it. */
+#clip { display: none; } [data-screen=clip] #clip { display: block; --glass: rgba(20, 38, 61, .88); --rowh: 46px; }
+[data-screen=clip] :is(#burst, #cross, .mark, #neckSpot, #finder, #grip, #hint, #tip, #note, #taps, .top-left) { display: none !important; }
+#clip button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: var(--rowh); min-width: var(--rowh); padding: 0 12px; border: 0; background: none; color: #fff; font: 700 17px var(--font-ui); white-space: nowrap; cursor: pointer; }
+#clip button:hover:not(:disabled) { background: rgba(220, 236, 255, .16); } #clip button:disabled { color: #8ba0b9; cursor: default; } #clip button:focus { outline: none; } .keyboard #clip :is(button, input):focus { outline: 3px solid var(--ember); outline-offset: -3px; }
+#clip svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #clip svg.solid { fill: currentColor; }
+#clipTop { position: fixed; left: max(28px, env(safe-area-inset-left)); top: 24px; display: flex; align-items: center; gap: 22px; } #clipBack { background: var(--glass) !important; padding-right: 18px !important; } #clipBack:hover { background: #2b466a !important; }
+#clipName { margin: 0; line-height: 0; } #clipName .carve { display: block; } #clipNote { margin: 0; font-weight: 700; } #clipNote:empty { display: none; }
+#clipUnder { position: fixed; left: 50%; bottom: 24px; width: min(820px, calc(100vw - 56px)); transform: translateX(-50%); background: var(--glass); }
+#clipLine { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 16px 18px 0; } #clipLine output { font: 400 20px/1 Cut, Barlow; min-width: 40px; } #clipEnd { text-align: right; } #clipLine > div { position: relative; height: 40px; }
+#clipMarks { position: absolute; left: 9px; right: 9px; top: -6px; height: 23px; pointer-events: none; } #clipMarks span { position: absolute; top: -5px; transform: translateX(-50%); font-size: 14px; line-height: 16px; font-weight: 700; color: #ffd68a; } #clipMarks span.dead { color: #ff9c92; } #clipMarks i { position: absolute; bottom: 0; width: 4px; height: 11px; margin-left: -2px; background: var(--ember); } #clipMarks i.dead { background: #ff6a5e; } #clipMarks span.other { color: #b9cbe0; } #clipMarks i.other { background: #8ba0b9; }
+#clipSeek { position: absolute; inset: 0; width: 100%; height: 40px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; } #clipSeek:focus { outline: none; }
+#clipSeek::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--rim) var(--p, 0%), rgba(220, 236, 255, .3) var(--p, 0%)); } #clipSeek::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--rim) var(--p, 0%), rgba(220, 236, 255, .3) var(--p, 0%)); }
+#clipSeek::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 0; border-radius: 50%; background: #fff; } #clipSeek::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
+#clipRun { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 2px 8px 8px; } #clipRun > div { display: flex; align-items: center; } #clipRun > :nth-child(1) { order: 2; } #clipRun > :nth-child(2) { order: 1; } #clipRun > :nth-child(3) { order: 3; justify-content: flex-end; }
+#clip #clipPlay { width: 72px; margin: 0 4px; background: var(--ember); color: var(--navy); } #clip #clipPlay:hover { background: #ffc85f; } #clipPlay svg.i { width: 26px; height: 26px; } #clipSpeed { width: 46px; text-align: center; font: 400 19px Cut, Barlow; }
+/* Tips for the buttons go over the whole bar, not over its line. */
+body:has(#clipRun button:is(:hover, :focus-visible))[data-screen=clip] .cohesion-tip { transform: translateY(-64px); }
+/* While it plays the controls get out of the way. */
+:is(#clipTop, #clipUnder) { transition: opacity .25s; } #clip.idle :is(#clipTop, #clipUnder) { opacity: 0; pointer-events: none; } body:has(#clip.idle)[data-screen=clip] { cursor: none; }
+/* The kill's words sit over the bar. */
+[data-screen=clip] #cutword { top: auto; bottom: 156px; }
+
+/* The board on the main menu. */
+.clip-row { display: grid; grid-template-columns: 1fr auto; column-gap: 26px; align-items: center; padding: 14px 0; } .clip-row + .clip-row { box-shadow: 0 -3px 0 #6b4334; }
+.clip-row b { font: 400 22px/28px Cut, Barlow; color: #bfe6fb; } .clip-row span { grid-row: 2; font-size: 21px; font-weight: 700; } .clip-row small { white-space: pre-line; grid-row: 3; font-size: 16px; line-height: 20px; color: #e3b999; } .clip-row .older { grid-row: 4; grid-column: 1 / 3; } .clip-row .plain { grid-column: 2; grid-row: 1 / 4; width: 110px; }
+
+@media (max-width: 760px) {
+  #clipTop { left: 12px; top: 12px; gap: 14px; } #clipName { zoom: .7; } #clipUnder { width: calc(100vw - 16px); bottom: max(8px, env(safe-area-inset-bottom)); } #clipLine { padding: 14px 12px 0; gap: 10px; } [data-screen=clip] #clip { --rowh: 48px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #clipRun { grid-template-columns: auto 1fr; row-gap: 6px; } #clipRun > :nth-child(1) { grid-column: 1 / 3; justify-content: center; order: 0; } #clipRun > :nth-child(2) { order: 1; } #clip #clipPlay { width: 92px; height: 56px; }
+  [data-screen=clip] #cutword { bottom: 200px; }
+}
+@media (max-height: 480px) { #clipTop { top: 10px; } #clipUnder { bottom: max(6px, env(safe-area-inset-bottom)); } #clipLine > div { height: 34px; } #clipSeek { height: 34px; } #clipLine { padding-top: 12px; } [data-screen=clip] #cutword { bottom: 116px; } }
+@media (min-height: 1100px) and (min-width: 1800px) { #clipTop, #clipUnder { zoom: 1.5; } #clipUnder { left: 50%; } [data-screen=clip] #cutword { bottom: 230px; } }
+.touch[data-screen=clip] .top-right { right: max(18px, env(safe-area-inset-right)); } @media (max-width: 560px) { [data-screen=clip] #hud .top-right { top: 86px; } } /* under the title */
+.touch .clip-row .plain { height: 48px; }
+@media (max-width: 760px) { .touch .in-clips { left: 14px; } .touch .in-clips .panel { width: min(560px, 100vw - 40px); padding: 26px 26px 18px 34px; } .touch .in-clips .panel h2 { margin-bottom: 10px; } .touch .in-clips .back { margin-left: -8px; } .touch .clip-row { column-gap: 12px; } .touch .clip-row .plain { width: 92px; } }

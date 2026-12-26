@@ -7,6 +7,7 @@ import { buildCity } from './city.js';
 import { View } from './render.js';
 import { focusTime } from './focus.js';
 import { Clock } from './clock.js';
+import { Winder } from './wind.js';
 import { Sound, quietFall } from './sound.js';
 import { MenuSound } from '../ui/menu-sound.js';
 import { Stage } from './stage.js';
@@ -28,7 +29,7 @@ const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
 const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nofocus: 'Not enough Focus', focushold: 'Focus', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', vault: 'Over the edge', vaultoff: 'Pushes off', gape: 'Mouth opens', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', supercharged: 'Turns blue', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
-const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
+const clock = new Clock(), orbit = new Orbit(), ui = {};
 
 // A side you picked stays picked from scene to scene. Otherwise each scene opens on its own best angle.
 function open(s) {
@@ -37,7 +38,7 @@ function open(s) {
   for (const [x, b] of ui.items) { const on = x === s; b.toggleAttribute('aria-current', on); if (on) { b.setAttribute('aria-current', 'true'); const d = b.closest('details'); if (!d.open) d.open = true; b.scrollIntoView({ block: 'nearest' }); } }
   $('seek').max = lastTick(); drawMarks(); restart(); aim(); centerPicture(); if (playing) refresh(); else pause(false);
 }
-function restart() { stage.reset(); view.reset(); hud.reset(); clock.reset(); clockTime = 0; if (sound) sound.hush(); for (const a of animations()) a.cancel(); dirty = true; }
+function restart() { stage.reset(); view.reset(); hud.reset(); clock.reset(); clockTime = 0; if (sound) sound.hush(); winder.cancel(); dirty = true; }
 // The main moments, written over the line where they happen, as many as fit.
 function drawMarks() {
   const box = $('marks'), wide = box.clientWidth, n = scene.time * 50, flails = (e) => e.kind === 'swipe', first = info.log.find(flails); box.textContent = ''; const was = {};
@@ -60,8 +61,7 @@ function focusOn(dt) {
 }
 // The words and frost run on the page's own animations. They follow the scene's clock, so they pause, slow and wind back with it.
 // Plain fades (transitions) are left alone: they only follow what's showing.
-const animations = () => [...$('hud').getAnimations({ subtree: true }), ...$('view').getAnimations()].filter((x) => !(window.CSSTransition && x instanceof CSSTransition));
-function windAnimations() { for (const a of animations()) { if (!started.has(a)) { started.set(a, clockTime); a.pause(); } const at = Math.max(0, clockTime - started.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at; } }
+const winder = new Winder($('view')), windAnimations = () => winder.wind(clockTime);
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
