@@ -211,7 +211,7 @@ export class Sound {
   footstep(on, k = 1) {
     let i = Math.floor(Math.random() * 5); if (i >= (this.stepped ?? 5)) i++; this.stepped = i; const cut = { from: i * 0.3, time: 0.29, rate: 0.93 + 0.14 * Math.random() }, v = k * (0.85 + 0.3 * Math.random());
     if (on === 'ice') { this.clip('icebite', { gain: 0.3 * v, rate: 1.25 * cut.rate, time: 0.1, low: 5000 }); this.clip('stepwood', { ...cut, gain: 0.5 * v, low: 900 }); return; }
-    if (on !== 'snow') this.clip('stepwood', { ...cut, gain: (on === 'roof' ? 0.75 : 1.15) * v }); if (on !== 'wood') this.clip('stepsnow', { ...cut, gain: (on === 'roof' ? 0.4 : 0.75) * v });
+    if (on !== 'snow') this.clip('stepwood', { ...cut, gain: (on === 'roof' ? 0.75 : 1.15) * v }); if (on !== 'wood') this.clip('stepsnow', { ...cut, low: 1500, gain: (on === 'roof' ? 0.28 : 0.45) * v }); // pressed snow: the sharp crackle on top is taken off
   }
   // A giant's step from further off: a dull thud from where it is, softer and duller the further away. Close by, the full step covers it.
   tread(e, r, player) {

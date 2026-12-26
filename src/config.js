@@ -40,7 +40,7 @@ export const RUNWALL = {
   start: 8, along: 4, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, hold: 0.77, // how fast to catch a wall, how much of it must already go along it to run that way with all of it, how far off it you may steer as you catch it (20 degrees), and how far once you're running along it (50)
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
   brake: { slow: 35, look: 0.5 }, // running along a wall and pressing back the way she came, she loses this much speed a second (m/s) until she only slides. Turning just the camera round, with the same keys held, does nothing for the first `look` seconds
-  slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 1.1, window: 0.8, aimed: { from: 0.15, out: 0.3, rise: 0.25 }, gap: 0.6, hardest: 45, most: 90 }, // hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back all the speed she came in with, up to `most`, and a burst's surge on top. Slower than a burst, there's no big one
+  slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 1.1, window: 0.8, aimed: { from: 0.15, out: 0.3, rise: 0.25 }, gap: 0.6, hardest: 45, most: 90, whole: 40, back: 0.75 }, // hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back `back` of the speed she came in with, up to `most`, but all of it up to `whole`, and a burst's surge on top. Slower than a burst, there's no big one
   mantle: { over: 15, reach: 0.85, time: 0.6, off: 0.66, arm: 1.02, round: 3.5, out: 21, up: 1.3, in: 1.9 }, // at the top of a climb: rising faster than `over` you just fly up off it. Slower, or stalling within `up` of the edge, she takes hold of it, `reach` over her middle, and front flips over her hand onto the roof, `in` meters along it. She swings round it on a straight arm, `arm` from her middle, and it lets go at `off` of the way, `round` radians over, and she slides on at `out`
   slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
@@ -96,7 +96,7 @@ export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8,
 
 export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { window: 0.8, rise: 0.64, most: 90 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: the way the keys say, or where you look with none held, but never flatter than `rise` (40 degrees), with the speed she landed with (up to `most`) and a burst's surge. `hold`: how long the picture stops as a hard one hits (s)
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { window: 0.8, rise: 0.64 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: the way the keys say, or where you look with none held, but never flatter than `rise` (40 degrees), with as much of the speed she landed with as that one gives and a burst's surge. `hold`: how long the picture stops as a hard one hits (s)
 
 // Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both, so a full charge calls it back.
 export const HANDS = {
@@ -107,7 +107,7 @@ export const HANDS = {
 
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
-  windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
+  windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
   super: 1.2,              // held this long with no hook out the whole time, it's Supercharged: blue, and worth a bonus. A hook thrown at any moment of it keeps it to a full charge
   taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
   nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
@@ -129,7 +129,7 @@ export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` for `slow` real seconds. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { hot: 1.5, slow: 0.55, ease: 0.18, rate: 0.4, grace: 0.3, get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `lasts`: that in the game's own time
+export const CHAIN = { hot: 1.5, slow: 0.9, ease: 0.3, rate: 0.4, grace: 0.3, over: ['burst', 'fire', 'jump', 'walljump'], get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `over`: what she does next that ends it at once. `lasts`: it in the game's own time
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {

@@ -65,10 +65,10 @@ test('Early in a hard landing on the ground a jump is the big flip too, later it
   for (const at of [44, 52]) assert.equal(go(at).how?.type, 'jump', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'slamready'), 'a soft landing has no ghost');
   const quiet = go(-1).log; assert.ok(quiet.find((e) => e.type === 'slamready').ground); assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
 });
-test('Turned away from the wall the big flip goes where she looks, with all her speed however late it is in the window', () => {
+test('Turned away from the wall the big flip goes where she looks, with as much speed however late it is in the window', () => {
   const go = (at, look) => { const g = slam(), p = g.player; let t = null, hit = 0, v = null; run(g, 90, () => { if (!p.slammed && t === null) hit = p.speed; if (p.slammed && t === null) t = 0; else if (t !== null) t++; if (p.flip && !v) v = p.vel.clone(); return { look: t === null ? into.clone() : look.clone(), jumpPressed: t === at }; }); return { v, hit }; };
   const early = go(3, w.out).v.length(); for (const [side, y] of [[0, 0.3], [0.8, 0.5], [-1.2, 0.3]]) for (const at of [3, 20, 38]) { const look = w.out.clone().addScaledVector(w.along, side).setY(y).normalize(), { v } = go(at, look); assert.ok(v.angleTo(look) < 0.12, `${side} ${at}: ${(v.angleTo(look) * 57.3).toFixed(0)} degrees off`); assert.ok(Math.abs(v.length() - early) < 1.5, `${at}: ${v.length()} against ${early}`); }
 });
-test('However fast she slams into a wall she sticks to it, and the big flip gives all of that speed back', () => {
-  for (const v of [30, 50, 70, 88]) { const g = beside(0, v, { off: 14, y: 14, rise: 2 }), p = g.player; let hit = 0, own = 0; run(g, 70, () => { if (!p.slammed && !p.flip && !own) hit = p.speed; if (p.flip && !own) own = p.ownSpeed; return { look: p.slammed ? w.out.clone() : into.clone(), jumpPressed: !!p.slammed && p.slammed.t > 0.5 }; }); assert.ok(own > Math.min(hit, 90 - 14) - 2, `${v}: in at ${hit}, out at ${own}`); }
+test('However fast she slams into a wall she sticks to it, and the big flip gives most of that speed back', () => {
+  for (const v of [30, 50, 70, 88]) { const g = beside(0, v, { off: 14, y: 14, rise: 2 }), p = g.player; let hit = 0, own = 0; run(g, 70, () => { if (!p.slammed && !p.flip && !own) hit = p.speed; if (p.flip && !own) own = p.ownSpeed; return { look: p.slammed ? w.out.clone() : into.clone(), jumpPressed: !!p.slammed && p.slammed.t > 0.5 }; }); assert.ok(Math.abs(own - Math.max(Math.min(hit, 40), hit * 0.75)) < 2.5, `${v}: in at ${hit}, out at ${own}`); }
 });

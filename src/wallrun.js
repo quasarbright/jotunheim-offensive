@@ -294,9 +294,11 @@ function leave(p, over = false) {
 // Hanging still at the end of a cable, a jump goes off the wall the same way.
 export function pushOff(p) { const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(flat(p.forward)), 1.5, WALLS); if (steep(hit)) jumpOff(p, { kind: 'up', n: dir(flat(hit.normal)), still: true }); }
 const awayFrom = (p, w) => { const want = wish(p); return w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : flat(p.input.look).dot(w.n) > -0.2); };
-// The big flip off a slam throws her out with all the speed she came in with, and a burst's surge on top. Once you've turned away from the wall it goes where you look; still facing it, straight out and up.
+// How much of the speed she hit with a big flip gives her again.
+export const givenBack = (v) => Math.max(Math.min(v, R.slam.whole), Math.min(v, R.slam.most) * R.slam.back);
+// The big flip off a slam throws her out with most of the speed she came in with, and a burst's surge on top. Once you've turned away from the wall it goes where you look; still facing it, straight out and up.
 function bigFlip(p, w) {
-  const A = R.slam.aimed, d = dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (p.input.look.dot(w.n) > A.from) { d.copy(p.ahead(dir(flat(p.input.look)))); d.y = Math.max(d.y, A.rise); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } p.vel.copy(d).multiplyScalar(Math.min(w.slammed, R.slam.most) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
+  const A = R.slam.aimed, d = dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (p.input.look.dot(w.n) > A.from) { d.copy(p.ahead(dir(flat(p.input.look)))); d.y = Math.max(d.y, A.rise); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
 }
 // Off a side run: a strong kick along and away, nearly a burst. Off a climb, still holding a key into the wall, it's a big leap further up it and a little way out, and she drifts back in with enough speed to run up it again. With no key held it's a backflip, and aiming or steering away makes that a long one. From hanging still it's only a hop unless you steer away.
 function jumpOff(p, w) { p.jumpUsed = true; // early in a slam it's always the big flip, whatever key is held

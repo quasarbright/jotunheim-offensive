@@ -156,7 +156,8 @@ function happened(e) {
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if ((e.type === 'strike' || e.type === 'kill' && !e.more && !e.light && !steps.slowed)) steps.slow(CHAIN.slow, CHAIN.rate, CHAIN.ease); // from the moment the blades are about to go in
-  if (e.type === 'burst') { steps.hurry(); chase.burst(e.dir); } else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
+  if (CHAIN.over.includes(e.type)) steps.hurry(); // her next move ends it
+  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);

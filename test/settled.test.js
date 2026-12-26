@@ -28,6 +28,6 @@ test('A hook in a building pulls, stretches and springs as it was signed off, wi
 test('The settled numbers behind the hook, the wall jump and the reeled run', () => {
   assert.deepEqual(SWING, { taut: [70, 110], winds: [0.5, 1], tighten: 1, least: 4, away: 125 }); assert.deepEqual(PULL.world, { pull: 2.97, sink: 6, keep: [0.97, 0.97] });
   const { reel, world, across, spring, tighten } = FEEL; assert.deepEqual({ reel, world, across, spring, tighten }, { reel: 0.75, world: 0.85, across: 0.2, spring: 1, tighten: 0 });
-  const { window, most, straight, speed } = RUNWALL.slam; assert.deepEqual({ window, most, straight, speed }, { window: 0.8, most: 90, straight: 0.95, speed: 16 }); assert.deepEqual([RUNWALL.slamOut, RUNWALL.slamUp, PUNCH.slam], [16, 15, 1.3]); // Mike on the blue wall jump: "feels great", then a longer window
+  const { window, most, whole, back, straight, speed } = RUNWALL.slam; assert.deepEqual({ window, most, whole, back, straight, speed }, { window: 0.8, most: 90, whole: 40, back: 0.75, straight: 0.95, speed: 16 }); assert.deepEqual([RUNWALL.slamOut, RUNWALL.slamUp, PUNCH.slam], [16, 15, 1.3]); // Mike on the blue wall jump: "feels great", then a longer window, then "you shouldn’t retain all your speed on the blue jumps. just more than before"
   assert.deepEqual(RUNWALL.kick, { speed: 13, out: [0.75, 0.88] }); assert.deepEqual([RUNWALL.tow, RUNWALL.towTop], [16, 34]);
 });

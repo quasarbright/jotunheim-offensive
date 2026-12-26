@@ -46,9 +46,13 @@ test('A hook at any moment of it keeps it to a full charge, also after it turned
   const g = air(), q = g.player; run(g, 40, (i) => { if (i === 20) q.hooks[0].state = 'flying'; if (i === 21) q.hooks[0].state = 'returning'; return { slash: true, look: V(0, 1, 0) }; }); assert.ok(!q.solo); // a miss counts too
 });
 test('After a kill the axes start at a full charge, and holding on can still turn them blue', () => { const g = air(), p = g.player; p.hot = 1; const log = run(g, 60, () => ({ slash: true })), at = log.find((e) => e.type === 'supercharged').i; assert.ok(Math.abs(at * TICK - (SLASH.super - SLASH.charge)) < 0.05, `${at}`); });
-test('A Supercharged kill pays 300 more for each giant, reaches no further, and never changes the rank', () => {
-  const pay = (o) => gradeKill({ speed: 40, off: 0.5, ...o }), a = pay({}), b = pay({ charged: true }); assert.equal(b.points - a.points, SCORE.super); assert.equal(b.bonuses.super, 300); assert.equal(a.rank, b.rank); assert.equal(a.great, b.great); assert.equal(blueAt(() => {}).p.reach, SLASH.bigger);
+test('A Supercharged kill pays 300 more for each giant and never changes the rank', () => {
+  const pay = (o) => gradeKill({ speed: 40, off: 0.5, ...o }), a = pay({}), b = pay({ charged: true }); assert.equal(b.points - a.points, SCORE.super); assert.equal(b.bonuses.super, 300); assert.equal(a.rank, b.rank); assert.equal(a.great, b.great); 
   const full = beside('neckSpot', V(0, 0.2, 2.3), 32), blue = beside('neckSpot', V(0, 0.2, 2.3), 70), kill = (r) => r.log.find((e) => e.type === 'kill'); assert.ok(!kill(full).super && !kill(full).bonuses.super); assert.ok(kill(blue).super && kill(blue).bonuses.super === 300);
+});
+// Mike: "supercharge should have even more range".
+for (const [part, off, event] of [['neckSpot', V(0, 0.3, 4), 'kill'], ['eyes', V(0, 0.3, -3), 'eyes'], ['calfR', V(2.6, 0, 0.4), 'knee']]) test(`Supercharged reaches ${part} from where a full charge can’t, and the ring agrees`, () => {
+  const full = beside(part, off, 32), blue = beside(part, off, 70); assert.ok(!has(full.log, event) && !full.red, 'full charge'); assert.ok(has(blue.log, event), `blue ${blue.log.map((e) => e.type)}`); assert.ok(blue.red); assert.equal(blueAt(() => {}).p.reach, SLASH.biggest);
 });
 
 test('Slash pressed at any moment of hooking, reeling in, landing and sliding charges at once, and one pressed during a cut counts from the press', () => {

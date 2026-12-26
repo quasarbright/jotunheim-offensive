@@ -6,7 +6,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. Look at the next neck, burst forward (it sends you exactly there), and slash. Every kill within 5 seconds multiplies the next one's score.
 - **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
 - **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
-- **Supercharge it.** Hold the slash on for 1.2 seconds with no hook out from start to finish and both axes turn blue. Every giant that slash kills pays 300 more, on top of the no-hook bonuses. Hook at any moment and it drops back to a plain full charge.
+- **Supercharge it.** Hold the slash on for 1.2 seconds with no hook out from start to finish and both axes turn blue. Every giant that slash kills pays 300 more, on top of the no-hook bonuses, and it reaches 1.8 times as far as a quick slash, where a full charge reaches 1.3. Hook at any moment and it drops back to a plain full charge.
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.

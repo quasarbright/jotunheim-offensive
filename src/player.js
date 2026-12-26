@@ -4,7 +4,7 @@
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
 import { CHAIN, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
-import { hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
+import { givenBack, hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
 
 export const WALL = { none: 0, run: 1, stop: 2, slide: 3 };
@@ -199,7 +199,7 @@ export class Player {
   // Early in a hard landing a jump is the big flip off a slam (see bigFlip), with the ground for a wall.
   groundFlip() {
     const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, up = y < 0 || x ? L.rise : Math.max(L.rise, Math.min(0.98, this.input.look.y)), d = go.clone().multiplyScalar(Math.sqrt(1 - up * up)).setY(up); this.emit('slamlate', { used: true });
-    this.vel.copy(d).multiplyScalar(Math.min(this.landing.speed, L.most) + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null };
+    this.vel.copy(d).multiplyScalar(givenBack(this.landing.speed) + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null };
     this.jumpUsed = true; this.landing = this.jump = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
   }
   // Out of a slide, ground or roof, the jump also throws her on the way she's going.
@@ -447,7 +447,7 @@ export class Player {
   // For the slow motion, a forward burst takes all her speed with it.
   killed(t) { this.hot = CHAIN.hot; this.burstAt = -9; this.oneTap = this.time + CHAIN.lasts - SLASH.lands; this.aimed = this.oneTap + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
-  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? SLASH.bigger : 1; }
+  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.super ? SLASH.biggest : SLASH.bigger) : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {

@@ -87,7 +87,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel. Any slash cuts one. A full charge that reaches both cuts both, and it drops onto its hands. The other heel while it's on a knee tips it over | Shorter keeps it exciting. Both heels need the charge (Mike, 2026-12-26) |
-| After a neck kill | nothing | 0.35 s of slow motion, axes charged for 1.5 s, the burst ready at once. A forward burst started then takes all her speed to where you look | Mike: lines of giants should be easy when you line them up right (2026-12-26). `CHAIN` |
+| After a neck kill | nothing | 0.9 s of slow motion, ended early by a burst, a hook or a jump, axes charged for 1.5 s, the burst ready at once. A forward burst started then takes all her speed to where you look | Mike: lines of giants should be easy when you line them up right (2026-12-26). `CHAIN` |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
 | Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |
