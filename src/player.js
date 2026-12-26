@@ -3,8 +3,8 @@
 // the feel. No drawing here.
 import { followRunes } from './runes.js';
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { CHAIN, FOCUS, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
-import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
+import { CHAIN, FOCUS, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH } from './config.js';
+import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay, closestOnSegment } from './world.js';
 import { givenBack, hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
 
@@ -108,6 +108,9 @@ export class Player {
     if (this.turned && this.rot.equals(this.turned)) this.rot.copy(this.base); // see faceCut
     if (this.stun) input = this.tickStun(input);
     this.input = input; this.dt = dt; this.jumpUsed = false; if (this.hooked) this.hookedAt = this.time;
+    if ((this.slammed || this.landing) && this.focusing('jump') && !input.jumpPressed) { // held against a wall or the ground in Focus, one fresh press of a direction jumps that way, like the one press after a kill
+      const way = (input.taps || []).find((k) => k === k.toLowerCase()); if (way) this.input = input = { ...input, jumpPressed: true, taps: [], x: input.x || { a: -1, d: 1 }[way] || 0, y: input.y || { s: -1, w: 1 }[way] || 0 };
+    }
     if (this.evade) { this.tickEvade(); return; }
 
     const target = input.x;
@@ -377,7 +380,7 @@ export class Player {
     let first = time, key = low ? null : press > 0 ? 'up' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (!low && ['followup', 'held'].includes(this.focus?.how) && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (['followup', 'held'].includes(this.focus?.how) && this.focus.left > 0 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in Focus one press is enough, whichever way, on the ground too
       else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
@@ -487,6 +490,15 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
     f.t += this.dt; if (this.time > f.until + 1e-6 || f.how === 'followup' && (this.grabbed || this.dead)) this.focus = null;
   }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
+  // A full charge goes for the neck and leaves the eyes alone, unless the neck can't be hit from where she is. Mike: "unless you wouldn't hit the neck, you would only hit the eyes". Not in the lesson about the eyes.
+  get takesNecks() { return this.deadly && !this.favor?.includes('eyes'); }
+  // How close the way she's flying takes her to a giant's part in the next `seconds`, if nothing changes.
+  nears(giant, part, seconds) {
+    const to = giant.point(part, this.pos).sub(this.pos), drop = this.hooked || this.grounded ? 0 : GRAVITY / 2, was = V(), at = V(); let least = to.length();
+    for (let t = SLASH.look; t <= seconds + 1e-6; t += SLASH.look) { at.copy(this.vel).multiplyScalar(t); at.y -= drop * t * t; least = Math.min(least, closestOnSegment(to, was, at).distanceTo(to)); was.copy(at); }
+    return least;
+  }
+  neckAhead(giant) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= REACH.neckSpot * this.reach; }
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.blue ? SLASH.biggest : SLASH.bigger) : 1; }
   // Whether the slash she's holding or swinging is Supercharged. A swing stays what it was when she let go, though its kill may charge her for the next.
   get blue() { return this.attacking ? this.cutBlue : this.super; }
@@ -555,7 +567,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
     this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.sliding ? this.slideYaw(this.slice.yaw) : this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
-  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look and fly closest to.
+  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look and fly closest to, and with a full charge it's the neck unless only the eyes can be hit.
   nearestGiant() {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const giant of this.world.giants) {
@@ -563,7 +575,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
       const mine = held && held.giant === giant ? held.part : null, front = giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
-      const face = front && giant.blind <= 0 && look.dot(giant.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1)); // while you hold, it only changes when that's clear
+      const face = front && giant.blind <= 0 && (this.takesNecks ? !this.neckAhead(giant) && this.nears(giant, 'eyes', SLASH.releaseTime) <= REACH.eyes * this.reach : look.dot(giant.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1))); // while you hold, it only changes when that's clear
       for (const part of front ? [face ? 'eyes' : 'neckSpot'] : giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
         const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };

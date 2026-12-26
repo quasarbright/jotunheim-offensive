@@ -43,7 +43,7 @@ export class Replay {
   }
   draw(dt, a = 1) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, turn = this.look.yaw - this.wasLook.yaw; c.yaw = this.wasLook.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * a; c.pitch = lerp(this.wasLook.pitch, this.look.pitch, a);
-    c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
+    c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = clock.focus; view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
   }
   // Goes to a step. A little further on it just plays there, unseen. Anywhere else it starts from what stood a moment before.
   seek(to, rough = false) {

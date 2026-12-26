@@ -196,7 +196,7 @@ function frame(raw, now = Infinity) {
       film.keep(game, { events, yaw: chase.aimYaw, pitch: chase.aimPitch, clock: paceOf(steps) }, numbers); clips.tick(about);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.remains > 0; hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = steps.focus; view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.remains > 0; hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
     if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view); else if (screen === 'clip') replay.frame(dt);

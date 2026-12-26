@@ -37,10 +37,10 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming.
-const BONUS = { dash: 'Burst', jump: 'Focus Jump', followup: 'Focus Follow-Up', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed Kept', super: 'Supercharged' };
+const BONUS = { dash: 'Burst', jump: 'Focus Jump', followup: 'Focus Follow-Up', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed Kept', super: 'Supercharged', front: 'Head-On' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
-export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
+export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([, v, k]) => v >= (k === 'front' ? SCORE.front.named : SCORE.show)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 // What a kill is called, the way the report says it: Shattered, Triple Kill.

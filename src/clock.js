@@ -19,6 +19,8 @@ export class Clock {
   // Full speed at once, with what's left of the slow motion kept for `resume`.
   park() { if (this.slowed > 0) { this.kept = this.slowed; this.slowed = 0; } }
   resume() { const s = this.kept; this.kept = 0; if (s > 0) { if (!this.remains) this.began++; this.slowed = s; } }
+  // Whether it's slow for Focus, and not for the blades going into a neck.
+  get focus() { return this.remains > 0 && (this.own || this.aim !== 'strike'); }
   get pace() { const s = this.remains; return s <= 0 ? 1 : s >= this.ease ? this.rate : 1 + (this.rate - 1) * s / this.ease; }
   hurry() { this.slowed = this.kept = 0; }
   // How long the next step takes to come due, in real seconds.
