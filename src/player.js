@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null }; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -109,7 +109,7 @@ export class Player {
     if (this.stun) input = this.tickStun(input);
     this.input = input; this.dt = dt; this.jumpUsed = false; if (this.hooked) this.hookedAt = this.time;
     if ((this.slammed || this.landing) && this.focusing('jump') && !input.jumpPressed) { // held against a wall or the ground in Focus, one fresh press of a direction jumps that way, like the one press after a kill
-      const way = (input.taps || []).find((k) => k === k.toLowerCase()); if (way) this.input = input = { ...input, jumpPressed: true, taps: [], x: input.x || { a: -1, d: 1 }[way] || 0, y: input.y || { s: -1, w: 1 }[way] || 0 };
+      const way = (input.taps || []).find((k) => k === k.toLowerCase()); if (way) { this.sprung = this.time; this.input = input = { ...input, jumpPressed: true, taps: [], x: input.x || { a: -1, d: 1 }[way] || 0, y: input.y || { s: -1, w: 1 }[way] || 0 }; }
     }
     if (this.evade) { this.tickEvade(); return; }
 
@@ -369,6 +369,7 @@ export class Player {
   // A press before another burst is allowed does nothing.
   checkDoubleJump() {
     const { input } = this;
+    if (this.time < this.sprung + LIMIT.burstCooldown) return; // a direction already made the Focus Jump, and Space pressed along with it meant the same one. Mike's clip: "the wall super jump sent me out way higher than I meant to be"
     if (input.jumpPressed && !this.jumpUsed && !this.grounded) this.input = { ...input, vertical: 1 };
   }
   // Whether the jump key would jump now, off the ground or a wall. If not, it bursts up. The on-screen button says which.

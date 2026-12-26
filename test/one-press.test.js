@@ -38,3 +38,13 @@ test('Held against a wall or the ground in Focus, one press is the Focus Jump th
   for (const go of [slam, land]) for (const [k, x, y] of [['w', 0, 1], ['s', 0, -1], ['a', -1, 0], ['d', 1, 0]]) { const one = go({ x, y, taps: [k] }), quick = go({ taps: [k] }), space = go({ x, y, jumpPressed: true }); assert.ok(one.vel.distanceTo(space.vel) < 0.01, `${k}: ${one.vel.toArray()} ${space.vel.toArray()}`); assert.ok(quick.vel.distanceTo(space.vel) < 0.01, k); assert.equal(one.tank, BURST.tank); }
   assert.ok(slam({ jumpPressed: true }).vel.distanceTo(slam({ y: 1, taps: ['w'] }).vel) > 3);
 });
+
+// From a clip of Mike's: slammed into the outer wall, the crosshair on a kneeling giant's neck, W and Space one step apart. The Space burst her up out of the jump, 10 m over the neck.
+test('W and Space pressed together out of a slam is one Focus Jump, and it goes by the neck she aims at', () => {
+  for (const knee of [true, false]) for (const space of [null, 0, 1, 2, 5, 10]) {
+    const g = fresh(V(0, 4, 12)), p = g.player, t = g.addGiant(V(0, 0, 26), Math.PI); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; if (knee) t.hurtKnee('L'); run(g, 60, () => ({}));
+    p.world = new World([GROUND, { ...WALL, y1: 40 }].map(prism)); p.world.giants = g.giants; p.reset(V(0, 3, 10)); p.vel.set(0, 3, -40); p.lastVel.copy(p.vel); assert.ok(settle(g, { y: 1 }, (q) => !!q.slammed)); run(g, 5, () => ({ y: 1 }));
+    let near = 99; const log = run(g, 60, (k) => { const n = t.point('neckSpot', p.pos), eye = p.pos.clone().add(V(0, 1.2, -1.5)); near = Math.min(near, p.pos.distanceTo(n)); return { y: 1, eye, look: n.clone().sub(eye).normalize(), taps: k ? [] : ['w'], jumpPressed: k === space }; });
+    assert.ok(has(log, 'walljump') && !has(log, 'burst') && near < 2, `${knee ? 'kneeling' : 'standing'}, Space ${space}: ${near.toFixed(1)} m`);
+  }
+});
