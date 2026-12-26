@@ -159,7 +159,7 @@ function paint(m) {
         + (m.userData.weak ? '\n { float thin = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 1.5); outgoingLight += tInner * vec3(0.006, 0.042, 0.090) * (0.6 + 1.3 * thin); }' : m.vertexColors ? '\n if (vColor.b > 2.0 && vColor.r < 1.0) outgoingLight = tRune;' : ''));
     if (m.userData.tally) s.fragmentShader = s.fragmentShader.replace(END, END + '\n if (texture2D(map, vMapUv).a < 0.5) discard; gl_FragColor.a = 1.0 - 0.45 * smoothstep(0.4, 0.8, totalEmissiveRadiance.b);'); // the words on the death screen's stone
     s.fragmentShader = s.fragmentShader.replace(END, END + '\n { float most = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); if (most > 1.0) gl_FragColor.rgb = mix(min(gl_FragColor.rgb, 1.0), gl_FragColor.rgb / most, 0.6); }'); // nothing is brighter than the page can show, so the edges of thin bright cracks stay smooth and keep their blue
-    if (m.vertexColors) s.fragmentShader = s.fragmentShader.replace(END, END + '\n if (max(vColor.r, max(vColor.g, vColor.b)) > 1.5) gl_FragColor.a = vColor.b > 6.0 ? 1.0 - 0.4 * clamp(outgoingLight.b, 0.0, 1.0) : vColor.b > 2.0 && vColor.r < 1.0 ? 0.45 : 0.0;');
+    if (m.vertexColors) s.fragmentShader = s.fragmentShader.replace(END, END + '\n if (max(vColor.r, max(vColor.g, vColor.b)) > 1.5) gl_FragColor.a = vColor.b > 6.0 ? 1.0 - 0.4 * clamp(outgoingLight.b, 0.0, 1.0) : vColor.b > 2.0 && vColor.r < 1.0 ? 0.45 : 0.0; else if (vColor.g < -0.5) gl_FragColor.a = 0.55;'); // cracks in black armor glow white, less than a weak spot
   });
 }
 

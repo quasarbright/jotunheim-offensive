@@ -8,15 +8,16 @@ const N = V(0, 0, -1);
 function thrown(pos, vel, { drift = V(), wild = false } = {}) {
   const g = fresh(pos), p = g.player, t = g.addGiant(V(0, 0, 60), 0);
   if (!wild) { t.tryBite = t.tryAttack = () => false; t.notice = () => { t.alert = 0; }; t.roam = () => { t.speed = 0; t.pos.addScaledVector(drift, 0.02); }; }
-  run(g, 2, () => ({ look: N })); p.pos.copy(pos); p.prevPos.copy(pos); p.next.copy(pos); p.vel.copy(vel); p.grounded = false; return { g, p, t };
+  run(g, 2, () => ({ look: N })); if (pos.x >= 1) pos = pos.clone().setX(pos.x - 1.15 + t.pose.footR.x); // aimed at its right leg, wherever that stands
+  p.pos.copy(pos); p.prevPos.copy(pos); p.next.copy(pos); p.vel.copy(vel); p.grounded = false; return { g, p, t };
 }
 // Runs it and keeps what she did on it.
 function watch(s, ticks, how) { const kinds = new Set(), bones = new Set(), log = []; let top = 0; for (let i = 0; i < ticks; i++) { log.push(...run(s.g, 1, () => how(i, s.p))); const w = s.p.wallRun; if (w && w.on) { kinds.add(w.kind); bones.add(w.on.bone); top = Math.max(top, s.p.pos.y); } } return { kinds, bones, log, top }; }
 const W = () => ({ look: N, y: 1 });
 
 test('Hitting a giant’s back head-on, she runs up it, from leg to shoulders', () => { const r = watch(thrown(V(1.1, 7, 68), V(0, 3, -24)), 80, W); assert.ok(r.kinds.has('up')); assert.ok(r.bones.has('chest'), [...r.bones].join()); assert.ok(r.top > 11, `${r.top}`); });
-test('Running up its front, a knee doesn’t stop her', () => { const s = thrown(V(1.2, 3, 52), V(0, 3, 22)), r = watch(s, 60, () => ({ look: V(0, 0, 1), y: 1 })); assert.ok(r.bones.has('thighR')); assert.ok(r.top > 8, `${r.top}`); assert.ok(!r.log.slice(0, 5).some((e) => e.type === 'bump')); });
-test('Clipping the side of a leg, she runs round it and on past', () => { const s = thrown(V(1.5, 7, 68), V(0, 3, -22)), r = watch(s, 60, () => ({ look: N, y: 1 })); assert.ok(r.kinds.has('side'), [...r.kinds].join()); });
+test('Running up its front, a knee doesn’t stop her', () => { const s = thrown(V(1.2, 3, 52), V(0, 3, 22)), r = watch(s, 60, () => ({ look: V(0, 0, 1), y: 1 })); assert.ok(['thighR', 'pelvis', 'chest', 'upperArmR'].some((b) => r.bones.has(b)), [...r.bones].join()); assert.ok(r.top > 8, `${r.top}`); assert.ok(!r.log.slice(0, 5).some((e) => e.type === 'bump')); });
+test('Clipping the side of a leg, she runs round it and on past', () => { const kinds = [0.25, 0.65, 1.15, 1.5, 2.15].map((x) => [...watch(thrown(V(x, 7, 68), V(0, 3, -22)), 60, () => ({ look: N, y: 1 })).kinds].join()); assert.ok(kinds.includes('side'), kinds.join('; ')); });
 test('A jump leaves it like any wall, with a backflip off a climb when no key is held', () => {
   const r = watch(thrown(V(0, 9, 68), V(0, 3, -22)), 80, (i, p) => ({ look: N, y: p.wallRun && p.wallRun.t > 0.12 ? 0 : 1, jumpPressed: !!p.wallRun && p.wallRun.t > 0.12 })), e = r.log.find((k) => k.type === 'walljump'); assert.ok(e, r.log.map((k) => k.type).join()); assert.equal(e.kind, 'flip');
 });

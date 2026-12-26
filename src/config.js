@@ -154,7 +154,7 @@ export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to
 export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8, leap: { most: 2, reach: 25, gap: 0.07 } };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
-export const SCORE = {
+export const SCORE = { tortured: 860, /* every limb and then the eyes: what a usual Shattered pays */
   base: 100, streak: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
@@ -171,7 +171,7 @@ export const SCORE = {
   show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
 export const RANK = { iced: 700, shattered: 1200, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
-  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 } };
+  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 }, torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -190,11 +190,16 @@ export const GIANT = {
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
-  handHeals: 15, kneeHeals: 5, footGrows: 1.1,
+  handHeals: 15, kneeHeals: 5, footGrows: 1.1, buds: 1.8, backBite: 3.6, // buds: how long before a hand or foot is back you can see it growing. backBite: flat on its back with no hands or feet, how near its face it can still bite you
+ 
   eatTime: 5.417 * 0.85,
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
+  rope: { after: 3, look: 0.5, close: 2.3, late: 0.7, haul: 1.7, dangle: 2.4, bite: 5.2 }, // a warrior: a rope on him this long and he goes for it. He looks at it, his hand gets there at `close` (or up to `late` after), and he hauls you to his mouth over `haul`, where you dangle this far off his hand, and he eats you from this close
+  ouch: { time: 0.65, leg: 0.9, arm: 0.12, attack: 0.25 }, // arm or leg armor breaks: how long it flinches, how fast the arm jerks back, and how soon after that it can come for you again
+  cover: { first: 2.4, on: 2.4, off: 2.6, near: 24, hand: 2.1 }, // a warrior with a bare neck keeps a hand over it: straight after the helmet breaks, then on and off while you're about
+  call: { far: 55, at: 0.55, time: 1.6 }, // a warrior who sees you roars, and every giant this near has seen you too
   chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping

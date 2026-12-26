@@ -5,7 +5,7 @@ import { V, clamp01, lerp } from '../math.js';
 
 // How a new giant comes up out of the snow: how long it takes, and when there's something of it to hit.
 export const RISE = { time: 4.02, out: 0.7 };
-export const DOWN = { fall: { sit: 1.6 }, rise: { sit: 2.9, snow: RISE.time } };
+export const DOWN = { fall: { sit: 1.6, back: 1.5 }, up: 1.55, rise: { sit: 3.2, snow: RISE.time } };
 const spun = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
 const EASE = { drop: (u) => u ** 1.9, settle: (u) => 1 - (1 - u) ** 2.2, smooth: (u) => u * u * (3 - 2 * u) };
 const NUMBERS = ['pelvisX', 'pelvisY', 'pelvisZ', 'pitch', 'roll', 'twist', 'turn', 'headPitch', 'headRoll', 'jaw', 'curl', 'toesL', 'toesR', 'gripL', 'gripR', 'flatL', 'flatR'], SPOTS = ['handL', 'handR', 'footL', 'footR'];
@@ -58,17 +58,40 @@ const SIT = (k, a, both_) => {
       down,
     ],
     rise: [
-      frame(0.55, 'smooth', { ...ends, pelvisY: 1.35, pitch: -0.28, headPitch: 0.25, jaw: 0.4, ...flat, toesR: 0, toesL: 0.6 }, palms, { L: put(-1.5, 0.05, -7), R: tucked.R }, { step: 'R', high: 0.5 }), // one leg pulled in, then the other
-      frame(0.95, 'smooth', { ...ends, pelvisY: 1.4, pitch: 0.05, headPitch: 0.1, jaw: 0.5, ...flat }, palms, tucked, { step: 'L', high: 0.5 }),
-      frame(1.4, 'smooth', { ...ends, pelvisX: lerp(at.x, 0, 0.35), pelvisZ: lerp(at.z, 0, 0.35), pelvisY: 2.9, pitch: 0.75, headPitch: -0.35, jaw: 0.7, flatL: 0.4, flatR: 0.4, gripL: 0.9, gripR: 0.9 }, sides((x) => put(x * 3.3, 1.9, -0.6)), tucked), // rocks forward over its feet, arms swinging through
-      frame(1.95, 'smooth', { ...ends, pelvisX: lerp(at.x, 0, 0.85), pelvisZ: lerp(at.z, 0, 0.85), pelvisY: 5.6, pitch: 0.72, headPitch: -0.35, twist: a * 0.85, turn: a * 0.8, gripL: 0.4, gripR: 0.4 }, sides((x) => put(x * 2.7, 4.8, -5.6)), tucked),
-      frame(2.45, 'smooth', { pelvisY: 8.0, pitch: 0.24, twist: a * 0.35, turn: a * 0.3, gripL: 0, gripR: 0 }, both(2.6, 6.7, -1.4), { [s]: feet[s], [o]: tucked[o] }, { step: s, high: 0.6 }),
-      frame(2.9, 'smooth', { pelvisY: 8.6, pitch: 0.06, gripL: 0, gripR: 0 }, both(2.5, 7.2, -0.8), feet, { step: o, high: 0.6 }),
+      frame(0.75, 'smooth', { ...ends, pelvisY: 1.35, pitch: -0.28, headPitch: 0.25, jaw: 0.4, ...flat, toesR: 0, toesL: 0.6 }, palms, { L: put(-1.5, 0.05, -7), R: tucked.R }, { step: 'R', high: 0.5, hit: ['ankleR'], k: 0.45 }), // one leg pulled in, then the other
+      frame(1.3, 'smooth', { ...ends, pelvisY: 1.4, pitch: 0.05, headPitch: 0.1, jaw: 0.5, ...flat }, palms, tucked, { step: 'L', high: 0.5, hit: ['ankleL'], k: 0.45 }),
+      frame(1.75, 'smooth', { ...ends, pelvisX: lerp(at.x, 0, 0.35), pelvisZ: lerp(at.z, 0, 0.35), pelvisY: 2.9, pitch: 0.75, headPitch: -0.35, jaw: 0.7, flatL: 0.4, flatR: 0.4, gripL: 0.9, gripR: 0.9 }, sides((x) => put(x * 3.3, 1.9, -0.6)), tucked), // rocks forward over its feet, arms swinging through
+      frame(2.28, 'smooth', { ...ends, pelvisX: lerp(at.x, 0, 0.85), pelvisZ: lerp(at.z, 0, 0.85), pelvisY: 5.6, pitch: 0.72, headPitch: -0.35, twist: a * 0.85, turn: a * 0.8, gripL: 0.4, gripR: 0.4 }, sides((x) => put(x * 2.7, 4.8, -5.6)), tucked),
+      frame(2.76, 'smooth', { pelvisY: 8.0, pitch: 0.24, twist: a * 0.35, turn: a * 0.3, gripL: 0, gripR: 0 }, both(2.6, 6.7, -1.4), { [s]: feet[s], [o]: tucked[o] }, { step: s, high: 0.6, hit: ['ankle' + s], k: 0.6 }),
+      frame(3.2, 'smooth', { pelvisY: 8.6, pitch: 0.06, gripL: 0, gripR: 0 }, both(2.5, 7.2, -0.8), feet, { step: o, high: 0.6, hit: ['ankle' + o], k: 0.6 }),
     ],
   };
 };
 
-export const plan = (as, k, a, both) => (as === 'snow' ? { fall: [], rise: SNOW() } : SIT(k, a, both));
+// Both hands gone as well: nothing holds it up any more. It looks at its stumps, goes over backward and lies on its back, arms out, until something grows back (`up`: one new hand, and it props itself up on that one).
+// Same place and way round as when it sat, so nothing has to move. `s`: the hand it has again.
+const BACK = (k, a, both_, off = 0) => { // `off`: turned this much further, away from a wall behind it
+  const end = SIT(k, a, both_).fall.at(-1); a += off; const put = (x, y, z) => spun(V(x, y, z), a).add(V(end.pelvisX, 0, end.pelvisZ)), arms = (x, y, z) => ({ L: put(-x, y, z), R: put(x, y, z) }), legs = arms(1.5, 0.08, -7.95), on = { pelvisX: end.pelvisX, pelvisZ: end.pelvisZ, twist: a, turn: a, toesL: 1, toesR: 1 };
+  const flat = arms(6.1, 0.45, 4.4), apart = { L: put(-1.9, 0.08, -7.8), R: put(1.9, 0.08, -7.8) };
+  return {
+    fall: [
+      frame(0.36, 'smooth', { ...on, pelvisY: 1.3, pitch: -0.36, headPitch: 0.62, jaw: 0.9, gripL: 0.8, gripR: 0.8 }, arms(2.1, 5.6, -2.6), legs), // both stumps come up: it looks at what's left of them
+      frame(0.7, 'drop', { ...on, pelvisY: 1.3, pitch: -0.95, headPitch: 0.5, jaw: 1, gripL: 0.7, gripR: 0.7 }, arms(4.6, 7.0, 0.4), { L: put(-1.6, 0.9, -7.7), R: put(1.6, 0.6, -7.8) }), // and over it goes, arms and feet up
+      frame(0.96, 'drop', { ...on, pelvisY: 1.2, pitch: -1.5, headPitch: -0.2, jaw: 0.9 }, arms(5.8, 2.2, 3.2), { L: put(-1.75, 1.3, -7.6), R: put(1.75, 1.0, -7.7) }, { hit: ['chest', 'shoulderL', 'shoulderR'], k: 1.9 }), // the whole weight of it
+      frame(1.12, 'drop', { ...on, pelvisY: 1.32, pitch: -1.44, headPitch: -0.72, jaw: 0.6 }, flat, apart, { hit: ['headTop', 'wristL', 'wristR', 'heelL', 'heelR'], k: 0.9 }), // it bounces, barely, and its head, arms and heels come down last
+      frame(1.5, 'smooth', { ...on, pelvisY: 1.18, pitch: -1.5, headPitch: -0.66, jaw: 0.2 }, flat, apart),
+    ],
+    up: (s) => { const x = s === 'R' ? 1 : -1, o = s === 'R' ? 'L' : 'R', hand = { [s]: put(x * 3.0, 0.42, 2.9) }, held = put(-x * 2.1, 4.4, -1.6), arm = { ['flat' + s]: 1 };
+      return [
+        frame(0.45, 'smooth', { ...on, pelvisY: 1.2, pitch: -1.42, headPitch: -0.1, headRoll: 0, jaw: 0.5 }, { [s]: put(x * 5.2, 0.42, 3.8), [o]: put(-x * 5.6, 0.9, 3.4) }, legs), // chin on its chest
+        frame(1.0, 'smooth', { ...on, pelvisY: 1.3, pitch: -0.98, roll: -x * 0.16, headPitch: 0.3, jaw: 0.8, ...arm }, { [s]: put(x * 3.9, 0.42, 3.9), [o]: put(-x * 3.4, 3.4, 0.6) }, legs, { hit: ['wrist' + s], k: 0.45 }), // hauls itself round onto that elbow
+        frame(1.55, 'smooth', { ...on, pelvisY: 1.3, pitch: -0.54, roll: -x * 0.05, headPitch: 0.34, jaw: 0.3, ...arm }, { ...hand, [o]: held }, legs),
+      ]; },
+  };
+};
+// A foot cut off again as it gets up: straight back down onto its seat.
+export const again = (k, a, both) => SIT(k, a, both).fall.slice(-3).map((f) => ({ ...f, t: f.t - (both ? 0.5 : 0.53) }));
+export const plan = (as, k, a, both, off) => (as === 'back' ? BACK(k, a, both, off) : as === 'snow' ? { fall: [], rise: SNOW() } : SIT(k, a, both));
 // What it was doing when it got cut, to fall from.
 export const caught = (p) => { const f = { t: 0 }; for (const n of NUMBERS) f[n] = p[n] || 0; for (const n of SPOTS) f[n] = p[n].clone(); return f; };
 export function between(frames, from, t) {

@@ -1,0 +1,41 @@
+// A warrior's helmet covers his neck: the first cut only breaks it, and then the neck can be cut like any other.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { V, fresh, run, charge, has } from './help.js';
+
+const above = (warrior) => { const g = fresh(V(0, 20, 30)), t = g.addGiant(V(0, 0, 0), 0, warrior); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; return [g, t]; };
+const cut = (g, t, blue = false) => { charge(g.player); g.swing = { ...g.swing, full: true, blue, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, 'neckSpot', 30); return g.events.slice(); };
+
+test('The first cut on a warrior’s neck breaks his helmet, and the second kills him', () => {
+  const [g, t] = above(true); assert.ok(t.helmet); let log = cut(g, t); assert.ok(has(log, 'helmet') && !has(log, 'kill') && !t.dead && !t.helmet); assert.ok(t.contact > 0, 'one swing can’t do both'); log = cut(g, t); assert.ok(has(log, 'kill') && t.dead);
+});
+test('A giant with no helmet dies from the first, and so does a warrior when she’s Supercharged', () => {
+  let [g, t] = above(false); assert.ok(!t.helmet && has(cut(g, t), 'kill')); [g, t] = above(true); assert.ok(has(cut(g, t, true), 'kill') && t.dead);
+});
+test('With both feet and both hands gone he drops onto his back, one hand back props him up, and he only stands with all four', () => {
+  const g = fresh(V(0, 1.03, 40)), t = g.addGiant(V(0, 0, 0)); t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); assert.equal(t.downAs, 'sit');
+  g.cutHand(t, 'L'); assert.equal(t.downAs, 'sit'); run(g, 160); g.cutHand(t, 'R'); assert.equal(t.downAs, 'back'); run(g, 120);
+  assert.ok(t.local.neckSpot.y < 2.5 && t.local.pelvis.y < 2, 'flat on the ground'); assert.ok(t.local.eyes.y > t.local.neck.y + 0.5, 'face up');
+  while (t.injured.L > 0) { assert.equal(t.downAs, 'back'); run(g, 1); } run(g, 100); assert.equal(t.downAs, 'sit', 'propped on the hand that came back'); assert.ok(t.injured.R > 0 && t.state === 'kneel' && t.local.neck.y > 4);
+  assert.ok(t.hurtKnee('L') && t.footless.L, 'a foot that grew back comes off again'); run(g, 420); assert.equal(t.downAs, null); assert.ok(t.state !== 'rise' && !t.severed.L && !t.severed.R && !t.footless.L && !t.footless.R);
+});
+test('On his back his head follows her from side to side, unless his neck is chipped', () => {
+  for (const chipped of [false, true]) { const g = fresh(V(20, 1.03, 0)), t = g.addGiant(V(0, 0, 0)); t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); g.cutHand(t, 'L'); g.cutHand(t, 'R'); t.chipped = chipped; t.alert = 99; run(g, 150); assert.equal(Math.abs(t.pose.headTurn) > 0.3, !chipped, `turned ${t.pose.headTurn}`); }
+});
+const hit = (g, t, part, { full = false, blue = false } = {}) => { charge(g.player); g.swing = { ...g.swing, full: full || blue, blue, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, part, 30); return g.events.slice(); };
+test('Leg armor breaks first: he flinches out of a stomp and stays up, and the next cut takes the foot', () => {
+  const [g, t] = above(true); t.attack = { kind: 'stomp', side: 'L', aim: V(0, 0, -3), spot: V(0, 0, -3), hit: false }; t.go('attack'); let log = hit(g, t, 'calfL');
+  assert.ok(has(log, 'armor') && !has(log, 'knee')); assert.ok(!t.down && t.state !== 'attack' && t.ouch && !t.armor.legL && t.armor.legR); run(g, 60); assert.ok(!t.ouch && !t.down);
+  log = hit(g, t, 'calfL'); assert.ok(has(log, 'knee') && t.down && t.footless.L);
+});
+test('Arm armor breaks first: the hand is still there and works again right away, and it never gets its armor back', () => {
+  const [g, t] = above(true); g.swing = { near: 9 }; g.cutHand(t, 'L'); assert.ok(!t.armor.armL && t.injured.L <= 0 && !t.severed.L); assert.ok(t.clock.attack < 1); t.contact = 0; g.cutHand(t, 'L'); assert.ok(t.injured.L > 0 && t.severed.L); t.injured.L = 0.01; run(g, 60); assert.ok(!t.severed.L && !t.armor.armL);
+});
+test('Supercharged goes through armor and the limb in one cut, and through the helmet to his eyes', () => {
+  let [g, t] = above(true), log = hit(g, t, 'calfR', { blue: true }); assert.ok(has(log, 'armor') && has(log, 'knee') && t.footless.R && !t.armor.legR);
+  [g, t] = above(true); log = hit(g, t, 'eyes', { blue: true }); assert.ok(has(log, 'helmet') && has(log, 'eyes') && t.blind > 0);
+});
+test('A helmet covers his eyes, and a giant that isn’t a warrior wears no armor', () => {
+  let [g, t] = above(true), log = hit(g, t, 'eyes'); assert.ok(has(log, 'helmet') && !has(log, 'eyes') && t.blind <= 0); assert.ok(has(hit(g, t, 'eyes'), 'eyes'));
+  [g, t] = above(false); assert.ok(Object.values(t.armor).every((x) => !x)); assert.ok(has(hit(g, t, 'calfL'), 'knee'));
+});

@@ -6,8 +6,8 @@
 import { V, clamp, clamp01, lerp } from './math.js';
 
 const D = Math.PI / 180, N = 4;
-// What an arm is made of and what it can't go through. `solid`: ellipsoids [center, radii].
-export const rig = (o) => ({ fat: 0.45, rise: 0.35, ...o });
+// What an arm is made of and what it can't go through. `solid`: ellipsoids [center, radii]. `flare`: how much a low hand's elbow goes back and out.
+export const rig = (o) => ({ fat: 0.45, rise: 0.35, flare: 0, ...o });
 
 // The limits of a shoulder and an elbow. Changes `c`.
 export function limit(c) {
@@ -71,7 +71,7 @@ export function solve(R, to, was, rods = [], curl = 0, zone = 0, at = null) {
       if (!angles(c, u.set(ex / R.upper, ey / R.upper, ez / R.upper), f.set((d.x * l - ex) / R.fore, (d.y * l - ey) / R.fore, (d.z * l - ez) / R.fore))) return;
       for (let i = 0; i < N; i++) g[i] = c[i]; limit(g); let over = 0; for (let i = 0; i < N; i++) over += Math.abs(g[i] - c[i]);
       const o = joints(R, g, curl, J), hit = deep(R, g, rods, curl, o), dx = o[6] - to.x, dy = o[7] - to.y, dz = o[8] - to.z;
-      const cost = 0.7 * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5 * over + 5 * hit.sum + 0.22 * ey / R.upper + 0.1 * Math.abs(g[2]) + 0.12 * turnTo(was, g) + wrong(g, zone); if (!best || cost < best.cost) best = { cost, c: [...g], w };
+      const cost = 0.7 * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5 * over + 5 * hit.sum + 0.22 * ey / R.upper - (R.flare && zone === 0 ? R.flare * (clamp01((1.5 - to.y) / 3) * (0.5 * ex + 0.85 * ez) + 0.5 * clamp01((to.y - 2.5) / 2) * (ex - 0.6 * ey)) / R.upper : 0) + 0.1 * Math.abs(g[2]) + 0.12 * turnTo(was, g) + wrong(g, zone); if (!best || cost < best.cost) best = { cost, c: [...g], w };
     };
     if (w0 !== null && w0 !== undefined) tryAt(w0); if (!best) for (let i = 0; i < 20; i++) tryAt(i * Math.PI / 10); if (!best) return { c: [...was], miss: 9, w: null };
     for (let step = Math.PI / 20; step > 0.02; step /= 2) { const w = best.w; tryAt(w - step); tryAt(w + step); }

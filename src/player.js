@@ -349,6 +349,7 @@ export class Player {
     const l = Math.min(S.s.length(), C.long * 0.95), rise = C.long - Math.sqrt(C.long ** 2 - l * l), was = S.at.clone(); S.at.copy(S.s).setY(rise); S.v.copy(S.at).sub(was).divideScalar(this.dt); return S;
   }
   wallState() {
+    if (this.hooks[0].caught) { this.wallRun = this.wallSlide = null; return WALL.none; } // on a warrior's rope there's no running on him
     if (tickSlam(this)) return WALL.stop;
     if (tickWallRun(this)) { this.wallSlide = null; return WALL.run; }
     if (this.slammed) return WALL.stop;
@@ -628,7 +629,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
   }
 
   controlHooks() {
-    const { input } = this;
+    const { input } = this; { const h = this.hooks[0]; if (h.caught) { if (h.state === 'attached') { const near = h.target.distanceTo(this.pos) < h.short; input.hooks[0] = true; input.reel = !near; input.stop = near; if (near) this.vel.multiplyScalar(0.8); } else h.caught = null; } } // a warrior has your rope: you can't let go, and he does the pulling, till you dangle just off his hand
     this.hooks.forEach((h, i) => {
       if (this.attacking && this.cutHands[HANDS.hook] && this.slash < HANDS.busy && input.hooks[i] && h.state === 'idle') return; // still swinging
       if (this.locked && !this.sliding && !['rise', 'fall', 'hard'].includes(this.landing?.kind)) return; // a hook pulls you up off the ground
@@ -647,7 +648,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
   releaseHook(i) {
     const h = this.hooks[i];
     if (h.state !== 'attached' && h.state !== 'flying') return;
-    h.state = 'returning'; h.giant = null; this.emit('release', { side: i });
+    h.state = 'returning'; h.giant = null; h.caught = null; this.emit('release', { side: i });
   }
   dropHooks() { this.releaseHook(0); }
 
