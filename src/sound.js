@@ -244,7 +244,7 @@ export class Sound {
     const fire = !dead && her.burning && her.burning.level ? her.burning : null; set(this.blaze.g.gain, fire ? (0.1 + 0.1 * (fire.level - 1)) * fire.k * (0.75 + 0.25 * Math.sin(t * 23) * Math.sin(t * 9.1)) * (1 + 0.8 * fire.flare) : 0, 0.05); set(this.blaze.b.frequency, fire && fire.level > 1 ? 300 : 520, 0.1); set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);
     // It stops the moment you let go.
     set(this.reel.gain, reel ? 0.17 + 0.13 * fast : 0, 0.025); set(this.reelTone.frequency, 2600 + 2600 * fast); if (this.reelRun) set(this.reelRun.playbackRate, 0.62 + 0.6 * fast, 0.1);
-    set(this.rush.g.gain, reel ? 0.07 + 0.07 * fast : !dead && p.lifting ? 0.06 : 0, 0.03); set(this.rush.b.frequency, reel || !p.lifting ? 1300 + 1300 * fast : p.lifting > 0 ? 900 : 620); set(this.drum.g.gain, reel ? 0.24 + 0.14 * fast : 0, 0.03); set(this.drum.b.frequency, 180 + 120 * fast);
+    set(this.rush.g.gain, reel ? 0.07 + 0.07 * fast : 0, 0.03); set(this.rush.b.frequency, 1300 + 1300 * fast); set(this.drum.g.gain, reel ? 0.24 + 0.14 * fast : 0, 0.03); set(this.drum.b.frequency, 180 + 120 * fast);
   }
 }
 

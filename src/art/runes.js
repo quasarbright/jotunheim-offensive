@@ -48,12 +48,12 @@ export class RuneBelt {
     });
   }
   update({ p, dt }) {
-const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
+const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt;
     this.stones.forEach((s, i) => {
       // Spent, it goes off as a tiny blast, right there on her belt. Coming back is the same blast run backward, and it lights as the last of it lands.
       const look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
       const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
-      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + this.warm * (0.5 + 0.08 * Math.sin(this.t * 23 + i * 2)); s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash) + 0.05 * this.warm); s.halo.visible = s.halo.material.opacity > 0.01;
+      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash; s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash)); s.halo.visible = s.halo.material.opacity > 0.01;
       const far = 1 - (1 - u) ** (look.out !== null ? 2.5 : 1.7), big = look.out !== null ? 0.34 : 0.28; s.pop.visible = u < 1; s.pop.scale.setScalar(0.05 + big * far); s.pop.position.z = 0.05 + 0.12 * far; s.pop.rotation.z = i + 0.25 * u; s.pop.material.opacity = Math.min(1, 2.2 * (1 - u));
     });
   }
@@ -104,9 +104,6 @@ export class Kicks {
     for (const m of this.marks) { // the rune hangs where she was, then breaks up into frost
       m.t += dt; const u = m.t / 0.5; m.g.visible = u < 1; if (u >= 1) continue; const at = m.g.position, to = p.pos.clone().sub(eye), along = clamp01(at.clone().sub(eye).dot(to) / to.lengthSq()), off = eye.clone().addScaledVector(to, along).distanceTo(at), hides = along < 0.98 ? 1 - clamp01((off - 0.3) / 0.7) : 0, near = clamp01((at.distanceTo(eye) - 2) / 1.2) * (1 - 0.8 * hides * smooth((m.t - 0.06) / 0.08)), front = V(0, 0, 1).applyQuaternion(m.g.quaternion).dot(eye.clone().sub(at)) < 0 ? -1 : 1; /* faint where it would hide her, and never mirrored */ m.g.scale.setScalar(0.45 * (0.55 + 0.45 * (1 - (1 - clamp01(m.t / 0.08)) ** 3)) * (1 + 0.25 * u)); m.g.scale.x *= front; m.parts.forEach((q, i) => { q.material.opacity = near * (i ? 1 - smooth((u - 0.25) / 0.4) : 1 - smooth((u - 0.45) / 0.55)); });
       if (u > 0.3 && Math.random() < dt * 90) { const line = m.r[Math.floor(Math.random() * m.r.length)], i = 1 + Math.floor(Math.random() * (line.length - 1)), f = Math.random(); this.wounds.chip(m.g.localToWorld(V(lerp(line[i - 1][0], line[i][0], f), lerp(line[i - 1][1], line[i][1], f), 0)), V(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(4), 0.05 + Math.random() * 0.07, { color: 0x8fe6ff, life: 0.5 }); }
-    }
-    if (p.lifting && !dead && !p.burst) for (this.drip = (this.drip || 0) + dt * 26; this.drip > 1; this.drip--) { // holding up or down: thin blue wisps off the belt, the other way. Far less than a burst
-      const a = Math.random() * 6.28, up = p.lifting; this.puffs.add(p.pos.clone().add(V(Math.cos(a) * 0.17, 0.02 - 0.12 * up, Math.sin(a) * 0.17)), p.vel.clone().multiplyScalar(0.75).add(V(Math.cos(a) * 0.5, -3.2 * up, Math.sin(a) * 0.5)), { size: 0.05, grow: 0.07, life: 0.28 + Math.random() * 0.16, color: Math.random() < 0.6 ? 0x4fcfff : 0xd8f6ff, alpha: 0.8, puff: true, drag: 1 });
     }
     if (p.burst && !dead) for (this.left += dt * 70; this.left > 1; this.left--) { // a short trail while the shove lasts, already behind her
       const d = p.burst.d, [x, y] = across(d), a = Math.random() * 6.28, out = x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), at = p.pos.clone().addScaledVector(p.vel, -dt * Math.random()).addScaledVector(d, -1.1).addScaledVector(out, 0.35); if (Math.random() < 0.5) this.wounds.chip(at, d.clone().multiplyScalar(-5).addScaledVector(out, 3), 0.04 + Math.random() * 0.05, { color: FROST[Math.floor(Math.random() * 3)], life: 0.4 }); else this.puffs.add(at, d.clone().multiplyScalar(-6).addScaledVector(out, 2), { size: 0.04, grow: 0.1 + Math.random() * 0.12, life: 0.2, color: 0xcdf1ff, alpha: 0.8, puff: true, drag: 4 });
