@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { city, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { Input } from '../src/input.js';
-import { Film, Projector, playOn, STEPS, KEEP, LONGEST } from '../src/film.js';
+import { Clock } from '../src/clock.js';
+import { focusTime } from '../src/focus.js';
+import { Film, Projector, acted, playOn, STEPS, KEEP, LONGEST } from '../src/film.js';
 import { ASKS, asked, steady, stands, unpack } from '../src/record.js';
 import { open, press, read, write } from '../src/squeeze.js';
 import { Clips } from '../src/clips.js';
@@ -13,13 +15,13 @@ import { replayClip } from '../tools/replay.mjs';
 
 // A rough player: hooks and swings at whatever is nearest, giants or pines, never the same twice.
 function play(seed, steps, { trees = false } = {}) {
-  const town = buildCity(), g = new Game(town, { seed }), film = new Film(town), r = rng(seed); let look = V(0, 0, -1), hold = 0, charge = 0, hook = false, log = [];
+  const town = buildCity(), g = new Game(town, { seed }), film = new Film(town), r = rng(seed), clock = new Clock(); clock.fuel = g.gauge; let look = V(0, 0, -1), hold = 0, charge = 0, hook = false, log = [];
   if (trees) { const c = town.pines[4]; g.player.reset(V(c.x + 1.6, 1.1, c.z + 1.6)); }
   for (let i = 0; i < steps && !g.over; i++) {
     const p = g.player, near = g.giants.filter((t) => !t.dead).map((t) => t.point('neckSpot', p.pos)).sort((a, b) => a.distanceTo(p.pos) - b.distanceTo(p.pos))[0], pine = trees && i < 420 && town.pines[4], to = pine ? V(pine.x, p.pos.y, pine.z) : near; if (to) look.lerp(to.clone().sub(p.pos).normalize(), pine ? 1 : 0.15).normalize();
     if (--hold < 0) { hook = !pine && r() < 0.7; hold = 10 + r() * 50; } const slash = !(charge > 28 && (pine || near && near.distanceTo(p.pos) < 5.5)); charge = slash ? charge + 1 : 0;
     const { numbers, input: said } = steady(input(p, { x: r() < 0.1 ? 1 : 0, y: pine ? 0 : 1, reel: true, jumpPressed: !pine && r() < 0.03, hooks: [hook], taps: !pine && r() < 0.02 ? ['w', 'W', 'w'] : [], slash, look: look.clone() }));
-    g.tick(said); const events = g.events.splice(0); log.push(...events.map((e) => e.type)); film.keep(g, { events, yaw: 0, pitch: 0 }, numbers);
+    clock.advance(clock.step, 0, () => { g.tick(said); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); log.push(...events.map((e) => e.type)); film.keep(g, { events, yaw: 0, pitch: 0, slow: [clock.slowed, clock.rate, clock.ease] }, numbers); });
   }
   return { g, film, log };
 }
@@ -35,6 +37,7 @@ for (const [name, seed, steps, how] of [['a fight', 5, 2600, {}], ['a tree she c
   const { g, film, log } = play(seed, steps, how); if (how.trees) assert.ok(g.trees.cut.length && log.includes('treelands'), 'no tree came down'); else assert.ok(log.includes('kill'), 'nothing happened');
   const clip = film.cut(film.steps - 30 * STEPS, film.steps), text = await write(clip, { about: { version: 'now' }, end: stands(g) }, 'A clip'); assert.ok(text.length < 20000, `${text.length} characters`);
   const back = await replayClip(`look at this:\n> ${text.replace(/(.{70})/g, '$1\n')}\n thanks`); assert.equal(sure(back.game), sure(g)); assert.deepEqual(back.end, JSON.parse(JSON.stringify(stands(g)))); assert.equal(back.about.version, 'now');
+  if (!how.trees) { const c = acted(buildCity(), await read(text)), [a, b] = [clip, c].map((x) => { const p = new Projector(film.city, x); let slow = 0, low = 9; for (let i = 0; i < x.length; i++) { const m = p.show(i); if (m.slow[0] > 0) slow++; low = Math.min(low, p.game.gauge.left); } return { slow, low, left: p.game.gauge.left, n: x.length }; }); assert.ok(a.slow > 5 && a.low < 3, 'time never ran slow'); assert.equal(a.n, b.n); assert.equal(a.slow, b.slow); assert.ok(Math.abs(a.left - b.left) < 1e-3 && Math.abs(a.low - b.low) < 1e-3, 'her Focus bar'); }
   if (how.trees) { const mid = Math.ceil(film.steps / 2 / STEPS) * STEPS, c = film.cut(mid, film.steps), h = playOn(buildCity(), c, 0); for (const n of c.keys) { h.tick(asked(n)); h.events.length = 0; } assert.equal(sure(h), sure(g), 'from a moment when it was already down'); }
 });
 test('A kept clip shows every step as it was, to under a millimeter, and stays small', async () => {

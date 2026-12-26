@@ -13,7 +13,6 @@ const k = (key, says) => ({ key, says }); // `says` is for a button that says so
 // Why a double tap didn't become a burst.
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
-  ground: 'You can only burst in the air. Jump or hook something first.',
   empty: 'Out of runes. Land, run on a wall or cut a giant.',
 };
 
@@ -65,17 +64,17 @@ export const STEPS = [
       if (events.some((e) => e.type === 'walljump')) { t.done(); return; }
       if (events.some((e) => e.type === 'burst' && e.key === 'up')) t.tell('That was a burst. Jump while your feet are still running on the wall.', 4); else hanging(t, g.player);
     } },
-  { id: 'burst', tap: 'right', thumb: { line: ['In the air, tap the right arrow twice, fast, to burst right. The other arrows work the same way.'] }, line: ['In the air, tap', k('right'), 'twice, fast, to burst right.', k('forward'), k('left'), k('back'), 'work the same way.'],
+  { id: 'burst', tap: 'right', thumb: { line: ['Tap the right arrow twice, fast, to burst right, in the air or on the ground. The other arrows work the same way.'] }, line: ['Tap', k('right'), 'twice, fast, to burst right, in the air or on the ground.', k('forward'), k('left'), k('back'), 'work the same way.'],
     start(t) { t.taps = 0; t.tapAt = -9; t.slip = t.slipAt = null; t.tried = false; },
     tick(t, g, input, events) {
       const now = g.time, late = BURST.doubleTap + 0.01, p = g.player;
       if (events.some((e) => e.type === 'burst' && e.key === 'd')) { t.taps = 2; t.slip = null; t.done(REST); return; }
-      if (t.slip === 'ground' && !p.grounded || t.slip === 'empty' && p.tank >= BURST.cost - 0.01 || t.slip === 'slow' && now - t.slipAt > 2) t.slip = null; // no longer true
+      if (t.slip === 'empty' && p.tank >= BURST.cost - 0.01 || t.slip === 'slow' && now - t.slipAt > 2) t.slip = null; // no longer true
       for (const tap of input.taps || []) if (tap === 'd') {
         t.tried = true; // until then the keys play the rhythm by themselves
         const gap = now - t.tapAt; t.tapAt = now; t.slipAt = null;
         if (gap > late) { t.taps = 1; t.slip = gap < 1 ? 'slow' : null; } // late, but it still counts as a first tap
-        else { t.taps = 0; t.slip = p.grounded ? 'ground' : p.tank < BURST.cost - 0.01 ? 'empty' : null; }
+        else { t.taps = 0; t.slip = p.tank < BURST.cost - 0.01 ? 'empty' : null; }
       }
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;

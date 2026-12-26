@@ -39,7 +39,7 @@ export class Replay {
   // --- time --------------------------------------------------------------------------------------
   step(quiet = false) {
     const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.city.world.giants = g.giants; this.wasLook = this.look; this.look = { yaw: more.yaw, pitch: more.pitch };
-    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); return true;
+    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); if (more.slow) [this.clock.slowed, this.clock.rate, this.clock.ease] = more.slow; /* slow for as long as it was then, however full her Focus was */ return true;
   }
   draw(dt, a = 1) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, turn = this.look.yaw - this.wasLook.yaw; c.yaw = this.wasLook.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * a; c.pitch = lerp(this.wasLook.pitch, this.look.pitch, a);

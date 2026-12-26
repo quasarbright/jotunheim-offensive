@@ -1,6 +1,6 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, FOCUS } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
@@ -44,12 +44,14 @@ export class Game {
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.hookAt = this.air = this.flown = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
+    this.gauge = { left: FOCUS.gauge.full }; // the slow motion she has left
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
   tick(input) {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
+    this.refill(FOCUS.gauge.back * TICK);
     if (!this.over) { p.tick(input); this.noteHooks(); }
     for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
@@ -62,6 +64,7 @@ export class Game {
     for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
   }
 
+  refill(seconds) { this.gauge.left = Math.min(FOCUS.gauge.full, this.gauge.left + seconds); }
   // When you last had a hook out, on anything and on each giant. And `air`, how long you've flown on nothing but jumps: a hook, a burst, the ground, a roof or a giant's hand starts it over.
   // Running along a wall and jumping off it counts, and holding still on one only stops the clock.
   noteHooks() {
@@ -199,7 +202,7 @@ export class Game {
   // A light slash on a neck takes a piece out of it, for good. It pays nothing, and the giant feels it.
   chip(t, more = false) { const p = this.player; t.chip(p.pos); p.earnRunes(); this.emit('chip', { more, giant: t, point: t.point('neckSpot', p.pos), dir: dir(p.vel) }); }
   // Each part pays once per giant, both legs counting as one.
-  payCut(t, part) { t.paid ||= new Set(); if (t.paid.has(part)) return 0; t.paid.add(part); this.score += SCORE.cut; return SCORE.cut; }
+  payCut(t, part) { t.paid ||= new Set(); if (t.paid.has(part)) return 0; t.paid.add(part); this.refill(SCORE.cut * FOCUS.gauge.score); this.score += SCORE.cut; return SCORE.cut; }
   // The share of her speed she keeps in the pass that kills this giant: what touching it just before cost her, and what it's about to. Nearly every bonk comes within
   // 0.05 s of the cut, so the next moment is tried out on the spot and everything put back. That way the rank is settled as it breaks, and never changes.
   speedKept(t) {
@@ -213,9 +216,10 @@ export class Game {
   killGiant(t, speed, off, light = false, more = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top
     const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, kept: this.speedKept(t), knee: t.down, free: this.hookless(t), frenzy, air: this.air, flown: this.flown, charged: !!this.swing?.blue, jump: !!this.swing?.jump, chain: !!this.swing?.chain });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
-    const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
-    if (points > this.topKill.points) this.topKill = { points, rank, times, frenzy }; this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
+    const times = this.streak, own = Math.max(10, Math.round(worth / 10) * 10), swing = this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
+    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed(t, this.streak, speed);
+    this.refill(Math.min(FOCUS.gauge.most, worth * FOCUS.gauge.score));
     t.kill(); t.rank = rank; if (!more) this.shove(); // on to the next one
     this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: !!this.swing?.blue, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }

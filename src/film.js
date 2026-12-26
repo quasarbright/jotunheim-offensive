@@ -6,6 +6,8 @@ import { Game } from './game.js';
 import { Player } from './player.js';
 import { Giant, solvePose } from './giant.js';
 import { asked } from './record.js';
+import { Clock } from './clock.js';
+import { focusTime } from './focus.js';
 import { Clip, KINDS as K } from './clip.js';
 import { Trees, trunkRadius, trunkTop } from './trees.js';
 
@@ -118,7 +120,10 @@ export function playOn(city, clip, i) {
 }
 // Plays a pasted moment out again and films it, to watch what somebody copied.
 export function acted(city, { clip, keys }) {
-  const g = playOn(city, clip, 0), film = new Film(city), keep = (n, events) => film.keep(g, { events, yaw: n ? n[0] / 65536 : g.player.yaw || 0, pitch: n ? n[1] / 65536 : 0 }, n); film.hold = 0; keep(keys[0], []); for (const n of keys) { g.tick(asked(n)); keep(n, g.events.splice(0)); } return film.cut(0, film.steps);
+  const g = playOn(city, clip, 0), film = new Film(city), clock = new Clock(), keep = (n, events) => film.keep(g, { events, yaw: n ? n[0] / 65536 : g.player.yaw || 0, pitch: n ? n[1] / 65536 : 0, slow: [clock.slowed, clock.rate, clock.ease] }, n);
+  clock.fuel = g.gauge; film.hold = 0; keep(keys[0], []); // Focus runs down as it did, so her bar says the same
+  for (const n of keys) clock.advance(clock.step, 0, () => { g.tick(asked(n)); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); keep(n, events); });
+  return film.cut(0, film.steps);
 }
 // A thing of the game with everything a newer release may have added to it already in place, for a clip kept from an older one.
 let made = 0;

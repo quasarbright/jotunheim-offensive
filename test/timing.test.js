@@ -47,7 +47,7 @@ test('No hook on the giant for 5 seconds pays 400, no hook on anything pays 1,00
   assert.equal(more({ hook: 0 }), 400); assert.equal(more({ hook: -1, on: -4.9 }), 0); assert.equal(more({ hook: -1, on: -5.1 }), 400); assert.equal(more({}), 1400); assert.equal(more({ hook: -4.9 }), 400);
   assert.ok(Math.abs(kill({ down: true }).points * 2 - kill({}).points) <= 20); assert.deepEqual([kill({}).rank, kill({ hook: 0 }).rank], [plain.rank, plain.rank]);
   const slow = (free) => gradeKill({ speed: 32, free }); assert.ok(!slow({}).great && !slow({ giant: true }).great && slow({ giant: true, none: true }).great);
-  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n), ['No hook', 'No hook on giant', 'Speed', 'Speed kept']);
+  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n).sort(), ['No Hook', 'No Hook on Giant', 'Speed', 'Speed Kept']);
 });
 test('With bursts it is plain Airtime at half the points, and a kill gets the better one only', () => { const pay = (air, flown) => { const b = gradeKill({ speed: 40, off: 0.5, air, flown }).bonuses; return [b.air || 0, b.flown || 0]; }; assert.deepEqual([[0, 1.9], [0, 2], [0, 3.5], [1, 9], [2, 9], [3, 5], [4, 4]].map(([a, f]) => pay(a, f)), [[0, 0], [0, 100], [0, 175], [0, 250], [0, 250], [300, 0], [400, 0]]);
   const g = fresh(V(0, 90, 60)); run(g, 100); assert.ok(g.air > 1.9 && g.flown > 1.9); run(g, 20, (i) => ({ taps: i === 0 || i === 4 ? ['d'] : i === 2 ? ['D'] : [] })); assert.ok(g.air < 0.5 && g.flown > 2.2, `${g.air} ${g.flown}`); });

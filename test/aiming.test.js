@@ -24,7 +24,7 @@ test('Climbing a wall and looking along it turns the climb into a run that way, 
 test('The big flip off a wall goes through the crosshair, and near a neck it passes beside it, close enough to cut, from below, level and above', () => {
   for (const y of [6, 13, 21]) for (const v of [30, 45, 60]) for (const along of [2, 14, 26]) {
     const g = fresh(at(10, 14, y)), p = g.player; g.spawning = false; p.world = new World(city.world.convexes.filter((c) => c.min.clone().add(c.max).multiplyScalar(0.5).sub(w.foot).dot(w.out) < 4)); const t = g.addGiant(at(36, along, 0), 0); p.world.giants = g.giants; t.roam = () => {}; t.tryBite = t.tryAttack = () => false; p.vel.copy(into).multiplyScalar(v).setY(2); p.lastVel.copy(p.vel);
-    let slam = 0, off = 0; const log = run(g, 160, () => { const n = t.point('neckSpot'), to = n.clone().sub(p.pos); if (p.slammed) slam++; if (p.flip) off = 1; return { look: slam ? to.clone().normalize() : into.clone(), jumpPressed: slam === 20 && !!p.slammed, slash: !!off && to.length() > Math.max(3, p.speed * 0.09) }; });
+    let slam = 0, off = 0; const log = run(g, 160, () => { const n = t.point('neckSpot'), to = n.clone().sub(p.pos); if (p.slammed) slam++; if (p.flip) off = 1; return { look: slam ? to.clone().normalize() : into.clone(), y: 1, jumpPressed: slam === 20 && !!p.slammed, slash: !!off && to.length() > Math.max(3, p.speed * 0.09) }; });
     assert.ok(log.some((e) => e.type === 'kill'), `from ${y} m at ${v}, ${along}`);
   }
 });

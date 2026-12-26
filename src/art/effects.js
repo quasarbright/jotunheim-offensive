@@ -45,6 +45,7 @@ export class Pieces {
 
 
 // The body's own slabs, once it has come apart: rigid pieces that fly, land and sink into the snow.
+const between = (p, a, b) => { const d = b.clone().sub(a), k = clamp01(p.clone().sub(a).dot(d) / Math.max(d.lengthSq(), 1e-6)); return p.distanceTo(a.clone().addScaledVector(d, k)); }; // how far a point is from the line a to b
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; }
   add({ geometry, material, matrix, center, r, cap }, v, spin, life = 4.6, more = {}) {
@@ -112,6 +113,20 @@ export class Wounds {
       } else { if (out < 6) o.y = 0; v = o.normalize().multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)); }
       this.slabs.add(p, v, (0.5 + Math.random()) * spin); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5);
     }
+  }
+  // One of those pieces, or a part of the body, that she goes through: it bursts into small bits that fly on ahead and out to all sides, so she's never lost among them, and a little ice dust.
+  crush(p, vel) {
+    const v = vel.length(), f = v > 1 ? dir(vel) : V(0, 0, -1), r = Math.min(2.2, p.r), out = () => { const o = jit(); o.addScaledVector(f, -o.dot(f)); return dir(o); };
+    const go = (o, k) => f.clone().multiplyScalar(v * (0.7 + Math.random() * 0.75)).addScaledVector(o, (9 + Math.random() * 9) * k).add(V(0, 2 + Math.random() * 3, 0));
+    for (let i = 0; i < (7 + 6 * r) * this.few; i++) { const o = out(); this.chip(p.center.clone().addScaledVector(f, (Math.random() - 0.5) * r * 1.6).addScaledVector(o, 1.3 + Math.random() * r * 0.6), go(o, 1), r * (0.12 + Math.random() * 0.2), { life: 1.1 + Math.random() }); }
+    for (let i = 0; i < 2 + r; i++) { const o = out(), s = r * (0.3 + Math.random() * 0.2); this.ice.add(p.center.clone().addScaledVector(o, 1.5 + r * 0.4), go(o, 1.2), { size: V(s * 1.2, s, s * 0.9), life: 1.5 + Math.random() * 0.6, color: any(ICE), spin: 11 }); }
+    for (let i = 0; i < 2 * this.few; i++) { const o = out(); this.puffs.add(p.center.clone().addScaledVector(o, 1.6), go(o, 1.3).multiplyScalar(0.5), { size: 0.2, grow: 0.7, life: 0.35, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.35, puff: true, drag: 2 }); }
+  }
+  // Everything lying or flying about that she touches on the way from `a` to `b` breaks, and the big pieces near her path are blown along it. Gives back what broke.
+  plow(a, b, vel, reach, near = 7) {
+    const hit = this.slabs.list.filter((o) => o.life > 0 && !o.melt && between(o.g.position, a, b) < o.r * 0.8 + reach); for (const o of hit) { o.life = 0; this.scene.remove(o.g); this.crush({ center: o.g.position, r: o.r }, vel); }
+    this.slabs.list = this.slabs.list.filter((o) => o.life > 0); if (vel.length() > 1) { const f = dir(vel); for (const o of this.slabs.list) { if (o.melt || o.blown || between(o.g.position, a, b) > near + o.r) continue; o.blown = true; const side = o.g.position.clone().sub(a); side.addScaledVector(f, -side.dot(f)); if (side.length() < 0.3) side.copy(jit()); side.setY(Math.abs(side.y)).normalize(); o.down = false; o.jolt = null; o.life = Math.max(o.life, 2.4); o.spin = 5 + Math.random() * 6; o.v.copy(f).multiplyScalar(vel.length() * (0.6 + Math.random() * 0.6)).addScaledVector(side, 8 + Math.random() * 8); o.v.y = Math.max(o.v.y, 5 + Math.random() * 7); } }
+    return hit.map((o) => ({ at: o.g.position.clone(), r: o.r }));
   }
   // The head comes off whole and turns over in the air. It goes most of the way with you, like the shards, so you see it's off and cut clean. Melted: it slides off and melts where it lands. Iced: it flies and
   // lies there frozen. Shattered: it flies out ahead of the shards and bursts.

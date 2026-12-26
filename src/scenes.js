@@ -1,7 +1,7 @@
 // Small staged moments in the real game, one link each. gallery.html lists them, and a test opens every one.
 import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
-import { V, clamp01 } from './math.js';
+import { V, dir, clamp01 } from './math.js';
 import { MOVES } from './moves.js';
 import { SLASH, TICK } from './config.js';
 import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
@@ -39,6 +39,17 @@ function sliceRun(g, id, hold = 0.56) {
   const p = g.player, [by, vel, lead, [turn, up]] = SLICE[id], look = V(-Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)); let r = g.run;
   if (!r || g.time - r.at > Math.max(3, lead + 2.4) + (r.t ? 3.9 : 0)) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
   const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > lead - 0.1 - hold && n < lead - 0.1 };
+}
+// The Follow-Up dash after a kill, aimed down through his chest.
+function followRun(g) {
+  const i = sliceRun(g, 'side', 0.7), r = g.run, t = g.giants.find((x) => x.dead); if (!t) { r.t0 = null; return i; } r.t0 ??= g.time;
+  const n = Math.round((g.time - r.t0) * 50); if (n < 2) r.aim = dir(t.point('chest').add(V(0, -0.4, 0)).sub(g.player.pos)); return { look: r.aim, taps: n === 1 ? ['w'] : [], x: 0, y: 0 };
+}
+// A dead giant down the street and an ordinary dash straight through him, over and over.
+const fell = (g, t) => { t.kill(); t.rank = 'iced'; g.emit('kill', { giant: t, points: 640, rank: 'iced', bonuses: [], more: true, point: t.point('neckSpot'), dir: V(0, 0, -1), speed: 30 }); };
+function corpseRun(g) {
+  const p = g.player; let r = g.run; if (!r || g.time - r.at > 3.4) { g.giants.length = 0; r = g.run = { at: g.time, one: giant(g, 0, 22) }; r.one.roam = () => {}; p.reset(V(1.5, 13, 62)); }
+  const n = Math.round((g.time - r.at) * 50); if (n < 46) { p.pos.set(1.5, 13, 62 - 26 * n / 50); p.vel.set(0, 0.5, -26); } if (n === 30) fell(g, r.one); return { look: V(-0.04, 0, -1).normalize(), taps: { 43: ['w'], 44: ['W'], 46: ['w'] }[n] || [], x: 0, y: 1 };
 }
 // A knee slide past a giant's heels, over and over. `x` is how far to the side of its middle you go: between the legs, or past the outside of one.
 function slideRun(g, x, every = 3.2, from = 33) {
@@ -111,8 +122,10 @@ export const SCENES = [
   ...[['chip-chip', 'Neck: a light cut chips it, a second one drops the head', false], ['chip-full', 'Neck: a light cut chips it, then a full charge', true]].map(([id, name, full]) => ({ id, name, states: [], events: ['chip', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); g.run = null; }, act(g) {
     const n = g.time % 7, back = n > 3, r = g.run; if (r && r.t && back && !r.again) { r.again = true; r.at = g.time; g.player.reset(r.end.clone().addScaledVector(SLICE.side[1], -SLICE.side[2])); } const k = sliceRun(g, 'side', back && full ? 0.7 : 0.3); g.run.t = g.giants[0]; if (g.time - g.run.at > 1.6 && !back) g.player.vel.y = Math.max(g.player.vel.y, 2); return k; } })),
   { id: 'supercharged', name: 'Supercharged: held past a full charge with no hook out, and both axes turn blue', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { return superRun(g); } },
-  { id: 'supercharged-two', name: 'Supercharged: two giants in one swing, and the lightning jumps between them', states: [], events: ['supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { const i = superRun(g); if (g.giants.length === 1) giant(g, -4.2, 4.6).roam = () => {}; return i; } },
+  { id: 'supercharged-two', name: 'Supercharged: two giants in one swing, and a bolt hits each at the same instant', states: [], events: ['supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { const i = superRun(g); if (g.giants.length === 1) giant(g, -4.2, 4.6).roam = () => {}; return i; } },
   { id: 'supercharged-fire', name: 'Supercharged on a fifth kill: Penta Kill', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g, 4); }, act(g) { return superRun(g, 4); } },
+  { id: 'followup', name: 'Focus Follow-Up: the dash goes right through him, and every piece she touches shatters', states: [], events: ['kill', 'burst'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); followRun(g); }, act(g) { return followRun(g); } },
+  { id: 'blowaway', name: 'Any dash blows a dead giant apart', states: ['dead'], events: ['burst'], set(g, c) { corpseRun(g); g.player.look = V(0, 0, -1); }, act(g) { return corpseRun(g); } },
   { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   { id: 'slide-both', name: 'Slice: a full charge in a knee slide takes both heels', states: ['fall', 'kneel', 'rise'], events: ['slide', 'charged', 'knee', 'drop'], set(g, c) { spot(g, c, V(0, 2.2, 45), 0, -0.1); g.run = null; slideRun(g, 0, 11, 45); }, act(g) { const k = slideRun(g, 0, 11, 45), t = g.run.t; if (t.injured.knee > 3.2) t.injured.knee = 3.2; return k; } },

@@ -23,10 +23,14 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 .top-left { left: 28px; } .top-right { right: 28px; }
 .thin { position: absolute; left: 0; right: 0; bottom: -7px; height: 5px; background: var(--navy); box-shadow: 0 0 0 2px var(--navy); opacity: 0; } .thin.on { opacity: 1; }
 .thin i { display: block; height: 100%; background: var(--ember); transform-origin: left; }
-#hud { --low: max(150px, 19.5vh); } /* how much of the bottom the kill words get, below the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
+#hud { --low: max(142px, 18.5vh); } /* how much of the bottom the kill words get, below the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
 #burst { position: absolute; left: 50%; bottom: calc(var(--low) + 6px); width: 150px; height: 50px; margin-left: -75px; line-height: 50px; font-weight: 700; display: flex; }
 #burst span { position: absolute; right: calc(100% + 12px); } #burst em { position: absolute; left: calc(100% + 12px); top: -1px; font-style: normal; white-space: nowrap; }
 #burst em kbd { min-width: 26px; padding: 0 7px 1px; line-height: 21px; margin: 0 3px 0 6px; } #burst.known em, .touch #burst em { display: none; }
+/* The slow motion she has left: a cut bar over the runes, brighter while it runs down. hud.js sets --left, 0 to 1. */
+#gauge { position: absolute; left: 1px; right: 1px; top: -19px; height: 13px; } #burst #gauge span { right: calc(100% + 11px); line-height: 13px; font-size: 15px; }
+#gauge b { display: block; height: 100%; padding: 3px 4px; background: var(--navy); clip-path: polygon(0 50%, 4% 0, 96% 0, 100% 50%, 96% 100%, 4% 100%); } #gauge i { display: block; height: 100%; background: #35bdf0; clip-path: polygon(0 50%, 3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%); transform: scaleX(var(--left, 1)); transform-origin: left; }
+#gauge.on i { background: #d9fbff; } #gauge.on { filter: drop-shadow(0 0 5px #35cfff) drop-shadow(0 0 10px #1fb4ff); } #gauge.dry span { opacity: .55; }
 /* Three stones like the ones on her belt. Each rune fills from the bottom, and lights up once it's ready. */
 .rune { position: relative; width: 50px; height: 50px; } .rune svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .rune path { stroke-linejoin: miter; stroke-linecap: square; }
 .rune .rim { fill: none; stroke: var(--navy); stroke-width: 9; } .rune .well { fill: #4d5a70; stroke: #d99a45; stroke-width: 4; } .rune .sign { fill: none; stroke: #25324a; stroke-width: 5; }

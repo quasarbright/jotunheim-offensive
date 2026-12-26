@@ -1,7 +1,7 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
 import { runeLook } from './runes.js';
 import { V, clamp, clamp01 } from './math.js';
-import { BURST, SCORE } from './config.js';
+import { BURST, SCORE, FOCUS } from './config.js';
 import { cutsNow, REACH } from './game.js';
 import { closestOnSegment } from './world.js';
 import { Effects, WORDS, multi } from './effects.js';
@@ -37,10 +37,10 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed kept', super: 'Supercharged', focusJump: 'Focus Jump', followUp: 'Focus Follow-Up' };
+const BONUS = { none: 'No Hook', giant: 'No Hook on Giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', kept: 'Speed Kept', super: 'Supercharged', focusJump: 'Focus Jump', followUp: 'Focus Follow-Up' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
-export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
+export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
@@ -57,7 +57,7 @@ export class Hud {
   react(e, game) {
     const cut = e.again ? null : { chip: 'Not fully charged. One more cut kills it', knee: e.both ? 'Both heels! It has to sit down' : 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand', sever: 'It can’t use that hand' }[e.type]; if (cut && this.report && this.effects.killUp) { if (e.points) this.effects.also(WORDS[e.type], e.points); } /* a kill's words stay up, and a smaller cut only adds its line to them */ else if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.report = null; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.reportKill(e); } else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
     else if (e.type === 'slamlate') { if (!this.lesson && this.slams < 3) { this.slams = e.used ? 3 : this.slams + 1; this.keep('slams', this.slams); if (!e.used) this.tip(thumbs() ? 'Jump sooner, while the blue ghost shows, for a Focus Jump' : `Press ${keyName('jump')} sooner, while the blue ghost shows, for a Focus Jump`, 3.5); } } // said once the chance is gone, for the next time
-    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
+    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'noburst') { this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('jotunheim.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (this.lesson) return;
     if (e.type === 'kill' && !this.quiet && this.taught < 6) { this.taught = e.super ? 9 : this.taught + 1; this.keep('kills', this.taught); if (this.taught === 6) setTimeout(() => this.tip(`Hold ${thumbs() ? 'Slice' : keyName('slash')} longer with no hook out to supercharge it`, 4), 2600); } // on the sixth kill, unless they've found it
@@ -67,9 +67,9 @@ export class Hud {
   }
   // Kills in one swing share a report: the best word, what each one paid, and their bonuses added up.
   reportKill(e) {
-    const r = this.report = e.more && this.report || { gains: [], bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
+    const r = this.report = e.more && this.report || { gains: [], paid: 0, bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.paid += e.points; r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not fully charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
+    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not Fully Charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
   }
   keep(k, v) { if (this.remember) try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }
@@ -111,6 +111,7 @@ export class Hud {
     // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestGiant(); if (near && !p.primed && this.lesson && this.lesson.step.id === 'legs') { const [part, point] = ['calfL', 'calfR'].map((c) => [c, near.giant.point(c, p.pos)]).reduce((m, c) => (c[1].distanceTo(p.pos) < m[1].distanceTo(p.pos) ? c : m)); near = { ...near, part, point }; } else if (near && near.part !== 'neckSpot' && !p.primed) near = { ...near, part: 'neckSpot', point: near.giant.point('neckSpot', p.pos) }; const knee = near && near.part !== 'neckSpot';
     const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('neckSpot'), spot, cam, w, h); this.cls('neckSpot', 'on', !!show); if (show) { this.cls('neckSpot', 'knee', !!knee); this.cls('neckSpot', 'no-r', !knee && p.primed && !p.charged); } if (show) { this.cls('neckSpot', 'fast', true); this.cls('neckSpot', 'now', !p.attacking && cutsNow(near, p)); }
+    const G = game.gauge.left / FOCUS.gauge.full; $('gauge').style.setProperty('--left', G.toFixed(3)); this.cls('gauge', 'on', this.slow); this.cls('gauge', 'dry', game.gauge.left < FOCUS.gauge.last);
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed && !p.grabbed.chop); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
     if (game.kills && !this.killed) { this.killed = 1; if (this.remember) try { localStorage.setItem('jotunheim.killed', 1); } catch { /* private mode */ } }
