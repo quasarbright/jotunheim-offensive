@@ -4,7 +4,9 @@ import { open } from './squeeze.js';
 import { STEPS } from './film.js';
 
 export const KINDS = { best: 'Best Kill', fast: 'Fastest Kill', streak: 'Longest Streak' };
-export const newest = (a, b) => (b.played || b.on) - (a.played || a.on); // the order on the board
+export const newest = (a, b) => (b.played || b.on) - (a.played || a.on) || b.on - a.on; // the order on the board. One kill can set several records, so copies of them share a time
+export const star = (k, clip, value) => { const by = { best: 'points', fast: 'speed' }[k]; return by && clip.marks.find((m) => m.what === 'kill' && m[by] === value) || null; }; // the kill a clip was kept for. A streak has no single one
+export const kindOf = (a) => { const k = String(a.of || '').split('-')[0]; return KINDS[k] ? k : 'best'; }; // what a saved clip is a copy of. Any other one goes by its best kill
 export const tail = (text) => String(text || '').trim().slice(-60); // enough of a copied clip to know it by
 const BEFORE = 7 * STEPS, RUNUP = 4 * STEPS, AFTER = 3 * STEPS, OVER = 5.2 * STEPS; // how much a clip holds before the kill, before a streak's first one, and after. A streak is over once this long passes without a kill
 
@@ -18,7 +20,7 @@ function shelf() {
 export class Clips {
   constructor(film, { changed = () => {}, store = null, press = null } = {}) {
     this.film = film; this.changed = changed; this.kept = {}; this.saved = []; this.due = {}; this.first = null; this.saving = Promise.resolve(); this.press = press || this.byWorker(); try { this.store = store || shelf(); } catch { this.store = null; }
-    this.ready = Promise.all(Object.keys(KINDS).map(async (k) => { const c = this.store && await this.store.get(k); if (c) this.kept[k] = c.about; })).then(async () => { if (this.store) this.saved = await this.store.get('saved') || []; }).then(() => changed(), () => { this.store = null; });
+    this.ready = Promise.all(Object.keys(KINDS).map(async (k) => { const c = this.store && await this.store.get(k); if (c) this.kept[k] = c.about; })).then(async () => { if (this.store) this.saved = await this.store.get('saved') || []; }).then(() => changed(), () => { this.store = null; changed(); });
   }
   byWorker() { let w = null, n = 0; const waiting = new Map(); return (job) => new Promise((yes, no) => { if (!w) { w = new Worker(new URL('./clip-worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { const [y, x] = waiting.get(data.id); waiting.delete(data.id); if (data.error) x(new Error(data.error)); else y(data); }; w.onerror = (e) => { for (const [, x] of waiting.values()) x(e); waiting.clear(); w = null; }; } const id = ++n; waiting.set(id, [yes, no]); w.postMessage({ id, ...job }, job.clip.steps.flatMap((s) => [s.kinds.buffer, s.nums.buffer])); }); }
   reset() { this.due = {}; this.first = null; this.film.hold = Infinity; }

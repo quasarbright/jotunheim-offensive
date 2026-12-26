@@ -19,7 +19,7 @@ import { Pace, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
-import { Clips, KINDS, tail } from './clips.js';
+import { Clips, KINDS, kindOf, star, tail } from './clips.js';
 import { read, write } from './squeeze.js';
 import { SCENES } from './scenes.js';
 import { NEW, ASKED } from './art/look.js';
@@ -174,11 +174,11 @@ const saver = (clip, of, text, more = {}) => ({ save: clips.has(of) ? null : asy
   if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); // Firefox would ask
   const top = topKill(clip), end = clip.marks.find((m) => m.what === 'dead'), pic = await replay.picture(top ? top.step : end ? end.step - 20 : replay.i); await clips.save(clip, { ...called(clip), ...more, of, pic }, await text(), over);
 }, oldest: () => { const a = clips.oldest; return a && (a.title ? a.name : `${a.name}, ${new Date(a.played || a.on).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`); } });
-async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, copyOf(k, a))); }
+async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k); clip.star = star(k, clip, a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, copyOf(k, a))); }
 // A record can be kept for good before a better one takes its place. The copy is called what the record is, and when it was.
 const copyOf = (k, a) => ({ played: a.on, name: `${KINDS[k]} (${day(a.on, true)})`, title: KINDS[k], line: SAYS[k](a.value), says: a.says });
 async function keepKept(k) { const { clip, text, about: a } = await clips.get(k); await clips.save(clip, { ...called(clip), ...copyOf(k, a), of: `${k}-${a.on}`, pic: a.pic || '' }, text); }
-async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = clip.marks.find((m) => m.what === 'kill' && m.points === a.value); watch(clip, a.title || a.name, async () => text, by); }
+async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = star(kindOf(a), clip, a.title ? +a.line.replace(/\D/g, '') : a.value); watch(clip, a.title || a.name, async () => text, by); }
 // Plays what somebody copied. It's played out again by the rules, so it only goes the same way while they're the same. Gives back what's wrong, if anything.
 async function watchText(text, by = null) {
   let c = null, clip = null; try { c = await read(text); } catch { return 'Part of that clip is missing. Copy it again.'; } if (!c) return 'That isn’t a clip. The button beside Save Clip copies one.';
