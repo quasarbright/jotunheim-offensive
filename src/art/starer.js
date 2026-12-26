@@ -1,0 +1,53 @@
+// How the laser giant looks: the old one on top of the town's wall, whose third eye burns whatever he looks at. His rules are in ../starer.js.
+// He's kin of Hymir, the giant in Hymiskviða whose stare bursts a pillar. He's built on the giants' bones, so his neck, hands and legs are where the others' are.
+import { THREE, V, clamp01 } from '../math.js';
+import { GiantArt, buildNorse, inHead } from './giant.js';
+import { bareEyes } from './norse.js';
+import { spotColor } from './look.js';
+import { Skin } from './body.js';
+import { ThirdEye, THIRD, whiskers, tail } from './elder.js';
+
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
+let made = null;
+// The lids of his own two eyes, shut: a fold of ice with a dark line under it.
+function shutLids([fw, fd]) { const s = new Skin(['a']), w = { a: 1 }, at = (k, x, y, z) => V(k * x * fw, y, z * fd), line = new THREE.Color(0x14284a), lid = new THREE.Color(0x4a7196); for (const k of [-1, 1]) { s.patch([at(k, 0.2, 0.86, -1.04), at(k, 0.42, 0.79, -1.06), at(k, 0.72, 0.89, -0.88), at(k, 0.7, 1.02, -0.88), at(k, 0.4, 1.04, -1.05), at(k, 0.2, 0.98, -1.04)], w, lid, V(k * 0.4, 0.93, 0.4)); s.patch([at(k, 0.19, 0.87, -1.055), at(k, 0.42, 0.8, -1.075), at(k, 0.74, 0.9, -0.885), at(k, 0.72, 0.86, -0.88), at(k, 0.42, 0.75, -1.06), at(k, 0.2, 0.83, -1.05)], w, line, V(k * 0.4, 0.93, 0.4)); } return s.geometry(); }
+
+export class StarerArt extends GiantArt {
+  constructor(scene, id = 0) {
+    if (!made) { const m = buildNorse(3), look = m.look; made = { ...m, eyes: bareEyes(look, spotColor), lids: shutLids(look.head) }; }
+    super(scene, id, true, made); const head = made.look.head, on = (g, to) => { const m = new THREE.Mesh(g, this.material); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+    this.third = new ThirdEye(head, this.material); this.skull.add(this.third.group); on(whiskers(head), this.low);
+    this.tails = [-1, 1].map((k) => { const t = tail(k), top = new THREE.Group(), low = new THREE.Group(); on(t.up, top); on(t.low, low); low.position.copy(t.knee); top.add(low); this.group.add(top); return { k, top, low }; });
+  }
+  update(t, alpha, dt) {
+    super.update(t, alpha, dt); const now = t.time; this.third.open(t.eye.open, t.eye.power); this.lids.geometry.boundingBox || this.lids.geometry.computeBoundingBox(); const top = this.lids.geometry.boundingBox.max.y, down = t.shut || 0; this.eyes.visible = down < 0.99; this.lids.visible = down > 0.01; this.lids.scale.y = Math.max(0.01, down); this.lids.position.y = top * (1 - down); // his own lids come down slowly over the light
+    // The beard hangs straight down from the chin whichever way the head tips, and swings a little late.
+    const chin = this.on('head', this.bind.neck.clone().add(inHead(V(0, -0.28, -0.93)))); this.group.worldToLocal(chin); for (const { k, top, low } of this.tails) { top.position.copy(chin).add(V(k * 0.5, -0.25, 0)); const s = Math.sin(now * 0.8 + k * 0.5); top.rotation.set(0.04 + 0.02 * s, 0, k * 0.05 + 0.015 * Math.sin(now * 0.6)); low.rotation.set(0.03 * Math.sin(now * 0.8 + k * 0.5 - 0.9), 0, -k * 0.03 + 0.02 * Math.sin(now * 0.6 - 0.8)); }
+  }
+  // The middle of the third eye, out in the world.
+  get pupil() { const [fw, fd] = this.model.look.head; return this.on('head', this.bind.neck.clone().add(inHead(V(0, THIRD.y, (THIRD.z - THIRD.deep) * fd)))); }
+}
+
+// His light: a thin line that follows her and grows, then the beam. Round and bright in the middle, blue at the edge.
+export class Stare {
+  constructor(scene) {
+    const tube = (color, opacity, n = 10) => { const g = new THREE.CylinderGeometry(1, 1, 1, n, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.FrontSide, fog: false })); m.material.userData.shine = true; m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
+    this.scene = scene; this.halo = tube(0x0a84ff, 0.16); this.mid = tube(0x0a7dff, 0.8); this.core = tube(0xc8f0ff, 1); this.all = [this.halo, this.mid, this.core];
+    const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false })); m.material.userData.shine = true; m.visible = false; scene.add(m); return m; };
+    this.burst = [ball(1, 0x0a7dff, 0.55), ball(0.62, 0xc8f0ff, 0.95)]; this.time = 0;
+  }
+  // aim: 0 to 1, how far the thin light has grown. fire: 0 to 1, how much of the beam there is.
+  update(dt, from, to, aim, fire) {
+    this.time += dt; const far = from.distanceTo(to), beat = 1 + 0.07 * Math.sin(this.time * 53) + 0.05 * Math.sin(this.time * 91), thin = aim > 0 && fire <= 0, w = fire > 0 ? 0.95 * smooth(fire) * beat : 0.035 + 0.13 * aim * aim;
+    this.all.forEach((m, i) => { m.visible = thin ? i > 0 : fire > 0; m.position.copy(from); m.lookAt(to); const r = w * [1.75, 1, 0.36][i]; m.scale.set(r, r, far); }); this.mid.material.opacity = thin ? 0.25 + 0.6 * aim : 0.62; this.core.material.opacity = thin ? 0.12 + 0.8 * aim * aim : 1;
+    this.burst.forEach((m, i) => { m.visible = fire > 0; m.position.copy(to); m.rotation.set(this.time * 9, this.time * 7 + i, 0); m.scale.setScalar(Math.max(0.01, 3.1 * smooth(fire) * beat)); });
+  }
+  dispose() { for (const m of [...this.all, ...this.burst]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+}
+
+// His light all let out at once, when he or she goes to pieces: a white heart and a blue shell that swell and are gone. `k` is how big.
+export class Blast {
+  constructor(scene, at, k) { this.scene = scene; this.k = k; this.t = 0; this.balls = [[0x0a7dff, 0.5], [0xd6f4ff, 0.95]].map(([color, opacity]) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false })); m.material.userData.shine = true; m.position.copy(at); m.scale.setScalar(0.01); scene.add(m); return m; }); this.full = [0.5, 0.95]; }
+  update(dt) { this.t += dt; const u = this.t / 0.42; this.balls.forEach((m, i) => { m.scale.setScalar(this.k * [3.4, 2][i] * (1 - (1 - clamp01(u * [1, 1.5][i])) ** 3) + 0.01); m.material.opacity = this.full[i] * (1 - clamp01(u * [1, 1.5][i])) ** 1.4; }); return u < 1; }
+  dispose() { for (const m of this.balls) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+}

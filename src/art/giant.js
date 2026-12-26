@@ -20,7 +20,7 @@ const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 // A soft round light, brightest in the middle.
 // Fingers are only for looking at, so their bones live here: three fingers and a thumb, two joints each.
 const DIGITS = ['L', 'R'].flatMap((s) => [0, 1, 2, 3].flatMap((i) => [`digit${s}${i}a`, `digit${s}${i}b`]));
-const BONES = [...PARTS, ...DIGITS.map((n) => [n, n, n + 'End'])];
+export const BONES = [...PARTS, ...DIGITS.map((n) => [n, n, n + 'End'])];
 
 // chest: how wide and deep the big slab is. arm, leg: thickness. fist: the forearm's lower end.
 export const LOOKS = [
@@ -31,7 +31,7 @@ export const LOOKS = [
 
 // How the head is built: `big` scales it up from the neck, `up` and `out` move it, `jaw` is how heavy the jaw is and `jut` how far it sticks out, `slit` how tall the eyes are.
 const FACE = { big: 1.42, tall: 1.25, up: -0.08, out: 0.2, jaw: 1.12, jut: 0.17, slit: 0.62 };
-const inHead = (v) => V(v.x * FACE.big, v.y * FACE.big * FACE.tall + FACE.up, v.z * FACE.big - FACE.out);
+export const inHead = (v) => V(v.x * FACE.big, v.y * FACE.big * FACE.tall + FACE.up, v.z * FACE.big - FACE.out);
 
 // Splits points into a ring of flat sides around a line. Each corner keeps its own reach along the whole
 // slab, so the sides come out long and straight, like split ice.
@@ -68,9 +68,9 @@ function frost(skin, look, rand, bare) {
 const NONE = V(1e-4, 1e-4, 1e-4);
 const cache = []; // the three giants and the three warriors, built once
 // The new look's giants (norse.js) on the same bones.
-function buildNorse(i) {
-  const look = norseLook(i), j = solvePose(bindPose(buildOf(i, true))), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead });
-  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, guard: helmet(look, look.seed, look.top), armor: armor(look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) }, jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
+export function buildNorse(i) {
+  const look = norseLook(i), j = solvePose(bindPose(BUILDS.kinds[i])), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead });
+  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, ...(i < LOOKS.length && { guard: helmet(look, look.seed, look.top), armor: armor(look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) } }), jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
 }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
@@ -217,8 +217,8 @@ const JAW = { turn: 0.68, drop: 0.44, out: 0.34, tip: 0.34 };
 // A cut-off hand or foot, this long before it's back: a small one swells out of the stump, trembling, so you can see which limb is next.
 const bud = (left, now) => { const u = clamp01(1 - left / GIANT.buds); return u <= 0 ? 0 : (0.2 + 0.52 * u) * (1 + 0.1 * Math.sin(now * 34) * u); };
 export class GiantArt {
-  constructor(scene, id = 0, warrior = false) {
-    const i = id % LOOKS.length, n = i + (warrior ? LOOKS.length : 0), m = cache[n] || (cache[n] = warrior ? buildNorse(i) : build(LOOKS[i])); this.scene = scene; this.model = m; // the warriors wear a helmet, the others are bare
+  constructor(scene, id = 0, warrior = false, made = null) { // made: a model of its own, for the ones that aren't one of the six
+    const i = id % LOOKS.length, n = i + (warrior ? LOOKS.length : 0), m = made || cache[n] || (cache[n] = warrior ? buildNorse(i) : build(LOOKS[i])); this.scene = scene; this.model = m; // the warriors wear a helmet, the others are bare
     this.material = ice(); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const on = (g) => { const q = new THREE.Mesh(g, this.material); q.castShadow = q.receiveShadow = true; this.skull.add(q); return q; }; this.skull = this.body.attach('head', new THREE.Group(), m.bind.neck.clone().add(inHead(V()))); this.skull.scale.set(FACE.big, FACE.big * FACE.tall, FACE.big); // the jaw and eyes are built small, like the head
     this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); if (m.jaw.line) { this.line = on(m.jaw.line); this.fangs = on(m.jaw.fangs); this.low.add(this.fangs); this.low.frustumCulled = this.hole.frustumCulled = false; } if (m.guard) { this.guard = on(m.guard.geometry); this.hair = on(m.open.hair); this.hair.visible = false; } this.armor = {}; for (const n in m.armor || {}) this.armor[n] = m.armor[n].map((p) => { const q = this.body.attach(p.bone, new THREE.Mesh(p.geometry, this.material), p.at); q.castShadow = q.receiveShadow = true; return q; }); this.eyes = on(m.eyes); this.lids = on(m.lids); this.clean = cutIce(this.material); this.stump = this.body.attach('neck', new THREE.Mesh(cutFace(m.look.neck * 1.12, -1.5, CUT.up, 1.12), this.clean), m.bind.neck); this.stump.visible = false; this.stubs = Object.fromEntries(['L', 'R'].map((s) => { const q = this.body.attach('foreArm' + s, new THREE.Mesh(stump(m.look.fist * 0.68), this.material), m.bind['elbow' + s].clone().lerp(m.bind['wrist' + s], 0.97)); q.quaternion.setFromUnitVectors(UP, dir(m.bind['wrist' + s].clone().sub(m.bind['elbow' + s]))); q.visible = false; return [s, q]; })); this.soles = Object.fromEntries(['L', 'R'].map((s) => { const kn = m.bind['knee' + s], an = m.bind['ankle' + s], q = this.body.attach('shin' + s, new THREE.Mesh(stump(m.look.leg * 0.7), this.material), kn.clone().lerp(an, 0.93)); q.quaternion.setFromUnitVectors(UP, dir(an.clone().sub(kn))); q.visible = false; return [s, q]; })); this.feet = { L: 1, R: 1 }; this.roared = 9; this.lift = 0; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map((n) => (this.guard && n === 'neckSpot' ? 0 : 1)); this.bared = 9; scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };

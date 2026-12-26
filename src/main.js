@@ -1,7 +1,7 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import './saves.js';
 import { lerp } from './math.js';
-import { FEEL, FEELS, RANK, TICK, LAND } from './config.js';
+import { FEEL, FEELS, RANK, TICK, LAND, STARE } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -145,8 +145,8 @@ function keepBest() { const best = store.get('best3', 0); if (!lesson && game.sc
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 
 function finish() {
-  clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You' }[game.over.how] || 'A Giant|Ate You'); settle();
-  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', blasted: 'A Laser Giant|Blew You Up' }[game.over.how] || 'A Giant|Ate You'); settle();
+  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', blasted: `When the light on you grows, hide, or fly ${calm() ? `faster than ${STARE.dodge} m/s` : 'so fast the screen shakes'}.<br>Cut his third eye while it’s open.`, bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
@@ -195,7 +195,7 @@ function happened(e, unheard = false) {
   const p = game.player; record(e); view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
   if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
-  const size = e.type === 'kill' ? (e.rank === 'tortured' ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
+  const size = e.type === 'kill' ? (['tortured', 'unfocused'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }
   if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }

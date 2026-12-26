@@ -64,7 +64,7 @@ function focusOn(dt) {
 const winder = new Winder($('view')), windAnimations = () => winder.wind(clockTime);
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
-  const size = e.type === 'kill' ? (e.rank === 'tortured' ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
+  const size = e.type === 'kill' ? (['tortured', 'unfocused'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
   if (size && !calm) { if (!quiet) clock.hold((RANK.hold[size]) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }
   if (!quiet) focusTime(e, clock);
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);

@@ -6,9 +6,9 @@ import { BURN } from './art/fire.js';
 
 const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
-export const WORDS = { killed: 'Killed', chip: 'Chipped', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite' };
+export const WORDS = { killed: 'Killed', chip: 'Chipped', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite' };
 // How a run ended, in a word: on the screen, in a replay and on the clips board.
-export const diedAs = (how) => ({ stomped: 'Stomped', beaten: 'Beaten' })[how] || 'Eaten';
+export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten' })[how] || 'Eaten';
 // The small line under it. Mike's words for the leg, both legs, the hand and the frenzy.
 export const SMALL = { chip: 'Not fully charged. One more cut kills it', knee: 'Having second thoughts about standing', sit: 'Sitting this one out', chilled: 'Not having a frenzy anymore, is he?', eyes: 'It can’t see you', evade: 'Hand down! Hand down!', sever: 'Hand down! Hand down!' };
 // Kills in a run, each within five seconds of the last: what lands above the rank. From seven on it stays Mega Kill, with the count beside it.

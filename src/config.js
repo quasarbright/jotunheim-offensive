@@ -136,7 +136,7 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
   knock: { shake: 3, hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
+export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` as the blades go in. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
@@ -165,6 +165,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   move: { slide: 400, wall: 400, dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash, a Focus Jump or a Focus Follow-Up. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
+  gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
   warrior: 300, stealth: 200, // for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
@@ -188,7 +189,7 @@ export const CAMERA = {
 // How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
 export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
-export const HEARTS = { full: 3, kick: 2, arm: 1, grab: 1, kill: 1 };
+export const HEARTS = { full: 3, kick: 2, beam: 2, arm: 1, grab: 1, kill: 1 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
@@ -210,6 +211,13 @@ export const GIANT = {
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them
 };
+
+// The laser giant (src/starer.js), on top of the wall. In seconds: `first` before he first looks for you, `wake` while his own eyes shut and the third one opens, `aim` for the thin light to grow while it follows you, `hold` while it stands still, `fire` for the beam, `rest` between two. `hurt`: how long he rests after a cut.
+// `dodge`: at this speed (m/s) and over, the beam never gets you. It's where the picture starts to shake, see CAMERA.rumble. `sweep`: how fast the beam comes after you, `miss` how far from you it burns past, `width` how near is a hit.
+// `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians).
+// `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
+export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: CAMERA.rumble.from[0], sweep: 62, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35,
+  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70 };
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {
