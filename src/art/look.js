@@ -76,18 +76,34 @@ export class Halos {
 }
 
 const PLAIN = FINISH ? 'vec3(0.17, 0.46, 0.64)' : 'vec3(0.074, 0.327, 0.61)'; // a weak spot with its light out
-// Clear ice: dark and deep where you look straight in, pale where it turns away, and it mirrors the sky above and the snow below, softly.
-const CLEAR = `vec3 back = inverseTransformDirection(reflect(-toEye, normal), viewMatrix); float turn = 1.0 - clamp(dot(toEye, normal), 0.0, 1.0), sheen = 0.05 + 0.55 * turn * turn * turn, sky = smoothstep(-0.15, 0.75, back.y);
-      if (vBody > 0.5 && diffuseColor.b > diffuseColor.r * 1.3) { float rim = smoothstep(0.52, 0.64, turn), lip = smoothstep(0.80, 0.90, turn), full = dot(outgoingLight, vec3(0.34));
-        outgoingLight = mix(outgoingLight, vec3(full) * vec3(0.52, 1.06, 1.42), 0.35) * mix(vec3(0.72, 0.84, 0.98), vec3(1.12, 1.12, 1.08), smoothstep(0.05, 0.5, turn)); // the light in it goes a little green, as thick ice does
-        outgoingLight += mix(vec3(0.12, 0.24, 0.42), vec3(0.50, 0.80, 0.94), sky) * (sheen * 0.7 + 0.16 * rim + 0.22 * lip) + diffuseColor.rgb * through * 0.9; }
+// Glass ice. Each flat facet mirrors the sky once, bends your look inward, and a little way in there are other broken facets, seen through the first, over a cold light at the heart.
+// The way inside is worked out in the giant's own rest pose, so what's in there stays put as he moves.
+const INSIDE = `
+vec3 inward(vec3 seen, vec3 n, vec3 from) { vec3 vx = dFdx(-from), vy = dFdy(-from), rx = dFdx(vRest), ry = dFdy(vRest), rn = normalize(cross(rx, ry)); vec3 flat_ = seen - n * dot(seen, n); float a = dot(vx, vx), b = dot(vx, vy), c = dot(vy, vy), d = dot(flat_, vx), e = dot(flat_, vy), k = max(a * c - b * b, 1e-14); return normalize((rx * (d * c - e * b) + ry * (e * a - d * b)) / k + rn * dot(seen, n)); }
+float speck(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+// The nearest break of one set of planes, every so many meters along d: how bright it is where you hit it, and how deep that is.
+vec2 broken(vec3 p, vec3 way, vec3 d, vec3 u, float every, float seed) { float x = dot(p, d) / every + seed, go = dot(way, d) / every, cell = floor(x) + step(0.0, go), t = clamp((cell - x) / (abs(go) < 1e-3 ? 1e-3 : go), 0.0, 20.0); vec3 q = p + way * t, v = cross(d, u); vec2 g = vec2(dot(q, u), dot(q, v)) / (every * 0.92) + cell * vec2(0.37, 0.71), i = floor(g), f = g - i; float half_ = step(1.0, f.x + f.y), h = speck(vec3(i + half_ * 0.5, cell + seed * 7.0)); return vec2(h > 0.42 ? (h - 0.42) * 1.72 : 0.0, t); }
+`;
+const CLEAR = `vec3 bounce = inverseTransformDirection(reflect(-toEye, normal), viewMatrix); float turn = 1.0 - clamp(dot(toEye, normal), 0.0, 1.0), shine = 0.07 + 0.93 * turn * turn * turn * turn;
+      float hill = 0.05 + 0.10 * abs(fract(atan(bounce.x, bounce.z) * 1.7) - 0.5); vec3 around = mix(vec3(0.10, 0.17, 0.40), mix(vec3(0.62, 0.80, 1.0), vec3(0.16, 0.36, 0.80), smoothstep(0.1, 0.9, bounce.y)), smoothstep(hill, hill + 0.03, bounce.y)); // sky above, dark town below, with a sharp line between
+      float flash_ = smoothstep(0.90, 0.93, dot(reflect(-sunV, normal), toEye));
+      if (diffuseColor.b > diffuseColor.r * 1.3) {
+        vec3 way = inward(refract(-toEye, normal, 0.76), normal, vViewPosition); float full = dot(outgoingLight, vec3(0.34));
+        vec2 A = broken(vRest, way, vec3(0.36, 0.48, 0.80), vec3(0.80, -0.60, 0.0), 1.5, 0.3), B = broken(vRest, way, vec3(-0.64, 0.48, 0.60), vec3(0.60, 0.80, 0.0), 1.9, 0.7), D = broken(vRest, way, vec3(0.28, -0.96, 0.0), vec3(0.0, 0.0, 1.0), 1.7, 0.1);
+        vec3 deep_ = diffuseColor.rgb * vec3(0.55, 0.80, 1.0) * (0.02 + 0.52 * full); float heart = 1.0 - turn; deep_ += vec3(0.004, 0.055, 0.17) * heart * heart;
+        if (vBody > 0.5) { vec3 m_ = vRest - vec3(0.0, clamp(vRest.y, 9.6, 10.6), 0.0); float along = max(-dot(m_, way), 0.0); vec3 near_ = m_ + way * along; deep_ += vec3(0.02, 0.34, 0.72) * exp(-dot(near_, near_) * 0.8) * (0.65 + 0.35 * uBeat); } // a cold light deep in the chest, that you see through the ice
+        deep_ += vec3(0.20, 0.52, 0.74) * (A.x * exp(-A.y * 0.75) + 0.8 * B.x * exp(-B.y * 0.75) + 0.7 * D.x * exp(-D.y * 0.75)) * (0.18 + 0.62 * full);
+        outgoingLight = mix(outgoingLight * vec3(0.62, 0.92, 1.12), deep_, 0.80); outgoingLight = mix(outgoingLight, around * (0.5 + 0.55 * full), shine * 0.75) + vec3(0.50, 0.86, 1.0) * flash_ * (0.10 + 0.52 * full) + diffuseColor.rgb * through * 0.5; }
       else outgoingLight += diffuseColor.rgb * edge * 0.4;`;
+// Black ice, like polished black glass: every facet takes its own share of the sky, and a hard flash of sun.
+const BLACK = `{ vec3 bounce = inverseTransformDirection(reflect(-toEye, normal), viewMatrix), wn = inverseTransformDirection(normal, viewMatrix); float turn = 1.0 - clamp(dot(toEye, normal), 0.0, 1.0), up_ = smoothstep(0.0, 0.05, bounce.y - 0.04 - 0.12 * abs(fract(atan(bounce.x, bounce.z) * 1.7) - 0.5));
+      outgoingLight = vec3(0.006, 0.010, 0.016) * (-vColor.r) + mix(vec3(0.006, 0.012, 0.026), mix(vec3(0.17, 0.33, 0.44), vec3(0.015, 0.05, 0.11), smoothstep(0.0, 0.55, bounce.y)), up_) * (0.16 + 0.84 * turn * turn * turn) + vec3(0.012, 0.024, 0.032) * max(wn.y, 0.0) + vec3(0.62, 0.72, 0.76) * smoothstep(0.80, 0.86, dot(reflect(-sunV, normal), toEye)) * 0.4; }`;
 export const BITE = 0.78; // how steep the sides of the notch are
 // Ice: light comes through from behind, and any face colored brighter than white shines on its own.
 export function ice() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !FINISH, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, zap = { value: new THREE.Vector4(0, 0, 0, 0) }, near = { value: 1.6 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; const weak = { value: SPOTS.map(() => 1) }, hurt = { value: 0 }, melt = { value: new THREE.Vector4(0, 0, 0, 0) }, bite = { value: new THREE.Vector4(0, 0, 0, 0) }, biteWay = { value: new THREE.Vector2(0, 1) }; const cut = { value: new THREE.Vector4(0, 0, 0, 0) }, cutAt = { value: new THREE.Vector3() }; m.userData = { zap, cut, cutAt, bite, biteWay, melt, glow, frost, cracks, rime, near, weak, hurt };
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uZap: zap, uNear: near, uCracks: cracks, uRime: rime, uCut: cut, uCutAt: cutAt, uBite: bite, uBiteWay: biteWay, uWeak: weak, uHurt: hurt, uMelt: melt, uBeat: beat, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest; varying float vBody;\nuniform vec4 uMelt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vBody = 0.0;\n#ifdef USE_SKINNING\n vBody = 1.0;\n#endif').replace('#include <project_vertex>', `#include <project_vertex>
-${MELTS}`); s.fragmentShader = CRACKS + 'varying float vBody; uniform vec4 uCut; uniform vec3 uCutAt; uniform float uWeak[6]; uniform float uHurt; uniform float uBeat; uniform float uGlow; uniform float uFrost; uniform vec4 uZap; uniform float uNear; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+${MELTS}`); s.fragmentShader = CRACKS + (FINISH ? INSIDE : '') + 'varying float vBody;  uniform vec4 uCut; uniform vec3 uCutAt; uniform float uWeak[6]; uniform float uHurt; uniform float uBeat; uniform float uGlow; uniform float uFrost; uniform vec4 uZap; uniform float uNear; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
     ${NEARS}
     if (vBody > 0.5 && uCut.w > 0.0 && dot(vRest - uCutAt, uCut.xyz) > 0.0 && distance(vRest.xz, uCutAt.xz) < uCut.w) discard; // the neck above a clean cut: a point on it, which way is up out of it, and how wide
     if (uBite.w > 0.0) { // a wedge knocked out of the neck: its middle, how wide the neck is, and the side it's on
@@ -107,7 +123,7 @@ ${MELTS}`); s.fragmentShader = CRACKS + 'varying float vBody; uniform vec4 uCut;
     if (vColor.b > 11.5) { float on = max(vColor.b < 12.5 ? uWeak[4] : uWeak[5], 0.0), lit = max(0.0, dot(normal, sunV)); outgoingLight = mix(${PLAIN} * (0.42 + 0.6 * lit) * (1.0 + edge * 0.5), outgoingLight * (0.6 + 0.3 * lit + 0.22 * abs(normal.y)), min(on, 1.0) * min(uGlow, 1.0)); } // a whole hand keeps its shape as it glows, and a cut one is plain ice
     bool black = false; if (vColor.b > 6.0) for (int i = 0; i < 6; i++) if (abs(vColor.b - 8.0 - float(i)) < 0.5 && uWeak[i] > 1.5) black = true;
     if (black) { outgoingLight = vec3(0.016, 0.02, 0.031) + vec3(0.05, 0.065, 0.09) * edge + vec3(0.02, 0.025, 0.035) * clamp(dot(normal, sunV), 0.0, 1.0) + glint * 0.06; outgoingLight = mix(outgoingLight, vec3(0.86, 0.93, 1.0), 1.0 - smoothstep(0.008, 0.018, vein(vRest, vec3(0.75, 0.4, 0.5), 0.8))); } // fingers in armor
-    if (vColor.r < -0.5) outgoingLight = vec3(0.012, 0.015, 0.024) * (-vColor.r) + vec3(0.05, 0.065, 0.09) * edge + vec3(0.02, 0.025, 0.035) * clamp(dot(normal, sunV), 0.0, 1.0) + glint * 0.06; // black ice: it can be broken
+    if (vColor.r < -0.5) ${FINISH ? BLACK : 'outgoingLight = vec3(0.012, 0.015, 0.024) * (-vColor.r) + vec3(0.05, 0.065, 0.09) * edge + vec3(0.02, 0.025, 0.035) * clamp(dot(normal, sunV), 0.0, 1.0) + glint * 0.06;'} // black ice: it can be broken
     if (vColor.g < -0.5) outgoingLight = vec3(0.86, 0.93, 1.0) * mix(0.35, 1.0, min(uGlow, 1.0)) * min(-vColor.g, 1.0); // a crack in it, lit white from inside
     #include <opaque_fragment>`); };
   m.userData.plain = m.onBeforeCompile; m.customProgramCacheKey = () => 'ice'; return m; // plain: before the new look adds to it, for copies that get it themselves

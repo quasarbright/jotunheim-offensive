@@ -10,25 +10,27 @@ function rod(p, o) { const { a, ab, l, r1, r2, front: f, side: s } = o, x = p.x 
 function egg(p, { c, n }) { const x = p.x - c.x, y = p.y - c.y, z = p.z - c.z; return most(n.map((d) => (x * d.x + y * d.y + z * d.z) * d.k - (d.far ?? 0.95 * d.k))); }
 
 // The shapes of one side and the middle. s: how softly it melts into what came before it.
-function shapes(j) {
+function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
   // A block: its middle, half its width, height and depth, which way its front turns out and up, and its roll (degrees), and how much is taken off its edges.
   const plate = (c, [w, h, d], out, up, w8, s, off = 0.16, roll = 0) => { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(up * Math.PI / 180, out * Math.PI / 180, roll * Math.PI / 180, 'YXZ')), n = [], put = (x, y, z, far) => { const v = V(x, y, z).normalize().applyQuaternion(q); v.k = 1; v.far = far; n.push(v); }; for (const a of [-1, 1]) { put(a, 0, 0, w); put(0, a, 0, h); put(0, 0, a, d); for (const b of [-1, 1]) { put(a, 0, b, (w + d) * 0.7071 - off); put(0, a, b, (h + d) * 0.7071 - off); put(a, b, 0, (w + h) * 0.7071 - off); } } add({ f: egg, c, r: V(1, 1, 1).multiplyScalar(Math.hypot(w, h, d)), n }, w8, s); };
   const list = [], P = (x, y, z) => V(x, y, z).add(j.pelvis), add = (o, w, s, sink = false) => list.push({ ...o, w, s: s * 0.5, sink }), chest = { chest: 1 }, hips = { pelvis: 1 }, mid = (a) => ({ pelvis: 1 - a, chest: a });
   const E = (c, r, w, s = 0.4) => add({ f: egg, c, r: V(...r), n: ROUND.map((d) => { const n = V(d.x / r[0], d.y / r[1], d.z / r[2]); n.k = 1 / n.length(); return n; }) }, w, s), R = (a, b, r1, r2, w, s = 0.3) => { const ab = b.clone().sub(a); const al = ab.clone().normalize(), f = V(0, 0, -1); f.addScaledVector(al, -f.dot(al)).normalize(); add({ f: rod, a, ab, l: ab.lengthSq(), r1, r2, front: f, side: al.cross(f) }, w, s); };
   E(P(0, -0.25, 0.02), [1.38, 0.85, 0.98], hips); E(P(0, 1.0, -0.02), [1.56, 1.5, 0.84], mid(0.45), 0.6); E(P(0, 2.55, 0.05), [1.85, 1.6, 0.86], chest, 0.5); E(P(0, 3.45, 0.12), [2.1, 0.95, 0.9], chest, 0.5);
   R(P(0, 3.8, 0.12), P(0, 4.8, 0.08), 1.2, 0.93, { chest: 0.4, neck: 0.6 }, 0.45); // the neck comes up out of the shoulders
+  if (gut) E(P(0, 1.35, -0.22), [1.95, 1.5, 1.05 + gut], mid(0.45), 0.4); // a heavy belly
+  if (hump) E(P(0, 3.75, 0.62), [2.5, 1.15, 0.75 + hump], chest, 0.4); // a bent, humped back
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, U = { ['upperArm' + s]: 1 }, A = { ['foreArm' + s]: 1 }, T = { ['thigh' + s]: 1 }, S = { ['shin' + s]: 1 }, X = { ['foot' + s]: 1 }, J = (n) => j[n + s], at = (a, b, t, x = 0, z = 0) => a.clone().lerp(b, t).add(V(x * k, 0, z)), sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
     plate(P(k * 1.04, 3.3, -0.6), [1.02, 0.74, 0.55], -k * 14, 4, chest, 0.12, 0.27, -k * 5); // a chest plate, with the center line between the two
-    plate(P(k * 0.66, 2.1, -0.56), [0.68, 0.55, 0.46], -k * 11, -3, mid(0.7), 0.1, 0.17); plate(P(k * 0.64, 1.08, -0.56), [0.66, 0.52, 0.46], -k * 11, 0, mid(0.35), 0.1, 0.17); // belly, two blocks a side
+    plate(P(k * 0.66 * (1 + gut * 0.3), 2.1, -0.56 - gut * 0.7), [0.68 * (1 + gut * 0.35), 0.55, 0.46], -k * 11, -3, mid(0.7), 0.1, 0.17); plate(P(k * 0.64 * (1 + gut * 0.35), 1.08, -0.56 - gut), [0.66 * (1 + gut * 0.4), 0.52, 0.46], -k * 11, 0, mid(0.35), 0.1, 0.17); // belly, two blocks a side
     E(P(k * 1.3, 2.2, 0.2), [0.74, 1.8, 0.8], mid(0.8), 0.4); // the side
     plate(P(k * 1.02, 3.15, 0.82), [0.96, 0.92, 0.42], k * 14, 8, chest, 0.2, 0.3, -k * 8); plate(P(k * 0.76, 1.3, 0.62), [0.7, 0.95, 0.48], k * 10, -4, mid(0.5), 0.2, 0.26); // a shoulder blade and the lower back, with the spine between
     R(P(k * 0.4, 4.35, 0.2), P(k * 2.15, 3.8, 0.08), 0.88, 0.66, chest, 0.35); // up to the neck
-    E(at(sh, el, 0.06, 0.05), [1.0, 1.02, 1.02], { chest: 0.35, ['upperArm' + s]: 0.65 }, 0.32); // shoulder
-    R(at(sh, el, 0.1), el, 0.7, 0.52, U, 0.3); E(at(sh, el, 0.55, 0, -0.2), [0.68, 0.74, 0.66], U, 0.2); E(at(sh, el, 0.48, 0.1, 0.28), [0.62, 0.86, 0.56], U, 0.25);
+    E(at(sh, el, 0.06, 0.05), [thick, 1.02 * thick, 1.02 * thick], { chest: 0.35, ['upperArm' + s]: 0.65 }, 0.32); // shoulder
+    R(at(sh, el, 0.1), el, 0.7 * thick, 0.52, U, 0.3); E(at(sh, el, 0.55, 0, -0.2), [0.68 * thick, 0.74, 0.66 * thick], U, 0.2); E(at(sh, el, 0.48, 0.1, 0.28), [0.62 * thick, 0.86, 0.56 * thick], U, 0.25);
     R(el, at(el, wr, 0.32), 0.52, 0.64, A, 0.2); R(at(el, wr, 0.32), at(el, wr, 1.04), 0.64, 0.38, A, 0.2);
     E(P(k * 0.62, -0.42, 0.5), [0.72, 0.74, 0.66], hips, 0.3); // seat
-    R(at(hip, kn, 0.03), kn, 0.95, 0.56, T, 0.35); E(at(hip, kn, 0.42, 0.12, -0.28), [0.74, 1.35, 0.68], T, 0.3); E(at(hip, kn, 0.4, -0.05, 0.36), [0.62, 1.25, 0.55], T, 0.3);
+    R(at(hip, kn, 0.03), kn, 0.95, 0.56, T, 0.35); E(at(hip, kn, 0.42, 0.12, -0.28), [0.74 * thick, 1.35, 0.68 * thick], T, 0.3); E(at(hip, kn, 0.4, -0.05, 0.36), [0.62, 1.25, 0.55], T, 0.3);
     E(at(kn, an, -0.02, 0, -0.2), [0.44, 0.5, 0.42], { ['thigh' + s]: 0.45, ['shin' + s]: 0.55 }, 0.16); // knee
     R(kn, at(kn, an, 0.3, 0.04, 0.06), 0.55, 0.6, S, 0.25); R(at(kn, an, 0.3, 0.04, 0.06), an, 0.6, 0.38, S, 0.25); E(at(kn, an, 0.27, 0.06, 0.36), [0.52, 0.95, 0.48], S, 0.2);
     const F = (x, y, z) => an.clone().add(V(x * k, y, z)); R(F(0, -0.18, 0.42), F(0.06, -0.24, -0.6), 0.4, 0.36, X, 0.3); E(F(0.08, -0.36, -0.5), [0.66, 0.34, 0.72], X, 0.25); R(F(0, 0.05, 0.05), F(0.05, -0.12, -0.6), 0.42, 0.36, X, 0.25);
@@ -37,8 +39,8 @@ function shapes(j) {
 }
 
 const CELL = 0.17; // the size of the net the skin is caught in
-export function wholeBody(skin, j, tones) {
-  const list = shapes(j), floor = j.ankleR.y - 0.53, p = V(), box = [V(-6, floor - 0.3, -2.7), V(6, 13.6, 2.4)], [nx, ny, nz] = ['x', 'y', 'z'].map((k) => Math.ceil((box[1][k] - box[0][k]) / CELL) + 1), D = new Float32Array(nx * ny * nz), id = (x, y, z) => x + nx * (y + ny * z);
+export function wholeBody(skin, j, tones, build) {
+  const list = shapes(j, build), floor = j.ankleR.y - 0.53, p = V(), box = [V(-6, floor - 0.3, -2.7), V(6, 13.6, 2.4)], [nx, ny, nz] = ['x', 'y', 'z'].map((k) => Math.ceil((box[1][k] - box[0][k]) / CELL) + 1), D = new Float32Array(nx * ny * nz), id = (x, y, z) => x + nx * (y + ny * z);
   for (const o of list) o.box = o.f === egg ? [o.c.clone().sub(o.r), o.c.clone().add(o.r)] : [o.a.clone().min(o.a.clone().add(o.ab)).subScalar(Math.max(o.r1, o.r2)), o.a.clone().max(o.a.clone().add(o.ab)).addScalar(Math.max(o.r1, o.r2))];
   const off = (o, q) => Math.max(o.box[0].x - q.x, q.x - o.box[1].x, o.box[0].y - q.y, q.y - o.box[1].y, o.box[0].z - q.z, q.z - o.box[1].z);
   const field = (q) => { let d = 9; for (const o of list) { if (off(o, q) > 1.1) continue; const e = o.f(q, o), h = Math.max(o.s - Math.abs(d - e), 0) / o.s; d = Math.min(d, e) - h * h * o.s * 0.25; } const g = floor - q.y, h = Math.max(0.08 - Math.abs(d - g), 0) / 0.08; return Math.max(d, g) + h * h * 0.02; }; // cut flat under the feet

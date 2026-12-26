@@ -16,6 +16,7 @@ const KIND = [
   { name: 'Old Boulder', seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, top: 'bare', ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
 ];
 if (FINISH) Object.assign(KIND[1], { whole: true, arm: 0.68, wrist: 0.5, leg: 0.72, neck: 0.98, ice: [0x5a9fc6, 0x3b7daa, 0x8cc6de] }); // one body in one piece, to compare
+if (FINISH) { Object.assign(KIND[0], { whole: true, build: { gut: 0.55, thick: 1.1 }, arm: 0.82, wrist: 0.6, leg: 0.88, neck: 1.08, ice: [0x4f90c0, 0x35709f, 0x82b8d8] }); Object.assign(KIND[2], { whole: true, build: { hump: 0.5, thick: 1.28 }, arm: 0.96, wrist: 0.72, leg: 0.98, neck: 1.14, ice: [0x6fa6c2, 0x4a82a4, 0x9cc6d6] }); }
 let NORSE = KIND[0]; // the one being built
 export const norseLook = (i) => { const N = NORSE = KIND[i]; [ICE, DEEP, PALE].forEach((c, k) => c.set(N.ice[k])); return { name: N.name, shoulder: WIDE[i].shoulder, neck: N.neck, head: N.head, arm: N.arm * 0.75, fist: N.wrist * 1.15, leg: N.leg * 0.8, seed: N.seed, top: N.top, whole: N.whole }; };
 
@@ -68,7 +69,7 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   }
   if (N0.hide && !N0.whole) hide(skin, P, N0, rand);
   finish(skin, look, rng(N0.seed + 1), P(0, 4.62, 0.11), look.neck + 0.5);
-  if (N0.whole) { wrap(skin, j, wholeBody(skin, j, TONES)); }
+  if (N0.whole) { wrap(skin, j, wholeBody(skin, j, TONES, N0.build)); }
 }
 
 // Its face below the guard, half an outline at a few heights: [side, depth]. The jaw's top edge is the same line as the cheeks' lower edge, so a shut mouth leaves no seam.
