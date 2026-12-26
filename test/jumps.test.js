@@ -72,3 +72,9 @@ test('Turned away from the wall the big flip goes where she looks, with as much 
 test('However fast she slams into a wall she sticks to it, and the big flip gives most of that speed back', () => {
   for (const v of [30, 50, 70, 88]) { const g = beside(0, v, { off: 14, y: 14, rise: 2 }), p = g.player; let hit = 0, own = 0; run(g, 70, () => { if (!p.slammed && !p.flip && !own) hit = p.speed; if (p.flip && !own) own = p.ownSpeed; return { look: p.slammed ? w.out.clone() : into.clone(), jumpPressed: !!p.slammed && p.slammed.t > 0.5 }; }); assert.ok(Math.abs(own - Math.max(Math.min(hit, 40), hit * 0.75)) < 2.5, `${v}: in at ${hit}, out at ${own}`); }
 });
+test('Almost straight off the ground the blue jump is a spin, and any other way it is a flip', async () => {
+  const { Player } = await import('../src/player.js'), { V } = await import('../src/math.js');
+  for (const [look, keys, spin] of [[V(0, 1, 0.2), [0, 0], true], [V(0, 1, 0.2), [0, -1], false], [V(0, 1, 0.2), [1, 0], false], [V(0, 0, 1), [0, 1], false]]) {
+    const p = Object.create(Player.prototype); Object.assign(p, { input: { look: look.normalize(), x: keys[0], y: keys[1] }, landing: { speed: 25 }, vel: V(), time: 0, emit() {}, punchy() {} }); p.groundFlip(); assert.equal(p.flip.spin, spin, `${look.toArray()} ${keys}`); assert.ok(p.flip.time > 0.9);
+  }
+});
