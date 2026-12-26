@@ -4,16 +4,16 @@ import { readFileSync } from 'node:fs';
 import { buildCity } from '../src/city.js';
 import { Game } from '../src/game.js';
 import { SCENES } from '../src/scenes.js';
-import { unpack, asked, stands } from '../src/record.js';
-import { playOn } from '../src/film.js';
+import { unpack, stands } from '../src/record.js';
+import { goOn, pacing, playOn } from '../src/film.js';
 import { read } from '../src/squeeze.js';
 export function replay(run, onEvent = () => {}) {
   const g = new Game(buildCity(), { seed: run.seed }), s = SCENES.find((x) => x.id === run.scene); if (s) { s.set(g); g.events.length = 0; }
-  for (const a of run.steps) { g.tick(unpack(a)); for (const e of g.events) onEvent(g, e); g.events.length = 0; } return g;
+  goOn(g, pacing(g), run.steps.map(unpack), (events) => { for (const e of events) onEvent(g, e); }); return g;
 }
 // A clip goes on from the exact step it starts with. Gives back null for anything that isn't one.
 export async function replayClip(text, onEvent = () => {}) {
-  const c = await read(text); if (!c) return null; const g = playOn(buildCity(), c.clip, 0); for (const n of c.keys) { g.tick(asked(n)); for (const e of g.events) onEvent(g, e); g.events.length = 0; } return { ...c, game: g };
+  const c = await read(text); if (!c) return null; const g = playOn(buildCity(), c.clip, 0); goOn(g, pacing(g), c.keys, (events) => { for (const e of events) onEvent(g, e); }); return { ...c, game: g };
 }
 if (process.argv[2] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const text = readFileSync(process.argv[2], 'utf8'), say = (x, e) => { if (e.type !== 'step') console.log(x.time.toFixed(2), e.type, e.why || e.label || e.rank || e.how || e.kind || '', 'at', x.player.pos.toArray().map((n) => n.toFixed(1)).join(', '), `${Math.round(x.player.speed)} m/s`); };

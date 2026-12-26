@@ -41,31 +41,29 @@ test('Only a kneeling giant pays less: cutting its hands costs nothing, and blin
   assert.ok(kill((t) => t.hurtEyes()) > full + 250); assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
 });
 const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85), 0); return { g, t, p: g.player }; };
-test('No hook on the giant for 5 seconds pays 400, no hook on anything pays 1,000 on top', () => {
-  const kill = ({ hook = -9, on = -9, down = false }) => { const { g, t } = stage(); g.time = 100; g.hookAt = 100 + hook; t.hookAt = 100 + on; t.down = down; g.killGiant(t, 40, 0.5); return g.events.find((e) => e.type === 'kill'); };
-  const plain = kill({ hook: 0, on: 0 }), more = (o) => Math.round((kill(o).points - plain.points) / 100) * 100; assert.ok(plain.points > 500);
-  assert.equal(more({ hook: 0 }), 400); assert.equal(more({ hook: -1, on: -4.9 }), 0); assert.equal(more({ hook: -1, on: -5.1 }), 400); assert.equal(more({}), 1400); assert.equal(more({ hook: -4.9 }), 400);
-  assert.ok(Math.abs(kill({ down: true }).points * 2 - kill({}).points) <= 20); assert.deepEqual([kill({}).rank, kill({ hook: 0 }).rank], [plain.rank, plain.rank]);
-  const slow = (free) => gradeKill({ speed: 32, free }); assert.ok(!slow({}).great && !slow({ giant: true }).great && slow({ giant: true, none: true }).great);
-  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n).sort(), ['No Hook', 'No Hook on Giant', 'Speed', 'Speed Kept']);
+// Mike: "a focus jump kill should be worth more than a focus kill", "a regular dash should be worth more than that", "Grapple hook kill worth less than all those".
+test('The move that carried her in pays: a dash most, then a Focus Jump, then a Follow-Up, and the hook nothing', () => {
+  const kill = (move, down) => { const { g, t } = stage(); g.swing = { full: true, move }; t.down = down; g.killGiant(t, 40, 0.5); return g.events.find((e) => e.type === 'kill'); }, hook = kill(null);
+  assert.deepEqual(['dash', 'jump', 'followup'].map((m) => kill(m).points - hook.points), [300, 200, 100]); assert.ok(Math.abs(kill('dash', true).points * 2 - kill('dash').points) <= 20); assert.equal(kill('dash').rank, hook.rank);
+  const { p, g } = stage(), by = (o) => { run(g, 1, () => o); return p.after.by; }; p.grounded = false; p.vel.set(0, 0, -30); by({}); p.killed({}, 1); assert.equal(by({ taps: ['d'] }), 'followup'); run(g, 40); by({ taps: ['d'] }); by({ taps: ['D'] }); assert.equal(by({ taps: ['d'] }), 'dash'); p.hooks[0].state = 'attached'; assert.equal(p.hooked, true); p.hooks[0].giant = null; p.hooks[0].target = p.pos.clone().add(V(0, 20, -20)); assert.equal(by({ hooks: [true] }), null);
 });
-test('With bursts it is plain Airtime at half the points, and a kill gets the better one only', () => { const pay = (air, flown) => { const b = gradeKill({ speed: 40, off: 0.5, air, flown }).bonuses; return [b.air || 0, b.flown || 0]; }; assert.deepEqual([[0, 1.9], [0, 2], [0, 3.5], [1, 9], [2, 9], [3, 5], [4, 4]].map(([a, f]) => pay(a, f)), [[0, 0], [0, 100], [0, 175], [0, 250], [0, 250], [300, 0], [400, 0]]);
+// Mike: "if the ray of the dash is really close and then it ends up being a strike with no dashes or any other stuff in between, then we could do a dash distance reward".
+test('A kill down the line of a dash pays for how far away it began, and one straight up and down on him doesn’t', () => {
+  const far = (from, way, move = 'dash') => { const { g, t, p } = stage(), n = t.point('neckSpot', p.pos); p.after.from = n.clone().add(from); p.after.way = way.clone().normalize(); g.swing = { full: true, move }; g.killGiant(t, 40, 0.5); return Math.round(g.events.find((e) => e.type === 'kill').bonuses.far || 0); };
+  assert.equal(far(V(0, 0, 50), V(0, 0, -1)), 300); assert.equal(far(V(0, 0, 50), V(0.15, 0, -1)), 300); assert.equal(far(V(0, 0, 50), V(0.3, 0, -1)), 0); assert.equal(far(V(0, 0, 14), V(0, 0, -1)), 0); assert.equal(far(V(0, 0, 200), V(0, 0, -1)), 500); assert.equal(far(V(0, 40, 10), V(0, 1, 0)), 0); assert.equal(far(V(0, 0, 50), V(0, 0, -1), null), 0);
+  const { g, p } = stage(); p.grounded = false; run(g, 1); const at = p.pos.clone(); run(g, 5, (i) => ({ taps: i === 0 || i === 4 ? ['w'] : i === 2 ? ['W'] : [] })); run(g, 10); assert.ok(p.after.from.distanceTo(at) < 4 && p.after.way.z < -0.9, 'it is kept from where the dash began');
+});
+test('With bursts it is plain Airtime at half the points, and a kill gets the better one only', () => { const pay = (air, flown) => { const b = gradeKill({ speed: 40, off: 0.5, air, flown }).bonuses; return [b.air || 0, b.flown || 0]; }; assert.deepEqual([[0, 1.9], [0, 2], [0, 3.5], [1, 9], [2, 9], [3, 5], [4, 4]].map(([a, f]) => pay(a, f)), [[0, 0], [0, 50], [0, 87.5], [0, 125], [0, 125], [150, 0], [200, 0]]);
   const g = fresh(V(0, 90, 60)); run(g, 100); assert.ok(g.air > 1.9 && g.flown > 1.9); run(g, 20, (i) => ({ taps: i === 0 || i === 4 ? ['d'] : i === 2 ? ['D'] : [] })); assert.ok(g.air < 0.5 && g.flown > 2.2, `${g.air} ${g.flown}`); });
 test('Pure Airtime runs along walls and off them, waits while you hold still on one, and starts over with a hook, a burst, the ground or a hand', () => {
-  const g = fresh(V(0, 40, 60)), p = g.player, off = { grounded: false, wallRun: null, slammed: null, wallSlide: null, perched: false, rest: null, hang: null, grabbed: null }, at = (o, ...e) => { g.air = 3; Object.assign(p, off, o); p.events = e.map((type) => ({ type })); g.noteHooks(); p.events = []; return g.air > 3 ? 'runs' : g.air === 3 ? 'waits' : 'over'; };
+  const g = fresh(V(0, 40, 60)), p = g.player, off = { grounded: false, wallRun: null, slammed: null, wallSlide: null, perched: false, rest: null, hang: null, grabbed: null }, at = (o, ...e) => { g.air = 3; Object.assign(p, off, o); p.events = e.map((type) => ({ type })); g.noteAir(); p.events = []; return g.air > 3 ? 'runs' : g.air === 3 ? 'waits' : 'over'; };
   assert.deepEqual([at({}), at({ wallRun: {} }), at({}, 'walljump'), at({ slammed: {} }), at({ wallSlide: {} }), at({ perched: true }), at({ grounded: true }), at({ grabbed: {} }), at({}, 'burst')], ['runs', 'runs', 'runs', 'waits', 'waits', 'waits', 'over', 'over', 'over']);
   p.hooks[0].state = 'attached'; assert.equal(at({}), 'over');
 });
-test('Pure Airtime pays 100 a second from 2 seconds on, up to 500', () => { const pay = (air) => gradeKill({ speed: 40, off: 0.5, air }).bonuses.air; assert.deepEqual([0, 1.98, 2, 3.5, 5, 9].map(pay), [0, 0, 200, 350, 500, 500]); });
-test('Hooks out are noticed as they happen', () => {
-  const g = fresh(V(0, 40, 60)), p = g.player; run(g, 260); assert.ok(g.time - g.hookAt >= 4); run(g, 5, () => ({ hooks: [true, false], look: V(0, 0.3, -1).normalize() })); assert.ok(g.time - g.hookAt < 0.03 || p.hooks[0].state === 'idle');
-});
+test('Pure Airtime pays 50 a second from 2 seconds on, up to 250', () => { const pay = (air) => gradeKill({ speed: 40, off: 0.5, air }).bonuses.air; assert.deepEqual([0, 1.98, 2, 3.5, 5, 9].map(pay), [0, 0, 100, 175, 250, 250]); });
 test('Kills within 5 seconds of each other count up, and the count multiplies everything they pay', () => {
   const pay = (gaps) => { const g = fresh(V(0, 60, 200)), got = []; for (const wait of gaps) { run(g, Math.round(wait * 50)); const t = g.addGiant(V(0, 0, 85), 0); t.hookAt = g.hookAt = g.time; g.air = 0; g.killGiant(t, 40, 0.5); const e = g.events.find((x) => x.type === 'kill'); g.events.length = 0; got.push([e.streak, e.points, e.times, e.great]); t.gone = true; } return got; };
   const [one] = pay([0]); assert.deepEqual(pay([0, 4.9, 4.9, 1, 1, 1, 1]).map(([n, points, times]) => [n, points / one[1], times]), [1, 2, 3, 4, 5, 6, 7].map((n) => [n, n, n])); assert.deepEqual(pay([0, 5.1]).map(([n]) => n), [1, 1]); assert.ok(pay([0, 1, 1]).every((x) => x[3] === one[3]));
-});
-test('Eyes, a leg and each hand pay once per giant', () => {
-  const { g, t } = stage(); g.swing = { hit: false }; assert.deepEqual(['eyes', 'eyes', 'knee', 'knee', 'handL', 'handR', 'handL'].map((k) => g.payCut(t, k)), [30, 0, 30, 0, 30, 30, 0]); assert.equal(g.score, 120);
 });
 test('Letting go on a red ring always cuts, even if the giant shifts aside or its arm knocks you away just before', () => {
   for (const shift of [0, 1.2]) for (const hit of [false, true]) {

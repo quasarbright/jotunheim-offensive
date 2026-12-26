@@ -119,14 +119,17 @@ export function playOn(city, clip, i) {
   for (const o of p.things.values()) if (o instanceof Giant) o.rand = g.rand;
   const cut = new Set(trees.cut.map((t) => t.c)); w.whole = whole; w.convexes = [...whole.filter((c) => !cut.has(c)), ...p.extra]; w.trees = trees; w.giants = g.giants; w.trunks = city.pines.map((c) => ({ x: c.x, z: c.z, r: trunkRadius(c.h), top: trunkTop(c.h) })); for (const t of trees.cut) w.trunks[t.i].top = t.stump ? 0 : t.cut;
   for (const t of g.giants) trees.were.set(t, t.capsules().map((c) => [c.a.clone(), c.b.clone().lerp(c.a, 0.5), c.b.clone()]));
-  return g;
+  Object.defineProperty(g, 'pace', { value: p.more.clock }); return g; // not one of the rules' own, so it isn't filmed
 }
+// Focus runs out by the real clock, and the rules ask how much is left, so playing on needs that clock as it stood too.
+export const paceOf = ({ slowed, rate, ease, kept, cost, own, aim }) => ({ slowed, rate, ease, kept, cost, own, aim });
+export const pacing = (g) => Object.assign(new Clock(), g.pace, { fuel: g.gauge });
+// Plays the steps in `keys` with nobody watching. `each(events, n)` hears what happened in each.
+export function goOn(g, clock, keys, each = () => {}) { for (const n of keys) clock.advance(clock.step, 0, () => { g.tick(n.look ? n : asked(n)); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); each(events, n); }); }
 // Plays a pasted moment out again and films it, to watch what somebody copied.
 export function acted(city, { clip, keys }) {
-  const g = playOn(city, clip, 0), film = new Film(city), clock = new Clock(), keep = (n, events) => film.keep(g, { events, yaw: n ? n[0] / 65536 : g.player.yaw || 0, pitch: n ? n[1] / 65536 : 0, slow: [clock.slowed, clock.rate, clock.ease] }, n);
-  clock.fuel = g.gauge; film.hold = 0; keep(keys[0], []); // Focus runs down as it did, so her bar says the same
-  for (const n of keys) clock.advance(clock.step, 0, () => { g.tick(asked(n)); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); keep(n, events); });
-  return film.cut(0, film.steps);
+  const g = playOn(city, clip, 0), film = new Film(city), clock = pacing(g), keep = (n, events) => film.keep(g, { events, yaw: n ? n[0] / 65536 : g.player.yaw || 0, pitch: n ? n[1] / 65536 : 0, clock: paceOf(clock) }, n);
+  film.hold = 0; keep(keys[0], []); goOn(g, clock, keys, (events, n) => keep(n, events)); return film.cut(0, film.steps);
 }
 // A thing of the game with everything a newer release may have added to it already in place, for a clip kept from an older one.
 let made = 0;

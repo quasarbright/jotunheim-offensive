@@ -35,9 +35,9 @@ const between = (full, prep = () => {}) => {
 test('One swing cuts every giant in reach: a full charge kills two at once, the second one counting double', () => {
   const { g, T, of } = between(true), kills = of('kill'); assert.equal(kills.length, 2); assert.ok(T.every((t) => t.dead)); assert.deepEqual(kills.map((e) => [e.times, !!e.more]), [[1, false], [2, true]]); assert.equal(g.streak, 2); assert.equal(of('slash').length, 1);
 });
-test('A light swing chips both necks, and one that is chipped already dies', () => {
-  const two = between(false); assert.equal(two.of('chip').length, 2); assert.ok(!two.T.some((t) => t.dead));
-  const one = between(false, (T) => T[1].chip(T[1].point('neckSpot'))); assert.equal(one.of('chip').length, 1); assert.equal(one.of('kill').length, 1); assert.ok(one.T[1].dead && !one.T[0].dead);
+test('A light swing between two necks chips one of them and leaves the other', () => {
+  const two = between(false); assert.equal(two.of('chip').length, 1); assert.ok(!two.T.some((t) => t.dead));
+  const one = between(false, (T) => T.forEach((t) => t.chip(t.point('neckSpot')))); assert.equal(one.of('kill').length, 1); assert.equal(one.T.filter((t) => t.dead).length, 1);
 });
 // Mike: "super slowmo duration should scale with airspeed", "slowmo ends on focus burst but resumes on focus charge attack until slowmo expires or the attack ends".
 test('Focus lasts longer the faster she went in, and longer still for a jump at low speed', () => {
@@ -52,7 +52,7 @@ test('A burst in Focus brings time back at once, the charged attack slows it aga
   say('focus', { how: 'jump', time: 1 }); say('walljump'); say('focuscut'); wait(0.8); assert.ok(c.pace > FOCUS.rate); wait(0.3); assert.equal(c.pace, 1); say('focus', { how: 'jump', time: 1 }); say('slashed'); assert.ok(c.pace < 1, 'a swing from before it changes nothing'); say('fire'); assert.equal(c.pace, 1);
 });
 test('She is in Focus until she uses it, and the slash after it says so', () => {
-  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.chain); const log = run(g, 30, (i) => ({ slash: i < 5 })); assert.ok(has(log, 'focuscut') && has(log, 'slashed'));
+  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.by === 'followup'); const log = run(g, 30, (i) => ({ slash: i < 5 })); assert.ok(has(log, 'focuscut') && has(log, 'slashed'));
 });
 test('A Follow-Up is as fast after bumping into the giant as without it', () => {
   const go = (slow) => { const { g, p } = killed(V(0, 0, -45)); if (slow) p.vel.setLength(12); run(g, 1, () => ({ look: LOOK, taps: ['w'] })); return p.speed; }; assert.ok(go(true) > 45); 

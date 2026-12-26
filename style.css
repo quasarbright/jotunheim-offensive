@@ -43,6 +43,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 @keyframes flash { 0% { opacity: 1; transform: scale(.75); background: radial-gradient(#fff 0, #9cf0ff 34%, transparent 68%); } 35% { opacity: .8; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.35); background: radial-gradient(#fff 0, #35cfff 24%, transparent 68%); } }
 @keyframes sparks { 0% { opacity: 1; transform: scale(.3); } 40% { opacity: 1; transform: scale(.82); } 100% { opacity: 0; transform: scale(1.12) rotate(10deg); } }
 #burst.flash .well { animation: empty .5s; } @keyframes empty { 0%, 60% { stroke: #ff5a2e; } }
+#gauge.flash b { animation: short .5s; } @keyframes short { 0%, 60% { background: #ff5a2e; } }
 /* the tutorial's double-tap prompt: data-state is waiting, one, done or late, and hud.js plays the demo with it */
 #taps { position: absolute; left: 50%; bottom: 66px; width: max-content; max-width: 92vw; transform: translateX(-50%); text-align: center; font-size: 21px; font-weight: 700; } #taps span { display: block; margin-top: 10px; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); }
 #taps kbd { min-width: 56px; margin: 0 5px; padding: 8px 14px 9px; font-size: 25px; line-height: 30px; box-shadow: 0 0 0 3px var(--navy), 0 5px 0 2px #8fb2d2; }

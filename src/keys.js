@@ -6,7 +6,7 @@ export const ACTIONS = [
   { id: 'left', name: 'Move Left', code: 'KeyA' },
   { id: 'right', name: 'Move Right', code: 'KeyD' },
   { id: 'jump', name: 'Jump', code: 'Space' },
-  { id: 'burstDown', name: 'Burst Down', code: 'Shift' },
+  { id: 'focus', name: 'Focus', code: 'Shift' },
   { id: 'hook', name: 'Hook', code: 'Mouse2' },
   { id: 'slash', name: 'Slice', code: 'Mouse0' },
   { id: 'slash2', name: 'Slice (Alternate)', code: 'KeyF' },
@@ -29,6 +29,7 @@ function load() {
   reset(); let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { /* private mode, or something else wrote there */ }
   if (!saved || typeof saved !== 'object') return;
   if (!saved.hook && (saved.hookL || saved.hookR)) saved = { ...saved, hook: saved.hookR, slash: 'Mouse0', slash2: saved.slash }; // from when there were two hooks. Your own slice key becomes the second one
+  if (!saved.focus && saved.burstDown) saved = { ...saved, focus: saved.burstDown }; // it used to burst down
   for (const a of ACTIONS) { const c = saved[a.id]; if (typeof c === 'string' && !refuse(c)) now.set(a.id, c); }
   if (new Set(now.values()).size < ACTIONS.length) reset(); // two actions on one key can't have come from here
 }

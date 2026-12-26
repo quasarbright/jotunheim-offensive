@@ -33,13 +33,13 @@ export class Replay {
   close() {
     if (!this.on) return; const { view, hud, city } = this, { live } = this; this.playing = false;
     if (live) { this.seek(this.last); const all = [...live.game.giants, ...live.game.trees.cut]; view.adopt((o) => all.find((x) => (o.pose ? x.pose && x.id === o.id : x.c && x.i === o.i)) || o); } // the run's last moment, bits and all
-    this.on = false; clearTimeout(this.resting); this.use(...this.before); city.world.giants = this.was.giants; Object.assign(hud, this.was.hud); hud.reset(); this.winder.cancel(); this.sound.hush(); this.sound.time({ pace: 1, slowed: 0, began: this.sound.began }); this.sound.pause(); this.clip = this.film = null; this.done();
+    this.on = false; clearTimeout(this.resting); this.use(...this.before); city.world.giants = this.was.giants; Object.assign(hud, this.was.hud); hud.reset(); this.winder.cancel(); this.sound.hush(); this.sound.time({ pace: 1, remains: 0, began: this.sound.began }); this.sound.pause(); this.clip = this.film = null; this.done();
   }
 
   // --- time --------------------------------------------------------------------------------------
   step(quiet = false) {
     const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.city.world.giants = g.giants; this.wasLook = this.look; this.look = { yaw: more.yaw, pitch: more.pitch };
-    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); if (more.slow) [this.clock.slowed, this.clock.rate, this.clock.ease] = more.slow; /* slow for as long as it was then, however full her Focus was */ return true;
+    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock, { fuel: g.gauge }); /* slow for just as long as it was then */ return true;
   }
   draw(dt, a = 1) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, turn = this.look.yaw - this.wasLook.yaw; c.yaw = this.wasLook.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * a; c.pitch = lerp(this.wasLook.pitch, this.look.pitch, a);
@@ -53,12 +53,12 @@ export class Replay {
       chase.reset(p.pos, more.yaw, more.pitch); hud.reset(); this.winder.cancel(); chase.apply(view.camera); view.moment(g, this.clip.marks.filter((m) => m.what === 'hole' && m.step <= start).map((m) => [{ id: m.id, pos: V(...m.at), yaw: m.yaw }, (start - m.step) * TICK])); this.draw(0);
     }
     this.loose = rough; let owed = 0; while (this.i < to) { this.step(true); this.time = this.i * TICK; if (++owed < 3 && this.i < to) continue; clock.still = 0; this.draw(owed * TICK); owed = 0; }
-    clock.reset(); const slow = this.film.more.slow; if (slow && slow[0] > 0) clock.slow(...slow); clock.began = this.sound.began || 0; [view.onShed, view.timber.onBrush] = this.sheds; this.line();
+    clock.reset(); Object.assign(clock, this.film.more.clock, { fuel: this.film.game.gauge }); clock.began = this.sound.began || 0; [view.onShed, view.timber.onBrush] = this.sheds; this.line();
   }
   frame(raw) {
     if (this.want !== null) { const [to, rough] = this.want; this.want = null; this.seek(to, rough); }
     if (!this.playing) return; const { clock, sound } = this, dt = raw * this.speed; clock.speed = this.speed; this.time += dt; let ended = false; clock.advance(dt, 0, () => { ended = !this.step() || ended; });
-    this.draw(dt, ended ? 1 : clock.part); sound.update(this.film.game.player, !!this.film.game.over); sound.time({ pace: clock.pace * Math.min(1, this.speed), slowed: clock.slowed / this.speed, began: clock.began, aim: clock.aim }); this.line(); if (ended || this.i >= this.last) this.pause(true);
+    this.draw(dt, ended ? 1 : clock.part); sound.update(this.film.game.player, !!this.film.game.over); sound.time({ pace: clock.pace * Math.min(1, this.speed), remains: clock.remains / this.speed, began: clock.began, aim: clock.aim }); this.line(); if (ended || this.i >= this.last) this.pause(true);
   }
   pause(on = this.playing) {
     if (!on && this.i >= this.last) this.seek(this.first); this.playing = !on; const { sound } = this; if (on) { sound.hush(); sound.pause(); } else sound.start(); this.refresh(); this.wake();

@@ -73,7 +73,7 @@ const HEELS = { go: 1.2, cut: 7 };
 function burstDrill(g, k) {
   const p = g.player, run = g.run ??= { n: 0 }, at = ++run.n % 125; // clearing g.run starts it over, which is how clips replay it
   if (at === 1) { p.reset(V(0, 24, 131)); p.vel.set(0, 4, -9); }
-  const on = at === 45, tap = k.length === 1; return { x: 0, y: 0, vertical: !tap && on ? (k === 'up' ? 1 : -1) : 0, taps: tap ? (at === 39 || on ? [k] : at === 42 ? [k.toUpperCase()] : []) : [] };
+  const on = at === 45, tap = k !== 'up', w = k; if (k === 'down') k = 'w'; return { x: 0, y: 0, ...(w === 'down' && { look: V(0, -0.94, -0.34) }), vertical: !tap && on ? 1 : 0, taps: tap ? (at === 39 || on ? [k] : at === 42 ? [k.toUpperCase()] : []) : [] };
 }
 
 export const SCENES = [
@@ -109,7 +109,7 @@ export const SCENES = [
   { id: 'burst-aim', name: 'Forward bursts, aimed: steep up, up, level, down, steep down', states: [], events: ['burst'], set(g, c) { g.run = null; spot(g, c, V(0, 24, 131), 0, 0); }, act(g) {
     const run = g.run ??= { n: 0 }, at = run.n % 90, aim = [1.25, 0.65, 0, -0.65, -1.25][Math.floor(run.n++ / 90) % 5], look = V(0, Math.sin(aim), -Math.cos(aim)), p = g.player; if (at === 0) { p.reset(V(0, 24 - aim * 7, 131)); p.vel.set(0, 4, -9); p.tank = 1e3; }
     if (at === 40) { p.input = { ...p.input, look }; p.startBurst('w'); } return { look, follow: true }; } },
-  ...[['w', 'forward'], ['s', 'backward'], ['a', 'left'], ['d', 'right'], ['up', 'up'], ['down', 'down']].map(([k, way]) => ({ id: `burst-${k}`, name: `Burst ${way}`, states: [], events: ['burst'], set(g, c) { spot(g, c, V(0, 24, 131), 0, -0.05); }, act(g) { return burstDrill(g, k); } })),
+  ...[['w', 'forward'], ['s', 'backward'], ['a', 'left'], ['d', 'right'], ['up', 'up'], ['down', 'down, looking down']].map(([k, way]) => ({ id: `burst-${k}`, name: `Burst ${way}`, states: [], events: ['burst'], set(g, c) { spot(g, c, V(0, 24, 131), 0, -0.05); }, act(g) { return burstDrill(g, k); } })),
   { id: 'chop', name: 'Chopping free of a giant’s hand', states: ['eat'], events: ['sever'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); }, act(g, i) { return g.player.grabbed && !g.player.grabbed.chop && g.grabTime > 0.9 ? { slashTap: Math.round(g.time * 50) % 5 === 0 } : { slash: i.slash }; } },
   { id: 'empty', name: 'An empty burst tank in the air', states: [], set(g, c) { spot(g, c, V(0, 45, 170), 0, 0); g.player.tank = 0; } },
   { id: 'gas', name: 'Over a street, to hook and burst', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
@@ -130,8 +130,8 @@ export const SCENES = [
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   { id: 'slide-both', name: 'Slice: a full charge in a knee slide takes both heels', states: ['fall', 'kneel', 'rise'], events: ['slide', 'charged', 'knee', 'drop'], set(g, c) { spot(g, c, V(0, 2.2, 45), 0, -0.1); g.run = null; slideRun(g, 0, 11, 45); }, act(g) { const k = slideRun(g, 0, 11, 45), t = g.run.t; if (t.injured.knee > 3.2) t.injured.knee = 3.2; return k; } },
   { id: 'slide-second', name: 'Slice: the other heel, while it is down on one knee', states: ['fall', 'kneel', 'rise'], events: ['slide', 'knee', 'drop'], set(g, c) { spot(g, c, V(3.4, 2.2, 33), 0, -0.1); g.run = null; slideRun(g, 3.4, 12); }, act(g) { const k = slideRun(g, 3.4, 12), t = g.run.t; if (!t.down && !t.once) { t.once = true; t.hurtKnee('L'); t.go('kneel'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; t.clock.attack = t.clock.bite = 99; } if (t.downAs && t.injured.knee > 3.2) t.injured.knee = 3.2; return k; } },
-  // Her runes coming back from a cut, one, and from a kill, all three.
-  ...[['rune-hit', 'Runes: a light cut brings one back', 'side', 0.3, 'chip'], ['rune-kill', 'Runes: a kill brings all three back', 'side', 0.56, 'kill']].map(([id, name, way, hold, e]) => ({ id, name, states: [], events: ['rune', e], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE[way][3]); g.run = null; }, act(g) { const k = sliceRun(g, way, hold); if (g.time - g.run.at < 0.05) g.player.tank = 0; return k; } })),
+  // Her runes coming back from a cut, and from a kill, one each.
+  ...[['rune-hit', 'Runes: a light cut brings one back', 'side', 0.3, 'chip'], ['rune-kill', 'Runes: a kill brings one back', 'side', 0.56, 'kill']].map(([id, name, way, hold, e]) => ({ id, name, states: [], events: ['rune', e], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE[way][3]); g.run = null; }, act(g) { const k = sliceRun(g, way, hold); if (g.time - g.run.at < 0.05) g.player.tank = 0; return k; } })),
   ...[['heels-neck', 'Both heels, then the neck from behind', false], ['heel-neck', 'The second heel, then the neck from behind', true]].map(([id, name, second]) => ({ id, name, states: ['fall', 'kneel'], events: ['knee', 'drop', 'attach', 'kill'], set(g, c) { spot(g, c, V(0, 2.2, 38), 0, -0.1); g.run = null; heelsAndNeck(g, second); if (c) c.reset(g.player.pos, 0, -0.1); }, act(g) { return heelsAndNeck(g, second); } })),
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); if (p.pos.z < -60) p.pos.set(0, 60, 150); return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.

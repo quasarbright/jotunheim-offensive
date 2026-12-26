@@ -87,7 +87,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel. Any slash cuts one. A full charge that reaches both cuts both, and it sits down with its neck open from behind. The other heel while it's on a knee tips it over | Shorter keeps it exciting. Both heels need the charge (Mike, 2026-12-26) |
-| Focus gauge | nothing | 3 s of slow motion, back at 0.1 a second and 0.2 s at most a kill (`FOCUS.gauge`). Empty, Focus still gives the strong move and the charge | Mike: "score and time replenishes", "even in a fire streak ... it shouldn't be trivial to keep your focus up", and no Focus Attack: "focus bar is better" (2026-12-26) |
+| Focus bar | nothing | 3 s of slow motion, empty at the start, filled by score (0.2 s per 1,000 points, a streak counting up to 1.5 times) and 0.05 a second by itself. Holding Shift costs 0.6 s and then all of it, Focus by itself nothing up front and three quarters (`FOCUS.gauge`). Empty, Focus still gives the strong move and the charge | Mike: "it has an initial high cost", "we want it to be earned", "scarce enough", and no Focus Attack: "focus bar is better" (2026-12-26) |
 | Focus, after a neck kill, a wall slam or a hard landing | nothing | slow motion (0.4 of full speed) for 0.5 s at 20 m/s up to 1.4 s at 70, a blue ghost on her, one strong move (Focus Jump or Focus Follow-Up) and a charge that's ready at once. The burst ends the slow motion and a charged slash brings back what was left of it. Every sound runs slower and lower in it | Mike: "blue means slow mo plus good burst plus free charge for a bit", "duration should scale with airspeed" (2026-12-26). `FOCUS`, src/focus.js, `SLOWED` in src/sound.js |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
@@ -103,12 +103,12 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 | | Reference | Ours | Why |
 |---|---|---|---|
-| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for speed kept (all of it from 40 m/s with at least 95% left, none under 60% or under 25 m/s; only a bump into that giant in the 0.1 s around the cut counts), 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds, 300 while it's blinded and thrashing. Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 500 more for flying 2 to 5 seconds with no hook and no burst | My ask |
+| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for speed kept (all of it from 40 m/s with at least 95% left, none under 60% or under 25 m/s; only a bump into that giant in the 0.1 s around the cut counts), 300 straight out of a dash, 200 out of a Focus Jump, 100 out of a Focus Follow-Up and nothing off the hook, 6 a meter up to 500 for how far away that dash or jump began (Long Shot, from 15 m), 300 while it's blinded and thrashing. Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 250 more for flying 2 to 5 seconds with no hook and no burst. A cut pays 30 and a quarter of the same bonuses | My ask |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 
 ## Controls
 
 WASD is the reference's. Right mouse hooks and left mouse slashes, with F as a second slash key. Space jumps, and in the air it bursts
-up. Shift bursts down, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
+up. Shift slows time, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
 giants-only aim have no key. Every key can be changed under Controls, and the choice is saved (`src/keys.js`).
