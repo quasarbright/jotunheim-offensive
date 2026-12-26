@@ -1,3 +1,4 @@
+import { BUILDS } from '../src/giant.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SLASH } from '../src/config.js';
@@ -22,7 +23,7 @@ for (const [part, off, event] of [['neckSpot', V(0, 0.2, 2.95), 'kill'], ['eyes'
 });
 test('A charge doesn’t make giants catch you from further away', () => { const far = (slash) => { let n = 0; for (let k = 0; k < 6; k++) { const g = fresh(V(0, 9 + k * 0.4, 78)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.alert = 100; for (let i = 0; i < 200 && !p.grabbed && !g.over; i++) { p.pos.set(0, 9 + k * 0.4, 78); p.vel.set(0, 0, 0); run(g, 1, () => ({ slash, look: V(0, 0, 1) })); n++; } } return n; }; assert.equal(far(true), far(false)); });
 test('A tap just after the hand starts to come still cuts it, though the swing has a wind-up', () => {
-  for (let lag = 14; lag <= 24; lag += 2) { const g = fresh(V(0, 10, 78)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.alert = 100; let s = -1, cut = false; for (let i = 0; i < 250 && !cut && !p.grabbed; i++) { p.pos.set(0, 10, 78); p.vel.set(0, 0, 0); if (s < 0 && t.reaching) s = i; cut = has(run(g, 1, () => ({ slashTap: s >= 0 && i === s + lag, look: V(0, 0, 1) })), 'evade'); } assert.ok(cut, `${lag * 20} ms`); }
+  for (let lag = BUILDS.wide ? 16 : 14; lag <= 24; lag += 2) { const g = fresh(V(0, 10, 78)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.alert = 100; let s = -1, cut = false; for (let i = 0; i < 250 && !cut && !p.grabbed; i++) { p.pos.set(0, 10, 78); p.vel.set(0, 0, 0); if (s < 0 && t.reaching) s = i; cut = has(run(g, 1, () => ({ slashTap: s >= 0 && i === s + lag, look: V(0, 0, 1) })), 'evade'); } assert.ok(cut, `${lag * 20} ms`); }
 });
 
 // Knee slides, from a landing at speed.

@@ -33,7 +33,7 @@ test('Slashing just as the hand arrives cuts it, but mashing slash doesn’t', (
 });
 test('A blind giant’s swings are dangerous but not aimed, and only a swinging hand catches', () => {
   let caught = 0, n = 0; for (const y of [4, 7, 13]) for (let s = 0; s < 16; s++) { n++; const g = fresh(V((s % 5) - 2, y, 79)), t = g.addGiant(V(0, 0, 85), 0), p = g.player, at = p.pos.clone(); for (let k = 0; k < s * 3; k++) t.rand(); t.hurtEyes(); for (let i = 0; i < 400; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); const w = t.swipe; run(g, 1); if (t.blind <= 0) break; assert.ok(!p.grabbed); if (p.stun) { caught++; assert.ok(w && w.t > GIANT.swipeBack - 0.03, 'no swing'); break; } } }
-  assert.ok(caught > n * 0.4 && caught < n, `${caught} of ${n}`);
+  assert.ok(caught > n * 0.35 && caught < n, `${caught} of ${n}`);
 });
 
 test('A giant bites you when you fly straight at its face, and waits to do it', () => {

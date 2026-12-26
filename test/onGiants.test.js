@@ -8,7 +8,8 @@ const N = V(0, 0, -1);
 function thrown(pos, vel, { drift = V(), wild = false } = {}) {
   const g = fresh(pos), p = g.player, t = g.addGiant(V(0, 0, 60), 0);
   if (!wild) { t.tryBite = t.tryAttack = () => false; t.notice = () => { t.alert = 0; }; t.roam = () => { t.speed = 0; t.pos.addScaledVector(drift, 0.02); }; }
-  run(g, 2, () => ({ look: N })); p.pos.copy(pos); p.prevPos.copy(pos); p.next.copy(pos); p.vel.copy(vel); p.grounded = false; return { g, p, t };
+  run(g, 2, () => ({ look: N })); if (pos.x >= 1) pos = pos.clone().setX(pos.x - 1.15 + t.pose.footR.x); // aimed at its right leg, wherever that stands
+  p.pos.copy(pos); p.prevPos.copy(pos); p.next.copy(pos); p.vel.copy(vel); p.grounded = false; return { g, p, t };
 }
 // Runs it and keeps what she did on it.
 function watch(s, ticks, how) { const kinds = new Set(), bones = new Set(), log = []; let top = 0; for (let i = 0; i < ticks; i++) { log.push(...run(s.g, 1, () => how(i, s.p))); const w = s.p.wallRun; if (w && w.on) { kinds.add(w.kind); bones.add(w.on.bone); top = Math.max(top, s.p.pos.y); } } return { kinds, bones, log, top }; }

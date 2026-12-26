@@ -228,7 +228,7 @@ export class Giant {
   }
   // How soon your path brings you close enough to cut the front of its neck. It only counts from in front, and when you come from further out than it can judge, it starts late.
   throatPass(player) {
-    const v = player.vel, s2 = v.lengthSq(), spot = this.point('neckSpot', player.pos), to = spot.clone().sub(player.pos); if (player.grounded || s2 < 36 || this.in(player.pos).z > this.local.mouth.z || to.length() > GIANT.biteSees) return null;
+    const v = player.vel, s2 = v.lengthSq(), spot = this.point('neckSpot', player.pos), to = spot.clone().sub(player.pos); if (player.grounded || s2 < 36 || this.in(player.pos).z > this.local.mouth.z || to.length() > GIANT.biteSees * (BUILDS.wide ? 1.08 : 1)) return null;
     const when = to.dot(v) / s2, off = (p) => { const d = p.clone().sub(player.pos); return d.addScaledVector(v, -clamp(d.dot(v) / s2, 0, 1.6)).length(); }, gap = off(spot); if (when < 0 || gap > GIANT.throat || gap > off(this.point('eyes'))) return null;
     return Math.max(0, when - GIANT.biteLunge / Math.sqrt(s2));
   }

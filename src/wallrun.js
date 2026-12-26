@@ -30,7 +30,7 @@ function touch(p) {
     const hit = p.world.raycast(o, d, R.reach + Math.max(0, d.dot(v)) * TICK * 2, WALLS); if (!steep(hit)) continue;
     const n = dir(flat(hit.normal)); const near = p.world.raycast(o, n.clone().negate(), R.reach + 2, WALLS); if (!steep(near)) continue;
     if (near.giant && (p.primed || p.attacking || HEAD.test(near.bone) || p.wallUsed && p.wallUsed.giant === near.giant && p.time - p.wallUsed.at < R.body.again)) continue; // going for a cut, you fly on past
-    if ((towed(p) || near.giant) && near.dist > R.touch + Math.max(0, -v.dot(n)) * TICK) continue; // on a cable you have to really touch it, so flying close past a wall never grabs you
+    if ((towed(p) || near.giant) && near.dist > R.touch + Math.max(0, -v.dot(n)) * TICK + (near.giant ? Math.abs(near.normal.y) : 0)) continue; // on a cable you have to really touch it, so flying close past a wall never grabs you. A leg that leans meets your head or feet first, before your middle is near it
     const slides = !near.giant && !towed(p) && near.dist < R.slide.touch && v.dot(n) < 1; // right against it, no key is needed
     if (want ? want.dot(n) < R.away && v.dot(n) < 1 : slides || v.dot(n) < -2 && v.dot(n) < -0.5 * s) return { hit: near, n };
   }
