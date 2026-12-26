@@ -225,7 +225,7 @@ export const MOVES = [
   // The fire with a full charge held inside it, in the air and then on the ground: orange first, then blue.
   { id: 'aura', name: 'A full charge inside the fire: orange, then blue', group: 'Slices', time: 9, on: 'hero', cam: [2.7, 0.1, 6], view: 'game', events: ['charged'], set(g, c) { hero(g, c, V(0, 12, 150), NORTH, V(0, 3, -17)); }, act(g) {
     const p = g.player, t = g.time, blue = t > 4.2; g.streak = blue ? 5 : 3; g.streakLeft = 5; if (!p.grounded && t < 3.4) p.vel.y = Math.max(p.vel.y, (12 - p.pos.y) * 1.2 + 1.5 * Math.cos(t * 1.6));
-    return keys(dir(V(Math.sin(t * 0.7) * 0.12, -0.12, -1)), { y: t > 4 ? 1 : 0, slash: t > 0.5 && t < 3 || t > 4.8 && t < 7.6 }); } },
+    return keys(dir(V(Math.sin(t * 0.7) * 0.12, -0.12, -1)), { y: t > 4 ? 1 : 0, slash: t > 0.5 && t < 2.6 || t > 4.8 && t < 7.6 }); } },
 
   // --- snow, ice and water ----------------------------------------------------------------------
   { id: 'tree-chop', name: 'Chopping a tree down', group: 'Trees', time: 6, on: 'hero', cam: [2.2, 0.2, 36], spot: by(TREE_A, -5, 7, -6), shows: ['stand', 'cut-right'], events: ['treehit', 'treegoes', 'treelands'], set(g, c) { atPine(g, c, TREE_A, V(0, 0, 1)); }, act: chops([0.5, 0.75]) },
