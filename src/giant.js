@@ -8,6 +8,8 @@ import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
 import { DOWN, TURNS, between, caught, needs, plan } from './art/falls.js';
 import { rig, arm, place, move, eager, fling } from './arms.js';
+import { WIDE } from './kinds.js';
+import { NEW } from './art/look.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -15,6 +17,10 @@ export const BODY = {
 };
 // Its arms, and what they can't go through: chest and belly here, the head, legs and other arm wherever they are.
 export const ARM = rig({ shoulder: V(BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0), upper: BODY.upperArm, fore: BODY.foreArm, hand: BODY.hand, fat: 0.42, solid: [[V(0, 2.75, 0), V(1.55, 1.7, 1.15)], [V(0, 0.7, 0), V(1.2, 1.7, 1)]] });
+// The build of a giant: its bones, and its arms. The new look's three (kinds.js) are wider and stand slouched, and everything that's `out` of `PLAIN` is 0.
+const PLAIN = { BODY, ARM, out: 0, up: 0 };
+export const BUILDS = { wide: NEW !== null, kinds: WIDE.map((w) => { const body = { ...BODY, shoulder: w.shoulder, shoulderDrop: 0.4, splay: { L: 0.5, R: 0.2 } }; return { BODY: body, ARM: { ...ARM, shoulder: V(w.shoulder, body.spine - 0.4, 0), solid: [[V(0, 2.75, 0), V(w.chest, 1.8, 1.3)], [V(0, 0.7, 0), V(w.belly, 1.8, 1.15)]], flare: w.flare }, out: w.out, up: w.up }; }) };
+export const buildOf = (id) => (BUILDS.wide ? BUILDS.kinds[id % 3] : PLAIN);
 export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
   ['pelvis', 'pelvis', 'waist', 1.0], ['chest', 'waist', 'chest', 1.2], ['neck', 'chest', 'neck', 0.55], ['head', 'neck', 'headTop', 0.72],
@@ -36,7 +42,7 @@ export function reach(a, target, l1, l2, pole, slack = 0.02) {
   return { mid: a.clone().addScaledVector(u, x).addScaledVector(p, h), end: a.clone().addScaledVector(u, d) };
 }
 
-export const restPose = () => ({
+export const restPose = (build = PLAIN) => ({ build,
   pelvisY: BODY.pelvis, pelvisX: 0, pelvisZ: 0, pitch: 0.06, roll: 0, twist: 0, headPitch: 0, headYaw: 0, headRoll: 0, fall: 0, jaw: 0,
   handL: V(-2.5, 7.2, -0.8), handR: V(2.5, 7.2, -0.8), footL: V(-1.15, 0, 0), footR: V(1.15, 0, 0), curl: 0.2,
 });
@@ -49,7 +55,7 @@ export const trunk = (p) => {
 const smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
 // Turns a few pose numbers into every joint position, in local space.
 export function solvePose(p) {
-  const j = {}, B = BODY, turn = p.turn || 0; // turn: the hips and legs, round from the way it stands
+  const j = {}, { BODY: B, ARM: A } = p.build || PLAIN, turn = p.turn || 0; // turn: the hips and legs, round from the way it stands
   j.pelvis = V(p.pelvisX, p.pelvisY, p.pelvisZ);
   const torso = (v) => rotY(rotZ(rotX(v, -p.pitch), p.roll), p.twist).add(j.pelvis);
   j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4 + turn * 0.6).add(j.pelvis);
@@ -63,7 +69,7 @@ export function solvePose(p) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
     const hand = p['hand' + s], own = p.arms && p.arms[s];
     if (own) {
-      const a = place(ARM, own.c, p.curl * (p.grip === s ? 1 : 0.7)), side = (v) => V(v.x * k, v.y, v.z); for (const n of ['shoulder', 'elbow', 'wrist', 'fingers']) j[n + s] = torso(side(a[n]));
+      const a = place(A, own.c, p.curl * (p.grip === s ? 1 : 0.7)), side = (v) => V(v.x * k, v.y, v.z); for (const n of ['shoulder', 'elbow', 'wrist', 'fingers']) j[n + s] = torso(side(a[n]));
       j['hinge' + s] = trunk(p).turn(side(a.upper).cross(side(a.bend)));
     }
     if (!own) {
@@ -83,7 +89,7 @@ export function solvePose(p) {
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
     j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(round(V(0, -0.4 * toes, 0.45 * (1 - toes))));
     const drop = foot.y > 0.1 ? -0.25 : -0.22;
-    j['heel' + s] = leg.end.clone().add(round(V(0, lerp(drop, -0.3, toes), lerp(0.55, -0.22, toes)))); j['toe' + s] = leg.end.clone().add(round(V(k * 0.15, lerp(foot.y > 0.6 ? -0.6 : drop, 1.6, toes), lerp(-1.6, -0.22, toes))));
+    j['heel' + s] = leg.end.clone().add(round(V(0, lerp(drop, -0.3, toes), lerp(0.55, -0.22, toes)))); j['toe' + s] = leg.end.clone().add(round(V(k * (B.splay ? Math.sin(B.splay[s]) * 1.607 : 0.15), lerp(foot.y > 0.6 ? -0.6 : drop, 1.6, toes), lerp(B.splay ? -Math.cos(B.splay[s]) * 1.607 : -1.6, -0.22, toes))));
   }
   if (p.fall && !p.flat) for (const k in j) { // tipping over around the ankles
     const v = rotX(j[k], -p.fall * Math.PI / 2 * 0.97); if (/^hinge/.test(k)) { j[k].copy(v); continue; } j[k].set(v.x, Math.max(v.y + p.fall * 0.9, 0.4), v.z);
@@ -98,7 +104,7 @@ export class Giant {
   constructor(city, pos, yaw = 0, rand = Math.random) {
     this.id = nextId++; this.city = city; this.world = city.world; this.rand = rand;
     this.pos = pos.clone(); this.yaw = yaw; this.prevPos = pos.clone(); this.prevYaw = yaw;
-    this.pose = { ...restPose(), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
+    this.build = buildOf(this.id); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
     this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
@@ -443,7 +449,7 @@ export class Giant {
 
   // --- body ---------------------------------------------------------------------------------------
   animate(player, dt) {
-    const p = this.pose, q = restPose(), k = (r) => 1 - Math.pow(1 - r, dt * 60 * GIANT.pace);
+    const p = this.pose, q = restPose(this.build), k = (r) => 1 - Math.pow(1 - r, dt * 60 * GIANT.pace);
     const go = clamp01(this.speed / 5.2), ph = this.phase * 2 * Math.PI;
     let rate = 0.12, handRate = { L: 0.12, R: 0.12 }, footRate = 0.35;
     const stride = 2.15 * go, foot = (off) => {
@@ -456,11 +462,12 @@ export class Giant {
     q.roll = Math.sin(this.sway * 0.8) * 0.025; q.handL.z += Math.sin(ph) * 1.5 * go; q.handR.z -= Math.sin(ph) * 1.5 * go;
     q.headRoll = Math.sin(this.sway * 0.37) * 0.09;
     if (this.state === 'turn') { const s = Math.sin(this.t / GIANT.turnTime * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
+    this.loose = null; if (this.build.out && !this.dead && !this.down && !this.downAs && ['idle', 'turn', 'eat'].includes(this.state)) this.slouch(q, go, ph);
     if (this.aggro && player && !this.dead && this.blind <= 0) { // looks at you
       const v = this.in(player.pos).sub(this.local.chest);
       q.headYaw = clamp(Math.atan2(-v.x, -v.z), -1.1, 1.1); if (v.z > 0) q.headYaw = clamp(-v.x, -1, 1) * 1.1;
-      q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7);
-      if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); }
+      q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7) + (this.loose ? 0.14 : 0);
+      if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); if (this.loose) this.loose.ready = 1; }
     }
     if (this.downAs) { this.lieDown(p, q, player, k, dt); return; }
     p.flat = false; for (const n of ['turn', 'toesL', 'toesR', 'gripL', 'gripR', 'flatL', 'flatR']) p[n] = 0;
@@ -487,7 +494,7 @@ export class Giant {
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
     if (this.chipped && !this.dead) this.lockNeck(q, dt);
-    for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(rate)); }
+    for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) p[n] = lerp(p[n], q[n], k(this.loose && /^head/.test(n) && this.state !== 'eat' ? 0.035 : n === 'jaw' && this.build.out ? Math.max(rate, 0.25) : rate));
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
   }
@@ -508,14 +515,33 @@ export class Giant {
     q.handL.copy(f.handL); q.handR.copy(f.handR); q.curl = p.curl; const L = p.handL.clone(), R = p.handR.clone(); this.moveArms(p, q, handRate, dt); if (p.gripL) p.handL.copy(L); if (p.gripR) p.handR.copy(R); this.local = solvePose(p);
     if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard }); }
   }
+  // How a wide, heavy body stands and walks: weight on its right leg, the left one forward and out, knees bent, a hunch, one shoulder lower. It keeps very still: a slow breath, and a head that turns slowly to follow you.
+  slouch(q, go, ph) {
+    const w = this.state === 'eat' ? 0.5 : 1 - go, t = this.sway, breath = Math.sin(t * 0.9), drift = Math.sin(t * 0.25), step = Math.sin(ph) * go;
+    q.pelvisX += w * (0.36 + 0.05 * drift); q.pelvisY -= w * (0.24 - 0.05 * breath) + 0.16 * go; q.pelvisZ = w * 0.7;
+    q.pitch += w * (0.16 - 0.03 * breath) + 0.05 * go; q.roll += w * (0.08 + 0.01 * drift) + 0.04 * step; q.twist += w * (0.15 + 0.015 * Math.sin(t * 0.3)) + 0.1 * step;
+    q.headPitch += (0.2 + 0.02 * breath) * w; q.headRoll -= w * 0.07; q.headYaw += w * 0.05 * Math.sin(t * 0.2);
+    q.footR.x += w * -0.1; q.footR.z += w * 0.35; q.footL.x -= w * 0.3; q.footL.z -= w * 0.45; q.curl = -0.4;
+    const idle = (k) => 0.05 * Math.sin(t * 0.5 + k) * w; this.loose = { L: 1.9 * step + 0.2 * w + idle(0), R: -1.9 * step - 0.65 * w + idle(1.9), ready: 0 };
+  }
+  // Where the hand of an arm that isn't busy goes, in the space of the torso. Loose, it hangs straight down from its shoulder, whichever way the body leans,
+  // and swings like a weight when it walks. A hand that reaches or holds goes exactly where it's wanted.
+  hang(s, k, to, body) {
+    const a = this.attack; if (!this.build.out || this.reaching === s || (this.state === 'attack' && a && a.side === s && a.kind !== 'kick' && a.kind !== 'stomp') || (this.holding && this.holding.side === s)) return to;
+    if (this.loose && this.injured[s] <= 0) {
+      const z = this.loose[s] - 0.15 - 1.3 * this.loose.ready, long = 5.5 - 0.1 * Math.max(0, -z) - 0.3 * this.loose.ready, at = body.out(V(k * this.build.BODY.shoulder, this.build.BODY.spine - this.build.BODY.shoulderDrop, 0)).add(V(k * 0.25, -Math.sqrt(long * long - z * z), z));
+      at.copy(body.in(at)); at.x *= k; return at;
+    }
+    const low = clamp01((2.2 - to.y) / 2); to.x += this.build.out * low; to.y += this.build.up * low; return to;
+  }
   // Both arms move toward where the hands are wanted, round whatever is in the way.
   moveArms(p, q, handRate, dt) {
-    const bare = solvePose({ ...p, fall: 0, arms: null }), body = trunk(p), round = (a, b, r, hand) => (k) => [flip(body.in(bare[a]), k), flip(body.in(bare[b]), k), r, hand], flip = (v, k) => V(v.x * k, v.y, v.z);
+    const { ARM } = this.build, bare = solvePose({ ...p, fall: 0, arms: null }), body = trunk(p), round = (a, b, r, hand) => (k) => [flip(body.in(bare[a]), k), flip(body.in(bare[b]), k), r, hand], flip = (v, k) => V(v.x * k, v.y, v.z);
     const fixed = [round('chest', 'neck', 0.5), round('neck', 'headTop', 1.12), ...(this.dead ? [] : ['L', 'R'].flatMap((s) => [round('hip' + s, 'knee' + s, 0.62, true), round('knee' + s, 'ankle' + s, 0.45, true)]))], arms = p.arms;
     for (const [s, k] of [['L', -1], ['R', 1]]) {
       const o = s === 'L' ? 'R' : 'L', a = place(ARM, arms[o].c, p.curl), far = (n) => V(-a[n].x, a[n].y, a[n].z), rods = fixed.map((f) => f(k)); rods.push([far('elbow'), far('wrist'), 0.36], [far('wrist'), far('fingers'), 0.36, true]);
       const swing = this.state === 'flail' && this.swipe && this.injured[s] <= 0 && this.swipe.arms && this.swipe.arms[s];
-      if (swing) { fling(ARM, arms[s], swing, dt, rods, p.curl, this.swipe.t < GIANT.swipeBack ? 7 : 16); arms[s].ease = 7; } else move(ARM, arms[s], flip(body.in(q['hand' + s]), k), eager(handRate[s], GIANT.pace), dt, rods, p.curl, this.state === 'flail' ? (arms[s].ease = Math.max(1.4, (arms[s].ease || 1.4) - 40 * dt)) : lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
+      if (swing) { fling(ARM, arms[s], swing, dt, rods, p.curl, this.swipe.t < GIANT.swipeBack ? 7 : 16); arms[s].ease = 7; } else move(ARM, arms[s], this.hang(s, k, flip(body.in(q['hand' + s]), k), body), eager(handRate[s], GIANT.pace), dt, rods, p.curl, this.state === 'flail' ? (arms[s].ease = Math.max(1.4, (arms[s].ease || 1.4) - 40 * dt)) : lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
       p['hand' + s].copy(body.out(flip(place(ARM, arms[s].c, p.curl).wrist, k)));
     }
     this.zone = null;
@@ -524,7 +550,7 @@ export class Giant {
   // Inward across the front, or back out the other way. Each arm's angles are set here (see arms.js), so the hand never goes behind its back.
   sweepHand(q, s) {
     if (this.injured[s] > 0) return; const w = this.swipe, { t, aim, back, side } = w, k = s === 'L' ? -1 : 1, W = GIANT.swipeBack, D = Math.PI / 180, arm = this.pose.arms[s], from = (w.from = w.from || {})[s] || (w.from[s] = [...arm.c]);
-    const body = trunk(this.pose), sh = body.out(V(k * BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0)), at = body.in(V(aim.x, s === side ? aim.y : Math.min(14, aim.y + 1.5), aim.z)).sub(body.in(sh)), up = clamp(Math.asin(clamp(at.y / Math.max(at.length(), 1), -1, 1)), -80 * D, 50 * D), slant = aim.x * k * 0.35, low = clamp01((9.5 - aim.y) / 8.5); // slant: down across, or up across
+    const { BODY } = this.build, body = trunk(this.pose), sh = body.out(V(k * BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0)), at = body.in(V(aim.x, s === side ? aim.y : Math.min(14, aim.y + 1.5), aim.z)).sub(body.in(sh)), up = clamp(Math.asin(clamp(at.y / Math.max(at.length(), 1), -1, 1)), -80 * D, 50 * D), slant = aim.x * k * 0.35, low = clamp01((9.5 - aim.y) / 8.5); // slant: down across, or up across
     const pose = (u) => { // u: 0 coiled, 1 followed through
       const go = smooth(u / 0.8), whip = smooth((u - 0.12) / 0.45), end = smooth((u - 0.72) / 0.28), a = up + slant * (1 - 2 * go);
       return back ? [a, lerp(-98, lerp(-12, -45, low), go) * D, lerp(8, 25, go) * D, lerp(lerp(112, 14, whip), 38, end) * D] : [a, lerp(lerp(24, -25, low), s === side ? -100 : -72, go) * D, lerp(lerp(62, 5, low), 4, whip) * D, lerp(lerp(108, 14, whip), 58, end) * D];
