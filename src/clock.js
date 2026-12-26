@@ -5,14 +5,18 @@ export const LONGEST = 0.1; // a frame longer than this slows the game down inst
 
 export class Clock {
   constructor() { this.reset(); }
-  reset() { this.left = 0; this.held = 0; this.still = 0; this.slowed = 0; this.rate = 1; this.ease = 0; this.all = false; }
+  reset() { this.left = 0; this.held = 0; this.still = 0; this.slowed = 0; this.rate = 1; this.ease = 0; this.kept = 0; this.began = 0; this.aim = null; this.all = false; }
   // Stops time for a moment on a hit. It comes out of the same clock, so it lasts as long at any refresh rate.
   hold(seconds, all = false) { this.held = Math.max(this.held, seconds); if (all) this.all = true; } // `all`: everything thrown into the air stops too (`still`)
   // Runs the game at `rate` of its speed for this many real seconds, while the mouse still turns the view as fast as ever. `hurry` ends it at once.
   // The last `ease` seconds of it climb back to full speed.
-  slow(seconds, rate, ease = 0) { this.slowed = seconds; this.rate = rate; this.ease = ease; }
-  get pace() { return this.slowed >= this.ease ? this.rate : 1 + (this.rate - 1) * this.slowed / this.ease; }
-  hurry() { this.slowed = 0; }
+  // `began` counts the times it started, for the sound.
+  slow(seconds, rate, ease = 0) { if (!this.slowed) this.began++; this.slowed = seconds; this.rate = rate; this.ease = ease; this.kept = 0; }
+  // Full speed at once, with what's left of the slow motion kept for `resume`.
+  park() { if (this.slowed > 0) { this.kept = this.slowed; this.slowed = 0; } }
+  resume() { if (this.kept > 0) { this.slowed = this.kept; this.kept = 0; this.began++; } }
+  get pace() { return this.slowed <= 0 ? 1 : this.slowed >= this.ease ? this.rate : 1 + (this.rate - 1) * this.slowed / this.ease; }
+  hurry() { this.slowed = this.kept = 0; }
   // How long the next step takes to come due, in real seconds.
   get step() { const s = this.slowed, r = this.pace; return s <= 0 ? TICK : s * r >= TICK ? TICK / r : s + TICK - s * r; }
   // Runs `step(at)` once for each step that has come due. `at` is that step's own moment, in seconds on the

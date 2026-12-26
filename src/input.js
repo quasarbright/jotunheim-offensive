@@ -24,7 +24,7 @@ const used = (code) => ['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'Ar
 // ones that came before it. So what you press lands on the same step at any refresh rate.
 export class Input {
   constructor(el) {
-    this.el = el; this.active = false; this.held = new Set(); this.drag = false; this.line = []; this.moves = []; this.buttons = 0; this.old = new Set(); this.clear();
+    this.el = el; this.active = false; this.held = new Set(); this.drag = this.loose = false; this.line = []; this.moves = []; this.buttons = 0; this.old = new Set(); this.clear();
     const add = (e, code, on) => this.line.push({ t: e.timeStamp / 1000, code, on });
     addEventListener('keydown', (e) => {
       const code = plain(e.code); this.held.add(e.code);
@@ -46,7 +46,7 @@ export class Input {
     addEventListener('contextmenu', (e) => { if (this.active || e.target === el) e.preventDefault(); });
     let first = false; document.addEventListener?.('pointerlockchange', () => { first = document.pointerLockElement === el; });
     addEventListener('mousemove', (e) => {
-      if (!this.active || !(this.drag || document.pointerLockElement === el)) return;
+      if (!this.active || !(this.drag || this.loose || document.pointerLockElement === el)) return;
       if (e.buttons & ~this.buttons) mouse({ timeStamp: e.timeStamp, buttons: e.buttons }, true); // a press nobody told us about
       if (first) { first = false; return; } // the first one after it's captured can carry the jump from where the mouse was
       if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return; // some browsers report a jump when capture starts

@@ -48,6 +48,11 @@ It's Mike's own work and isn't Creative Commons Zero like the recordings above. 
 original, which isn't in this repo.
 | stepsnow.wav | Running on snow (six of its steps) | AudioPapkin | https://freesound.org/s/712022/ |
 | stepwood.wav | Footsteps Boots - Wood stairs, walk & run (six of its steps) | Vrymaa | https://freesound.org/s/735343/ |
+| buzz.wav | sliding discharge 160KV_2 | jensfelger | https://freesound.org/s/367458/ |
+| zap.wav | sliding discharge 160KV_2 (one crackle of it) | jensfelger | https://freesound.org/s/367458/ |
+| thunder1.wav | Closeup Thunder Strike 01 | loganzsound | https://freesound.org/s/840628/ |
+| thunder2.wav | Thunderclap | Fission9 | https://freesound.org/s/534023/ |
+| thunderroll.wav | Thunder big crack explosive close (the roll after it) | TRP | https://freesound.org/s/574412/ |
 
 These two were generated for this game, not recorded:
 

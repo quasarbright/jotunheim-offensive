@@ -4,7 +4,7 @@ import { RUNE } from './runes.js';
 import { BURN } from './art/fire.js';
 // Sounds are made here from noise and simple tones, except the hooks, the ice and the growls, which layer short real recordings
 // (audio/CREDITS.md). If those don't load, the made parts still play.
-const CLIPS = ['anvil', 'air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash', 'shing', 'chopice', 'stepsnow', 'stepwood'];
+const CLIPS = ['anvil', 'air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash', 'shing', 'chopice', 'stepsnow', 'stepwood', 'buzz', 'zap', 'thunder1', 'thunder2', 'thunderroll'];
 // Which ice cut and which giant's voice play. The sound board has all of them.
 const ICE = 'mix', VOICE = 'beast';
 // Only a giant that was sliced in two lands with a crash. A melted one sinks and a shattered one is already in pieces.
@@ -15,29 +15,33 @@ const MENU = {
   move: (s, r) => s.clip('icesnap', { gain: 0.38, rate: 0.62 * r, from: 0.055, low: 5200 }),
   choose: (s, r) => { s.charge(1.9); s.clip('anvil', { gain: 0.95, rate: r }); },
 }, MENU_CLIPS = ['icesnap', 'anvil'];
+// Slow motion on the sounds: their speed is the game's to the power of `pitch` (at 0.4 of its speed they run at 0.55, just under an octave down), a tape may be `late` s behind and still take a new sound, `most` it can fall behind, `ahead` how far ahead of now it's wound, `kept` before an old one is thrown away.
+const SLOWED = { pitch: 0.65, late: 0.025, most: 1.5, ahead: 0.08, kept: 8 };
+
 export class Sound {
   constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`])]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    const c = this.ctx = new C(); this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(), top = c.createWaveShaper(), bend = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23)); } top.curve = bend; const half = c.createGain(); half.gain.value = 0.5; this.duck = c.createGain(); this.out.connect(this.duck).connect(comp).connect(half).connect(top).connect(c.destination); this.hits = c.createGain(); this.hits.gain.value = this.volume; this.hits.connect(half); /* slices go past the compressor, which would flatten them */ /* the loudest moments round off instead of clipping, up to twice full */
-    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const c = this.ctx = new C(); this.main = c.createGain(); this.main.gain.value = this.volume; const comp = c.createDynamicsCompressor(), top = c.createWaveShaper(), bend = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23)); } top.curve = bend; const half = c.createGain(); half.gain.value = 0.5; this.duck = c.createGain(); this.main.connect(this.duck).connect(comp).connect(half).connect(top).connect(c.destination); this.past = c.createGain(); this.past.gain.value = this.volume; this.past.connect(half); /* slices go past the compressor, which would flatten them */ /* the loudest moments round off instead of clipping, up to twice full */
+    this.steady = []; this.tapes = []; this.tape = null; this.rate = 1; this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const decode = () => Promise.all(this.files.map(async ([n, f]) => { const data = await f; if (data) try { this.clips[n] = await c.decodeAudioData(data.slice(0)); } catch { /* the made parts still play */ } }));
     if (this.small) { this.ready = decode(); return; }
     { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (O) this.pulled = this.backward(O).then((b) => { this.clips.pull = b; }, () => {}); } // the runes' blast, run backward, for one coming back
-    const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random()); return { b, g }; };
+    const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.main); s.start(0, Math.random()); this.steady.push(s); return { b, g }; };
     this.wind = loop('lowpass', 160, 0.6); this.scrape = loop('bandpass', 900, 0.7); // a hand along a wall, or knees through snow
     // Reeling: rushing air over the low rumble of the drum, and a real reel running, which speeds up with you.
     this.blaze = loop('lowpass', 420, 0.5); // her fire, while a run of kills lasts
-    { const g = c.createGain(); g.gain.value = 0; g.connect(this.out); for (const [f, k] of [[98, 0.6], [147, 0.3], [196.7, 0.16]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = f; a.gain.value = k; o.connect(a).connect(g); o.start(); } this.ghost = { g }; } // the blue ghost's faint hum
+    { const g = c.createGain(); g.gain.value = 0; g.connect(this.main); for (const [f, k] of [[98, 0.6], [147, 0.3], [196.7, 0.16]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = f; a.gain.value = k; o.connect(a).connect(g); o.start(); this.steady.push(o); } this.ghost = { g }; } // the blue ghost's faint hum
     this.rush = loop('bandpass', 1500, 0.4); this.drum = loop('lowpass', 210, 0.8);
-    this.reel = c.createGain(); this.reel.gain.value = 0; this.reelTone = c.createBiquadFilter(); this.reelTone.type = 'lowpass'; this.reelTone.frequency.value = 3200; this.reelTone.connect(this.reel).connect(this.out);
-    this.ready = Promise.all([decode(), this.pulled]).then(() => { if (!this.clips.drag) return; const q = this.reelRun = c.createBufferSource(); q.buffer = this.clips.drag; q.loop = true; q.connect(this.reelTone); q.start(); });
+    this.reel = c.createGain(); this.reel.gain.value = 0; this.reelTone = c.createBiquadFilter(); this.reelTone.type = 'lowpass'; this.reelTone.frequency.value = 3200; this.reelTone.connect(this.reel).connect(this.main);
+    this.buzz = { g: c.createGain() }; this.buzz.g.gain.value = 0; this.buzz.g.connect(this.main); // the current in her axes while they're blue
+    this.ready = Promise.all([decode(), this.pulled]).then(() => { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (O) this.boomed = this.booms(O).catch(() => {}); if (this.clips.buzz) { const b = this.buzzRun = c.createBufferSource(); b.buffer = this.clips.buzz; b.loop = true; b.connect(this.buzz.g); b.start(); this.steady.push(b); } if (!this.clips.drag) return; const q = this.reelRun = c.createBufferSource(); q.buffer = this.clips.drag; q.loop = true; q.connect(this.reelTone); q.start(); this.steady.push(q); });
     this.cable = [null, null]; this.voices = [];
     // An echo off the houses, for voices and the biggest breaks.
-    this.echo = c.createGain(); this.echo.gain.value = 0.32; const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1500; for (const [d, v] of [[0.17, 1], [0.33, 0.55], [0.52, 0.28]]) { const l = c.createDelay(1), g = c.createGain(); l.delayTime.value = d; g.gain.value = v; this.echo.connect(l).connect(g).connect(soft); } soft.connect(this.out);
+    this.room = c.createGain(); this.room.gain.value = 0.32; const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1500; for (const [d, v] of [[0.17, 1], [0.33, 0.55], [0.52, 0.28]]) { const l = c.createDelay(1), g = c.createGain(); l.delayTime.value = d; g.gain.value = v; this.room.connect(l).connect(g).connect(soft); } soft.connect(this.main);
   }
-  setVolume(v) { this.volume = v; if (this.ctx) for (const o of [this.out, this.hits]) o.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+  setVolume(v) { this.volume = v; if (this.ctx) for (const o of [this.main, this.past]) o.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
   pause() { if (this.ctx) this.ctx.suspend(); }
   charge(k = 1) { this.clink({ pitch: 1750, time: 0.55, gain: 0.16 * k }); this.clink({ pitch: 2620, time: 0.5, gain: 0.12 * k, at: 0.05 }); this.puff({ from: 2200, to: 6000, time: 0.32, gain: 0.5 * k, q: 2, attack: 0.05 }); } // a held slash is at its strongest
   // Held on past that with no hook out, it goes again: the same ring, higher and with a hard front on it, over everything else for an instant.
@@ -45,12 +49,43 @@ export class Sound {
     const into = this.hits; this.dip(0.35, 0.06); this.clip('anvil', { gain: 0.75, rate: 1.75, time: 0.3, into }); this.clip('snap', { gain: 0.6, rate: 1.5, from: 0.018, high: 900, into }); this.puff({ from: 6500, to: 9000, time: 0.014, gain: 2.4, q: 0.4, attack: 0.0005, into });
     this.clink({ pitch: 2620, time: 0.6, gain: 0.28 }); this.clink({ pitch: 3930, time: 0.7, gain: 0.24, at: 0.045 }); this.puff({ from: 2600, to: 9000, time: 0.3, gain: 0.9, q: 1.6, attack: 0.02 }); this.tone({ from: 420, to: 170, time: 0.09, gain: 0.7 });
   }
+  // A supercharged swing: one short spit of current under the slice.
+  zap(r) { this.clip('zap', { gain: 0.5, rate: 1.05 * r, time: 0.24, high: 500 }); }
+  // A supercharged kill: a clap right behind the hit, then a low roll that dies away under the slow motion. It never comes out quite the same twice.
+  thunder(r) {
+    const into = this.hits, second = this.lastClap = !this.lastClap, m = 0.9 + 0.2 * Math.random(); this.clip(second ? 'thunder1' : 'thunder2', { gain: second ? 1.05 : 1.25, rate: 1.05 * m, at: 0.05, time: 1.3, high: 70, into });
+    this.clip('zap', { gain: 0.8, rate: 0.8 * r, at: 0.03, high: 400, into }); this.clip('thunderroll', { gain: 0.5, rate: 0.85 + 0.25 * Math.random(), at: 0.22, from: 0.4 * Math.random(), time: 2.4, attack: 0.1, high: 60 });
+  }
+  // Everything the game plays goes out over a tape, which runs slow while the game does: what's on it, sounds that had already started too, comes out longer and lower. Mike: "slow down sounds gamewide".
+  // A sound reaching for `out`, `hits` or `echo` gets this by itself. The way it works is a delay that keeps growing, so once a tape is behind, the next sound gets a new one and starts on time.
+  // Straight to `main` go the things that don't slow down: the menu, and slow motion's own boom.
+  get out() { return this.only || this.line('main'); } set out(o) { this.only = o; } // set, it's where all sounds go for now, untaped
+  get hits() { return this.line('past'); }
+  get echo() { return this.line('room'); }
+  line(to) {
+    const c = this.ctx, now = c.currentTime; if (!this.tape || this.behind(this.tape, now) > SLOWED.late) { this.tape = { was: 0, from: now, late: 0, end: now, lines: {} }; this.tapes.push(this.tape); this.windOn(this.tape, now); }
+    const all = this.tape; if (!all.lines[to]) { const l = all.lines[to] = c.createDelay(SLOWED.most); l.connect(this[to]); if (all.end > now) { l.delayTime.setValueAtTime(this.behind(all, now), now); l.delayTime.linearRampToValueAtTime(all.late, all.end); } } return all.lines[to];
+  }
+  // How far behind a tape is: from `was` at `from` to `late` at `end`, and it stays there till it's wound on.
+  behind(t, now) { return now >= t.end ? t.late : t.was + (t.late - t.was) * (now - t.from) / (t.end - t.from); }
+  // Winds a tape on to `ahead` from now. Only ever added to, since taking a ramp back clicks in Chrome.
+  windOn(t, now) {
+    const to = now + SLOWED.ahead, all = Object.values(t.lines); if (this.rate === 1 || to - t.end < SLOWED.ahead / 6) return; if (t.end < now) { for (const l of all) l.delayTime.setValueAtTime(t.late, now); t.end = now; }
+    t.was = this.behind(t, now); t.from = now; const more = (1 - this.rate) * (to - t.end); t.late = Math.min(SLOWED.most - 0.01, t.late + more); t.end = to; for (const l of all) l.delayTime.linearRampToValueAtTime(t.late, to);
+  }
+  // How fast the tapes run, every frame.
+  pace(k) {
+    const now = this.ctx?.currentTime, was = this.rate; if (!this.ctx || !this.tapes) return; this.rate = k >= 1 ? 1 : k ** SLOWED.pitch; if (this.rate === 1 && was === 1) { if (this.tapes.length > 1) this.wipe(now); return; }
+    for (const t of this.tapes) this.windOn(t, now); if (this.rate !== was) for (const s of this.steady) if (s.detune) s.detune.setTargetAtTime(1200 * Math.log2(this.rate), now, 0.02); // the steady ones only drop in pitch
+  }
+  // Tapes nothing is left on.
+  wipe(now) { this.tapes = this.tapes.filter((t) => { if (t === this.tape || now - t.end < SLOWED.kept) return true; for (const l of Object.values(t.lines)) l.disconnect(); return false; }); }
   // A tick cuts off the tick before it, so running down a list never piles up. Choosing cuts off everything, and isn't cut off by moving on.
   menu(step) {
-    const c = this.ctx, t = c.currentTime, all = this.out, g = c.createGain(), was = this.menus ||= {}; for (const k of step === 'move' ? ['move'] : ['move', 'choose']) if (was[k]) was[k].gain.setTargetAtTime(0, t, k === 'move' ? 0.006 : 0.03);
-    was[step] = g; g.connect(all); this.out = g; try { MENU[step === 'move' ? 'move' : 'choose'](this, 0.96 + 0.08 * Math.random()); } finally { this.out = all; }
+    const c = this.ctx, t = c.currentTime, g = c.createGain(), was = this.menus ||= {}; for (const k of step === 'move' ? ['move'] : ['move', 'choose']) if (was[k]) was[k].gain.setTargetAtTime(0, t, k === 'move' ? 0.006 : 0.03);
+    was[step] = g; g.connect(this.main); this.out = g; try { MENU[step === 'move' ? 'move' : 'choose'](this, 0.96 + 0.08 * Math.random()); } finally { this.out = null; }
   }
-  hush() { if (this.ctx) for (const l of [this.wind, this.blaze, this.ghost, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
+  hush() { if (this.ctx) for (const l of [this.wind, this.blaze, this.ghost, this.scrape, this.rush, this.drum, this.buzz, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
   // A burst of filtered noise that sweeps from one pitch to another.
   puff({ from, to = from, time, gain, q = 1, type = 'bandpass', at = 0, attack = 0.004, into = this.out }) {
     const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t); b.frequency.exponentialRampToValueAtTime(to, t + time);
@@ -103,6 +138,21 @@ export class Sound {
     const c = new Offline(1, Math.ceil(0.46 * this.ctx.sampleRate), this.ctx.sampleRate), s = Object.create(Sound.prototype); s.ctx = c; s.out = c.destination; s.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); s.noise.copyToChannel(this.noise.getChannelData(0), 0); s.blast(1);
     const b = await c.startRendering(), d = b.getChannelData(0); d.reverse(); const end = Math.floor(c.sampleRate * 0.004); for (let i = 0; i < end; i++) d[d.length - 1 - i] *= i / end; let top = 0; for (const v of d) top = Math.max(top, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] *= 0.8 / top; return b;
   }
+  // Slow motion: the deep boom that used to sit under a kill as time slows, and the same one backward as it comes back, done exactly when it's at full speed again.
+  // Mike: "that bassy sound we have on a kill should be the slowmo sound and it should reverse when slowmo ends". Called every frame with the game's clock.
+  time(clock) {
+    this.pace(clock.pace); const left = clock.slowed, was = this.slowWas || 0; this.slowWas = left; if (!this.ctx) return;
+    if (clock.began !== this.began) { this.began = clock.began; if (left > 0) { this.boom('low', 0, 9); this.rising = false; return; } }
+    if (left > was + 0.02 && this.rising) { this.boom(); this.rising = false; } // it was on its way out, and a kill holds it longer
+    const b = this.clips.lowback; if (!b || this.rising || !was) return;
+    if (left <= 0) this.boom('lowback', b.duration - 0.28, 0.28); else if (left <= (clock.aim === 'strike' ? 0.2 : b.duration)) { this.boom('lowback', b.duration - left, left); this.rising = true; } else return;
+  }
+  // Only one of the two sounds at a time.
+  boom(name, from = 0, time = 0) { const c = this.ctx, now = c.currentTime; if (this.booming) { this.booming.cancelScheduledValues(now); this.booming.setTargetAtTime(0, now, 0.02); this.booming = null; } if (!name) return; const g = c.createGain(); g.connect(this.main); this.booming = g.gain; this.clip(name, { gain: 1, from: Math.max(0, from), time, attack: from > 0 ? 0.04 : 0.002, hold: true, into: g }); }
+  async booms(Offline) {
+    const rate = this.ctx.sampleRate, c = new Offline(1, Math.ceil(0.75 * rate), rate), s = Object.create(Sound.prototype); s.ctx = c; s.out = c.destination; s.clips = this.clips; s.clip('icedeep', { gain: 1, rate: 0.95, time: 0.72 }); s.tone({ from: 110, to: 38, time: 0.7, gain: 0.7 });
+    const low = await c.startRendering(), d = low.getChannelData(0), back = this.ctx.createBuffer(1, d.length, rate); back.copyToChannel(d.slice().reverse(), 0); this.clips.low = low; this.clips.lowback = back;
+  }
   // The rune blast under a burst.
   blast(r) { this.tone({ from: 150 * r, to: 48, time: 0.16, gain: 0.7 }); this.puff({ from: 900 * r, to: 240, time: 0.13, gain: 1.2, q: 0.7, attack: 0.002 }); this.puff({ from: 4200, to: 1500, time: 0.3, gain: 0.55, q: 0.5, attack: 0.005 }); this.puff({ from: 320, to: 90, time: 0.38, gain: 0.7, q: 0.4, type: 'lowpass', attack: 0.03 }); }
   slice(kind, size, r, into, fast = 0.5) {
@@ -114,15 +164,15 @@ export class Sound {
     }
     if (axe) { c('icebite', { gain: 1.5 * k * both, rate: (big ? 0.92 : 1.12) * r, at: 0.015 }); c('icesnap', { gain: 1.1 * both, rate: 0.9 * r, at: 0.03 }); if (big) c('icecrack', { gain: 1.1, rate: 0.72 * r, at: 0.09 }); }
     if (crush) { c('icesmash2', { gain: 1.15 * k * both * (big ? 1 : 0.62), rate: (big ? 0.85 : 1.25) * r, at: 0.02, time: big ? 9 : 0.5 }); c('icecrunch', { gain: 0.8 * both, rate: 0.9 * r, at: 0.06, time: big ? 0.9 : 0.35 }); }
-    if (size === 'iced') { c('icecrack', { gain: 1.5, rate: 0.95 * r, at: 0.03, low: 5000 }); c('icesmash2', { gain: 0.9, rate: 1.1 * r, at: 0.04, time: 0.8, high: 300 }); c('icedeep', { gain: 0.4, rate: 1.1 * r, at: 0.1 }); c('icefall', { gain: 0.55, rate: r, at: 0.35, time: 1.2 }); }
+    if (size === 'iced') { c('icecrack', { gain: 1.5, rate: 0.95 * r, at: 0.03, low: 5000 }); c('icesmash2', { gain: 0.9, rate: 1.1 * r, at: 0.04, time: 0.8, high: 300 }); c('icefall', { gain: 0.55, rate: r, at: 0.35, time: 1.2 }); }
     if (size === 'shattered') { // the cracks race for a fifth of a second, then the whole body goes
       const at = 0.22; c('icesnap', { gain: 0.9, rate: 1.2, at: 0.1 }); c('icesnap', { gain: 0.9, rate: 1.35, at: 0.15 }); c('icesnap', { gain: 1, rate: 1.5, at: 0.19 });
-      c('icesmash', { gain: 1.9, rate: 0.72 * r, at }); c('icesmash', { gain: 1.6, rate: 1.25 * r, at, high: 400 }); c('icecrack', { gain: 1.8, rate: 0.7 * r, at, high: 300 }); c('icesmash2', { gain: 1.2, rate: 0.55 * r, at: at + 0.03 }); c('icedeep', { gain: 1, rate: 0.95, at }); this.tone({ from: 110, to: 38, time: 0.7, gain: 0.7, at }); c('icefall', { gain: 1, rate: 0.9 * r, at: at + 0.3 }); c('icefall', { gain: 0.6, rate: 1.3 * r, at: at + 0.75 }); c('icecrunch', { gain: 0.6, rate: 0.7, at: at + 1.1 });
+      c('icesmash', { gain: 1.9, rate: 0.72 * r, at }); c('icesmash', { gain: 1.6, rate: 1.25 * r, at, high: 400 }); c('icecrack', { gain: 1.8, rate: 0.7 * r, at, high: 300 }); c('icesmash2', { gain: 1.2, rate: 0.55 * r, at: at + 0.03 }); c('icefall', { gain: 1, rate: 0.9 * r, at: at + 0.3 }); c('icefall', { gain: 0.6, rate: 1.3 * r, at: at + 0.75 }); c('icecrunch', { gain: 0.6, rate: 0.7, at: at + 1.1 });
     }
   }
   // Everything else drops out for a moment, so a hit is the only thing you hear, and comes back.
   dip(to, wait, back = 0.12) { const g = this.duck.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(to, t); g.setValueAtTime(to, t + wait); g.linearRampToValueAtTime(1, t + wait + back); }
-  // An edge going through, first thing on every heel, wrist and neck: the bite, then steel ringing off it. Dry and bright, with nothing low under it. Mike picked it, and turned down a drum under the kill.
+  // An edge going through, first thing on every cut: the bite, then steel ringing off it. Dry and bright, with nothing low under it. Mike picked it, and turned down a drum under the kill.
   cleave(r, k = 1) {
     const into = this.hits; this.dip(0.3, 0.09);
     this.puff({ from: 7000, to: 9000, time: 0.012, gain: 4 * k, q: 0.4, attack: 0.0005, into }); this.puff({ from: 11000 * r, to: 3200, time: 0.1, gain: 3.4 * k, q: 0.8, attack: 0.001, into });
@@ -162,11 +212,11 @@ export class Sound {
       case 'ready': this.puff({ from: 3200, to: 4600, time: 0.2, gain: 0.48, q: 3, attack: 0.09 }); this.clink({ pitch: 2300 * r, time: 0.2, gain: 0.105, at: 0.1 }); break;
       case 'charged': this.charge(); break;
       case 'supercharged': this.supercharge(); break;
-      case 'slash': if (player.heavy) { this.tone({ from: 150 * r, to: 60, time: 0.24, gain: 0.8 }); this.puff({ from: 800 * r, to: 260, time: 0.3, gain: 2.4, q: 0.9, attack: 0.05 }); } this.puff({ from: 1300 * r, to: 520, time: 0.19, gain: 2.7, q: 1.1, attack: 0.07 }); this.puff({ from: 5200, to: 3200, time: 0.15, gain: 0.288, q: 0.8, attack: 0.06 }); break;
-      case 'chip': { const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 1, rate: 0.92 * r, time: 0.2, into: at }); this.clip('icebite', { gain: 0.7, rate: 1.1 * r, time: 0.16, into: at }); this.clip('chop1', { gain: 0.4, rate: 1.3 * r, time: 0.08, into: at }); this.puff({ from: 2400, to: 900, time: 0.06, gain: 0.7, q: 0.8 }); break; } // one short hard crack
+      case 'slash': if (player.blue) this.zap(r); if (player.heavy) { this.tone({ from: 150 * r, to: 60, time: 0.24, gain: 0.8 }); this.puff({ from: 800 * r, to: 260, time: 0.3, gain: 2.4, q: 0.9, attack: 0.05 }); } this.puff({ from: 1300 * r, to: 520, time: 0.19, gain: 2.7, q: 1.1, attack: 0.07 }); this.puff({ from: 5200, to: 3200, time: 0.15, gain: 0.288, q: 0.8, attack: 0.06 }); break;
+      case 'chip': { const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 1, rate: 0.92 * r, time: 0.2, into: at }); this.clip('icebite', { gain: 0.7, rate: 1.1 * r, time: 0.16, into: at }); this.clip('chop1', { gain: 0.4, rate: 1.3 * r, time: 0.08, into: at }); this.cleave(r, 0.75); break; } // the cut, and one short hard crack
       case 'kill': if (e.rank === 'killed') { for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 0.8, rate: 0.68 * r, time: 0.35, low: 2400, into: at }); this.clip('thump', { gain: 0.9, rate: 0.62 * r, at: 1.12, low: 900, into: at }); this.tone({ from: 88, to: 40, time: 0.25, gain: 0.5, at: 1.12 }); break; } // it cracks off, and a moment later it thuds into the snow
-        if (e.hooked) this.puff({ from: 7600, to: 2600, time: 0.1, gain: 1.4, q: 0.9, at: 0.045, attack: 0.012 }); /* the second axe, right behind the first */ for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.cleave(r, 1.12); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
-      case 'knee': case 'eyes': case 'evade': case 'sever': if (e.again) break; /* the second heel of one swing is one sound */ if (e.type !== 'eyes') this.cleave(r); else if (e.ice !== null) this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
+        if (e.super && !e.more) this.thunder(r); if (e.hooked) this.puff({ from: 7600, to: 2600, time: 0.1, gain: 1.4, q: 0.9, at: 0.045, attack: 0.012 }); /* the second axe, right behind the first */ for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.cleave(r, 1.12); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
+      case 'knee': case 'eyes': case 'evade': case 'sever': if (e.again) break; /* the second heel of one swing is one sound */ if (!e.ice) this.cleave(r); else this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
       case 'escape': this.puff({ from: 2300 * r, to: 480, time: 0.18, gain: 1.995, q: 0.8 }); this.clip('icecrack', { gain: 0.9, rate: 0.9 * r }); this.clip('icecrunch', { gain: 0.6, rate: r, time: 0.4 }); break;
       case 'miss': this.puff({ from: 800, to: 500, time: 0.12, gain: 2.6, q: 2 }); break;
       case 'nohook': this.tone({ from: 240, to: 170, time: 0.07, gain: 0.5, type: 'triangle' }); this.puff({ from: 700, to: 400, time: 0.05, gain: 1.6, q: 1.5 }); break;
@@ -238,10 +288,11 @@ export class Sound {
     const p = onFoot(her);
     if (!this.ctx) return; if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.footstep(her.footfall.on, her.footfall.k); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
-    set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);
-    const on = p.wallRun || p.skim, dug = on && on.braking, drag = !dead && (on && on.kind === 'side' || p.wallSlide), knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, dug ? 0.3 + 0.35 * fast : drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, dug ? 700 + 900 * fast : drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
+    set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, (170 + 620 * fast) * this.rate, 0.12);
+    const on = p.wallRun || p.skim, dug = on && on.braking, drag = !dead && (on && on.kind === 'side' || p.wallSlide), knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, dug ? 0.3 + 0.35 * fast : drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, (dug ? 700 + 900 * fast : drag ? 1500 + 900 * fast : 520 + 900 * fast) * this.rate, 0.08);
     if (this.lit && !dead && !(her.burning && her.burning.level)) this.play({ type: 'fireout' }, her); this.lit = !dead && !!(her.burning && her.burning.level);
     const fire = !dead && her.burning && her.burning.level ? her.burning : null; set(this.blaze.g.gain, fire ? (0.1 + 0.1 * (fire.level - 1)) * fire.k * (0.75 + 0.25 * Math.sin(t * 23) * Math.sin(t * 9.1)) * (1 + 0.8 * fire.flare) : 0, 0.05); set(this.blaze.b.frequency, fire && fire.level > 1 ? 300 : 520, 0.1); set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);
+    { const on = !dead && p.super && (p.primed || p.hot > 0); if (!on) this.blueAt = null; else this.blueAt ??= t; set(this.buzz.g.gain, on && t - this.blueAt > 0.35 ? 0.16 * (0.8 + 0.2 * Math.sin(t * 31) * Math.sin(t * 7.3)) : 0, on ? 0.09 : 0.012); if (this.buzzRun) this.buzzRun.playbackRate.value = 1.1; } // blue axes hum with current, once the pulse has rung out
     // It stops the moment you let go.
     set(this.reel.gain, reel ? 0.17 + 0.13 * fast : 0, 0.025); set(this.reelTone.frequency, 2600 + 2600 * fast); if (this.reelRun) set(this.reelRun.playbackRate, 0.62 + 0.6 * fast, 0.1);
     set(this.rush.g.gain, reel ? 0.07 + 0.07 * fast : 0, 0.03); set(this.rush.b.frequency, 1300 + 1300 * fast); set(this.drum.g.gain, reel ? 0.24 + 0.14 * fast : 0, 0.03); set(this.drum.b.frequency, 180 + 120 * fast);
@@ -258,7 +309,7 @@ export const PICK = [
 ];
 export const BOARD = [
   ['Menu: Move', { type: 'menu', step: 'move' }], ['Menu: Choose', { type: 'menu', step: 'choose' }], ['Hook Fires', { type: 'fire', side: 0 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Giant', { type: 'attach', point: here(), giant: at() }], ['Hook Lets Go', { type: 'release' }], ['Arm Turns into a Hook', { type: 'reshape', form: 'hook' }], ['Arm Turns into an Axe', { type: 'reshape', form: 'axe' }], ['Hook Out of Reach', { type: 'nohook' }],
-  ['Burst', { type: 'burst' }], ['First Rune Comes Back', { type: 'rune', n: 0 }], ['Second Rune Comes Back', { type: 'rune', n: 1 }], ['Last Rune Comes Back', { type: 'rune', n: 2 }], ['Hand Chopped Off', { type: 'sever', ...hurt }], ['Double Kill', { ...kill('iced'), streak: 2 }], ['Triple Kill, Catching Fire', { ...kill('iced'), streak: 3 }], ['Quad Kill', { ...kill('iced'), streak: 4 }], ['Penta Kill, Blue Fire', { ...kill('iced'), streak: 5 }], ['Fire Goes Out', { type: 'fireout' }], ['Neck Chipped', { type: 'chip', ...hurt }], ['Kill: Killed', kill('killed')], ['Burst Is Empty', { type: 'noburst' }], ['Axes Ready', { type: 'ready' }], ['Slash Fully Charged', { type: 'charged' }], ['Supercharged', { type: 'supercharged' }], ['Slash', { type: 'slash' }], ['Kill: Melted', kill('melted')], ['Kill: Sliced and Iced', kill('iced')], ['Kill: Shattered', kill('shattered')], ['Heel Cut', { type: 'knee', ...hurt }], ['Eyes Cut', { type: 'eyes', ...hurt }], ['Hand Cut', { type: 'evade', ...hurt }], ['Break Free', { type: 'escape' }], ['Tug at the Hand', { type: 'tug' }], ['Kicked', { type: 'stun', kind: 'kick' }], ['Stomped', { type: 'stun', kind: 'stomp' }], ['Miss', { type: 'miss' }], ['One Axe Off a Neck', { type: 'glance' }],
+  ['Supercharged Kill', { ...kill('iced'), super: true }], ['Burst', { type: 'burst' }], ['First Rune Comes Back', { type: 'rune', n: 0 }], ['Second Rune Comes Back', { type: 'rune', n: 1 }], ['Last Rune Comes Back', { type: 'rune', n: 2 }], ['Hand Chopped Off', { type: 'sever', ...hurt }], ['Double Kill', { ...kill('iced'), streak: 2 }], ['Triple Kill, Catching Fire', { ...kill('iced'), streak: 3 }], ['Quad Kill', { ...kill('iced'), streak: 4 }], ['Penta Kill, Blue Fire', { ...kill('iced'), streak: 5 }], ['Fire Goes Out', { type: 'fireout' }], ['Neck Chipped', { type: 'chip', ...hurt }], ['Kill: Killed', kill('killed')], ['Burst Is Empty', { type: 'noburst' }], ['Axes Ready', { type: 'ready' }], ['Slash Fully Charged', { type: 'charged' }], ['Supercharged', { type: 'supercharged' }], ['Slash', { type: 'slash' }], ['Kill: Melted', kill('melted')], ['Kill: Sliced and Iced', kill('iced')], ['Kill: Shattered', kill('shattered')], ['Heel Cut', { type: 'knee', ...hurt }], ['Eyes Cut', { type: 'eyes', ...hurt }], ['Hand Cut', { type: 'evade', ...hurt }], ['Break Free', { type: 'escape' }], ['Tug at the Hand', { type: 'tug' }], ['Kicked', { type: 'stun', kind: 'kick' }], ['Stomped', { type: 'stun', kind: 'stomp' }], ['Miss', { type: 'miss' }], ['One Axe Off a Neck', { type: 'glance' }],
   ['Jump', { type: 'jump' }], ['Off the Top of a Roof', { type: 'launch' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30, hard: true }], ['Hit a Giant', { type: 'bump' }], ['Onto a Wall', { type: 'wallrun', kind: 'side' }], ['Snow Breaking Off', { type: 'shed', size: 0.4 }], ['Step in the Snow', { type: 'footstep', on: 'snow', k: 1 }], ['Step on a Roof', { type: 'footstep', on: 'roof', k: 1 }], ['Step on a Wall', { type: 'wallstep' }], ['Step on Ice (a Giant)', { type: 'footstep', on: 'ice', k: 1 }], ['Slam into a Wall', { type: 'wallslam', speed: 30, point: here() }], ['Axe Bites to Slide down a Wall', { type: 'wallslide' }], ['Wall Jump', { type: 'walljump', kind: 'side' }], ['Big Flip off a Wall', { type: 'walljump', kind: 'flip', big: true }], ['Backflip off a Wall', { type: 'walljump', kind: 'flip' }], ['Leap up a Wall', { type: 'walljump', kind: 'hop' }], ['Jump out of a Slide', { type: 'jump', punch: 0.75, on: 'snow' }], ['Jump off a Giant', { type: 'walljump', punch: 1, on: 'ice' }], ['Knocked Out', { type: 'dazed', time: 2.6 }], ['Knee Slide', { type: 'slide', speed: 30 }],
   ['Giant Step, Near', { type: 'step', giant: at() }], ['Giant Step, Far', { type: 'step', giant: at(0, -45) }], ['Giant Step, Very Far', { type: 'step', giant: at(60, -120) }], ['Giant Notices You', { type: 'roar', mood: 'angry', giant: at(0, -25) }], ['Giant Groans', { type: 'roar', mood: 'idle', giant: at(0, -25) }], ['Giant Groans, Far', { type: 'roar', mood: 'idle', giant: at(-60, -120) }], ['Snow Swells Over a Giant', { type: 'burrow', giant: at(), point: at().pos, dig: 0 }], ['Its Fist Breaks Through', { type: 'burrow', giant: at(), point: at().pos, dig: 1 }], ['It Breaks Out of the Snow', { type: 'burrow', giant: at(), point: at().pos, dig: 3 }], ['Giant Drops on Its Knees or Hands', { type: 'drop', giant: at(), k: 1.2 }], ['Giant Falls to a Knee', { type: 'step', giant: at(), heavy: true }], ['Sliced Giant Lands', { type: 'step', giant: { ...at(), dead: true, rank: 'iced' }, heavy: true }], ['Giant Opens Its Mouth at You', { type: 'gape', giant: at() }], ['Giant Reaches', { type: 'attack', kind: 'grab', giant: at() }], ['Giant Reaches Behind It', { type: 'attack', kind: 'back', giant: { ...at(), point: () => here() } }], ['Giant Bites', { type: 'attack', kind: 'bite', giant: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }], ['Hook Called Back Into a Cut', { type: 'recall', side: 0 }], ['Shove Off the Edge', { type: 'vaultoff' }], ['Vault Over an Edge', { type: 'vault', speed: 28 }],
   ['Snow Falling off a Tree', { type: 'treeshakes', point: here() }], ['Axe in a Tree', { type: 'treehit', point: here() }], ['Charged Axe in a Tree', { type: 'treehit', big: true, point: here() }], ['Tree Tips Over', { type: 'treegoes', point: here() }], ['Tree Slides off a Roof', { type: 'treeslides', point: here() }], ['Tree Lands', { type: 'treelands', point: here() }], ['Tree Breaks on a Giant', { type: 'treebreaks', point: here() }],

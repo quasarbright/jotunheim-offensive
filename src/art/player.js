@@ -17,6 +17,7 @@ import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
 // hatchet in her left hand, a wooden right arm that ends in a three-bladed axe, which is also her hook, and a belt of three runes that drive her bursts.
+const BITE = { from: 0.03, time: 0.27 }; // a charged cut going into a neck: the quick part of the swing, then the drag through the ice, which the slow motion shows. In game seconds
 const TWIRL = 2; // how many times round, in a jump almost straight off a wall or the ground
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
 export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['head', 'neck', 'headTop'],
@@ -594,13 +595,13 @@ export class PlayerArt {
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
-    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK : this.swing; this.cutting = cutting;
+    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
     if ((p.primed || cutting || held)) {
       const between = (n) => (!p.slice ? 0 : p.slice.was && p.slice.was[n] !== undefined ? lerp(p.slice.was[n], p.slice[n] || 0, alpha) : p.slice[n] || 0); // drawn between two steps, like everything else
       const legs = [q.footL.clone(), q.footR.clone()], bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn, tilt = between('tilt'), steep = this.steepen(tilt, dt, cutting), aim = p.sliding ? clamp(between('pitch'), -0.2, 0.35) : between('pitch') * (tilt * between('pitch') < 0 ? 1 - 0.5 * steep : 1), level = p.slice && p.slice.cross !== undefined ? between('cross') : 0, slid = p.sliding, x = Math.max(steep, level), up = clamp(tilt / 1.4, -1, 1);
       // Winds up on the target's side. If the side changes while holding, the arms sweep round the front, along the first half of a cut and back up the mirrored one.
       if (!this.windup) { this.turn = side; this.short = 1; } else if (!cutting) this.turn += clamp(side - this.turn, -dt * 8, dt * 8); if (!cutting) this.short = 1 - clamp01(this.windup / 0.1); this.windup += dt; const lone = cutting && hung && p.heavy ? 1 : 0;
-      const u = (1 - this.turn) / 2, across = 0.5 - 0.5 * Math.cos(u * Math.PI), round = Math.min(across, 1 - across) * (1 - x), swung = cutting ? 1 - (1 - clamp01(since / 0.15)) ** 2.2 : 0, e = cutting ? lerp(Math.max(round, 0.3 * this.short), 1, swung) : round; /* with no time to wind up she whips it round from her side */
+      const u = (1 - this.turn) / 2, across = 0.5 - 0.5 * Math.cos(u * Math.PI), round = Math.min(across, 1 - across) * (1 - x), quick = 1 - (1 - clamp01(since / 0.15)) ** 2.2, swung = !cutting ? 0 : this.bite && since > BITE.from ? lerp(1 - (1 - BITE.from / 0.15) ** 2.2, 1, 1 - (1 - clamp01((since - BITE.from) / BITE.time)) ** 1.5) : quick, e = cutting ? lerp(Math.max(round, 0.3 * this.short), 1, swung) : round; /* with no time to wind up she whips it round from her side */
       cut(q, e, slid ? bob : p.grounded ? (still ? lerp(-0.12, -0.2, e) : bob - 0.05) : 0, slid ? lerp(lerp(0.08, -0.42, (1 + gliding[0]) / 2), lerp(0.3, -0.08, (1 + gliding[0]) / 2), e) : p.grounded ? lerp(0.34, 0.42, e) : lerp(0.36, 0.5, e), slid ? 0.04 : 0.12, tilt, aim, level, steep);
       q.head = lerp(0.16, -0.1, e); q.toe = p.grounded ? 0 : 0.9;
       if (slid) { q.hips = 0.1; q.tuck = 1; q.roll += 0.22 * gliding[1]; } else if (still) { q.footL.set(-0.26, -1, lerp(-0.2, -0.36, e)); q.footR.set(0.26, -1, lerp(0.3, 0.26, e)); } // steps into it
@@ -714,7 +715,7 @@ export class PlayerArt {
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0); // the halo faces the camera
     this.strands.update(p, dt);
-    this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed || (p.landing && p.landing.left > 0 ? p.landing : null), big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
+    this.belt.update({ p, dt }); this.ghost.update({ focus: p.focus, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));

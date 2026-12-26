@@ -1,7 +1,7 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import './saves.js';
 import { lerp } from './math.js';
-import { FEEL, FEELS, RANK, TICK, LAND, CHAIN } from './config.js';
+import { FEEL, FEELS, RANK, TICK, LAND } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -12,6 +12,7 @@ import { Touch } from './touch.js';
 import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
 import { Hud, clock, killName } from './hud.js';
+import { focusTime } from './focus.js';
 import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
@@ -67,10 +68,11 @@ function boot() {
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
   $('noGpu').hidden = !view.software || !!store.get('noGpuSeen', 0); $('noGpuOk').onclick = () => { store.set('noGpuSeen', 1); $('noGpu').hidden = true; };
-  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; document.addEventListener('click', (e) => { if (screen === 'pause' && !$('stuck').hidden && !document.body.dataset.panel && !e.target.closest('button, a, input, label, mike-footer')) resume(); }); $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
   $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
+  for (const t of ['keydown', 'mousedown']) addEventListener(t, (e) => { if (input.loose && screen === 'play' && e.code !== 'Escape' && !e.repeat && !hold.waiting) hold.take(); });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) input.loose = false; if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   // Thumbs and clicks were still busy when the run ended, so they don't choose anything for a moment, and thumbs not until they've been still.
   let rested = 0, lifted = 0; const busy = () => ['over', 'taught'].includes(screen) && (performance.now() - overAt < 1100 || touch.on && rested < 500);
@@ -108,27 +110,29 @@ function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (vi
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
 }
-// Every way into the game, new or resumed, comes through here, and it only runs once the mouse is held. When the browser wants a click first, it stays paused until there is one.
+// Every way into the game, new or resumed, comes through here. Esc doesn't count as asking for the mouse, so after it the browser says no till the next click or any other key.
+// The game goes on at once all the same (`loose`): the mouse turns her as it is, and that next press holds it. Mike: "esc and click to resume differ".
 async function capture(then) {
   sound.start(); input.clear(); if (input.drag) return then();
   const got = await hold.take(); if (got === 'cancelled') return; if (got === 'held') return then();
   if (got === 'never') { input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); return; }
-  if (screen !== 'pause') { then(); pause(); } $('stuck').hidden = false;
+  then(); input.loose = true;
 }
 const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
-let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, overAt = 0;
+let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
 function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
-function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
+function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); input.loose = false; game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
-// The best single kill and the fastest one ever, kept the moment they happen. The very first of each is only kept, nothing says it's a record.
+// The best single kill, the fastest one and the most in a row ever, kept the moment they happen. The very first of each is only kept, nothing says it's a record.
 function record(e) {
   if (e.type !== 'kill' || lesson) return; const fast = Math.round(e.speed), best = store.get('topkill', 0), top = store.get('topspeed', 0);
   if (e.points > best) { store.set('topkill', e.points); e.best = best > 0; } if (fast > top) { store.set('topspeed', fast); e.fast = top > 0; }
+  const run = store.get('topstreak', 0); if (e.streak > 1 && e.streak > run) { store.set('topstreak', e.streak); e.long = run > 0; }
 }
 function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
@@ -138,7 +142,8 @@ function finish() {
   $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
-  const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills;
+  const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
+  $('runName').textContent = long ? 'New longest streak' : 'Longest streak'; $('endRun').textContent = `${run} kills`; $('runNote').textContent = runBefore ? long ? `Old best ${runBefore}` : `Best ${runBefore}` : '';
   $('killName').textContent = one ? 'New best kill' : 'Best kill'; $('endKill').textContent = top.points.toLocaleString('en-US'); $('killNote').textContent = killBefore && !one ? `Best ${killBefore.toLocaleString('en-US')}` : killName(top) + (killBefore ? `\nOld best ${killBefore.toLocaleString('en-US')}` : '');
   $('fastName').textContent = two ? 'New fastest kill' : 'Fastest kill'; $('endFast').textContent = `${fast} m/s`; $('fastNote').textContent = fastBefore ? two ? `Old best ${fastBefore} m/s` : `Best ${fastBefore} m/s` : '';
   end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [...d.children].map((c) => c.textContent))); show('over'); if (document.pointerLockElement) document.exitPointerLock();
@@ -154,8 +159,7 @@ function happened(e) {
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
-  if ((e.type === 'strike' || e.type === 'kill' && !e.more && !e.light && !steps.slowed)) steps.slow(CHAIN.slow, CHAIN.rate, CHAIN.ease); // from the moment the blades are about to go in
-  if (CHAIN.over.includes(e.type)) steps.hurry(); // her next move ends it
+  focusTime(e, steps);
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
@@ -174,7 +178,7 @@ function frame(raw, now = Infinity) {
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.update(game, view, dt); sound.update(p, !!game.over);
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
     if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view);

@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy);
 [data-screen=play] { cursor: none; }
 svg { overflow: visible; }
 /* Words over the picture get a navy outline instead of a box behind them. */
-#hud .tally, #burst, #hint, #tip, #note, .goal, #overTip, #stuck, .screen > p { paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; word-spacing: .14em; }
+#hud .tally, #burst, #hint, #tip, #note, .goal, #overTip, .screen > p { paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; word-spacing: .14em; }
 kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: #f4faff; color: var(--navy); font: 700 16px/22px var(--font-ui); text-align: center; white-space: nowrap; box-shadow: 0 0 0 2px var(--navy), 0 3px 0 1px #8fb2d2, 0 3px 0 3px var(--navy); -webkit-text-stroke: 0; word-spacing: 0; }
 
 /* --- in play ------------------------------------------------------------------------------- */
@@ -23,7 +23,8 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 .top-left { left: 28px; } .top-right { right: 28px; }
 .thin { position: absolute; left: 0; right: 0; bottom: -7px; height: 5px; background: var(--navy); box-shadow: 0 0 0 2px var(--navy); opacity: 0; } .thin.on { opacity: 1; }
 .thin i { display: block; height: 100%; background: var(--ember); transform-origin: left; }
-#burst { position: absolute; left: 50%; bottom: 18px; width: 150px; height: 50px; margin-left: -75px; line-height: 50px; font-weight: 700; display: flex; }
+#hud { --low: max(150px, 19.5vh); } /* how much of the bottom the kill words get, below the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
+#burst { position: absolute; left: 50%; bottom: calc(var(--low) + 6px); width: 150px; height: 50px; margin-left: -75px; line-height: 50px; font-weight: 700; display: flex; }
 #burst span { position: absolute; right: calc(100% + 12px); } #burst em { position: absolute; left: calc(100% + 12px); top: -1px; font-style: normal; white-space: nowrap; }
 #burst em kbd { min-width: 26px; padding: 0 7px 1px; line-height: 21px; margin: 0 3px 0 6px; } #burst.known em, .touch #burst em { display: none; }
 /* Three stones like the ones on her belt. Each rune fills from the bottom, and lights up once it's ready. */
@@ -100,7 +101,7 @@ body.calm #grip kbd { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rope, .on > .rope { transition: none; } .rope .hook-head, .on > .rope .hook-head { animation: none; } .item.on .ember { animation: none; } }
 .tick small { display: block; margin-top: -1px; font-size: 16px; line-height: 18px; color: #e3b999; } .settings .tick { line-height: 22px; grid-template-columns: 206px 224px 44px; } .tick input { width: 30px; height: 30px; margin: 0; -webkit-appearance: none; appearance: none; background: var(--navy); box-shadow: 0 0 0 3px var(--rim); cursor: pointer; }
 .tick input:checked { background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M4 15L9 10L13 15L22 4L27 8L14 25Z' fill='%23ffb52e'/%3E%3C/svg%3E"); } .tick input:focus { outline: none; }
-.for-pause, .for-taught { top: 56px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; text-wrap: balance; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 38px; } #stuck { margin: 26px 0 0 62px; font-size: 20px; } #devRow { margin: 12px 0 0 62px; }
+.for-pause, .for-taught { top: 56px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; text-wrap: balance; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 38px; } #devRow { margin: 12px 0 0 62px; }
 .plain, .feels button { height: 40px; padding: 0 16px; border: 0; background: #8a5a40; color: #fff; font: 700 16px var(--font-ui); white-space: nowrap; cursor: pointer; } .plain:disabled { opacity: .55; cursor: default; } .plain:not(:disabled):hover, .feels button:hover { background: #a46e4f; } .plain:focus { outline: none; } .plain.on:not(:disabled) { background: var(--ember); color: var(--navy); }
 .feels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 12px 0 6px; } .feels .picked { box-shadow: inset 0 0 0 3px var(--ember); } .feels button { padding: 0 8px; } .feels kbd { min-width: 22px; padding: 0 5px; }
 

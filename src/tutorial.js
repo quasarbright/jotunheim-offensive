@@ -18,15 +18,12 @@ export const SLIPS = {
 };
 
 const hold = () => ({ start(t) { t.held = 0; }, tick(t, g) { t.held = g.player.hooks.some((h) => h.state === 'attached') ? t.held + t.dt : 0; if (t.held > HOLD) t.done(); } });
-const far = (t, g, part) => Math.min(...(part === 'eyes' ? ['eyes'] : ['calfL', 'calfR']).map((s) => t.giant.point(s).distanceTo(g.player.pos))) > 8;
-// One weak spot. A slash that hits nothing says so here, since the game's own reasons are about the neck.
+// One weak spot.
 const slash = (part, killed) => ({
-  start(t, g) { t.swungAt = null; g.player.favor = part === 'eyes' ? ['eyes'] : ['calfL', 'calfR']; },
+  start(t, g) { g.player.favor = part === 'eyes' ? ['eyes'] : ['calfL', 'calfR']; },
   tick(t, g, input, events) {
     if (events.some((e) => e.type === part)) { t.done(CHEER); return; }
-    if (events.some((e) => e.type === 'kill')) { t.swungAt = null; t.tell(killed, 4); }
-    if (events.some((e) => e.type === 'slash')) t.swungAt = g.time;
-    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell(far(t, g, part) ? 'Too far away. Hook the giant and get close first.' : 'Let go when the ring turns red.'); }
+    if (events.some((e) => e.type === 'kill')) t.tell(killed, 4);
   },
 });
 // Says what to do when it hasn't reached for you in a while: you're behind it, or behind a house.
@@ -95,12 +92,10 @@ export const STEPS = [
       for (const e of events) if (e.type === 'escape') { if (!e.dropped) t.broke = true; t.tell(e.dropped ? 'It caught you. Burst as its hand comes.' : 'You broke free. Now burst as its hand comes.', 4); }
     } },
   { id: 'cuthand', giant: true, awake: true, line: ['You can also cut the hand. Stay in front of it, hold', k('slash'), 'and let go just before its hand reaches you.'], fact: 'That hand can’t grab for a while, but the other one can',
-    start(t) { t.quiet = 0; t.swungAt = null; },
+    start(t) { t.quiet = 0; },
     tick(t, g, input, events) {
       waiting(t, g, 8, g.player.hooked ? 'Let go of the hook, and get right in front of it' : 'Get right in front of it');
       if (events.some((e) => e.type === 'evade')) { t.done(CHEER); return; }
-      if (events.some((e) => e.type === 'slash')) t.swungAt = g.time; if (g.player.grabbed) t.swungAt = null;
-      if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell('Too early. Let go when its hand is almost on you.', 3); }
       for (const e of events) if (e.type === 'escape') { if (!e.dropped) t.broke = true; t.tell(e.dropped ? 'It caught you. Let go a little sooner.' : 'You broke free. Now cut its hand before it grabs you.', 4); }
     } },
   { id: 'hand', giant: true, awake: true, line: ['Let it catch you this once, then tap', k('slash'), 'fast to break free'], fact: 'Breaking free cuts that hand too',
@@ -111,7 +106,7 @@ export const STEPS = [
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the ring on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(e.why, 4); else if (e.type === 'chip') t.tell('That wasn’t fully charged, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'chip') t.tell('That wasn’t fully charged, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
@@ -181,7 +176,6 @@ export class Tutorial {
     if (this.note && g.time > this.noteEnd) this.note = null;
     if (this.step.giant && this.ending === null) this.find(g);
     if (this.ending === null) this.step.tick(this, g, input, events);
-    for (let i = events.length - 1; i >= 0; i--) if (events[i].type === 'miss') events.splice(i, 1); // the lesson says it, in its own place
     if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (this.giant.severed[s] !== 'held') this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
     if (this.ending === null || g.time < this.ending) return;
     if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; if (this.step.id === 'hand' && this.broke && !this.jumped) this.index++; this.enter(g); }

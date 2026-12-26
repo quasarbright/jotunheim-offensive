@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN, BURST, TICK } from '../src/config.js';
+import { CHAIN, FOCUS, BURST, TICK } from '../src/config.js';
+import { focusTime } from '../src/focus.js';
 import { Clock } from '../src/clock.js';
 import { V, fresh, run, has, FORWARD } from './help.js';
 
@@ -10,7 +11,7 @@ const killed = (vel = V(6, -9, -30)) => { const g = fresh(V(0, 45, 200)), t = g.
 const LOOK = V(0.35, 0.25, -0.9).normalize(), across = (p, d) => p.vel.clone().addScaledVector(d, -p.vel.dot(d)).length();
 test('For a moment after a kill a forward burst takes all her speed to where you look, and none is lost', () => {
   const { g, p } = killed(), had = p.speed; run(g, 5, (i) => ({ look: LOOK, y: 1, taps: tap(0)(i) })); assert.ok(across(p, LOOK) < 1, `${across(p, LOOK)} across`); assert.ok(p.ownSpeed > had + BURST.out.level - 3, `${had} to ${p.ownSpeed}`);
-  const late = killed(), n = Math.ceil((CHAIN.slow * CHAIN.rate + CHAIN.grace) * 50) + 2; run(late.g, n + 5, (i) => ({ look: LOOK, y: 0, taps: tap(n)(i) })); assert.ok(across(late.p, LOOK) > across(p, LOOK) + 2, 'later on it turns her only most of the way');
+  const late = killed(), n = Math.ceil((FOCUS.lasts(FOCUS.span(30)) + FOCUS.grace) * 50) + 3; run(late.g, n + 5, (i) => ({ look: LOOK, y: 0, taps: tap(n)(i) })); assert.ok(across(late.p, LOOK) < 2, `later on a double tap goes there too: ${across(late.p, LOOK)}`);
 });
 test('A kill leaves her axes charged for a while, one slash uses it up', () => {
   const quick = (wait) => { const { g, p } = killed(); run(g, wait, () => ({})); const log = run(g, 1, () => ({ slash: true })); return [has(log, 'charged'), g, p]; };
@@ -38,9 +39,24 @@ test('A light swing chips both necks, and one that is chipped already dies', () 
   const two = between(false); assert.equal(two.of('chip').length, 2); assert.ok(!two.T.some((t) => t.dead));
   const one = between(false, (T) => T[1].chip(T[1].point('neckSpot'))); assert.equal(one.of('chip').length, 1); assert.equal(one.of('kill').length, 1); assert.ok(one.T[1].dead && !one.T[0].dead);
 });
-// Mike: "longer slowmo".
-test('The slow motion of a kill lasts 0.9 s, eases back to full speed, uses up under half that of the 5 second streak, and her next move ends it', () => {
-  const c = new Clock(); let n = 0, now = 0; c.slow(CHAIN.slow, CHAIN.rate, CHAIN.ease); const pace = []; for (let i = 0; i < 54; i++) { now += 1 / 60; pace.push(c.pace); c.advance(1 / 60, now, () => n++); }
-  assert.equal(CHAIN.slow, 0.9); assert.ok(c.slowed < 0.02, `${c.slowed} left`); assert.ok(Math.abs(n * TICK - CHAIN.lasts) < 0.04 && CHAIN.lasts < 0.5, `${n * TICK} s of the game`); assert.ok(pace.every((v, i) => !i || v >= pace[i - 1])); assert.ok(pace[30] === CHAIN.rate && pace.at(-1) > 0.9);
-  for (const e of ['burst', 'fire', 'jump', 'walljump']) assert.ok(CHAIN.over.includes(e)); assert.ok(!CHAIN.over.includes('slash'), 'the next cut keeps it');
+// Mike: "super slowmo duration should scale with airspeed", "slowmo ends on focus burst but resumes on focus charge attack until slowmo expires or the attack ends".
+test('Focus lasts longer the faster she went in, and longer still for a jump at low speed', () => {
+  assert.deepEqual([10, 20, 45, 70, 90].map((v) => +FOCUS.span(v).toFixed(2)), [0.5, 0.5, 0.95, 1.4, 1.4]); assert.equal(FOCUS.span(20, 'jump'), 0.8); assert.equal(FOCUS.span(70, 'jump'), 1.4);
+  for (const v of [30, 60]) { const { p } = killed(V(0, 0, -v)); assert.equal(p.focus.how, 'followup'); assert.ok(p.focus.speed > 0 && p.focus.left > 0); }
+  const c = new Clock(); let n = 0, now = 0; c.slow(1.4, FOCUS.rate, FOCUS.ease); const pace = []; for (let i = 0; i < 84; i++) { now += 1 / 60; pace.push(c.pace); c.advance(1 / 60, now, () => n++); }
+  assert.ok(c.slowed < 0.02 && Math.abs(n * TICK - FOCUS.lasts(1.4)) < 0.05, `${c.slowed} left, ${n * TICK} s of the game`); assert.ok(pace.every((v, i) => !i || v >= pace[i - 1])); assert.ok(pace[30] === FOCUS.rate && pace.at(-1) > 0.9);
+});
+test('A burst in Focus brings time back at once, the charged attack slows it again for what was left, and the end of the swing or a hook ends it', () => {
+  const c = new Clock(), say = (type, more) => focusTime({ type, ...more }, c), wait = (s) => { for (let i = 0; i < s * 60; i++) c.advance(1 / 60, Infinity, () => {}); };
+  say('strike'); assert.ok(c.pace === FOCUS.rate); say('focus', { how: 'followup', time: 1 }); wait(0.3); say('burst'); assert.equal(c.pace, 1); wait(1); say('focuscut'); assert.ok(c.pace === FOCUS.rate && Math.abs(c.slowed - 0.7) < 0.03, `${c.slowed}`); say('slashed'); assert.equal(c.pace, 1); say('focuscut'); assert.equal(c.pace, 1);
+  say('focus', { how: 'jump', time: 1 }); say('walljump'); say('focuscut'); wait(0.8); assert.ok(c.pace > FOCUS.rate); wait(0.3); assert.equal(c.pace, 1); say('focus', { how: 'jump', time: 1 }); say('slashed'); assert.ok(c.pace < 1, 'a swing from before it changes nothing'); say('fire'); assert.equal(c.pace, 1);
+});
+test('She is in Focus until she uses it, and the slash after it says so', () => {
+  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.chain); const log = run(g, 30, (i) => ({ slash: i < 5 })); assert.ok(has(log, 'focuscut') && has(log, 'slashed'));
+});
+test('A Follow-Up is as fast after bumping into the giant as without it', () => {
+  const go = (slow) => { const { g, p } = killed(V(0, 0, -45)); if (slow) p.vel.setLength(12); run(g, 1, () => ({ look: LOOK, taps: ['w'] })); return p.speed; }; assert.ok(go(true) > 45); 
+});
+test('Any burst goes straight through a dead giant, and one still standing stops her', () => {
+  for (const key of ['w', 'a']) for (const dead of [true, false]) { const g = fresh(V(0, 11, 92)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; t.tryAttack = t.tryBite = () => false; if (dead) { t.kill(); t.rank = 'iced'; } p.vel.set(0, 0, -30); const look = key === 'w' ? V(0, 0, -1) : V(1, 0, 0); run(g, 5, (i) => ({ look, taps: [[key], [key.toUpperCase()], [key]][i] || [] })); run(g, 12, () => ({ look })); assert.equal(p.pos.z < 82, dead, `${key} ${dead} ${p.pos.z}`); }
 });

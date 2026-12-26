@@ -8,10 +8,10 @@ import { Trees } from './trees.js';
 
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `flown` is the same with bursts allowed. `kept` is the share of her speed she keeps through the cut, see speedKept. `free` says which no-hook bonuses you earned, see hookless. `air` is seconds of pure airtime, see noteHooks.
-export function gradeKill({ speed, kept = 1, knee = false, free = {}, frenzy = false, air = 0, flown = 0, charged = false }) {
-  const S = SCORE.speed, K = SCORE.kept, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), held = K.points * ratio(kept, K.none, K.all) * ratio(speed, K.from, K.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0;
-  const worth = SCORE.base + fast + held, points = (worth + giant + none + wild + pure + blue) * leg, bonuses = { none: none * leg, giant: giant * leg, super: blue * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg, kept: held * leg };
-  return { points, bonuses, great: points - (giant + wild + pure + blue) * leg >= SCORE.great, rank: speed >= RANK.shattered && kept >= RANK.kept ? 'shattered' : speed >= RANK.iced ? 'iced' : 'melted' };
+export function gradeKill({ speed, kept = 1, knee = false, free = {}, frenzy = false, air = 0, flown = 0, charged = false, jump = false, chain = false }) {
+  const S = SCORE.speed, K = SCORE.kept, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), held = K.points * ratio(kept, K.none, K.all) * ratio(speed, K.from, K.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0, leapt = jump ? SCORE.focus.jump : 0, after = chain ? SCORE.focus.followup : 0;
+  const worth = SCORE.base + fast + held, points = (worth + giant + none + wild + pure + blue + leapt + after) * leg, bonuses = { none: none * leg, giant: giant * leg, super: blue * leg, focusJump: leapt * leg, followUp: after * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg, kept: held * leg };
+  return { points, bonuses, great: points - (giant + wild + pure + blue + leapt + after) * leg >= SCORE.great, rank: speed >= RANK.shattered && kept >= RANK.kept ? 'shattered' : speed >= RANK.iced ? 'iced' : 'melted' };
 }
 
 // How fast giants arrive this far into a run.
@@ -130,13 +130,13 @@ export class Game {
       reached.push({ t, ...c }); const w = this.passes.find((x) => x.t === t && x.part === c.part);
       if (!w) this.passes.push({ t, ...c, at: this.time, seen: this.time, speed }); else { w.seen = this.time; w.speed = Math.max(w.speed, speed); if (c.d < w.d - 0.01) { w.d = c.d; w.at = this.time; } }
     }
-    if (!p.attacking) { // a swing that ended close to a neck without touching it says why
+    if (!p.attacking) { // a swing that ended close to a neck without touching it whistles past
       const w = this.swing; this.finishSwing(); this.swing = null;
-      if (w && !w.hit && !w.wood && !p.stun) { const why = this.missReason(w); if (why) this.miss(why); }
+      if (w && !w.hit && !w.wood && !p.stun) { if (this.missed(w)) this.emit('miss', {}); }
       return;
     }
     const frames = p.slashFrames;
-    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, near: Infinity, hit: false, both: p.twoHanded };
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, jump: p.after.jump, chain: p.after.chain, near: Infinity, hit: false, both: p.twoHanded };
     if (p.deadly) this.swing.full = true; // a full charge cuts a neck in one go. Anything less only chips it
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
@@ -180,13 +180,10 @@ export class Game {
     const p = this.player, s = this.swing; if (t) { s.landing = [t, part, speed, off]; s.hit = true; t.contact = 1; p.aimSlice(t.point(part)); if (part === 'neckSpot' && s.full) this.emit('strike', { giant: t }); }
     if (p.slash < SLASH.lands - 1e-6 || s.landed) return; s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing);
   }
-  // Why a swing touched nothing: always a matter of where you were. It goes by the neck you came closest to, and the straight line you were on.
-  missReason(w) {
-    const t = w.t, p = this.player; if (!t || t.dead) return null;
-    const neckSpot = t.point('neckSpot', p.pos), to = neckSpot.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
-    if (w.near >= 9 && !(ahead > 0 && ahead < 0.7 && gap < 4)) return null; // nowhere near one
-    if (w.gap < REACH.neckSpot * w.big || gap < REACH.neckSpot * w.big + 0.1) return 'Too far away';
-    return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y < 0 ? 'Too high' : 'Too low') : 'Too far to the side';
+  // Whether a swing that touched nothing went by a neck, which has a sound of its own. Nothing says why it missed. Mike: "no more any of those miss notices".
+  missed(w) {
+    const t = w.t, p = this.player; if (!t || t.dead) return false;
+    const to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); return w.near < 9 || ahead > 0 && ahead < 0.7 && to.addScaledVector(v, -ahead).length() < 4;
   }
   // Any speed cuts. Speed only counts toward the score.
   cut(t, part, speed, off = null, more = false) { // `more`: another giant in the same swing, so she keeps her eyes and the swing on the first
@@ -203,7 +200,6 @@ export class Game {
   chip(t, more = false) { const p = this.player; t.chip(p.pos); p.earnRunes(); this.emit('chip', { more, giant: t, point: t.point('neckSpot', p.pos), dir: dir(p.vel) }); }
   // Each part pays once per giant, both legs counting as one.
   payCut(t, part) { t.paid ||= new Set(); if (t.paid.has(part)) return 0; t.paid.add(part); this.score += SCORE.cut; return SCORE.cut; }
-  miss(why) { this.emit('miss', { why }); }
   // The share of her speed she keeps in the pass that kills this giant: what touching it just before cost her, and what it's about to. Nearly every bonk comes within
   // 0.05 s of the cut, so the next moment is tried out on the spot and everything put back. That way the rank is settled as it breaks, and never changes.
   speedKept(t) {
@@ -215,11 +211,11 @@ export class Game {
   // A kill sends her on a little faster to the next one.
   shove() { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); }
   killGiant(t, speed, off, light = false, more = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top
-    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, kept: this.speedKept(t), knee: t.down, free: this.hookless(t), frenzy, air: this.air, flown: this.flown, charged: !!this.swing?.blue });
+    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, kept: this.speedKept(t), knee: t.down, free: this.hookless(t), frenzy, air: this.air, flown: this.flown, charged: !!this.swing?.blue, jump: !!this.swing?.jump, chain: !!this.swing?.chain });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
     if (points > this.topKill.points) this.topKill = { points, rank, times, frenzy }; this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
-    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed(t, this.streak);
+    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed(t, this.streak, speed);
     t.kill(); t.rank = rank; if (!more) this.shove(); // on to the next one
     this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: !!this.swing?.blue, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
@@ -230,7 +226,7 @@ export class Game {
     this.playerContact = Math.max(0, this.playerContact - TICK);
     if (p.grabbed || p.evade) return;
     for (const t of this.giants) {
-      if (t.dead) { if (t.deadFor < (t.rank === 'shattered' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
+      if (t.dead) { if (p.through > 0) t.passed = true; /* a burst goes right through a dead giant, and it's never solid again after that, so she can't end up stuck inside */ if (!t.passed && t.deadFor < (t.rank === 'shattered' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
       if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.neckSpot.z ? GIANT.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
       const s = t.stomping;
       if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) return this.knock('stomp', t); }

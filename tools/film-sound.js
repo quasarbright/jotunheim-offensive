@@ -2,10 +2,10 @@
 // game asks its sounds to do on every drawn frame, then plays that through the game's own Sound class into a file, each thing at its frame.
 import { Sound } from '../src/sound.js';
 
-const FPS = 60, RATE = 48000, { play, update } = Sound.prototype;
+const FPS = 60, RATE = 48000, { play, update, time } = Sound.prototype;
 const frames = [], shells = new Map(); let now = null;
 // What the sounds read off the player, a giant or an event, as it was at that moment.
-const you = (p) => ({ footfall: p.footfall, pos: p.pos.clone(), speed: p.speed, gas: p.gas, reeling: p.reeling, grounded: p.grounded, sliding: p.sliding, wallRun: p.wallRun && { kind: p.wallRun.kind, on: p.wallRun.on }, lifting: p.lifting, skim: p.skim && { kind: p.skim.kind, giant: p.skim.giant }, wallSlide: p.wallSlide && { speed: p.wallSlide.speed, along: p.wallSlide.along }, input: p.input && p.input.look ? { look: p.input.look.clone() } : null });
+const you = (p) => ({ super: p.super, primed: p.primed, hot: p.hot, footfall: p.footfall, pos: p.pos.clone(), speed: p.speed, gas: p.gas, reeling: p.reeling, grounded: p.grounded, sliding: p.sliding, wallRun: p.wallRun && { kind: p.wallRun.kind, on: p.wallRun.on, braking: p.wallRun.braking }, lifting: p.lifting, skim: p.skim && { kind: p.skim.kind, giant: p.skim.giant }, wallSlide: p.wallSlide && { speed: p.wallSlide.speed, along: p.wallSlide.along }, input: p.input && p.input.look ? { look: p.input.look.clone() } : null });
 const giant = (t) => { if (!shells.has(t)) shells.set(t, {}); const mouth = t.point && t.point('mouth').clone(); return { shell: shells.get(t), was: { pos: t.pos.clone(), dead: t.dead, rank: t.rank, pitch: t.pitch, point: () => mouth } }; };
 const copy = (e) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v && v.isVector3 ? v.clone() : v]));
 
@@ -26,6 +26,7 @@ export const film = {
   start() {
     Sound.prototype.play = function (e, p) { if (now) now.plays.push({ e: copy(e), t: e.giant && giant(e.giant), p: you(p) }); };
     Sound.prototype.update = function (p, dead) { if (now) { now.p = you(p); now.dead = dead; } };
+    Sound.prototype.time = function (c) { if (now) now.clock = { pace: c.pace, slowed: c.slowed, began: c.began, aim: c.aim }; };
   },
   // Around each filmed frame. `slow` is how many times slower than the game it plays.
   open(slow) { now = { plays: [], slow }; }, close() { frames.push(now); now = null; },
@@ -35,7 +36,7 @@ export const film = {
   async wav(volume = 0.7) {
     const seconds = frames.length / FPS, c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE), real = window.AudioContext, s = new Slowed(volume);
     window.AudioContext = function () { return c; }; try { s.start(); } finally { window.AudioContext = real; } await s.ready; if (!s.clips.snap) console.log('ERR the recordings in audio/ did not load, so only the made sounds are in the clip');
-    const step = (f) => { s.slow = f.slow; for (const x of f.plays) { if (x.t) x.e.giant = Object.assign(x.t.shell, x.t.was); const before = s.made; play.call(s, x.e, x.p); x.heard = s.made > before; } if (f.p) update.call(s, f.p, f.dead); };
+    const step = (f) => { s.slow = f.slow; if (f.clock) time.call(s, f.clock); for (const x of f.plays) { if (x.t) x.e.giant = Object.assign(x.t.shell, x.t.was); const before = s.made; play.call(s, x.e, x.p); x.heard = s.made > before; } if (f.p) update.call(s, f.p, f.dead); };
     step(frames[0]); for (let i = 1; i < frames.length; i++) c.suspend(i / FPS).then(() => { try { step(frames[i]); } catch (err) { console.log('ERR', err.stack); } c.resume(); });
     const out = await c.startRendering(), l = out.getChannelData(0), r = out.getChannelData(1), n = l.length, fade = Math.min(n, RATE * 0.15); let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
     const k = peak > 0.7 ? 0.7 / peak : 1, v = new DataView(new ArrayBuffer(44 + n * 4)), word = (at, w) => [...w].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));

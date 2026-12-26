@@ -3,7 +3,7 @@
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
 - **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
-- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. One press of any direction bursts you that way with all your speed, forward being where you look. Look at the next neck, press W, and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. One press of any direction bursts you that way with all your speed, forward being where you look. Look at the next neck, press W, and slash. Any other time a double tap of W turns all your speed to the crosshair too. Every kill within 5 seconds multiplies the next one's score.
 - **Slice past, not into.** Speed sets a kill's rank: 45 m/s or more is Shattered. Bonking into the giant just before or after the cut costs you Shattered, and passing beside the neck keeps your speed and pays up to 300 more.
 - **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
 - **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
@@ -25,13 +25,15 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Giants are walls.** Run up a leg and along the back, leap further up holding forward, or backflip off. It can still grab or bite you there, and going near the head means letting go of the climb.
 - **Trees in the way.** A blind giant's arms, or a giant falling dead, knock pines over the way they were hit.
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
-- **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
+- **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again. Pulled all the way in, A, D, W and S swing you, and you leave with that speed.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
 - **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime on top, and wall runs count as air.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
-- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
+- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way, and looking up you keep going up for as long as the wall does. A hook that's reeling bends it too, up or down toward where it's stuck. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
-- **Slam, then flip.** Fly straight into a wall and you stick to it. Space while the blue ghost is around you is the big flip, whatever you hold: it gives back the speed you came in with (all of it up to 40, nine tenths above that), with a burst's kick on top. Turn round first and it goes where your crosshair is, just beside a neck if you aim at one, and your axes are charged for 1.5 seconds. So a wall, or a hard landing, is a way to aim a kill. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
+- **Focus Jump.** Fly straight into a wall and you stick to it. Blue means Focus: slow motion, longer the faster you came in. Space in it is the Focus Jump, whatever you hold, worth 300 if a kill comes straight out of it: it gives back the speed you came in with (all of it up to 40, nine tenths above that), with a burst's kick on top. Turn round first and it goes where your crosshair is, just beside a neck if you aim at one, and your axes charge at once for a moment. Hold the slash and the slow motion comes back for whatever was left of it. So a wall, or a hard landing, is a way to aim a kill. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
+- **Focus Follow-Up.** A neck kill puts you in Focus too. Burst any way in it and you go straight through the dead giant, at least as fast as you came in, charged for the next neck. That kill pays 200 more.
+- **Vault a roof.** Clip the edge of a roof and a hand on it takes you over, with your speed.
 - **Slide, then run.** Come down into a wall and you slide. Hold A or D to build speed along it until you're running.
 - **Round the corner.** Look round the end of a wall as you run off it, well round it, and you carry on along the next one. Look or steer less than that and you fly straight on.
 - **Wall to wall.** In a narrow street, kick from one side to the other. Space just before you touch counts too.
@@ -40,5 +42,5 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.
 - **Roof ramp.** Slide up a roof fast and its ridge throws you on into the sky. The slope turns level speed into height.
 - **Kick off mid-pull.** Hooked and up against a wall, Space throws you off it.
-- **Cut for runes.** A cut lights one rune and a kill lights all three, so bursts can go on as long as you keep hitting.
+- **Cut for runes.** A cut lights one rune and a kill lights all three, so bursts can go on as long as you keep hitting. In the air one comes back every 4 seconds while you hold the slash.
 - **Fell a tree.** One slash at a bare trunk brings a pine down the way you cut. It's solid once it lies still, and it goes to pieces on a giant without hurting it.
