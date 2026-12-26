@@ -130,7 +130,7 @@ export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` for `slow` real seconds. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { hot: 1.5, blue: 2, slow: 0.9, ease: 0.3, rate: 0.4, grace: 0.3, over: ['burst', 'fire', 'jump', 'walljump'], get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `hot`: how long a kill or a big flip leaves her charged, and from which kill in a row on that's Supercharged (`blue`). `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `over`: what she does next that ends it at once. `lasts`: it in the game's own time
+export const CHAIN = { hot: 1.5, blue: 2, slow: 1.1, ease: 0.3, rate: 0.4, grace: 0.3, over: ['burst', 'fire', 'jump', 'walljump'], get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `hot`: how long a kill or a big flip leaves her charged, and from which kill in a row on that's Supercharged (`blue`). `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `over`: what she does next that ends it at once. `lasts`: it in the game's own time
 
 // What a neck kill is worth: (base + speed + speed kept + no hook) × leg × streak. Speed and speed kept set the rank.
 export const SCORE = {

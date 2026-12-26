@@ -17,7 +17,7 @@ import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
 // hatchet in her left hand, a wooden right arm that ends in a three-bladed axe, which is also her hook, and a belt of three runes that drive her bursts.
-const BITE = { from: 0.03, time: 0.2 }; // a charged cut going into a neck: the quick part of the swing, then the drag through the ice, which the slow motion shows. In game seconds
+const BITE = { from: 0.03, time: 0.27 }; // a charged cut going into a neck: the quick part of the swing, then the drag through the ice, which the slow motion shows. In game seconds
 const TWIRL = 2; // how many times round, in a jump almost straight off a wall or the ground
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
 export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['head', 'neck', 'headTop'],

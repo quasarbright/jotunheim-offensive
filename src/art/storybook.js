@@ -160,6 +160,8 @@ export class Storybook {
     const h = HOURS[this.hour = name], { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
     this.sky[0].geometry.setAttribute('color', this.domes[name] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
   }
+  // Lightning lights whatever faces the sky, snow and roofs, for as long as it strikes. `k` is 0 to 1.
+  strike(k) { if (!k && !this.struck) return; this.struck = k; const h = HOURS[this.hour]; if (h) U.tUp.value.set(...h.up).multiplyScalar(1 + 0.8 * k).add(V(0.03, 0.05, 0.08).multiplyScalar(k)); }
   draw() {
     const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later
     this.glow.draw(r, scene, camera, this.bloom);
