@@ -109,7 +109,9 @@ export class Giant {
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
     this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
-    this.events = []; this.sway = rand() * 9; this.refresh();
+    this.events = []; this.sway = rand() * 9;
+    if (this.build.out) { const p = this.pose, q = restPose(this.build); q.pitch = 0.05; this.slouch(q, 0, 0); for (const n in q) if (q[n].isVector3) p[n].copy(q[n]); else if (typeof q[n] === 'number') p[n] = q[n]; this.local = this.prevLocal = solvePose(p); } // it's already standing at ease when it turns up
+    this.refresh();
   }
 
   // --- shape --------------------------------------------------------------------------------
@@ -518,10 +520,10 @@ export class Giant {
   // How a wide, heavy body stands and walks: weight on its right leg, the left one forward and out, knees bent, a hunch, one shoulder lower. It keeps very still: a slow breath, and a head that turns slowly to follow you.
   slouch(q, go, ph) {
     const w = this.state === 'eat' ? 0.5 : 1 - go, t = this.sway, breath = Math.sin(t * 0.9), drift = Math.sin(t * 0.25), step = Math.sin(ph) * go;
-    q.pelvisX += w * (0.36 + 0.05 * drift); q.pelvisY -= w * (0.24 - 0.05 * breath) + 0.16 * go; q.pelvisZ = w * 0.7;
-    q.pitch += w * (0.16 - 0.03 * breath) + 0.05 * go; q.roll += w * (0.08 + 0.01 * drift) + 0.04 * step; q.twist += w * (0.15 + 0.015 * Math.sin(t * 0.3)) + 0.1 * step;
-    q.headPitch += (0.2 + 0.02 * breath) * w; q.headRoll -= w * 0.07; q.headYaw += w * 0.05 * Math.sin(t * 0.2);
-    q.footR.x += w * -0.1; q.footR.z += w * 0.35; q.footL.x -= w * 0.3; q.footL.z -= w * 0.45; q.curl = -0.4;
+    q.pelvisX += w * (0.14 + 0.05 * drift); q.pelvisY -= w * (0.24 - 0.05 * breath) + 0.16 * go; q.pelvisZ = w * 0.3;
+    q.pitch += w * (0.08 - 0.03 * breath) + 0.05 * go; q.roll += w * (0.03 + 0.01 * drift) + 0.04 * step; q.twist += w * (0.15 + 0.015 * Math.sin(t * 0.3)) + 0.1 * step;
+    q.headPitch += (0.05 + 0.02 * breath) * w; q.headRoll -= w * 0.07; q.headYaw += w * 0.05 * Math.sin(t * 0.2);
+    q.footR.x += w * -0.1; q.footR.z += w * 0.35; q.footL.x -= w * 0.3; q.footL.z -= w * 0.3; q.curl = -0.4;
     const idle = (k) => 0.05 * Math.sin(t * 0.5 + k) * w; this.loose = { L: 1.9 * step + 0.2 * w + idle(0), R: -1.9 * step - 0.65 * w + idle(1.9), ready: 0 };
   }
   // Where the hand of an arm that isn't busy goes, in the space of the torso. Loose, it hangs straight down from its shoulder, whichever way the body leans,
