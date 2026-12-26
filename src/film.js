@@ -8,6 +8,7 @@ import { Giant, solvePose } from './giant.js';
 import { asked } from './record.js';
 import { Clock } from './clock.js';
 import { focusTime } from './focus.js';
+import { buildCity } from './city.js';
 import { Clip, KINDS as K } from './clip.js';
 import { Trees, trunkRadius, trunkTop } from './trees.js';
 
@@ -38,7 +39,7 @@ export class Film {
   // One step: `more` is anything else to keep with it (`events`, where she looks), `numbers` what she was asked to do, as `steady` in record.js gave it.
   // Steps from `hold` on stay longer than the rest, up to `LONGEST` seconds.
   keep(game, more, numbers = null) {
-    for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, rank: e.rank }); else if (e.type === 'dead') this.note({ what: 'dead' }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
+    for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, speed: Math.round(e.speed), rank: e.rank }); else if (e.type === 'dead') this.note({ what: 'dead' }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
     let r = this.reels[this.reels.length - 1]; if (!r || r.ends.length === STEPS) { r = this.fresh(); this.reels.push(r); }
     this.frame = (this.frame || 0) + 1; this.seen = new Set(); this.ki = this.ni = 0; if (this.steps % 25 === 0 && (this.k.length < 200000)) this.room();
     this.write(game); this.write(game.player); this.write(game.giants); this.write(game.trees); this.write(more); this.write(!r.ends.length && game.trees.cut.length ? game.world.convexes.filter((c) => !this.places.at.has(c)) : null);
@@ -78,14 +79,16 @@ export class Film {
   cut(from, to) {
     from = Math.max(this.gone, Math.floor(from / STEPS) * STEPS); to = Math.min(to, this.steps); const steps = [], keys = [];
     for (let i = from; i < to; i++) { const at = i - this.gone, r = this.reels[Math.floor(at / STEPS)], j = at % STEPS, [a, b] = j ? r.ends[j - 1] : [0, 0], [c, d] = r.ends[j]; steps.push({ kinds: r.kinds.slice(a, c), nums: r.nums.slice(b, d), exact: i === from ? r.first : null }); if (i > from) keys.push(r.keys[j]); }
-    return new Clip({ steps, words: this.words.slice(), shapes: this.shapes.map(({ kind, keys }) => ({ kind, keys })), town: this.places.mark, keys, marks: this.notes.filter((n) => n.step >= from - (n.what === 'hole' ? LASTS : 0) && n.step < to).map((n) => ({ ...n, step: n.step - from })) });
+    return Object.assign(new Clip({ steps, words: this.words.slice(), shapes: this.shapes.map(({ kind, keys }) => ({ kind, keys })), town: this.places.mark, keys, marks: this.notes.filter((n) => n.step >= from - (n.what === 'hole' ? LASTS : 0) && n.step < to).map((n) => ({ ...n, step: n.step - from })) }), { ours: true });
   }
 }
 function grown(a, need, size, i) { size[i] = Math.ceil(need * 1.5); const b = new a.constructor(size[i]); b.set(a); return b; }
 
+// A clip kept or copied before a release may lack what that release added to the game. It gets those as they are at the start of a run, from a town of its own.
+let spare = null;
 // Puts a step of a clip back into a game that only gets looked at: the rules never run in it.
 export class Projector {
-  constructor(city, clip) { this.city = city; this.clip = clip; this.places = placesOf(city); this.same = clip.town === this.places.mark; this.things = new Map(); this.at = -1; this.game = Object.assign(Object.create(Game.prototype), { city, world: city.world, events: [], rand: rng(1) }); }
+  constructor(city, clip) { this.city = city; this.clip = clip; this.places = placesOf(city); this.same = clip.town === this.places.mark; this.things = new Map(); this.at = -1; this.game = Object.assign(Object.create(Game.prototype), { city, world: city.world, events: [], rand: rng(1) }); if (!clip.ours) { const now = new Game(spare ||= buildCity()); for (const k of Object.keys(now)) if (!(k in this.game)) this.game[k] = now[k]; } }
   // Shows step `i`. Going on by one keeps what it was before, so the picture can be drawn in between.
   show(i, exact = false) {
     const s = this.clip.steps[i], on = i === this.at + 1 && this.at >= 0; this.k = s.kinds; this.n = exact && s.exact || s.nums; this.ki = this.ni = 0; this.on = on; this.at = i; const g = this.game;

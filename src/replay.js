@@ -27,7 +27,7 @@ export class Replay {
     const { hud, view } = this; this.clip = clip; this.film = new Projector(this.city, clip); this.film.show(0); this.last = clip.length - 1; this.first = Math.max(0, clip.length - LONG); /* it can start up to a second early, on a whole reel */ this.done = done; this.live = live; this.text = null; this.said = ''; this.dragging = false; this.want = null; this.on = true;
     this.was = { hud: Object.fromEntries(['slams', 'taught', 'hint', 'killed', 'hung', 'jumped', 'quiet', 'remember', 'lesson'].map((k) => [k, hud[k]])), giants: this.city.world.giants }; Object.assign(hud, { quiet: true, remember: false, lesson: null, hint: 99, slams: 3, taught: 9 }); hud.reset(); $('hint').classList.remove('on'); $('taps').hidden = true;
     this.before = this.use(this.film.game, this.chase, this.clock); this.city.world.giants = this.film.game.giants; this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush];
-    title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
+    this.name = name; title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
     $('clipCopy').hidden = !text; $('clipNote').textContent = this.film.same ? '' : 'The town has changed since this was kept'; this.copied(''); if (text) text().then((t) => { if (this.clip === clip) this.text = t; }, (e) => { console.error(e); if (this.clip === clip) this.copied('Couldn’t Copy'); });
   }
   close() {
@@ -84,10 +84,13 @@ export class Replay {
     $('view').addEventListener('click', () => { if (this.on && !(hidden && document.body.classList.contains('touch'))) this.pause(); }); // a click on the picture stops it or plays it. A thumb's first tap only brings the controls back
     const away = () => { if (this.on && this.playing) this.pause(true); }; addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
   }
-  // A named mark for each kill, and for the end of you. Names that would run into each other are left out.
+  // A named mark for each kill, and for the end of you. The kill a clip was kept for has its own name, and the rest are quieter. Names that would run into each other are left out.
   marks() {
-    const box = $('clipMarks'), wide = box.clientWidth; box.textContent = ''; let free = -99;
-    for (const m of this.clip.marks) { if (m.what === 'hole' || m.step < this.first) continue; const x = (m.step - this.first) / Math.max(1, this.last - this.first), i = document.createElement('i'), t = document.createElement('span'); i.className = t.className = m.what; i.style.left = `${x * 100}%`; t.textContent = m.what === 'kill' ? 'Kill' : 'Eaten'; box.append(i, t); const half = t.offsetWidth / 2, mid = clamp(x * wide, half - 8, wide - half + 8); if (mid - half < free + 6) { t.remove(); continue; } free = mid + half; t.style.left = `${mid}px`; }
+    const box = $('clipMarks'), wide = box.clientWidth, { star } = this.clip, taken = []; box.textContent = '';
+    for (const m of [...this.clip.marks].sort((a, b) => (b === star) - (a === star))) {
+      if (m.what === 'hole' || m.step < this.first) continue; const x = (m.step - this.first) / Math.max(1, this.last - this.first), i = document.createElement('i'), t = document.createElement('span'); i.className = t.className = m.what + (star && m !== star && m.what === 'kill' ? ' other' : ''); i.style.left = `${x * 100}%`; t.textContent = m === star ? this.name : m.what === 'kill' ? 'Kill' : 'Eaten'; box.append(i, t);
+      const half = t.offsetWidth / 2, mid = clamp(x * wide, half - 8, wide - half + 8); if (taken.some(([a, b]) => mid + half + 6 > a && mid - half - 6 < b)) { t.remove(); continue; } taken.push([mid - half, mid + half]); t.style.left = `${mid}px`;
+    }
   }
   line() { const s = $('clipSeek'); if (!this.dragging) s.value = this.i; s.style.setProperty('--p', `${((this.dragging ? +s.value : this.i) - this.first) / Math.max(1, this.last - this.first) * 100}%`); const now = at(this.i + 1 - this.first); if ($('clipNow').textContent !== now) $('clipNow').textContent = now; const end = this.i >= this.last ? 1 : this.i <= this.first ? -1 : 0; if (end !== this.end) { this.end = end; this.refresh(); } }
   refresh() {

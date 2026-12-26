@@ -45,6 +45,10 @@ test('A kept clip shows every step as it was, to under a millimeter, and stays s
   const a = new Projector(film.city, clip), b = new Projector(film.city, back); for (let i = 0; i < clip.length; i++) { a.show(i); b.show(i); if (i % 97) continue; const [p, q] = [a.game, b.game]; assert.ok(p.player.pos.distanceTo(q.player.pos) < 1e-3); p.giants.forEach((t, k) => { assert.equal(t.state, q.giants[k].state); assert.ok(t.local.headTop.distanceTo(q.giants[k].local.headTop) < 5e-3); }); }
   assert.ok(b.game.player.pos.distanceTo(g.player.pos) < 1e-3); assert.equal(b.game.score, g.score);
 });
+test('A clip from before a release that added something to the game still shows and plays on', async () => {
+  const { film } = play(5, 700), clip = film.cut(0, film.steps), old = await open(await press(clip, {})), at = old.shapes.findIndex((s) => s.kind === 'Game'), k = old.shapes[at].keys.indexOf('gauge'); assert.ok(k >= 0); old.shapes[at].keys[k] = 'wasCalledThis';
+  const p = new Projector(film.city, old); for (let i = 0; i < 60; i++) p.show(i); assert.ok(p.game.gauge.left > 0); const text = await write(clip, { about: {}, end: {} }, 'x'), c = await read(text); Object.values(c.clip.shapes).find((s) => s.kind === 'Game').keys[k] = 'wasCalledThis'; assert.equal(acted(buildCity(), c).length, clip.length);
+});
 test('The film keeps the last half minute, and longer only while a clip needs it', () => {
   const g = new Game(city, { seed: 2, giants: false }), film = new Film(city), go = (n) => { for (let i = 0; i < n; i++) film.keep(g, { events: [] }, null); };
   go(40 * STEPS); assert.ok(film.length >= KEEP * STEPS && film.length <= (KEEP + 1) * STEPS); film.hold = film.steps - 5 * STEPS; const from = film.hold; go(50 * STEPS); assert.ok(film.gone <= from && film.gone > from - 32 * STEPS); go(80 * STEPS); assert.ok(film.length <= LONGEST * STEPS); film.hold = Infinity; go(1); assert.ok(film.length <= (KEEP + 1) * STEPS);

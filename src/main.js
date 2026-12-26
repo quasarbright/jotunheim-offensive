@@ -16,7 +16,7 @@ import { focusTime } from './focus.js';
 import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
-import { Film, STEPS, acted } from './film.js';
+import { Film, Projector, STEPS, acted } from './film.js';
 import { Replay } from './replay.js';
 import { Clips, KINDS } from './clips.js';
 import { read, write } from './squeeze.js';
@@ -91,7 +91,7 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
-  const open = () => { if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: async (text) => { const c = await read(text); game.reset(); watch(acted(city, c), 'Pasted Clip', async () => text.slice(text.indexOf('Midgard'))); } }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
+  const open = () => { if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: async (text) => { const c = await read(text), clip = acted(city, c), p = new Projector(city, clip); p.show(clip.length - 1); const same = !c.end || p.game.score === c.end.score && p.game.kills === c.end.kills; if (!same) console.warn('This clip was copied from another version of the rules, so it goes differently here', c.about, c.end); game.reset(); watch(clip, same ? 'Pasted Clip' : 'Not the Same Rules', async () => text.slice(text.indexOf('Midgard'))); } }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
   if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
@@ -162,7 +162,7 @@ function clipThat() {
   const clip = film.cut(film.steps - 30 * STEPS, film.steps), dead = screen === 'over', s = Math.min(30, Math.round(clip.length / STEPS)), more = { ...about(), end: stands(game) }, line = `Midgard Offensive, last ${s} seconds, score ${game.score.toLocaleString('en-US')}`; if (dead) end.leave(); show('clip');
   replay.open(clip, { name: `Last ${s} Seconds`, live: dead ? null : { game }, text: () => write(clip, more, line), done: () => { if (dead) { stone(); show('over'); $('clip2').focus({ preventScroll: true }); return; } show('pause'); $('clip1').focus({ preventScroll: true }); view.update(game, chase, steps.part, 0); view.render(); } });
 }
-async function watchKept(k, by) { const { clip, text } = await clips.get(k); watch(clip, KINDS[k], async () => text, by); }
+async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by); }
 function watch(clip, name, text, by = null) { if (screen !== 'menu') return; front.leave(view.camera); view.reset(); const from = document.body.dataset.panel; delete document.body.dataset.panel; show('clip'); replay.open(clip, { name, text, done: () => { toMenu(); if (from) document.body.dataset.panel = from; if (by) by.focus({ preventScroll: true }); } }); }
 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false };
