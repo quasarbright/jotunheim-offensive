@@ -4,6 +4,7 @@ import { THREE, V, dir, rng } from '../math.js';
 import { Skin } from './body.js';
 import { WIDE } from '../kinds.js';
 import { GUARD } from './helmet.js';
+import { elderHead } from './elder.js';
 
 const C = (h) => new THREE.Color(h);
 const IRON = C(0x6f93b0), RIM = C(0x2b4b70), ICE = C(0x5f97c4), DEEP = C(0x3f75a8), PALE = C(0x86b3d0), BAND = C(0x3a658f), HIDE = C(0x4a4f6e), SNOW = C(0xf4f8fd), DARK = C(0x0d2140), TOOTH = C(0xe4eff5);
@@ -12,6 +13,7 @@ const KIND = [
   { name: 'Brawler', seed: 5, waist: [2.35, 2.05, 1.5], hip: [2.0, 1.35, 1.3], ribs: [2.5, 1.75, 1.6], chest: [2.85, 1.65, 1.6], arm: 0.98, wrist: 0.74, leg: 1.12, neck: 1.12, head: [0.98, 0.92, 1.5], hide: 2.5, top: 'horns', ice: [0x5f97c4, 0x4377a6, 0x86b3d0], hump: 0.15, rough: 0.08 },
   { name: 'Raider', seed: 9, waist: [1.5, 1.1, 1.1], hip: [1.55, 1.05, 1.05], ribs: [1.9, 1.5, 1.45], chest: [2.55, 1.7, 1.5], arm: 0.95, wrist: 0.72, leg: 1.02, neck: 1.05, head: [0.9, 0.9, 1.5], hide: 2.9, top: 'spike', ice: [0x4c7fa3, 0x355f86, 0x739fbb], hump: 0, rough: 0.04 },
   { name: 'Old Boulder', seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, top: 'bare', ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
+  { name: 'Starer', seed: 21, waist: [1.3, 0.8, 1.2], hip: [1.55, 1.0, 1.15], ribs: [1.7, 1.05, 1.75], chest: [1.95, 1.0, 2.05], arm: 0.66, wrist: 0.64, leg: 0.8, neck: 0.95, head: [0.94, 0.94, 1.7], hide: 2.6, top: 'elder', ice: [0x7f98ae, 0x56728f, 0xacc0cf], hump: 1.3, rough: 0.07 },
 ];
 let NORSE = KIND[0]; // the one being built
 export const norseLook = (i) => { const N = NORSE = KIND[i]; [ICE, DEEP, PALE].forEach((c, k) => c.set(N.ice[k])); return { name: N.name, shoulder: WIDE[i].shoulder, neck: N.neck, head: N.head, arm: N.arm * 0.75, fist: N.wrist * 1.15, leg: N.leg * 0.8, seed: N.seed, top: N.top }; };
@@ -33,7 +35,7 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   // Head, built small round the neck joint and then scaled up like the live one. A man's face: brow, sockets, cheekbones, a real nose and an upper lip.
   const N = j.neck, [fw, fd] = look.head, W = { head: 1 }, from = skin.pos.length, h = (x, y, z) => N.clone().add(V(x * fw, y, z * fd)), face = ringer(rand, 0), F = (rows, col) => skin.loft(rows.map(([y, half]) => face(half.map(([x, z]) => [x * fw, z * fd]), y, W, N)), col);
   F([[0.39, [[0, -0.6], [0.26, -0.55], [0.5, -0.35], [0.6, 0], [0.6, 0.4], [0.35, 0.6], [0, 0.65]]], [0.37, [...LIP, [0.74, 0.45], [0.35, 0.72], [0, 0.76]]], [0.52, [[0, -1.03], [0.36, -0.98], [0.76, -0.68], [0.87, 0], [0.8, 0.6], [0.4, 0.92], [0, 0.95]]], [0.7, [[0, -1.0], [0.42, -0.96], [0.86, -0.62], [0.94, 0], [0.88, 0.68], [0.42, 1.0], [0, 1.02]]], [0.82, [[0, -0.98], [0.3, -0.86], [0.88, -0.66], [0.98, 0], [0.9, 0.7], [0.42, 1.0], [0, 1.02]]], [1.06, [[0, -1.0], [0.3, -0.88], [0.88, -0.68], [0.98, 0], [0.9, 0.7], [0.42, 1.0], [0, 1.02]]], [1.2, [[0, -1.08], [0.36, -1.1], [0.82, -0.7], [1.0, 0], [0.84, 0.64], [0.42, 1.0], [0, 1.02]]], [1.42, [[0, -0.9], [0.36, -0.9], [0.8, -0.62], [0.92, 0], [0.84, 0.64], [0.4, 0.92], [0, 0.94]]]], (i) => (i === 0 ? DARK : i > 1 ? SHADE : ICE)); // the guard's shadow falls on the cheeks
-  bareHead(skin, h, W, F);
+  (N0.top === 'elder' ? elderHead : bareHead)(skin, h, W, F, { ICE, PALE, SNOW, DARK, SHADE });
   for (let i = from; i < skin.pos.length; i += 3) SPIN(V().fromArray(skin.pos, i).sub(N)).add(N).toArray(skin.pos, i);
 
   // Limbs: rings of 8 round a line, each a little uneven. rows: [how far along, side, depth, weights].
