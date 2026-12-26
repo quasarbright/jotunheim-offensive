@@ -103,7 +103,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 | | Reference | Ours | Why |
 |---|---|---|---|
-| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for speed kept (all of it from 40 m/s with at least 95% left, none under 60% or under 25 m/s; only a bump into that giant in the 0.1 s around the cut counts), 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds, 300 while it's blinded and thrashing. Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 500 more for flying 2 to 5 seconds with no hook and no burst | My ask |
+| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for speed kept (all of it from 40 m/s with at least 95% left, none under 60% or under 25 m/s; only a bump into that giant in the 0.1 s around the cut counts), 300 straight out of a dash, 200 out of a Focus Jump, 100 out of a Focus Follow-Up and nothing off the hook, 6 a meter up to 500 for how far away that dash or jump began (Long Shot, from 15 m), 300 while it's blinded and thrashing. Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 250 more for flying 2 to 5 seconds with no hook and no burst. A cut pays 30 and a quarter of the same bonuses | My ask |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 

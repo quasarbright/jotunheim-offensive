@@ -2,7 +2,7 @@
 import { ACTIONS, codeOf, label, bind, resetKeys, isDefault, onKeys } from '../src/keys.js';
 
 const HOW = { hook: 'hold', jump: 'again in the air bursts up', slash: 'hold, then let go', stop: 'hold', focus: 'hold' }; // how the key is used, where a tap isn't enough
-const TOUCH = [['Arrows', 'Move. Tap one twice in the air to burst that way.'], ['Hook', '<span class="auto">Shoot your hook. Tapping the screen does it too.</span><span class="by-finger">Hold to stay hooked. Let go to unhook.</span>'], ['Slice', 'Hold, then let go to cut.<span class="auto"> It also unhooks you.</span>'], ['Jump', 'Jump. In the air it says Up, and bursts you up.'], ['Focus', 'Tap to slow time, as long as your Focus bar lasts. Tap again to stop.'], ['Drag', 'Look around and aim, from anywhere but the arrows.']]; // src/touch.js
+const TOUCH = [['Arrows', 'Move. Tap one twice to burst that way.'], ['Hook', '<span class="auto">Shoot your hook. Tapping the screen does it too.</span><span class="by-finger">Hold to stay hooked. Let go to unhook.</span>'], ['Slice', 'Hold, then let go to cut.<span class="auto"> It also unhooks you.</span>'], ['Jump', 'Jump. In the air it says Up, and bursts you up.'], ['Focus', 'Tap to slow time, as long as your Focus bar lasts. Tap again to stop.'], ['Drag', 'Look around and aim, from anywhere but the arrows.']]; // src/touch.js
 const body = document.body, $ = (q) => document.querySelector(q), cap = (code) => `<kbd>${label(code).replace(/[<&]/g, '')}</kbd>`;
 export function keysScreen() {
   const list = $('.keys'), bursts = $('.bursts'), said = $('.said'), ASK = 'Click a key to change it.'; let asking = null, since = 0; said.textContent = ASK;
@@ -14,7 +14,7 @@ export function keysScreen() {
     $('#resetKeys').disabled = isDefault(); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = label(codeOf(['jump', 'focus'][i])); });
     $('#grip kbd').textContent = body.classList.contains('touch') ? 'Slice' : label(codeOf('slash'));
     for (const [id, k] of rows) k.textContent = label(codeOf(id)); const run = ['forward', 'left', 'back', 'right'].map((id) => cap(codeOf(id)));
-    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>In the air, ${cap(codeOf('jump'))} bursts straight up. Each burst uses a rune. Runes light up again on the ground or a wall. Every cut and every kill lights one.</p><p><b>Focus</b> Hold ${cap(codeOf('focus'))} to slow time. Starting it takes a good piece of your Focus bar, and then it runs down. Your score fills it.</p>`;
+    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, to burst forward, in the air or on the ground. ${run[1]} ${run[2]} ${run[3]} work too.</p><p>In the air, ${cap(codeOf('jump'))} bursts straight up. Each burst uses a rune. Runes light up again on the ground or a wall. Every cut and every kill lights one.</p><b>Focus</b><p>Hold ${cap(codeOf('focus'))} to slow time. Starting it takes a good piece of your Focus bar, and then it runs down. Your score fills it.</p>`;
   };
   const refit = () => dispatchEvent(new Event('refit')); // ui/menus.js redraws the board round the new words
   const stop = () => { asking = null; delete body.dataset.asking; draw(); refit(); };
