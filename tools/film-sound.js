@@ -26,7 +26,7 @@ export const film = {
   start() {
     Sound.prototype.play = function (e, p) { if (now) now.plays.push({ e: copy(e), t: e.giant && giant(e.giant), p: you(p) }); };
     Sound.prototype.update = function (p, dead) { if (now) { now.p = you(p); now.dead = dead; } };
-    Sound.prototype.time = function (c) { if (now) now.clock = { pace: c.pace, slowed: c.slowed, began: c.began, aim: c.aim }; };
+    Sound.prototype.time = function (c) { if (now) now.clock = { pace: c.pace, remains: c.remains, began: c.began, aim: c.aim }; };
   },
   // Around each filmed frame. `slow` is how many times slower than the game it plays.
   open(slow) { now = { plays: [], slow }; }, close() { frames.push(now); now = null; },
