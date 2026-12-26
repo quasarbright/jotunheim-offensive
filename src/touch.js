@@ -34,14 +34,14 @@ export class Touch {
   clear() { this.slow = null; this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
   // Fills in the hook for a step. In a giant's hand only Slice does anything, so it calls for you and the rest fades.
   step(p, i, at, dt, game = null) {
-    if (this.slow && game && at - this.slow > 0.1 && !game.focusing && !game.gauge.busy) this.focus(null, at); // the bar ran out, or hadn't enough in it
+    if (this.slow && game && at >= this.slow && ++this.waited > 5 && !game.focusing && !game.gauge.busy) this.focus(null, at); // the bar ran out, or hadn't enough in it
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
     if (this.label.step(p.wouldJump, at)) this.keys.jump.classList.toggle('jumps', this.label.on);
     if (this.held !== !!p.grabbed) { this.held = !!p.grabbed; this.el.classList.toggle('held', this.held); }
   }
   // One tap starts Focus and another ends it, so a thumb is free to charge a slice.
-  focus(since, t) { if (!since === !this.slow) return; this.slow = since; this.press('focus', since ? 'down' : 'up', t); this.draw(); }
+  focus(since, t) { if (!since === !this.slow) return; this.slow = since; this.waited = 0; this.press('focus', since ? 'down' : 'up', t); this.draw(); }
   press(id, on, t) { this.input.press(id, on, t); }
 
   // The control nearest the finger, with some room around each. Anywhere else is for aiming.

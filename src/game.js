@@ -64,11 +64,12 @@ export class Game {
     for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
   }
 
-  // She slows time herself for as long as she holds the key and the bar lasts. While it's slow already, from a kill or a slam, a held key waits for that to end, and each press pays its way in once.
+  // She slows time herself for as long as she holds the key and the bar lasts. Each press pays its way in once, or nothing if it's slow already, from a kill or a slam: then it goes on from there, and the bar only runs once that's over.
   holdFocus(input) {
-    const G = this.gauge, on = !!input.focus && !this.over; if (!on || this.focusing && G.left <= 0) { if (this.focusing) { this.focusing = false; this.emit('focushold', { on: false }); } if (!on) this.asked = false; return; }
-    if (this.asked || G.busy) return; this.asked = true; if (G.left < FOCUS.gauge.open + FOCUS.gauge.last) { this.emit('nofocus'); return; }
-    G.left -= FOCUS.gauge.open; this.focusing = true; this.emit('focushold', { on: true });
+    const G = this.gauge, F = FOCUS.gauge, held = !!input.focus && !this.over; if (!held) this.asked = false;
+    if (this.focusing) { if (!held || G.left <= 0) { this.focusing = false; this.emit('focushold', { on: false }); } return; }
+    if (!held) return; if (!G.busy || G.left <= F.last) { if (this.asked || G.busy) return; this.asked = true; if (G.left < F.open + F.last) { this.emit('nofocus'); return; } G.left -= F.open; }
+    this.asked = this.focusing = true; this.emit('focushold', { on: true });
   }
   refill(seconds) { this.gauge.left = Math.min(FOCUS.gauge.full, this.gauge.left + seconds); }
   // `air` is how long you've flown on nothing but jumps: a hook, a burst, the ground, a roof or a giant's hand starts it over.

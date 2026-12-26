@@ -39,20 +39,20 @@ test('A light swing between two necks chips one of them and leaves the other', (
   const two = between(false); assert.equal(two.of('chip').length, 1); assert.ok(!two.T.some((t) => t.dead));
   const one = between(false, (T) => T.forEach((t) => t.chip(t.point('neckSpot')))); assert.equal(one.of('kill').length, 1); assert.equal(one.T.filter((t) => t.dead).length, 1);
 });
-// Mike: "super slowmo duration should scale with airspeed", "slowmo ends on focus burst but resumes on focus charge attack until slowmo expires or the attack ends".
+// Mike: "super slowmo duration should scale with airspeed", "the only free focus you should get is that little bit of focus right after the kill or right after the jump or whatever for your dash".
 test('Focus lasts longer the faster she went in, and longer still for a jump at low speed', () => {
   assert.deepEqual([10, 20, 45, 70, 90].map((v) => +FOCUS.span(v).toFixed(2)), [0.5, 0.5, 0.95, 1.4, 1.4]); assert.equal(FOCUS.span(20, 'jump'), 0.8); assert.equal(FOCUS.span(70, 'jump'), 1.4);
   for (const v of [30, 60]) { const { p } = killed(V(0, 0, -v)); assert.equal(p.focus.how, 'followup'); assert.ok(p.focus.speed > 0 && p.focus.left > 0); }
   const c = new Clock(); let n = 0, now = 0; c.slow(1.4, FOCUS.rate, FOCUS.ease); const pace = []; for (let i = 0; i < 84; i++) { now += 1 / 60; pace.push(c.pace); c.advance(1 / 60, now, () => n++); }
   assert.ok(c.slowed < 0.02 && Math.abs(n * TICK - FOCUS.lasts(1.4)) < 0.05, `${c.slowed} left, ${n * TICK} s of the game`); assert.ok(pace.every((v, i) => !i || v >= pace[i - 1])); assert.ok(pace[30] === FOCUS.rate && pace.at(-1) > 0.9);
 });
-test('A burst in Focus brings time back at once, the charged attack slows it again for what was left, and the end of the swing or a hook ends it', () => {
+test('Any move in Focus brings time back at once, and it stays that way', () => {
   const c = new Clock(), say = (type, more) => focusTime({ type, ...more }, c), wait = (s) => { for (let i = 0; i < s * 60; i++) c.advance(1 / 60, Infinity, () => {}); };
-  say('strike'); assert.ok(c.pace === FOCUS.rate); say('focus', { how: 'followup', time: 1 }); wait(0.3); say('burst'); assert.equal(c.pace, 1); wait(1); say('focuscut'); assert.ok(c.pace === FOCUS.rate && Math.abs(c.slowed - 0.7) < 0.03, `${c.slowed}`); say('slashed'); assert.equal(c.pace, 1); say('focuscut'); assert.equal(c.pace, 1);
-  say('focus', { how: 'jump', time: 1 }); say('walljump'); say('focuscut'); wait(0.8); assert.ok(c.pace > FOCUS.rate); wait(0.3); assert.equal(c.pace, 1); say('focus', { how: 'jump', time: 1 }); say('slashed'); assert.ok(c.pace < 1, 'a swing from before it changes nothing'); say('fire'); assert.equal(c.pace, 1);
+  for (const move of ['burst', 'jump', 'walljump', 'fire']) { say('strike'); assert.equal(c.pace, FOCUS.rate); say('focus', { how: 'followup', time: 1 }); wait(0.3); say(move); assert.equal(c.pace, 1); say('slashed'); wait(0.2); assert.equal(c.pace, 1); }
+  say('focus', { how: 'jump', time: 1 }); say('slashed'); assert.ok(c.pace < 1, 'a swing changes nothing'); wait(1.1); assert.equal(c.pace, 1);
 });
-test('She is in Focus until she uses it, and the slash after it says so', () => {
-  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.by === 'followup'); const log = run(g, 30, (i) => ({ slash: i < 5 })); assert.ok(has(log, 'focuscut') && has(log, 'slashed'));
+test('She is in Focus until she uses it', () => {
+  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.by === 'followup'); const log = run(g, 30, (i) => ({ slash: i < 5 })); assert.ok(has(log, 'slashed'));
 });
 test('A Follow-Up is as fast after bumping into the giant as without it', () => {
   const go = (slow) => { const { g, p } = killed(V(0, 0, -45)); if (slow) p.vel.setLength(12); run(g, 1, () => ({ look: LOOK, taps: ['w'] })); return p.speed; }; assert.ok(go(true) > 45); 
