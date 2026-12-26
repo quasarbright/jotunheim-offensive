@@ -239,7 +239,7 @@ export class GiantArt {
       q.slerp(to, f.grip); const you = wrist.clone().lerp(j['fingers' + s], 0.6); at.lerp(you.addScaledVector(d, -0.5 * m.g).addScaledVector(p, -0.2 * m.g - 0.24), f.grip);
     }
     const flat = !held && t.pose['flat' + s] || 0; if (flat > 0.01) { // pressed on the ground, palm down
-      const d = dir(j['fingers' + s].clone().sub(wrist)), down = dir(V(0, -1, 0).addScaledVector(d, d.y)), row = down.clone().cross(d), basis = (a, b, c) => new THREE.Matrix4().makeBasis(a, b, c), way = row0.clone().cross(m.d).dot(palm0) < 0 ? -1 : 1;
+      const d = dir(j['fingers' + s].clone().sub(wrist)), up = t.pose.press ? 1 : -1, down = dir(V(0, up, 0).addScaledVector(d, -up * d.y)), row = down.clone().cross(d), basis = (a, b, c) => new THREE.Matrix4().makeBasis(a, b, c), way = row0.clone().cross(m.d).dot(palm0) < 0 ? -1 : 1;
       q.slerp(new THREE.Quaternion().setFromRotationMatrix(basis(d, row, d.clone().cross(row)).multiply(basis(m.d, row0.clone().multiplyScalar(way), m.d.clone().cross(row0.clone().multiplyScalar(way))).transpose())), flat); near('curl', 0.08, 0.3 * flat); near('open', 0.8, 0.2 * flat);
     }
     if (held) { this.heave = Math.max(0, (this.heave || 0) - 4.2 * dt); this.lift += (this.heave - this.lift) * (1 - Math.exp(-18 * dt)); at.y += 0.13 * this.lift; at.x += 0.05 * this.lift * Math.sin(now * 13); } // each tug swells and dies down, however fast they come

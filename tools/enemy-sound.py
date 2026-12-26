@@ -46,7 +46,7 @@ def witch():
     hum = sum(np.sin(sweep(f * (1 + 0.06 * u) + 1.2 * np.sin(c * (3 + i)))) / (i + 1) for i, f in enumerate((98, 147, 233, 311)))
     put(m, 1.25, hum * u ** 1.4 * np.clip((2.5 - c) / 0.08, 0, 1), 0.11); z = load('zap', 0.8); at = 1.35
     while at < 3.6: n = int(rng.uniform(0.07, 0.3) * SR); c0 = z[:n]; put(m, at, c0 * np.exp(-np.arange(len(c0)) / len(c0) * 4) * np.clip(np.arange(len(c0)) / 200, 0, 1), (0.08 + 0.12 * (at - 1.35) / 2.2) * rng.uniform(0.6, 1.2)); at += rng.uniform(0.07, 0.24) * (1.5 - (at - 1.35) / 2.4)
-    w = secs(0.6); put(m, 3.55, noise(0.6, 400, 3500) * np.sin(np.pi * np.clip(w / 0.6, 0, 1)) ** 2, 0.6); put(m, 3.74, load('zap', 0.6), 0.7); put(m, 3.74, load('thunder2', 1.25), 0.4)
+    w = secs(0.6); put(m, 3.62, noise(0.6, 400, 3500) * np.sin(np.pi * np.clip(w / 0.6, 0, 1)) ** 2, 0.6); put(m, 3.86, load('zap', 0.6), 0.7); put(m, 3.86, load('thunder2', 1.25), 0.4)
     p = secs(2.92); near = (p / 2.92) ** 2.2  # the spell coming on: a warbling howl that swells as it nears
     put(m, 3.8, (np.sin(sweep(290 + 50 * near + 16 * np.sin(p * 21))) * 0.5 + np.sin(sweep(437 + 75 * near + 22 * np.sin(p * 17))) * 0.35 + noise(2.92, 700, 4200) * (0.6 + 0.4 * np.sin(p * 60)) * 0.7) * (0.25 + 0.75 * near) * env(p, 0.15, 0.04), 0.34)
     put(m, 6.7, load('zap', 0.5), 0.75); put(m, 6.7, load('icesmash2', 0.9), 0.45); put(m, 6.7, drum(1), 0.3); return m

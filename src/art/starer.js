@@ -23,7 +23,7 @@ export class StarerArt extends GiantArt {
     this.tails = [-1, 1].map((k) => { const t = tail(k), top = new THREE.Group(), low = new THREE.Group(); on(t.up, top); on(t.low, low); low.position.copy(t.knee); top.add(low); this.group.add(top); return { k, top, low }; });
   }
   update(t, alpha, dt) {
-    super.update(t, alpha, dt); const now = t.time; this.third.open(t.eye.open, t.eye.power); if (this.wide > 0.05) this.low.position.y += 0;
+    super.update(t, alpha, dt); const now = t.time; this.third.open(t.eye.open, t.eye.power); this.lids.geometry.boundingBox || this.lids.geometry.computeBoundingBox(); const top = this.lids.geometry.boundingBox.max.y, down = t.shut || 0; this.eyes.visible = down < 0.99; this.lids.visible = down > 0.01; this.lids.scale.y = Math.max(0.01, down); this.lids.position.y = top * (1 - down); // his own lids come down slowly over the light
     // The beard hangs straight down from the chin whichever way the head tips, and swings a little late.
     const chin = this.on('head', this.bind.neck.clone().add(inHead(V(0, -0.28, -0.93)))); this.group.worldToLocal(chin); for (const { k, top, low } of this.tails) { top.position.copy(chin).add(V(k * 0.5, -0.25, 0)); const s = Math.sin(now * 0.8 + k * 0.5); top.rotation.set(0.04 + 0.02 * s, 0, k * 0.05 + 0.015 * Math.sin(now * 0.6)); low.rotation.set(0.03 * Math.sin(now * 0.8 + k * 0.5 - 0.9), 0, -k * 0.03 + 0.02 * Math.sin(now * 0.6 - 0.8)); }
   }
@@ -40,7 +40,7 @@ export class Starer extends Giant {
   // `u` is where he is in a stare, from 0 to 1, for each of its parts: { wake, aim, fire }.
   step(dt, target, { wake = 0, aim = 0, fire = 0 } = {}) {
     // His own eyes shut first, then a beat, and then the third one opens.
-    this.time += dt; this.sway += dt; const w = smooth((wake - 0.38) / 0.62), a = clamp01(aim); this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.blind = wake > 0.06 ? 1 : 0;
+    this.time += dt; this.sway += dt; const w = smooth((wake - 0.38) / 0.62), a = clamp01(aim); this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(wake / 0.34); this.blind = this.shut > 0.9 ? 1 : 0;
     this.lean += ((0.5 * w + 0.5 * fire) - this.lean) * (1 - Math.exp(-dt * 3)); const to = target && target.clone().sub(this.out(this.local.eyes)), yaw = to ? clamp(Math.atan2(-to.x, -to.z) - this.yaw, -9, 9) : 0, turn = Math.atan2(Math.sin(yaw), Math.cos(yaw)), down = to ? Math.atan2(-to.y, Math.hypot(to.x, to.z)) : 0.1;
     const want = [clamp(turn, -0.95, 0.95), clamp(down, -0.3, 0.75)]; for (let i = 0; i < 2; i++) { this.speed[i] += ((want[i] - this.head[i]) * 7 - this.speed[i] * 5) * dt; this.head[i] += this.speed[i] * dt; } this.sit(dt, fire); // slow to start and slow to stop: he's old
   }
@@ -49,7 +49,7 @@ export class Starer extends Giant {
     p.pelvisY = 8.62; p.pelvisZ = 0.1; p.pelvisX = 0; p.pitch = 0.42 + 0.02 * breath + 0.1 * l; p.roll = 0.04; p.twist = yaw * 0.35; p.headYaw = yaw * 0.65; p.headPitch = down - p.pitch * 0.55 - 0.02 - 0.06 * fire + shake; p.headRoll = -0.05 * (1 - l);
     // Legs over the edge, one hanging a little lower. Both hands on the wall's edge, one further forward, and his weight on them.
     p.footL.set(-1.7, 3.95, -4.35); p.footR.set(1.55, 3.6, -3.7 + 0.08 * Math.sin(this.time * 0.7)); p.toesL = p.toesR = 0; p.curl = 0.1;
-    p.handL.set(-3.35, 7.95, -0.9); p.handR.set(3.15, 7.95, -1.75); p.gripL = p.gripR = p.flatL = p.flatR = 1;
+    p.handL.set(-3.35, 7.95, -0.9); p.handR.set(3.15, 7.95, -1.75); p.gripL = p.gripR = p.flatL = p.flatR = 1; p.press = true;
     this.prevLocal = this.local; this.local = solvePose(p); this.prevLocal = this.local; this.refresh();
   }
 }
