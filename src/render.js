@@ -211,11 +211,13 @@ export class View {
   }
 
   // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
+  hear(e) { if (this.player.raven.onSound) this.player.raven.onSound(e); }
   king(y, alpha, dt) {
     if (this.ymir && this.ymir.of !== y) { this.ymir.art.dispose(); this.ymir = null; } if (!y) return; const k = this.ymir || (this.ymir = { of: y, art: new YmirArt(this.scene), fresh: y.fresh, seen: 0, down: {} });
-    if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = 0; k.art.restore(); }
-    if (y.bare) { for (const n in k.art.plates) if (n !== 'chest') k.art.plates[n].on = false; k.seen = y.broken.length; } // his armor was gone before you came
-    while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6 }); this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
+    if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = k.hurt = 0; k.art.restore(); }
+    if (y.bare) { for (const n in k.art.plates) if (n !== 'chest') k.art.plates[n].on = false; k.seen = y.broken.length; }
+    for (; (k.hurt || 0) < (y.cracked || []).length; k.hurt = (k.hurt || 0) + 1) { const at = k.art.weaken(y.cracked[k.hurt || 0]); if (at) { this.wounds.cut(at, UP, { k: 0.8, chips: 26, chunks: 2, drops: 0, up: 3, speed: 12 }); this.wounds.bloom(at, 6, 1.2); this.hear({ type: 'plate', point: at }); } } // his armor was gone before you came
+    while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6, flash: true }); this.hear({ type: 'plate', broken: true, point: at }); const spots = Object.entries(k.art.plates).filter(([n]) => /^helm./.test(n)); if (k.art.plates.helm.on && !spots.some(([, q]) => q.on)) k.art.crackOpen('helm', (all, mid) => this.wounds.shatter(all, mid, { out: 9, lift: 8, spin: 3, flash: true })); /* the second piece takes the rest of the helmet with it */ this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
     k.art.update(y, alpha, dt); const out = (v) => v.clone().applyAxisAngle(UP, y.yaw).add(y.pos);
     for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = this.footfall(k.prints ||= {}, s, heel, toe, this.camera.position, 1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
   }

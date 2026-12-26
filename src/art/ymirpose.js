@@ -5,7 +5,7 @@ import { reach } from '../giant.js';
 import { rig, arm, place, move, eager } from '../arms.js';
 
 export const SIDES = [['L', -1], ['R', 1]];
-export const PLATES = ['armL', 'armR', 'legL', 'legR', 'neckL', 'neckR']; // the armor that comes off. The chest plate never does.
+export const PLATES = ['armL', 'armR', 'legL', 'legR']; // the armor that comes off, besides the two pieces of the strip along his helmet (ymirhelm.js). The chest plate never does.
 // Twice a normal giant: 29.4 m to the top of the head, and the horns go higher.
 export const YMIR = { pelvis: 13.6, hip: 1.97, thigh: 6.25, shin: 6.42, ankle: 1.2, waist: 3.1, spine: 9.9, shoulder: 6.47, shoulderDrop: 0.1, upperArm: 7.0, foreArm: 7.5, hand: 2.3, neck: 1.5, head: 4.4 };
 
@@ -38,8 +38,8 @@ export function solveYmir(p) {
     const hip = j['hip' + s] = turnY(V(k * B.hip, 0, 0), p.twist * 0.3).add(j.pelvis), foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, V(k * 0.14, 0, -1)), tip = p['tiptoe' + s];
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end; j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.72).add(V(0, 0, 1));
     const f = (z) => leg.end.clone().add(turnX(V(0, -0.5, z), -tip)); j['heel' + s] = f(1.4); j['toe' + s] = f(-2.8);
-    // The middle of each glowing crack: outside of the forearm, outside of the calf, and the two sides of the collar.
-    const out = j['hinge' + s].clone().multiplyScalar(k); j['crackArm' + s] = arm.mid.clone().lerp(arm.end, 0.5).addScaledVector(out, 1.9); j['crackLeg' + s] = leg.mid.clone().lerp(leg.end, 0.34).add(V(k * 1.9, 0, -0.3)); j['crackNeck' + s] = torso(V(k * 2.1, B.spine + 0.9, 0.9));
+    // The middle of each glowing crack: outside of the forearm, outside of the calf, 
+    const out = j['hinge' + s].clone().multiplyScalar(k); j['crackArm' + s] = arm.mid.clone().lerp(arm.end, 0.5).addScaledVector(out, 1.9); j['crackLeg' + s] = leg.mid.clone().lerp(leg.end, 0.34).add(V(k * 1.9, 0, -0.3));
   }
   if (p.fall) for (const n in j) { if (/^(hinge|palm)/.test(n)) { j[n] = turnX(j[n], -p.fall * 1.52); continue; } const v = turnX(j[n], -p.fall * 1.52); j[n].set(v.x, Math.max(v.y + p.fall * 2.9, 0.9), v.z); }
   return j;
@@ -101,10 +101,8 @@ export function moveArms(p, q, dt, quick = 1) {
 // Ymir with nobody at the controls, for the gym: plays a list of moments over and over.
 // Each is [seconds, what he does, plate that breaks at the start].
 export class YmirShow {
-  constructor(pos, yaw, list) { this.pos = pos.clone(); this.prevPos = pos.clone(); this.home = pos.clone(); this.yaw = this.prevYaw = yaw; this.list = list; this.i = -1; this.sway = 0; this.phase = 0; this.blind = 0; this.pose = standing(); this.local = this.prevLocal = solveYmir(this.pose); this.broken = []; this.fresh = 0; this.next(); }
-  next() { this.i = (this.i + 1) % this.list.length; const [secs, doing, plate] = this.list[this.i]; if (this.i === 0) { this.broken = []; this.fresh++; this.pose = standing(); this.pos.copy(this.home); this.prevPos.copy(this.home); } this.left = secs; this.t = 0; Object.assign(this, { act: null, speed: 0, guard: null, limp: null, kneel: null, dead: false, look: 0, aim: null, hit: plate || null, ...doing }); if (plate) this.broken.push(plate); }
-  // A guarding hand covers both neck cracks.
-  get covered() { return this.guard ? ['neckL', 'neckR'] : []; }
+  constructor(pos, yaw, list) { this.pos = pos.clone(); this.prevPos = pos.clone(); this.home = pos.clone(); this.yaw = this.prevYaw = yaw; this.list = list; this.i = -1; this.sway = 0; this.phase = 0; this.blind = 0; this.pose = standing(); this.local = this.prevLocal = solveYmir(this.pose); this.broken = []; this.cracked = []; this.fresh = 0; this.next(); }
+  next() { this.i = (this.i + 1) % this.list.length; const [secs, doing, what] = this.list[this.i], plate = what && what.replace('~', ''), few = plate !== what; if (this.i === 0) { this.broken = []; this.cracked = []; this.fresh++; this.pose = standing(); this.pos.copy(this.home); this.prevPos.copy(this.home); } this.left = secs; this.t = 0; Object.assign(this, { act: null, speed: 0, guard: null, limp: null, kneel: null, dead: false, look: 0, aim: null, hit: plate || null,  ...doing }); if (plate) (few ? this.cracked : this.broken).push(plate); /* a '~' in front: only cracked further */ }
   tick(dt) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local; if ((this.left -= dt) <= 0) this.next();
     this.t += dt; this.sway += dt; this.phase = (this.phase + this.speed * dt * 0.3) % 1; this.pos.add(V(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(this.speed * dt * 4.7));
@@ -116,5 +114,8 @@ export const MOMENTS = [
   [4, { limp: { L: true, R: true } }], [4, { kneel: 'L', limp: { L: true, R: true } }], [5, { kneel: 'L', limp: { L: true, R: true }, dead: true }],
 ];
 export const BREAKING = [
-  [2, {}], [3, { guard: 'R' }], [3, { guard: 'R' }, 'armR'], [3, { guard: 'L', limp: { R: true } }], [3, { guard: 'L', limp: { R: true } }, 'armL'], [3, { limp: { L: true, R: true } }], [3, { limp: { L: true, R: true } }, 'neckL'], [3, { limp: { L: true, R: true } }, 'neckR'], [3, { limp: { L: true, R: true } }, 'legL'], [4, { limp: { L: true, R: true } }, 'legR'],
+  [3, {}], [2, {}, '~armR'], [2.5, {}, 'armR'], [3, { guard: 'L' }], [2, {}, '~armL'], [2.5, {}, 'armL'], [2, {}, '~helmF'], [2.5, {}, 'helmF'],
+  [2, {}, '~helmB'], [3, {}, 'helmB'], [2, {}, '~legL'], [3, {}, 'legL'], [2, {}, '~legR'], [4, {}, 'legR'],
 ];
+// Only his helmet: each piece of the strip cracks further, then breaks, and the second takes the rest off.
+export const UNHELMED = [[1.6, {}], [1.6, {}, '~helmF'], [2, {}, 'helmF'], [1.6, {}, '~helmB'], [3.2, {}, 'helmB']];

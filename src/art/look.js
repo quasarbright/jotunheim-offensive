@@ -25,6 +25,12 @@ export function poly({ rim = 0.35, flat = true, near = false, ...o } = {}) {
   m.customProgramCacheKey = () => 'poly' + rim + near; return m;
 }
 
+export const FLASH = { full: 0.1, fade: 0.25 }; // seconds a piece of armor stays white after the hit that broke it, and takes to go black again
+// Plain white over a piece of armor, whatever the light. Like the piece itself it melts away right at the lens.
+export const white = () => {
+  const m = poly({ near: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), build = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => { build(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(1.0); diffuseColor.a *= mix(0.15, 1.0, smoothstep(2.5, 9.0, length(vViewPosition)));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'white'; return m;
+};
 // Cracks spread out from up to five wounds, along jagged lines fixed in the ice. Each is a center (as the
 // body stands at rest) and how far it has run.
 const MELTS = `if (uMelt.w > 0.0) { // melting: where it stands, and how far along it is. The ice runs down in tongues, and spreads where it meets the puddle.

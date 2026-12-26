@@ -5,7 +5,7 @@ import { RING, INWARD } from './layout.js';
 import { V, dir, clamp01 } from './math.js';
 import { MOVES } from './moves.js';
 import { SLASH, TICK, RUSH } from './config.js';
-import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
+import { YmirShow, MOMENTS, BREAKING, UNHELMED } from './art/ymirpose.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.giants.length = 0; g.boss = null; g.player.reset(pos, look); if (chase) chase.reset(g.player.pos, look, pitch); };
 const giant = (g, x, z, yaw = 0, alert = 0) => { const t = g.addGiant(V(x, 0, z), yaw); t.alert = alert; return t; };
 // Where you float to watch each cut: behind the neck for kills, close to the wound for the rest.
@@ -166,6 +166,7 @@ export const SCENES = [
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
+  { id: 'ymir-helmet', name: 'Ymir: the two pieces along the top of his helmet break, and the rest comes off', states: [], set(g, c) { spot(g, c, V(0, 1.03, -26), Math.PI, 0.6); g.boss = new YmirShow(V(0, 0, 6), 0, UNHELMED); }, act(g) { g.boss.tick(TICK); } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then leap up it, still holding W'], ['wallflip', 'Wall run straight up, then backflip away'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
   { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [3.14, 0.06, 10], view: 'game', states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },

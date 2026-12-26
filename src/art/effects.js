@@ -1,7 +1,7 @@
 // Loose pieces: chips and blocks of ice that tumble and settle, and bright meltwater that sprays and splats.
 import { THREE, V, clamp01, lerp, dir, rng } from '../math.js';
 import { Skin } from './body.js';
-import { poly } from './look.js';
+import { poly, white, FLASH } from './look.js';
 import { smoke, halo, flicker } from './pulverized.js';
 import { RANK } from '../config.js';
 
@@ -48,12 +48,6 @@ export class Pieces {
 
 // The body's own slabs, once it has come apart: rigid pieces that fly, land and sink into the snow.
 const between = (p, a, b) => { const d = b.clone().sub(a), k = clamp01(p.clone().sub(a).dot(d) / Math.max(d.lengthSq(), 1e-6)); return p.distanceTo(a.clone().addScaledVector(d, k)); }; // how far a point is from the line a to b
-const FLASH = { full: 0.1, fade: 0.25 }; // seconds a piece of armor stays white after the hit that broke it, and takes to go black again
-// Plain white over a piece of armor, whatever the light. Up close it's only a pale sheen, so a hit from right beside it doesn't fill the screen, and like the piece itself it melts away right at the lens.
-const white = () => {
-  const m = poly({ near: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), build = m.onBeforeCompile;
-  m.onBeforeCompile = (s) => { build(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(1.0); diffuseColor.a *= mix(0.15, 1.0, smoothstep(2.5, 9.0, length(vViewPosition)));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'white'; return m;
-};
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; this.first = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([V(), V(), V()]), white()); this.first.frustumCulled = false; scene.add(this.first); this.age = 0; } // the white is drawn once at the start, unseen, so the first armor to break doesn't make the game wait for it
   add({ geometry, material, matrix, center, r, cap }, v, spin, life = 4.6, more = {}) {
@@ -112,7 +106,7 @@ export class Wounds {
   }
   jet(where, time) { this.jets.push({ where, time, left: time, due: 0 }); }
   // The body comes apart where it is. `parts` are its slabs, thrown away from `center`.
-  shatter(parts, center, { out = 3, lift = 3, push = null, spin = 1.6, fuse = 0 } = {}) { // `fuse`: each piece goes off by itself, about that long after
+  shatter(parts, center, { out = 3, lift = 3, push = null, spin = 1.6, fuse = 0, flash = false } = {}) { // `fuse`: each piece goes off by itself, about that long after
     const go = push && dir(push), fast = push ? push.length() : 0;
     for (const p of parts) {
       const o = p.center.clone().sub(center); let v;
@@ -120,7 +114,7 @@ export class Wounds {
         const side = o.addScaledVector(go, -o.dot(go)); if (side.length() < 0.5) side.add(V(go.z, 0.2, -go.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1)); side.y *= 0.4; side.normalize();
         v = side.multiplyScalar(out * (0.75 + Math.random() * 0.6)).addScaledVector(go, fast * (0.95 + Math.random() * 0.65) + (fuse ? 14 + 16 * Math.random() : 0)).add(V(0, lift * (0.5 + Math.random() * 0.8) - push.y * 0.6, 0));
       } else { if (out < 6) o.y = 0; v = o.normalize().multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)); }
-      this.slabs.add(p, v, (0.5 + Math.random()) * spin, 4.6, fuse ? { hot: true, pop: fuse * (0.8 + 0.9 * Math.random()), then: (at, v) => smoke(this, at, v, p.r) } : {}); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5);
+      this.slabs.add(p, v, (0.5 + Math.random()) * spin, 4.6, fuse ? { hot: true, pop: fuse * (0.8 + 0.9 * Math.random()), then: (at, v) => smoke(this, at, v, p.r) } : { flash }); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5);
     }
   }
   // One of those pieces, or a part of the body, that she goes through: it bursts into small bits that fly on ahead and out to all sides, so she's never lost among them, and a little ice dust.
