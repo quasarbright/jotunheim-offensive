@@ -5,7 +5,7 @@ import { V, city, fresh, run } from './help.js';
 import { THREE } from '../src/math.js';
 import { RING, joint } from '../src/layout.js';
 import { buildTown } from '../src/art/town.js';
-import { LooseSnow, Clods } from '../src/art/snow.js';
+import { LooseSnow, Clods, Snow } from '../src/art/snow.js';
 
 const town = buildTown(city), bits = town.userData.loose;
 // Every triangle that stays put, in a grid.
@@ -56,4 +56,11 @@ test('A giant’s foot leaves one print each time it comes down, never a smear, 
   assert.equal(prints.length, 5); assert.ok(prints.every((p) => p[1])); assert.ok(clods.list.length >= 60);
   for (const c of clods.list) assert.ok(Math.abs(c.at.x) > 0.7 || !prints.some(([h]) => c.at.z < h.z + 0.4 && c.at.z > h.z - 2.15), 'a lump over the hole');
   clods.update(0.2); clods.update(80); assert.ok(clods.list.every((c) => c.was === 0));
+});
+
+test('a giant’s print goes in with the foot, and not all at once', () => {
+  const snow = Object.assign(Object.create(Snow.prototype), { stamps: [], sinking: [], most: 96 }), deep = []; snow.print(V(0, 0, 0), V(0, 0, -2.4), true); assert.equal(snow.stamps.length, 0);
+  while (snow.sinking.length) { snow.sink(1 / 60); deep.push(snow.stamps.pop()[5]); }
+  assert.ok(deep.length >= 6 && deep.length < 15, `${deep.length} frames`); assert.ok(deep[0] < 0.45); assert.ok(deep.at(-1) >= 0.88); deep.reduce((a, b) => { assert.ok(b > a && b - a < 0.15); return b; });
+  snow.print(V(0, 0, 0), V(0, 0, -2.4), true); snow.sink(1); assert.ok(snow.stamps.pop()[5] >= 0.88, 'a slow frame still leaves the whole print');
 });

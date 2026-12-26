@@ -317,7 +317,7 @@ export class View {
     const y = Math.min(heel.y, toe.y), was = prints[k] ||= { down: false, at: V(1e6, 0, 0), toe, age: 0 }, on = y < low, s = this.snow; was.age += this.dt;
     if (on && (Math.hypot(heel.x - was.at.x, heel.z - was.at.z) > 1.5 || was.age > 25)) {
       if (Math.abs(heel.y - toe.y) > 0.5) s.stamp(toe, toe, 1.1, 1, false, 1 + Math.random() * 0.99); // up on its claws
-      else { s.print(heel, toe, k === 'R'); if (!was.down && Math.hypot(heel.x - eye.x, heel.z - eye.z) < 80) this.clods.round(heel, toe, Math.round(16 * this.wounds.few)); }
+      else { s.print(heel, toe, k === 'R'); if (!was.down && Math.hypot(heel.x - eye.x, heel.z - eye.z) < 80) this.clods.round(heel, toe, Math.round(16 * this.wounds.few), eye); }
       was.at.copy(heel); was.age = 0;
     } else if (!on && y < low + 0.14 && was.down && was.toe.distanceTo(toe) < 1) { s.stamp(was.toe, toe, 0.42, 0.42, false, 1 + Math.random() * 0.99); }
     if (on) was.down = true; else if (y >= low + 0.4) was.down = false; was.toe = toe.clone(); return on;

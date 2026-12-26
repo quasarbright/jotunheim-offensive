@@ -5,7 +5,8 @@ import { THREE, V, UP, clamp } from '../math.js';
 import { SUN } from './look.js';
 
 export const DEEP = 0.46, ROOF_DEEP = 0.56, THIN = 0.12; // how thick it lies, in meters, and what's left of it on a roof under your feet
-const HALF = 212, SIZE = 3072, NEAR = 26, CELL = 0.26, HEAL = 0.6; // half the town, pixels across the map, how far the fine mesh reaches, how wide its squares are, seconds per step of filling in
+const HALF = 212, SIZE = 3072, CELL = 0.26, TILE = 50, TILES = 6, NEAR = CELL * TILE * TILES / 2, HEAL = 0.6; // half the town, pixels across the map, how wide the fine mesh's squares are, how many to a tile, how many tiles across, how far it reaches (39 m), seconds per step of filling in
+const FULL = 12, FLAT = NEAR - 2, SINK = 0.14; // tracks are as deep as they are up to here, and get flatter till here. How long a giant's foot takes to press its print
 const flatQuad = () => new THREE.PlaneGeometry(2, 2);
 
 const MAP = `uniform vec3 uSun; uniform sampler2D uPress; varying vec2 vAt; varying vec3 vLay; // vLay: which way the snow faced before anyone stepped in it, to keep the broken facets soft
@@ -36,11 +37,13 @@ export class Clods {
   }
   clear() { this.list.length = 0; this.next = 0; this.mesh.count = 0; }
   // Round a print from heel to toe, most of them where the foot pushed forward.
-  round(heel, toe, n) {
+  // Once there are as many as there can be, the farthest from `eye` of the oldest few makes room, so none goes while you look at it.
+  round(heel, toe, n, eye = heel) {
     const d = toe.clone().sub(heel).setY(0), l = d.length(), f = d.clone().normalize(), s = V(-f.z, 0, f.x), mid = heel.clone().addScaledVector(d, 0.62);
     for (let i = 0; i < n; i++) {
       const a = (Math.random() + Math.random() - 1) * Math.PI, far = 1 + Math.random() ** 2 * 0.45, big = Math.random() < 0.55, w = l * (big ? 0.1 + Math.random() * 0.09 : 0.03 + Math.random() * 0.04), at = mid.clone().addScaledVector(f, Math.cos(a) * l * 0.96 * far).addScaledVector(s, Math.sin(a) * l * 0.63 * far).setY(DEEP - 0.02);
-      this.list[this.next] = { at, size: V(w * (1 + Math.random() * 0.7), w * (big ? 0.45 : 0.8), w), turn: Math.random() * 6.283, age: 0, was: -1 }; this.next = (this.next + 1) % this.most;
+      let into = this.next; if (this.list.length === this.most) for (let j = 1; j < 24; j++) { const o = (this.next + j * 7) % this.most; if (this.list[o].at.distanceToSquared(eye) > this.list[into].at.distanceToSquared(eye)) into = o; }
+      this.list[into] = { at, size: V(w * (1 + Math.random() * 0.7), w * (big ? 0.45 : 0.8), w), turn: Math.random() * 6.283, age: 0, was: -1 }; this.next = (this.next + 1) % this.most;
     }
     this.mesh.count = this.list.length;
   }
@@ -54,14 +57,16 @@ export class Snow {
   // field: the ground inside the walls. bare: where it's ice instead. roofs: the snow on the houses and along the top of the wall.
   constructor(renderer, scene, { field, bare, roofs }) {
     this.renderer = renderer; this.stamps = []; this.heal = 0; const target = (o) => new THREE.WebGLRenderTarget(o.format ? SIZE : 2048, o.format ? SIZE : 2048, { depthBuffer: false, ...o }); this.map = target({ format: THREE.RGFormat }); this.color = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); this.eye = new THREE.Camera();
-    this.uniforms = { uSun: { value: SUN }, uPress: { value: this.map.texture }, uColor: { value: this.color.texture }, uWin: { value: new THREE.Vector3(0, 0, NEAR) } };
+    this.uniforms = { uSun: { value: SUN }, uPress: { value: this.map.texture }, uColor: { value: this.color.texture }, uWin: { value: new THREE.Vector3(0, 0, NEAR) }, uEye: { value: new THREE.Vector2() } }; this.sinking = [];
     this.paint(field, bare);
 
-    // Ground: a plain sheet with a window cut out around you, and the fine mesh that fills the window.
+    // Ground: a plain sheet with a window cut out around you, and the fine mesh that fills the window, in tiles so that only the ones in sight are drawn.
+    // Tracks rise out of the flat over 25 meters, measured from you and not from the window, which moves in steps. Any shorter and they pop up as you fly at them.
     const top = `diffuseColor.rgb = texture2D(uColor, vAt / ${(HALF * 2).toFixed(1)} + 0.5).rgb; if (texture2D(uColor, vAt / ${(HALF * 2).toFixed(1)} + 0.5).a < 0.5) discard; vec4 laid = pressed(vAt); float press = laid.r; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.83, 0.95), nick(laid.g, press)) * (mix(vec3(1.0), vec3(0.68, 0.77, 0.94), sunk(press)) + 0.06 * lip(press)) * (1.0 - vec3(0.34, 0.28, 0.17) * lean(vAt, vec4(1.0, 0.0, 0.0, 0.0)));`;
     const sheet = this.ground = new THREE.Mesh(field, this.material('sheet', `transformed.y += ${DEEP.toFixed(3)};`, `if (max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)) < uWin.z - 0.25) discard; ${top}`));
-    const n = Math.round(NEAR * 2 / CELL), g = new THREE.PlaneGeometry(NEAR * 2, NEAR * 2, n, n).rotateX(-Math.PI / 2), patch = this.patch = new THREE.Mesh(g, this.material('patch', `vec2 wander = hash(floor(vAt / ${CELL.toFixed(2)} + 0.5)) - 0.5; transformed.xz += wander * ${(CELL * 0.75).toFixed(3)}; vAt += wander * ${(CELL * 0.75).toFixed(3)}; float k = pressed(vAt).r * (1.0 - smoothstep(uWin.z - 6.0, uWin.z - 0.6, max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)))); transformed.y += ${DEEP.toFixed(3)} * (1.0 - 0.9 * sunk(k)) + 0.1 * lip(k) * lumps(vAt) - 0.07 * nick(pressed(vAt).g, k);`, top, true));
-    patch.frustumCulled = sheet.frustumCulled = false; sheet.receiveShadow = patch.receiveShadow = true; scene.add(sheet, patch);
+    const wide = CELL * TILE, g = new THREE.PlaneGeometry(wide, wide, TILE, TILE).rotateX(-Math.PI / 2), patch = this.patch = new THREE.Group(), fine = patch.material = this.material('patch', `vec2 wander = hash(floor(vAt / ${CELL.toFixed(2)} + 0.5)) - 0.5; transformed.xz += wander * ${(CELL * 0.75).toFixed(3)}; vAt += wander * ${(CELL * 0.75).toFixed(3)}; float here = 1.0 - smoothstep(${FULL.toFixed(1)}, ${FLAT.toFixed(1)}, distance(vAt, uEye)), k = pressed(vAt).r * here; transformed.y += ${DEEP.toFixed(3)} * (1.0 - 0.9 * sunk(k)) + 0.1 * lip(k) * lumps(vAt) - 0.07 * here * nick(pressed(vAt).g, k);`, top, true);
+    g.computeBoundingSphere(); g.boundingSphere.radius += 1; for (let i = 0; i < TILES * TILES; i++) { const t = new THREE.Mesh(g, fine); t.position.set((i % TILES + 0.5) * wide - NEAR, 0, (Math.floor(i / TILES) + 0.5) * wide - NEAR); t.receiveShadow = true; patch.add(t); }
+    sheet.frustumCulled = false; sheet.receiveShadow = true; scene.add(sheet, patch);
     const snowy = this.material('roof', `float k = pressed(vAt).g;  transformed += fall * (0.1 * lip(k) * lumps(vAt) - sunk(k));`, 'vec4 laid = pressed(vAt); float press = laid.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), nick(laid.r, press)) * mix(vec3(1.0), vec3(0.72, 0.8, 0.95), sunk(press)) * (1.0 - vec3(0.32, 0.26, 0.15) * lean(vAt, vec4(0.0, 1.0, 0.0, 0.0)));', true, true);
     this.roofs = roofs.map(({ fine, plain, at }) => { const [f, p] = [fine, plain].map((q) => { const m = new THREE.Mesh(q, snowy); m.receiveShadow = true; m.castShadow = q === plain; scene.add(m); return m; }); return { fine: f, plain: p, at }; });
 
@@ -79,7 +84,7 @@ export class Snow {
   }
   material(name, vertex, fragment, flat = false, colored = false) {
     const m = new THREE.MeshLambertMaterial({ flatShading: flat, vertexColors: colored });
-    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.uniforms); s.vertexShader = MAP + `uniform vec3 uWin; ${colored ? 'attribute vec3 fall;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vAt = (modelMatrix * vec4(position, 1.0)).xz; vLay = normalMatrix * normal; ${vertex}`); s.fragmentShader = MAP + 'uniform sampler2D uColor; uniform vec3 uWin;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n ${flat ? 'normal = normalize(mix(normal, vLay, 0.5));' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n ${fragment}`); };
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.uniforms); s.vertexShader = MAP + `uniform vec3 uWin; uniform vec2 uEye; ${colored ? 'attribute vec3 fall;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vAt = (modelMatrix * vec4(position, 1.0)).xz; vLay = normalMatrix * normal; ${vertex}`); s.fragmentShader = MAP + 'uniform sampler2D uColor; uniform vec3 uWin;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n ${flat ? 'normal = normalize(mix(normal, vLay, 0.5));' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n ${fragment}`); };
     m.customProgramCacheKey = () => 'snow' + name; return m;
   }
   into(target, mesh) { const r = this.renderer, was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(mesh, this.eye); r.setRenderTarget(was); r.autoClear = auto; }
@@ -94,13 +99,16 @@ export class Snow {
   // A giant's foot comes down, heel to toe: a print of its own shape, turned and worn a bit differently every time.
   print(heel, toe, right) {
     const d = toe.clone().sub(heel).setY(0).applyAxisAngle(UP, (Math.random() - 0.5) * 0.24).multiplyScalar(0.95 + Math.random() * 0.12), a = heel.clone().add(V(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.12 * d.length()));
-    this.stamp(a, a.clone().add(d), d.length(), 0.88 + Math.random() * 0.12, false, (right ? 3 : 2) + Math.random() * 0.99);
+    this.sinking.push({ a, b: a.clone().add(d), r: d.length(), k: 0.88 + Math.random() * 0.12, kind: (right ? 3 : 2) + Math.random() * 0.99, age: 0 });
   }
+  // The map keeps the deepest, so each print goes in with the foot that makes it, and not all at once.
+  sink(dt) { for (const s of this.sinking) { s.age += dt; this.stamp(s.a, s.b, s.r, s.k * (0.25 + 0.75 * Math.min(1, s.age / SINK)), false, s.kind); } this.sinking = this.sinking.filter((s) => s.age < SINK); }
   // A thin, shallow line, such as an axe leaves.
   scratch(a, b, roof = false) { this.stamp(a, b, 0.14, 0.6, !roof); }
-  clear() { const r = this.renderer, was = r.getRenderTarget(), c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.map); r.setClearColor(0, 0); r.clear(true, false, false); r.setClearColor(c, a); r.setRenderTarget(was); this.stamps.length = 0; }
+  clear() { const r = this.renderer, was = r.getRenderTarget(), c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.map); r.setClearColor(0, 0); r.clear(true, false, false); r.setClearColor(c, a); r.setRenderTarget(was); this.stamps.length = this.sinking.length = 0; }
   update(dt, at) {
-    const step = CELL * 4, x = clamp(Math.round(at.x / step) * step, -HALF, HALF), z = clamp(Math.round(at.z / step) * step, -HALF, HALF); this.patch.position.set(x, 0, z); this.uniforms.uWin.value.set(x, z, NEAR);
+    this.sink(dt);
+    const step = CELL * 4, x = clamp(Math.round(at.x / step) * step, -HALF, HALF), z = clamp(Math.round(at.z / step) * step, -HALF, HALF); this.patch.position.set(x, 0, z); this.uniforms.uWin.value.set(x, z, NEAR); this.uniforms.uEye.value.set(at.x, at.z);
     for (const r of this.roofs) { r.fine.visible = Math.hypot(r.at.x - at.x, r.at.z - at.z) < 46; r.plain.visible = !r.fine.visible; } // only the roofs round you are worth the detail
     if ((this.heal += dt) > HEAL) { this.heal %= HEAL; this.into(this.map, this.fill); }
     if (!this.stamps.length) return; this.stamps.forEach((s, i) => { this.line.setXYZW(i, s[0], s[1], s[2], s[3]); this.how.setXYZW(i, s[4], s[5], s[6], s[7]); }); this.line.needsUpdate = this.how.needsUpdate = true; this.press.geometry.instanceCount = this.stamps.length; this.into(this.map, this.press); this.stamps.length = 0;
