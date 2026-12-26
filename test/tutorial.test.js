@@ -53,8 +53,8 @@ test('A giant you lost turns up on a street near you, facing you when it hunts a
 });
 test('Hooking a house with forward held runs up its wall, and jump leaves it', () => {
   for (const side of [-1, 1]) { const { g, t, go } = lesson('wallrun'); go(80); // she lets go once she has run past her hook, or it would swing her back
-     let up = 0; const ids = new Set();
-    go(700, (i) => { ids.add(t.step.id); if (g.player.wallRun) up++; return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [(i + 80) % 120 < 100 && !g.player.slack && !g.player.whip], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
+     let up = 0, still = 0; const ids = new Set(), start = g.player.pos.clone();
+    go(700, (i) => { ids.add(t.step.id); if (g.player.wallRun) up++; still = g.player.speed < 1 ? still + 1 : 0; if (still > 20) { g.player.reset(start.clone()); still = 0; } /* hanging under a roof she drops down and tries again */ return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [(i + 80) % 120 < 100 && !g.player.slack && !g.player.whip], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
 });
 test('The gas lesson wants a burst up and a burst down, not two of one', () => { const { g, t, go } = lesson('gas'), at = (key) => t.step.tick(t, g, {}, [{ type: 'burst', key }]); at('d'); at('up'); at('up'); assert.equal(t.count, 1); at('down'); assert.ok(t.ending !== null); });
 test('Holding off the reel on the ground says what to do first', () => { const { t, go } = lesson('stop'); go(20, () => ({ stop: true, reel: false })); assert.match(t.note, /Hook a house/); });

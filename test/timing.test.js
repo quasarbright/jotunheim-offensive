@@ -25,9 +25,20 @@ test('A miss gives the true reason', () => {
   const why = (off, dx, dy) => past(35, off, dx, dy, 0.3).find((e) => e.type === 'miss')?.why;
   assert.equal(why(-0.1, 3.4, 0), 'Too far to the side'); assert.equal(why(-0.1, -3.4, 0), 'Too far to the side'); assert.equal(why(0, 4.2, 0.2), 'Too far to the side'); assert.equal(why(-0.55, 0.5, 0.2), 'Too far away'); assert.equal(why(-0.1, 0, 3.4), 'Too high');
 });
-test('Speed and spacing make a kill worth more, and set its rank', () => {
-  const pay = (speed, off = 0.5, o = {}) => gradeKill({ speed, off, ...o }); assert.equal(pay(48).rank, 'shattered'); assert.equal(pay(32, 0.8).rank, 'iced'); assert.equal(pay(20, 1.9).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);
-  for (let v = 32; v <= 60; v++) assert.ok(pay(v).points > pay(v - 1).points && (v < 9 || pay(v, 0.4).points > pay(v, 2).points), `${v}`); for (let v = 0; v <= 30; v++) assert.equal(pay(v).bonuses.speed, 0); /* a sprint, a jump and a burst give 30 */ assert.ok(pay(0).points > 0 && pay(0).points <= 100);
+test('Speed alone sets the rank, unless she loses it on the giant, and speed kept pays up to 300', () => {
+  const pay = (speed, kept = 1, o = {}) => gradeKill({ speed, kept, ...o }); assert.equal(pay(45).rank, 'shattered'); assert.equal(pay(44).rank, 'iced'); assert.equal(pay(35).rank, 'iced'); assert.equal(pay(34).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);
+  assert.equal(pay(60, 0.5).rank, 'iced'); assert.equal(pay(60, 0.97).rank, 'shattered'); assert.equal(pay(20, 0.5).rank, 'melted'); assert.equal(pay(50).bonuses.kept, 300); assert.equal(pay(50, 0.5).bonuses.kept, 0); assert.equal(pay(25).bonuses.kept, 0);
+  for (let v = 32; v <= 60; v++) assert.ok(pay(v).points > pay(v - 1).points, `${v}`); for (let v = 0; v <= 30; v++) assert.equal(pay(v).bonuses.speed, 0); /* a sprint, a jump and a burst give 30 */ assert.equal(pay(0).points, 100);
+});
+// Mike: "if you bonk and lose your speed it's slice", and "sometimes you bonk right after slice".
+test('Bonking into the giant just before the cut or right after it is part of the slice, a house or another giant is not, and nothing changes afterwards', () => {
+  const go = ({ side = 0.3, up = 0, before = false, other = false, wall = false, twice = false }) => {
+    const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), n = t.point('neckSpot').clone(), p = g.player; t.roam = () => {}; t.tryBite = t.tryAttack = () => false; if (other) { const o = g.addGiant(V(1.9, 0, 78), 0); o.roam = () => {}; o.tryBite = o.tryAttack = () => false; } const u = twice && g.addGiant(V(4, 0, 85), 0); if (u) { u.roam = () => {}; u.tryBite = u.tryAttack = () => false; }
+    p.reset(V(n.x + side, n.y + up, n.z + 30)); p.vel.set(0, 1.5, -52); g.events.length = 0; charge(p); if (before) t.lost = { at: 1, kept: 0.5 }; const log = run(g, 60, () => { if (before) t.lost = { at: g.time, kept: 0.5 }; if (wall && t.dead) p.vel.multiplyScalar(0.3); return { slash: p.pos.z > n.z + 4 }; }); return log.filter((e) => e.type === 'kill');
+  };
+  const [clean] = go({ side: 2, up: 1.2 }), [into] = go({ side: 1.7, up: 0.6 }), [was] = go({ side: 2, up: 1.2, before: true }), [house] = go({ side: 2, up: 1.2, wall: true });
+  assert.equal(clean.rank, 'shattered'); assert.ok(clean.bonuses.kept > 280); assert.equal(into.rank, 'iced', `${into.speed}`); assert.equal(into.bonuses.kept, 0); assert.equal(was.rank, 'iced'); assert.equal(house.rank, 'shattered'); assert.equal(go({ side: 2, up: 1.2, other: true })[0].rank, 'shattered');
+  const both = go({ side: 2, up: 1.2, twice: true }); assert.equal(both.length, 2); assert.ok(both.every((e) => e.rank === 'shattered'), both.map((e) => e.rank).join());
 });
 test('Only a kneeling giant pays less: cutting its hands costs nothing, and blinding it pays more', () => {
   const kill = (hurt) => { const { g, t, p } = stage(); hurt(t); const before = g.score; g.killGiant(t, 40, 0.5); void p; return g.score - before; }, full = kill(() => {});
@@ -39,8 +50,8 @@ test('No hook on the giant for 5 seconds pays 400, no hook on anything pays 1,00
   const plain = kill({ hook: 0, on: 0 }), more = (o) => Math.round((kill(o).points - plain.points) / 100) * 100; assert.ok(plain.points > 500);
   assert.equal(more({ hook: 0 }), 400); assert.equal(more({ hook: -1, on: -4.9 }), 0); assert.equal(more({ hook: -1, on: -5.1 }), 400); assert.equal(more({}), 1400); assert.equal(more({ hook: -4.9 }), 400);
   assert.ok(Math.abs(kill({ down: true }).points * 2 - kill({}).points) <= 20); assert.deepEqual([kill({}).rank, kill({ hook: 0 }).rank], [plain.rank, plain.rank]);
-  const slow = (free) => gradeKill({ speed: 32, off: 0.8, free }); assert.ok(!slow({}).great && !slow({ giant: true }).great && slow({ giant: true, none: true }).great);
-  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n), ['No hook', 'No hook on giant', 'Speed', 'Accuracy']);
+  const slow = (free) => gradeKill({ speed: 32, free }); assert.ok(!slow({}).great && !slow({ giant: true }).great && slow({ giant: true, none: true }).great);
+  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n), ['No hook', 'No hook on giant', 'Speed', 'Speed kept']);
 });
 test('With bursts it is plain Airtime at half the points, and a kill gets the better one only', () => { const pay = (air, flown) => { const b = gradeKill({ speed: 40, off: 0.5, air, flown }).bonuses; return [b.air || 0, b.flown || 0]; }; assert.deepEqual([[0, 1.9], [0, 2], [0, 3.5], [1, 9], [2, 9], [3, 5], [4, 4]].map(([a, f]) => pay(a, f)), [[0, 0], [0, 100], [0, 175], [0, 250], [0, 250], [300, 0], [400, 0]]);
   const g = fresh(V(0, 90, 60)); run(g, 100); assert.ok(g.air > 1.9 && g.flown > 1.9); run(g, 20, (i) => ({ taps: i === 0 || i === 4 ? ['d'] : i === 2 ? ['D'] : [] })); assert.ok(g.air < 0.5 && g.flown > 2.2, `${g.air} ${g.flown}`); });

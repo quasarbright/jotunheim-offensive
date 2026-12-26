@@ -1,17 +1,17 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
 
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
-// `flown` is the same with bursts allowed. `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless. `air` is seconds of pure airtime, see noteHooks.
-export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false, air = 0, flown = 0, charged = false }) {
-  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0;
-  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild + pure + blue) * leg, bonuses = { none: none * leg, giant: giant * leg, super: blue * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg };
-  return { points, bonuses, great: points - (giant + wild + pure + blue) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
+// `flown` is the same with bursts allowed. `kept` is the share of her speed she keeps through the cut, see speedKept. `free` says which no-hook bonuses you earned, see hookless. `air` is seconds of pure airtime, see noteHooks.
+export function gradeKill({ speed, kept = 1, knee = false, free = {}, frenzy = false, air = 0, flown = 0, charged = false }) {
+  const S = SCORE.speed, K = SCORE.kept, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), held = K.points * ratio(kept, K.none, K.all) * ratio(speed, K.from, K.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0;
+  const worth = SCORE.base + fast + held, points = (worth + giant + none + wild + pure + blue) * leg, bonuses = { none: none * leg, giant: giant * leg, super: blue * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg, kept: held * leg };
+  return { points, bonuses, great: points - (giant + wild + pure + blue) * leg >= SCORE.great, rank: speed >= RANK.shattered && kept >= RANK.kept ? 'shattered' : speed >= RANK.iced ? 'iced' : 'melted' };
 }
 
 // How fast giants arrive this far into a run.
@@ -136,7 +136,7 @@ export class Game {
       return;
     }
     const frames = p.slashFrames;
-    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, near: Infinity, hit: false, both: p.twoHanded };
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, near: Infinity, hit: false, both: p.twoHanded };
     if (p.deadly) this.swing.full = true; // a full charge cuts a neck in one go. Anything less only chips it
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
@@ -204,15 +204,24 @@ export class Game {
   // Each part pays once per giant, both legs counting as one.
   payCut(t, part) { t.paid ||= new Set(); if (t.paid.has(part)) return 0; t.paid.add(part); this.score += SCORE.cut; return SCORE.cut; }
   miss(why) { this.emit('miss', { why }); }
+  // The share of her speed she keeps in the pass that kills this giant: what touching it just before cost her, and what it's about to. Nearly every bonk comes within
+  // 0.05 s of the cut, so the next moment is tried out on the spot and everything put back. That way the rank is settled as it breaks, and never changes.
+  speedKept(t) {
+    const p = this.player, K = SCORE.kept, was = { pos: p.pos.clone(), prevPos: p.prevPos.clone(), vel: p.vel.clone() }, had = { dead: t.dead, bump: t.bump, bumpKept: t.bumpKept, struck: t.struck, lost: t.lost }; if (t.lost && t.lost.at < this.time - K.pass) t.lost = null;
+    t.dead = true; this.shove(); this.bumpInto(t, true);
+    for (let at = 0; at < K.soon; at += TICK) { p.prevPos.copy(p.pos); if (!p.hooked) p.vel.y -= GRAVITY * TICK; p.pos.addScaledVector(p.vel, TICK); this.bumpInto(t, true); }
+    const kept = t.lost ? t.lost.kept : 1; for (const k in was) p[k].copy(was[k]); Object.assign(t, had); return kept;
+  }
+  // A kill sends her on a little faster to the next one.
+  shove() { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); }
   killGiant(t, speed, off, light = false, more = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top
-    if (off === null) { const p = this.player, to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
-    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy, air: this.air, flown: this.flown, charged: this.player.blue });
+    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, kept: this.speedKept(t), knee: t.down, free: this.hookless(t), frenzy, air: this.air, flown: this.flown, charged: !!this.swing?.blue });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
     if (points > this.topKill.points) this.topKill = { points, rank, times, frenzy }; this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed(t, this.streak);
-    t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1 && !more) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: this.player.blue, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
+    t.kill(); t.rank = rank; if (!more) this.shove(); // on to the next one
+    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: !!this.swing?.blue, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
 
   // --- being hit -------------------------------------------------------------------------------------
@@ -243,7 +252,7 @@ export class Game {
   cutting(t) { const p = this.player; return p.primed || p.attacking || p.time - p.releasedAt < BUMP.after || t.point('neckSpot', p.pos).distanceTo(p.pos) < BUMP.near; }
   knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // Bodies are solid. You glance off along them, and only flying straight in costs half your speed. Around a cut nothing does, except its face and chest. One you just killed is as solid until it falls apart, so you pass beside it.
-  bumpInto(t) {
+  bumpInto(t, trying = false) {
     const p = this.player, riding = p.wallRun || p.wallSlide ? !!(p.wallRun || p.wallSlide).on && (p.wallRun || p.wallSlide).on.giant === t : p.rest && p.hooks[0].giant === t;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
     const parts = t.dead ? t.capsules().filter((c) => !/head|jaw/i.test(c.bone)) : t.capsules(), step = p.prevPos.distanceTo(p.pos), jumps = Math.ceil(step / 0.6); // so fast she could step right over a body: she stops at the first place she'd touch it
@@ -259,7 +268,8 @@ export class Game {
         const cut = !t.dead && this.cutting(t) && n.dot(t.forward) < 0.5, hard = t.dead && !t.struck && -into >= speed * BUMP.straight, first = t.bump <= 0 || hard, glances = cut || -into < speed * BUMP.straight || t.bumpKept && !first;
         if (glances) { if (p.speed < 1) p.vel.copy(UP.clone().projectOnPlane(n)); p.vel.setLength(speed * (first ? BUMP.keep : 1)); }
         else if (first) { p.vel.multiplyScalar(0.5); if (t.dead) t.struck = true; }
-        if (first) { t.bump = 0.5; t.bumpKept = glances; this.emit('bump', { giant: t, hard: !glances }); }
+        t.lost = { at: this.time, kept: (t.lost && t.lost.at >= this.time - SCORE.kept.pass ? t.lost.kept : 1) * p.speed / Math.max(speed, 0.01) };
+        if (first) { t.bump = 0.5; t.bumpKept = glances; if (!trying) this.emit('bump', { giant: t, hard: !glances }); }
       }
     }
   }

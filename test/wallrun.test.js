@@ -276,7 +276,7 @@ test('Space just before you touch a wall jumps off it instead of bursting', () =
 });
 test('Leaning round the outside corner of a house, a run carries on along the next wall, and looking straight on you fly off', () => {
   const h = city.houses.filter((c) => c.kind === 'store').find((c) => c.w > 20 && c.y1 > 14), go = (lean) => { const n = h.az, d = h.ax, g = fresh(V(h.x, 0, h.z).addScaledVector(n, h.d / 2 + 0.7).addScaledVector(d, h.w / 2 - 12).setY(11)), p = g.player, look = dir(d.clone().addScaledVector(n, -lean)); p.vel.copy(d).multiplyScalar(22); let round = 0, slow = 99; run(g, 60, () => { if (p.wallRun && p.wallRun.n.dot(d) > 0.9) { round++; slow = Math.min(slow, p.speedXZ); } return { y: 1, look }; }); return { round, slow }; };
-  const r = go(0.8); assert.ok(r.round > 8, `round for ${r.round}`); assert.ok(r.slow > 15); assert.equal(go(-0.05).round, 0);
+  for (const lean of [0.3, 0.6]) assert.equal(go(lean).round, 0, 'steering that would take her off that wall takes her straight on'); const r = go(1.4); assert.ok(r.round > 8, `round for ${r.round}`); assert.ok(r.slow > 15); assert.equal(go(-0.05).round, 0);
 });
 test('Thrown at every kind of thing in town, you never rub against a wall in plain air', () => {
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, kinds = {}; for (const c of city.world.convexes) (kinds[c.kind] ??= []).push(c);

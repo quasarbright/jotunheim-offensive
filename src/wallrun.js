@@ -8,6 +8,8 @@ const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 const WALLS = OBSTACLE | GIANT, HANDS = /hand|fingers/i, HEAD = /neck|head|jaw/i;
 const steep = (hit) => hit && (hit.giant ? Math.abs(hit.normal.y) < R.body.steep && !HANDS.test(hit.bone) : Math.abs(hit.normal.y) < 0.3);
 // Where the movement keys point, or null with none held.
+// Steering this far off a wall that faces along `n` takes her off it.
+const steersOff = (want, n, body) => want.dot(n) > (body ? R.body.away : R.hold);
 function wish(p) { const l = dir(flat(p.input.look)), d = l.clone().multiplyScalar(p.input.y).addScaledVector(rightOf(l), p.input.x); return d.lengthSq() ? dir(d) : null; }
 // Reeling in on a cable that ends at this wall or beyond it.
 const towed = (p) => p.hooked && p.input.reel;
@@ -183,15 +185,16 @@ export function tickWallRun(p) {
   if (w.kind === 'side' && !w.on) meetCorner(p, w);
   // Going up, letting go of the key or pulling back doesn't drop you at once, so there's time to press Space for a backflip.
   const n = dir(flat(hit.normal)), going = w.kind === 'up' && (want ? want.dot(n) > R.away : !w.loose); w.let = going ? (w.let || 0) + TICK : 0;
-  if (w.free > 0) w.free -= TICK; else if (going ? w.let > R.stick : want ? want.dot(n) > (w.kind !== 'side' ? R.away : body ? R.body.away : R.hold) : !w.loose) { leave(p); return false; }
+  if (w.free > 0) w.free -= TICK; else if (going ? w.let > R.stick : want ? (w.kind === 'side' ? steersOff(want, n, body) : want.dot(n) > R.away) : !w.loose) { leave(p); return false; }
   if (!want && passed(p, w).length) { used(p, w); p.wallRun = null; p.emit('wallend'); return false; } // no key held, you stop at your hook
   if (w.kind === 'side') {
     w.heading = dir(w.heading.clone().addScaledVector(n, -w.heading.dot(n))); w.n = n;
     // She never turns round on the spot: pressing back brakes her, and only from a near stop can she go the other way.
     const back = !!want && want.dot(w.heading) < -0.5, keys = `${p.input.x},${p.input.y}`; if (!back) { w.keys = keys; w.back = 0; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
-    w.braking = back && w.back >= R.brake.look; if (w.braking) w.more = 0; if (p.speedXZ >= w.more) w.more = 0; const s = w.braking ? p.speedXZ - R.brake.slow * TICK : w.more ? Math.min(w.more, p.speedXZ + R.gain * TICK) : p.speedXZ * perFrame(p.speedXZ > R.least ? R.drag : 1, TICK) + (p.speedXZ < R.towTop ? pull * TICK : 0); if (s < R.stop || back && towed(p)) { leave(p); return false; }
-    p.vel.set(w.heading.x * s, p.vel.y > 0 ? p.vel.y - GRAVITY * R.rise * TICK : p.vel.y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK, w.heading.z * s);
+    w.braking = back && w.back >= R.brake.look; if (w.braking) w.more = 0; if (Math.hypot(p.speedXZ, w.bent ? p.vel.y : 0) >= w.more) w.more = 0; const s = w.braking ? p.speedXZ - R.brake.slow * TICK : w.more ? Math.min(w.more, p.speedXZ + R.gain * TICK) : p.speedXZ * perFrame(p.speedXZ > R.least ? R.drag : 1, TICK) + (p.speedXZ < R.towTop ? pull * TICK : 0); if (s < R.stop || back && towed(p)) { leave(p); return false; }
+    p.vel.set(w.heading.x * s, p.vel.y > 0 ? p.vel.y - GRAVITY * R.rise * TICK : w.bent ? p.vel.y : p.vel.y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK, w.heading.z * s); if (!w.braking) bend(p, w);
   } else {
+    if (veer(p, w, n)) return true;
     w.n = n; w.heading = n.clone().negate(); p.vel.set(0, p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK, 0); if (mantle(p, w, R.mantle.reach)) return tickMantle(p); if (p.vel.y < 0.5) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; }
     if (hit.normal.y < 0 && !w.on) p.vel.addScaledVector(n, -hit.normal.y / Math.sqrt(1 - hit.normal.y ** 2) * p.vel.y); // a wall that leans out over her doesn't wear her down
   }
@@ -199,6 +202,21 @@ export function tickWallRun(p) {
   const was = Math.floor(w.steps); w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
   p.face(w.heading, 12); p.wallNormal = n;
   return true;
+}
+// Running along with forward held, looking up bends her path up the wall and looking down bends it down. Her speed only turns, none is added,
+// and up she can't keep it for long: `bend.time` seconds of it on one wall, less steep all the time.
+const slope = (p) => { const a = Math.asin(clamp(p.input.look.y, -1, 1)), B = R.bend, k = Math.max(0, Math.abs(a) - B.none) * B.more; return Math.sign(a) * Math.min(B.most, k); };
+function bend(p, w) {
+  const B = R.bend, aim = !(p.input.y > 0) || w.on || towed(p) ? 0 : slope(p); if (!aim && !w.bent) return; if (!(p.input.y > 0) || w.on || towed(p)) { w.bent = false; return; }
+  if (aim > 0 && (w.risen = (w.risen || 0) + TICK) >= B.time) { w.bent = false; return; } const to = aim > 0 ? aim * (1 - ((w.risen || 0) / B.time) ** 2) : aim, s = p.speedXZ, now = Math.atan2(p.vel.y, s), off = to - now;
+  if (!w.bent && (aim > 0 ? off < 0 : off > 0)) return; /* already steeper than she asks for */ w.bent = !!aim || Math.abs(off) > 0.05; // back to looking level, she levels out
+  const v = Math.hypot(s, p.vel.y), a = now + clamp(off, -1, 1) * Math.min(1, B.turn * TICK / Math.max(Math.min(1, Math.abs(off)), 0.25)); p.vel.copy(w.heading).multiplyScalar(v * Math.cos(a)).setY(v * Math.sin(a));
+}
+// Climbing, and looking well along the wall and not up it: the climb leans over that way into a run along it.
+function veer(p, w, n) {
+  const B = R.bend, look = p.input.look, r = rightOf(n), side = dir(flat(look)).dot(r); if (w.on || towed(p) || !(p.input.y > 0) || Math.abs(side) < B.along || look.y > B.level || p.vel.y < R.start) { w.veer = 0; return false; }
+  if ((w.veer = (w.veer || 0) + TICK) < B.wait) return false; const v = p.vel.y, s = Math.max(R.stop * 1.4, v * 0.35);
+  Object.assign(w, { kind: 'side', heading: r.multiplyScalar(Math.sign(side)), n, bent: true, risen: B.time * 0.4, more: 0, steps: 0.5, from: null, t: 0.3, free: 0.2 }); w.side = Math.sign(rightOf(w.heading).dot(n)) * -1 || 1; p.vel.copy(w.heading).multiplyScalar(s).setY(Math.sqrt(Math.max(0, v * v - s * s))); return true;
 }
 // Pulled up under something that sticks out of the wall, like an eave: out round it and on up.
 function roundLip(p, n) {
@@ -231,10 +249,11 @@ function carryOver(p, w, hit) {
   w.steps += pace(w, p.speed) * TICK; w.t += TICK; p.face(w.heading, 12); p.wallNormal = w.n; return true;
 }
 // Off the end of a wall while leaning round its corner: on along the next one, at the same speed.
+// Steering that would take her off that wall if she were on it takes her straight on past the corner instead.
 function turnCorner(p, w, want) {
   if (!want || want.dot(w.n) > -R.corner.lean) return false;
   const from = V(p.pos.x, p.pos.y - 0.4, p.pos.z).addScaledVector(w.heading, R.corner.ahead).addScaledVector(w.n, -1.4), hit = p.world.raycast(from, w.heading.clone().negate(), 2.4, OBSTACLE); if (!steep(hit)) return false;
-  const n = dir(flat(hit.normal)), on = w.n.clone().negate(); if (n.dot(w.heading) < 0.3) return false;
+  const n = dir(flat(hit.normal)), on = w.n.clone().negate(); if (n.dot(w.heading) < 0.3 || steersOff(want, n)) return false;
   w.speed = p.speedXZ; w.heading = dir(on.addScaledVector(n, -on.dot(n))); w.n = n; w.corner = 0.2; w.free = R.corner.free; p.wallNormal = n; p.vel.copy(w.heading).multiplyScalar(w.speed).setY(p.vel.y); return true;
 }
 // Into a wall that stands across the one you're on: your speed turns along that one.
@@ -298,7 +317,7 @@ const awayFrom = (p, w) => { const want = wish(p); return w.kind === 'up' && (wa
 export const givenBack = (v) => Math.max(Math.min(v, R.slam.whole), Math.min(v, R.slam.most) * R.slam.back);
 // The big flip off a slam throws her out with most of the speed she came in with, and a burst's surge on top. Once you've turned away from the wall it goes where you look; still facing it, straight out and up.
 function bigFlip(p, w) {
-  const A = R.slam.aimed, d = dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (p.input.look.dot(w.n) > A.from) { d.copy(p.ahead(dir(flat(p.input.look)))); d.y = Math.max(d.y, A.rise); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
+  const A = R.slam.aimed, d = dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (p.input.look.dot(w.n) > A.from) { d.copy(p.through(givenBack(w.slammed) + 5)); if (p.height < 2) d.y = Math.max(0, d.y); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
 }
 // Off a side run: a strong kick along and away, nearly a burst. Off a climb, still holding a key into the wall, it's a big leap further up it and a little way out, and she drifts back in with enough speed to run up it again. With no key held it's a backflip, and aiming or steering away makes that a long one. From hanging still it's only a hop unless you steer away.
 function jumpOff(p, w) { p.jumpUsed = true; // early in a slam it's always the big flip, whatever key is held

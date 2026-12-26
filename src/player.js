@@ -199,8 +199,8 @@ export class Player {
 
   // Early in a hard landing a jump is the big flip off a slam (see bigFlip), with the ground for a wall.
   groundFlip() {
-    const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, up = y < 0 || x ? L.rise : Math.max(L.rise, Math.min(0.98, this.input.look.y)), d = go.clone().multiplyScalar(Math.sqrt(1 - up * up)).setY(up); this.emit('slamlate', { used: true });
-    this.vel.copy(d).multiplyScalar(givenBack(this.landing.speed) + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null };
+    const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, back = givenBack(this.landing.speed), aim = x || y ? null : this.through(back + 5), up = aim ? Math.max(L.low, Math.min(0.98, aim.y)) : L.rise, d = (aim ? dir(flat(aim)) : go.clone()).multiplyScalar(Math.sqrt(1 - up * up)).setY(up); this.emit('slamlate', { used: true });
+    this.vel.copy(d).multiplyScalar(back + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null };
     this.jumpUsed = true; this.landing = this.jump = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
   }
   // Out of a slide, ground or roof, the jump also throws her on the way she's going.
@@ -367,7 +367,7 @@ export class Player {
     let first = time, key = press > 0 ? 'up' : press < 0 ? 'down' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (k === 'w' && time <= this.oneTap + 1e-6 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in the slow motion after a kill one press is enough
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (time <= this.oneTap + 1e-6 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in the slow motion after a kill one press is enough, whichever way
       else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
@@ -375,11 +375,11 @@ export class Player {
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
   // and everything across it is left alone, except that forward turns it along (see turnTo). On top comes a short surge that's over in a moment.
-  // Forward right after a kill, while time runs slow or just after, turns all of it: she goes exactly where you look. A double tap counts from its first tap.
+  // Right after a kill, while time runs slow or just after, any burst turns all of it: she goes exactly that way, forward being where you look. A double tap counts from its first tap.
   startBurst(key, first = this.time) {
     this.endBurst();
     const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
-    if (key === 'w' && first <= this.aimed + 1e-6) this.vel.copy(d.clone().multiplyScalar(this.speed)); else if (key === 'w') this.turnTo(d); this.aimed = this.oneTap = -9;
+    if (first <= this.aimed + 1e-6) this.vel.copy(d.clone().multiplyScalar(this.speed)); else if (key === 'w') this.turnTo(d); this.aimed = this.oneTap = -9;
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
@@ -394,6 +394,14 @@ export class Player {
     const { look, eye } = this.input, hit = eye && this.world.raycast(eye, look, 500, HOOKABLE), to = hit ? hit.point.clone().sub(this.pos) : null, d = to && to.length() > BURST.aim && dir(to).dot(look) > 0.7 ? dir(to) : dir(look);
     const at = this.world.raycast(this.pos, d, 1.6, OBSTACLE), n = this.slammed || this.wall || this.wallRun ? this.wallNormal : at && at.normal; if (n && d.dot(n) < 0) d.addScaledVector(n, -d.dot(n));
     if (this.height < 2) d.y = Math.max(0, d.y); return d.length() > 0.2 ? dir(d) : n && Math.abs(n.y) < 0.5 ? V(0, 1, 0) : level.clone();
+  }
+  // The way a big flip at `speed` takes her where you look: through whatever the crosshair is on, with a little for how far she falls on the way. Close to a giant's neck it goes for a pass
+  // beside that, on the side you're aiming, and not into the body.
+  through(speed) {
+    const { look, eye } = this.input, A = RUNWALL.slam.aimed, lead = (to) => { const t = to.length() / speed; return dir(to.setY(to.y + GRAVITY / 2 * t * t)); }; let best = null;
+    for (const g of this.world.giants) { if (g.dead) continue; const neck = g.point('neckSpot', this.pos), to = neck.clone().sub(eye), along = to.dot(look), off = to.clone().addScaledVector(look, -along), far = off.length(); if (along < 5 || along > A.range || far > Math.min(A.most, along * A.wide) || best && far > best.far) continue; const hit = this.world.raycast(this.pos, dir(neck.clone().sub(this.pos)), neck.distanceTo(this.pos) - 1.5, HOOKABLE); if (!hit || hit.giant === g) best = { neck, off, far }; }
+    if (best) { const to = best.neck.clone().sub(this.pos), r = rightOf(dir(flat(to))); return lead(to.addScaledVector(r, (best.off.dot(r) > 0 ? -1 : 1) * A.beside).setY(to.y + A.over)); }
+    const hit = this.world.raycast(eye, look, A.range, HOOKABLE), to = hit && hit.point.clone().sub(this.pos); return to && to.length() > BURST.aim && dir(to.clone()).dot(look) > 0.7 ? lead(to) : look.clone();
   }
   // What's left of the surge, which is less if something stopped you.
   get ownSpeed() { const s = this.surge; return s ? this.vel.clone().addScaledVector(this.burst.d, -s).length() : this.speed; } // without the kick's extra shove, for the score
