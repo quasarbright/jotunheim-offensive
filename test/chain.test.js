@@ -19,8 +19,8 @@ test('A kill leaves her axes charged for a while, one slash uses it up', () => {
 });
 // Sliding past a giant's heels at 34 m/s, `x` to the side of its middle.
 const heels = (x, full, prep = () => {}) => { const g = fresh(V(x, 1.3, 130)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; t.tryAttack = t.tryBite = () => false; prep(t); p.vel.set(0, 0, -34); let from = 0; const log = []; for (let i = 0; i < 200 && p.pos.z > 78; i++) { const d = p.pos.z - t.point('calfL').z, on = full ? d < full && d > 1.2 : d < 6.8 && (from ||= i) && i - from < 6; log.push(...run(g, 1, () => ({ slash: on, y: 1, look: FORWARD.clone() }))); } return { t, knees: log.filter((e) => e.type === 'knee') }; };
-test('Any slash cuts a heel. A full charge between the legs cuts both, and it drops onto its hands', () => {
-  const light = heels(0, false), full = heels(0, 24); assert.equal(light.knees.length, 1); assert.equal(light.t.downAs, null); assert.deepEqual(full.knees.map((e) => e.side).sort(), ['L', 'R']); assert.ok(full.knees.every((e) => e.both)); assert.equal(full.t.downAs, 'fours');
+test('Any slash cuts a heel. A full charge between the legs cuts both, and it sits down', () => {
+  const light = heels(0, false), full = heels(0, 24); assert.equal(light.knees.length, 1); assert.equal(light.t.downAs, null); assert.deepEqual(full.knees.map((e) => e.side).sort(), ['L', 'R']); assert.ok(full.knees.every((e) => e.both)); assert.equal(full.t.downAs, 'sit');
   assert.equal(heels(3, 24).knees.length, 1, 'only one in reach'); assert.equal(heels(3, 45).knees.length, 2, 'Supercharged reaches both from beside them');
 });
 test('On one knee, the other heel can be cut too, and it tips over', () => {

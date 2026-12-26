@@ -433,7 +433,7 @@ export class Giant {
   // The head can't move on its own any more: whatever it would have done, the whole upper body does instead, in one stiff piece.
   lockNeck(q, dt) {
     const far = Math.abs(q.headYaw); this.jolted = Math.max(0, this.jolted - dt); const hurt = this.jolted / 0.5;
-    q.twist = clamp(q.twist + q.headYaw * 0.75, -0.85, 0.85); q.pitch += clamp(q.headPitch, -0.6, 0.6) * 0.45; const side = -Math.cos(this.chipped.a), ahead = Math.sin(this.chipped.a), strain = Math.sin(this.sway * 31) * 0.012 * clamp01(far / 0.5);
+    q.twist = clamp(q.twist + q.headYaw * 0.75, -0.85, 0.85); q.pitch += clamp(q.headPitch, -0.6, 0.6) * 0.2; const side = -Math.cos(this.chipped.a), ahead = Math.sin(this.chipped.a), strain = Math.sin(this.sway * 31) * 0.012 * clamp01(far / 0.5);
     q.headYaw = strain; q.headRoll = side * 0.13 + 0.35 * hurt * side; q.headPitch = -ahead * 0.1 - 0.3 * hurt * ahead; // propped a little toward the side that's gone
   }
   // A new one climbs up out of the snow where it stands. Until its hands are through there's nothing of it to hit, and it does nothing else till it's on its feet.
@@ -442,21 +442,21 @@ export class Giant {
     for (const n of Object.keys(this.goneDown.from)) if (n !== 't') { const v = this.goneDown.from[n]; if (v.isVector3) this.pose[n].copy(v); else this.pose[n] = v; } this.pose.flat = true; this.local = this.prevLocal = solvePose(this.pose); this.refresh(); this.emit('burrow', { point: this.pos.clone(), dig: 0 });
   }
   get buried() { return this.downAs === 'snow' && this.t < RISE.out; }
-  // `side` is L, R, or both at once. One leg puts it on a knee, both put it on all fours, and the other leg while it's on a knee tips it over that way.
+  // `side` is L, R, or both at once. One leg puts it on a knee. Both, or the other leg while it's on that knee, sit it down with its neck open from behind.
   hurtKnee(side) {
     const second = this.down && this.injured.knee > 0 && !this.downAs && !this.dead, other = this.cutLegs.L ? 'R' : 'L';
     if (second ? side !== 'both' && this.cutLegs[side] : this.injured.knee > 0 || this.downAs) return false;
-    if (second) side = other; const as = second ? 'sit' : side === 'both' ? 'fours' : null;
+    if (second) side = other; const as = second || side === 'both' ? 'sit' : null;
     if (side === 'both') this.cutLegs = { L: true, R: true }; else { this.cutLegs[side] = true; this.kneeSide = side; }
     if (side === 'both') this.kneeSide = 'L'; for (const s of side === 'both' ? ['L', 'R'] : [side]) this.footless[s] = true; // off at the ankle
     this.injured.knee = GIANT.kneeHeals; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.downAs = as;
-    if (as) { const k = side === 'L' ? -1 : 1, a = this.roomFor(as, k); this.goneDown = { from: caught(this.pose), ...plan(as, a.k, a.turn), landed: 0 }; }
+    if (as) { const k = side === 'L' ? -1 : 1, both = side === 'both', a = this.roomFor(as, k, both); this.goneDown = { from: caught(this.pose), ...plan(as, a.k, a.turn, both), landed: 0 }; }
     this.go('fall'); return true;
   }
   // The first way down with no house in it, or the one with the most room.
-  roomFor(as, k) {
-    let best = null; for (const way of as === 'sit' ? [k, -k] : [k]) for (const a of TURNS[as]) {
-      const turn = a * way, short = needs(as, way, turn).reduce((sum, [from, to]) => { const o = this.out(from.clone().setY(1.4)), v = this.out(to.clone().setY(1.4)).sub(o), l = v.length(), hit = l > 0.1 && this.world.raycast(o, v.divideScalar(l), l + 1); return sum + (hit ? l + 1 - hit.dist : 0); }, 0);
+  roomFor(as, k, both) {
+    let best = null; for (const way of [k, -k]) for (const a of TURNS[both ? 'both' : as]) {
+      const turn = a * way, short = needs(as, way, turn, both).reduce((sum, [from, to]) => { const o = this.out(from.clone().setY(1.4)), v = this.out(to.clone().setY(1.4)).sub(o), l = v.length(), hit = l > 0.1 && this.world.raycast(o, v.divideScalar(l), l + 1); return sum + (hit ? l + 1 - hit.dist : 0); }, 0);
       if (!best || short < best.short - 0.01) best = { k: way, turn, short }; if (!short) return best;
     }
     return best;
@@ -531,7 +531,7 @@ export class Giant {
     const d = this.goneDown, up = this.state === 'rise', frames = up ? d.rise : d.fall, was = this.at || 0, t = this.at = this.dead ? was : up || this.state === 'fall' ? this.t : 99, f = between(frames, d.from, t), biting = this.state === 'attack', ache = this.dead ? 0 : clamp01((t - 1.2) / 0.5) * (up ? 0 : 1);
     if ((!up || this.downAs === 'snow') && !this.dead) for (; d.landed < frames.length && frames[d.landed].t <= t; d.landed++) { const { hit, dig } = frames[d.landed]; if (dig) this.emit('burrow', { point: this.out(this.local[['', 'wristR', 'wristL', 'headTop'][dig]]).setY(this.pos.y), dig }); if (hit) d.thud = { hit, k: frames[d.landed].k }; }
     const handRate = { L: 0.3, R: 0.3 }, breath = Math.sin(this.sway * 2.1) * ache, shiver = (Math.sin(this.sway * 17) + Math.sin(this.sway * 23.7)) * 0.006 * ache; // it breathes hard, and its arms shake
-    f.pitch += breath * 0.035 + shiver; f.pelvisY += this.downAs === 'fours' ? breath * 0.06 : 0; f.headPitch += breath * 0.05; f.jaw = Math.max(f.jaw, 0.12 * ache * (1 + breath));
+    f.pitch += breath * 0.035 + shiver; f.headPitch += breath * 0.05; f.jaw = Math.max(f.jaw, 0.12 * ache * (1 + breath));
     let yaw = 0; if (this.aggro && player && !this.dead && this.blind <= 0) { const v = this.in(player.pos).sub(this.local.chest); yaw = clamp(Math.atan2(Math.sin(Math.atan2(-v.x, -v.z) - f.twist), Math.cos(Math.atan2(-v.x, -v.z) - f.twist)), -0.9, 0.9) * (0.3 + 0.7 * ache); }
     if (this.blind > 0 && !this.dead) { yaw = 0.7 * Math.sin(this.sway * 3.3) * ache; f.headPitch += 0.25 * Math.sin(this.sway * 4.7) * ache; f.jaw = Math.max(f.jaw, 0.5 * ache); }
     let quick = 1; if (biting) { const h = { L: 0, R: 0 }; this.animateAttack(q, h, () => {}); f.jaw = q.jaw; f.headPitch += clamp(q.headPitch, -0.5, 0.45) + (this.t < GIANT.biteWindup ? -0.25 : 0.2); f.pitch += clamp(q.pitch - 0.1, -0.2, 0.16); yaw = clamp(q.headYaw - f.twist, -0.9, 0.9); quick = 0.4; }

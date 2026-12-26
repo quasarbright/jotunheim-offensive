@@ -1,12 +1,11 @@
-// How a giant goes down when both its heels are cut, and how it gets back up. Two ways:
-// `fours`: both at once. Its knees slam down, then its hands, and it's stuck there on all fours.
-// `sit`: the second leg goes while it's already kneeling. It topples over toward that leg, lands on its backside and props itself up on its arms, legs straight out.
+// How a giant goes down when both its heels are cut, and how it gets back up. It ends up sitting (`sit`), legs straight out, propped on its hands behind it, its neck open to anyone behind.
+// Cut one after the other, it topples over from its knee toward the second leg. Cut both at once, both feet shoot out from under it and it drops straight down on its backside.
 // Each is a list of poses in time. Hands, feet and knees are put exactly where they land, so nothing slides once it's down.
 import { V, clamp01, lerp } from '../math.js';
 
 // How a new giant comes up out of the snow: how long it takes, and when there's something of it to hit.
 export const RISE = { time: 4.02, out: 0.7 };
-export const DOWN = { fall: { fours: 1.5, sit: 1.6 }, rise: { fours: 2.5, sit: 2.9, snow: RISE.time } };
+export const DOWN = { fall: { sit: 1.6 }, rise: { sit: 2.9, snow: RISE.time } };
 const spun = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
 const EASE = { drop: (u) => u ** 1.9, settle: (u) => 1 - (1 - u) ** 2.2, smooth: (u) => u * u * (3 - 2 * u) };
 const NUMBERS = ['pelvisX', 'pelvisY', 'pelvisZ', 'pitch', 'roll', 'twist', 'turn', 'headPitch', 'headRoll', 'jaw', 'curl', 'toesL', 'toesR', 'gripL', 'gripR', 'flatL', 'flatR'], SPOTS = ['handL', 'handR', 'footL', 'footR'];
@@ -15,27 +14,6 @@ const still = { pelvisX: 0, pelvisY: 4.7, pelvisZ: 0, pitch: 0, roll: 0, twist: 
 
 const both = (x, y, z) => ({ L: V(-x, y, z), R: V(x, y, z) });
 const frame = (t, ease, o, hands, feet, extra) => ({ t, ease, ...still, ...o, handL: hands.L, handR: hands.R, footL: feet.L, footR: feet.R, ...extra });
-const FOURS = () => {
-  const palms = both(2.15, 0.42, -5.2), feet = both(1.35, 0, 2.1), flat = { flatL: 1, flatR: 1 };
-  const down = frame(1.5, 'smooth', { pelvisY: 4.72, pelvisZ: -1.15, pitch: 1.3, headPitch: -0.5, ...flat }, palms, feet);
-  return {
-    fall: [
-      frame(0.42, 'drop', { pelvisY: 4.62, pelvisZ: -0.85, pitch: 0.42, headPitch: -0.25, jaw: 0.9 }, both(3.3, 6.4, -3.4), feet, { hit: ['kneeL', 'kneeR'], k: 1.25 }),
-      frame(0.6, 'settle', { pelvisY: 4.5, pelvisZ: -0.95, pitch: 0.58, headPitch: 0, jaw: 0.9 }, both(2.9, 4.6, -4.7), feet),
-      frame(0.95, 'drop', { pelvisY: 4.66, pelvisZ: -1.15, pitch: 1.27, headPitch: -0.45, jaw: 0.5, ...flat }, palms, feet, { hit: ['wristL', 'wristR'], k: 1 }),
-      frame(1.16, 'settle', { pelvisY: 4.58, pelvisZ: -1.25, pitch: 1.47, headPitch: 0.15, jaw: 0.35, ...flat }, palms, feet), // its arms give under the weight, and hold
-      down,
-    ],
-    rise: [
-      frame(0.3, 'smooth', { pelvisY: 4.6, pelvisZ: -1.2, pitch: 1.4, headPitch: -0.1, jaw: 0.4, ...flat }, palms, feet), // gathers itself
-      frame(0.62, 'settle', { pelvisY: 4.75, pelvisZ: -0.9, pitch: 0.95, headPitch: -0.3, jaw: 0.6, flatL: 0.3, flatR: 0.3 }, both(2.2, 1.7, -4.7), feet), // and shoves off
-      frame(1.05, 'smooth', { pelvisY: 4.8, pelvisZ: -0.3, pitch: 0.22, headPitch: 0.05, gripL: 0.8, gripR: 0.8 }, both(2.7, 4.4, -2.1), feet),
-      frame(1.45, 'smooth', { pelvisY: 5.2, pelvisZ: 0.3, pelvisX: 0.1, pitch: 0.42, headPitch: -0.1, gripL: 0.4, gripR: 1 }, { L: V(-2.6, 4.4, -1.6), R: V(1.7, 5.2, -2.4) }, { L: V(-1.35, 0, 2.1), R: V(1.5, 0, -1.4) }, { step: 'R', high: 0.9 }), // one foot under it, a hand on that knee
-      frame(2.0, 'smooth', { pelvisY: 7.7, pelvisZ: 0, pitch: 0.3, headPitch: -0.1, gripL: 0, gripR: 0.3 }, { L: V(-2.6, 6.2, -1.2), R: V(2.3, 6.2, -2) }, { L: V(-1.2, 0, 0.4), R: V(1.5, 0, -1.2) }, { step: 'L', high: 0.8 }),
-      frame(2.5, 'smooth', { pelvisY: 8.6, pitch: 0.06, gripL: 0, gripR: 0 }, both(2.5, 7.2, -0.8), both(1.15, 0, 0), { step: 'R', high: 0.35 }),
-    ],
-  };
-};
 // `snow`: up out of the ground. The snow swells, a fist comes through and slaps down, then the other, the head and shoulders break out between them,
 // and it hauls itself up on its arms, gets a knee under it and stands. `dig` marks what breaks the snow: 1 and 2 the hands, 3 the head.
 const SNOW = () => {
@@ -59,18 +37,25 @@ const SNOW = () => {
     frame(4.02, 'smooth', { pelvisY: 8.6, pitch: 0.06, gripL: 0, gripR: 0 }, both(2.5, 7.2, -0.8), both(1.15, 0, 0), { step: 'R', high: 0.35 }),
   ];
 };
-// k: which way it falls, 1 for its right. a: how far round it ends up facing.
-const SIT = (k, a) => {
-  const s = k > 0 ? 'R' : 'L', o = k > 0 ? 'L' : 'R', at = V(k * 2.9, 0, 1.9), put = (x, y, z) => spun(V(x, y, z), a).add(at), sides = (n, o_) => ({ L: n(-1), R: n(1), ...o_ });
+// k: which way it falls, 1 for its right. a: how far round it ends up facing. both: cut at once, from standing.
+const SIT = (k, a, both_) => {
+  const s = k > 0 ? 'R' : 'L', o = k > 0 ? 'L' : 'R', at = both_ ? V(k * 0.5, 0, 2.6) : V(k * 2.9, 0, 1.9), put = (x, y, z) => spun(V(x, y, z), a).add(at), sides = (n, o_) => ({ L: n(-1), R: n(1), ...o_ });
   const near = { [s]: put(k * 3.0, 0.42, 2.6) }, palms = { ...near, [o]: put(-k * 2.7, 0.42, 2.9) }, legs = sides((x) => put(x * 1.5, 0.08, -7.95)), tucked = sides((x) => put(x * 1.55, 0, -3.9)), feet = both(1.15, 0, 0);
   const ends = { pelvisX: at.x, pelvisZ: at.z, twist: a, turn: a }, up = { toesL: 1, toesR: 1 }, flat = { flatL: 1, flatR: 1 }, knee = { [s]: V(k * 1.6, 0, -2.3), [o]: V(-k * 1.35, 0, 3.1) };
+  const arms = (x, y, z) => sides((n) => put(n * x, y, z)), down = frame(1.6, 'smooth', { ...ends, pelvisY: 1.3, roll: -k * 0.05, pitch: -0.54, headPitch: 0.34, ...flat, ...up }, palms, legs);
   return {
-    fall: [
+    fall: both_ ? [
+      frame(0.4, 'drop', { pelvisX: at.x * 0.3, pelvisY: 6.2, pelvisZ: 1.0, pitch: 0.18, headPitch: -0.3, twist: a * 0.2, turn: a * 0.2, jaw: 1, curl: -0.1, toesL: 0.5, toesR: 0.5 }, both(3.7, 8.3, -1.9), both(1.35, 0.25, -2.9)), // both feet go, arms fly up
+      frame(0.74, 'drop', { ...ends, pelvisY: 1.42, pitch: 0.02, headPitch: -0.2, twist: a * 0.9, turn: a * 0.9, jaw: 0.9, ...up }, arms(3.7, 4.4, 0.9), sides((x) => put(x * 1.6, 1.5, -7.0)), { hit: ['pelvis'], k: 1.5 }),
+      frame(0.96, 'drop', { ...ends, pelvisY: 1.32, pitch: -0.55, headPitch: 0.35, jaw: 0.5, ...flat, ...up }, palms, legs, { hit: ['heelL', 'heelR', 'wristL', 'wristR'], k: 0.9 }),
+      frame(1.16, 'settle', { ...ends, pelvisY: 1.26, pitch: -0.7, headPitch: 0.6, jaw: 0.3, ...flat, ...up }, palms, legs),
+      down,
+    ] : [
       frame(0.36, 'drop', { pelvisX: k * 1.1, pelvisY: 4.0, pelvisZ: 0.5, roll: -k * 0.34, pitch: 0.15, twist: a * 0.1, turn: a * 0.1, headRoll: k * 0.2, jaw: 0.9 }, { [s]: V(k * 3.6, 3.4, 0.9), [o]: V(-k * 3.0, 6.6, -2.6) }, { ...knee, [s]: V(k * 1.2, 0.15, -3) }), // the leg shoots out from under it
       frame(0.68, 'drop', { ...ends, pelvisY: 1.42, roll: -k * 0.3, pitch: 0.12, twist: a * 0.75, turn: a * 0.7, headRoll: k * 0.25, jaw: 0.9, ['flat' + s]: 1, ['toes' + s]: 0.7, ['toes' + o]: 0.3 }, { ...near, [o]: put(-k * 3.6, 4.9, -2.2) }, { [s]: put(k * 1.9, 1.4, -6.9), [o]: put(-k * 2.1, 1.5, -5.6) }, { hit: ['pelvis', 'wrist' + s], k: 1.3 }),
       frame(0.98, 'drop', { ...ends, pelvisY: 1.3, roll: -k * 0.12, pitch: -0.58, headPitch: 0.35, jaw: 0.5, ...flat, ...up }, palms, legs, { hit: ['heelL', 'heelR', 'wrist' + o], k: 0.8 }),
       frame(1.16, 'settle', { ...ends, pelvisY: 1.26, roll: -k * 0.04, pitch: -0.7, headPitch: 0.6, jaw: 0.3, ...flat, ...up }, palms, legs),
-      frame(1.6, 'smooth', { ...ends, pelvisY: 1.3, roll: -k * 0.05, pitch: -0.54, headPitch: 0.34, ...flat, ...up }, palms, legs),
+      down,
     ],
     rise: [
       frame(0.55, 'smooth', { ...ends, pelvisY: 1.35, pitch: -0.28, headPitch: 0.25, jaw: 0.4, ...flat, toesR: 0, toesL: 0.6 }, palms, { L: put(-1.5, 0.05, -7), R: tucked.R }, { step: 'R', high: 0.5 }), // one leg pulled in, then the other
@@ -83,7 +68,7 @@ const SIT = (k, a) => {
   };
 };
 
-export const plan = (as, k, a) => (as === 'snow' ? { fall: [], rise: SNOW() } : as === 'fours' ? FOURS() : SIT(k, a));
+export const plan = (as, k, a, both) => (as === 'snow' ? { fall: [], rise: SNOW() } : SIT(k, a, both));
 // What it was doing when it got cut, to fall from.
 export const caught = (p) => { const f = { t: 0 }; for (const n of NUMBERS) f[n] = p[n] || 0; for (const n of SPOTS) f[n] = p[n].clone(); return f; };
 export function between(frames, from, t) {
@@ -95,6 +80,6 @@ export function between(frames, from, t) {
   return out;
 }
 // Where the parts that need room end up: [from, to] along the ground, in the giant's own space.
-export const needs = (as, k, a) => { const f = plan(as, k, a).fall.at(-1), hips = V(f.pelvisX, 0, f.pelvisZ); return as === 'fours' ? [[hips, V(0, 0, -7.6)], [hips, f.handL], [hips, f.handR]] : [[V(), hips], ...['footL', 'footR', 'handL', 'handR'].map((n) => [hips, f[n]])]; };
-// Which way round to sit: as far round toward the uncut side as looks best, unless a house is there.
-export const TURNS = { sit: [0.95, 0.6, 1.35, 0.25, 1.8, -0.2, -0.7, 2.4, -1.2], fours: [0] };
+export const needs = (as, k, a, both) => { const f = plan(as, k, a, both).fall.at(-1), hips = V(f.pelvisX, 0, f.pelvisZ); return [[V(), hips], ...['footL', 'footR', 'handL', 'handR'].map((n) => [hips, f[n]])]; };
+// Which way round to sit: as far round toward the uncut side as looks best, or nearly straight when both go at once, unless a house is there.
+export const TURNS = { sit: [0.95, 0.6, 1.35, 0.25, 1.8, -0.2, -0.7, 2.4, -1.2], both: [0.15, 0.6, 0.95, 1.35, 1.8, 2.4] };

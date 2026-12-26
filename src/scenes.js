@@ -1,7 +1,7 @@
 // Small staged moments in the real game, one link each. gallery.html lists them, and a test opens every one.
 import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
-import { V } from './math.js';
+import { V, clamp01 } from './math.js';
 import { MOVES } from './moves.js';
 import { SLASH, TICK } from './config.js';
 import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
@@ -46,6 +46,18 @@ function slideRun(g, x, every = 3.2, from = 33) {
   const near = p.pos.z - r.t.point('calfL').z; if (near < (x ? 0.4 : 1.8)) r.let = true; return { x: 0, y: 1, look: V(0, -0.1, -0.995), slash: !r.let && g.time - r.at > 0.25 };
 }
 
+// Under it from the front, through both heels or the second one, round to face it, and a hook into the neck it's left open behind it.
+function heelsAndNeck(g, second) {
+  const p = g.player, x = second ? -3.2 : 0; let r = g.run;
+  if (!r || g.time - r.at > 6.5) { g.giants.length = 0; const t = giant(g, 0, 4, Math.PI); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; r = g.run = { at: g.time, t }; p.reset(V(x, 2.2, second ? 31 : 38)); p.vel.set(0, -5, -34); if (second) { t.hurtKnee('L'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; } }
+  const n = g.time - r.at, t = r.t; if (!r.cut && t.downAs) r.cut = n; if (!r.let && p.pos.z - t.point('calfL').z < (second ? 0.2 : 1.2)) r.let = true;
+  const k = { x: 0, y: 1, look: V(0, -0.1, -0.995), slash: !r.let && n > 0.2, follow: true }; if (!r.cut) return k;
+  const m = n - r.cut, u = clamp01((m - 0.3) / 0.45), turn = Math.PI * u * u * (3 - 2 * u), to = t.point('neckSpot').sub(p.pos), d = to.length(); to.normalize(); if (t.dead) return { ...k, look: r.look || k.look, y: 0 };
+  const look = u < 1 ? V(Math.sin(turn), -0.05, -Math.cos(turn)) : to; r.look = look.clone(); const go = u >= 1 && m > HEELS.go; if (go && d < HEELS.cut) r.done = true;
+  return { ...k, look, y: u < 0.3 ? 1 : 0, reel: true, jumpPressed: go && !r.up && (r.up = true), hooks: [go && m > HEELS.go + 0.14 && !r.done], slash: m > HEELS.go - 0.35 && !r.done };
+}
+const HEELS = { go: 1.2, cut: 7 };
+
 // Drifting along over the street, one burst every two and a half seconds.
 function burstDrill(g, k) {
   const p = g.player, run = g.run ??= { n: 0 }, at = ++run.n % 125; // clearing g.run starts it over, which is how clips replay it
@@ -72,7 +84,7 @@ export const SCENES = [
   { id: 'bite', name: 'Hanging in front of its mouth', states: ['attack'], set(g, c) { spot(g, c, V(0, 12.6, -0.2), Math.PI, 0); giant(g, 0, 4, 0, 0); g.player.vel.set(0, 6.5, 0); } },
   { id: 'blind', name: 'Cut eyes: holds its face, then flails', states: ['clutch', 'flail', 'idle'], set(g, c) { spot(g, c, V(0, 1.03, -19), Math.PI, 0.2); giant(g, 0, 4, 0, 100).hurtEyes(); } },
   { id: 'blindhand', name: 'Blind with one hand cut', states: ['clutch', 'flail'], set(g, c) { spot(g, c, V(0, 1.03, -19), Math.PI, 0.2); const t = giant(g, 0, 4, 0, 100); t.hurtHand('L'); t.hurtEyes(); } },
-  { id: 'fours', name: 'Both heels cut at once: down on all fours, then up', states: ['fall', 'kneel', 'rise'], events: ['drop'], set(g, c) { spot(g, c, V(-13, 1.03, 14), -1.2, 0.1); const t = giant(g, 0, 4); hurt(g, t, 'both'); t.injured.knee = 4; } },
+  { id: 'bothheels', name: 'Both heels cut at once: drops on its backside, then up', states: ['fall', 'kneel', 'rise'], events: ['drop'], set(g, c) { spot(g, c, V(-13, 1.03, 14), -1.2, 0.1); const t = giant(g, 0, 4); hurt(g, t, 'both'); t.injured.knee = 4; } },
   { id: 'sit', name: 'The second heel cut while it kneels: tips over and sits, then up', states: ['fall', 'kneel', 'rise'], events: ['drop'], set(g, c) { spot(g, c, V(-13, 1.03, -8), -2.2, 0.1); const t = giant(g, 0, 4); hurt(g, t, 'L'); t.injured.knee = 4; }, act(g) { const t = g.giants[0]; if (t && t.state === 'kneel' && !t.downAs && t.t > 0.3) { hurt(g, t, 'R'); t.injured.knee = 4; } return {}; } },
   { id: 'blindknee', name: 'Blind and on its knee', states: ['fall', 'flail', 'kneel'], set(g, c) { spot(g, c, V(0, 1.03, -19), Math.PI, 0.2); const t = giant(g, 0, 4, 0, 100); t.hurtEyes(); t.blind = 5; t.hurtKnee('R'); } },
   { id: 'eyes', name: 'Cutting its eyes', states: ['clutch', 'flail'], events: ['eyes'], set(g, c) { spot(g, c, V(0, 12.5, -24), Math.PI, 0); g.player.vel.set(0, 6.5, 28); giant(g, 0, 4); }, act(g, i) { const t = g.giants[0], p = g.player; if (g.time > 2 || !t || t.blind > 0) return { slash: i.slash }; const to = t.point('eyes').add(V(0.8, 0.5, 0)).sub(p.pos), d = to.length(); if (d > 2) p.vel.copy(to.setLength(28)).setY(p.vel.y + 0.26); return { slash: d > 5, look: t.point('eyes').sub(p.pos).normalize().setZ(1).normalize() }; } },
@@ -104,6 +116,7 @@ export const SCENES = [
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   { id: 'slide-both', name: 'Slice: a full charge in a knee slide takes both heels', states: ['fall', 'kneel', 'rise'], events: ['slide', 'charged', 'knee', 'drop'], set(g, c) { spot(g, c, V(0, 2.2, 45), 0, -0.1); g.run = null; slideRun(g, 0, 11, 45); }, act(g) { const k = slideRun(g, 0, 11, 45), t = g.run.t; if (t.injured.knee > 3.2) t.injured.knee = 3.2; return k; } },
   { id: 'slide-second', name: 'Slice: the other heel, while it is down on one knee', states: ['fall', 'kneel', 'rise'], events: ['slide', 'knee', 'drop'], set(g, c) { spot(g, c, V(3.4, 2.2, 33), 0, -0.1); g.run = null; slideRun(g, 3.4, 12); }, act(g) { const k = slideRun(g, 3.4, 12), t = g.run.t; if (!t.down && !t.once) { t.once = true; t.hurtKnee('L'); t.go('kneel'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; t.clock.attack = t.clock.bite = 99; } if (t.downAs && t.injured.knee > 3.2) t.injured.knee = 3.2; return k; } },
+  ...[['heels-neck', 'Both heels, then the neck from behind', false], ['heel-neck', 'The second heel, then the neck from behind', true]].map(([id, name, second]) => ({ id, name, states: ['fall', 'kneel'], events: ['knee', 'drop', 'attach', 'kill'], set(g, c) { spot(g, c, V(0, 2.2, 38), 0, -0.1); g.run = null; heelsAndNeck(g, second); if (c) c.reset(g.player.pos, 0, -0.1); }, act(g) { return heelsAndNeck(g, second); } })),
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); if (p.pos.z < -60) p.pos.set(0, 60, 150); return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
