@@ -7,8 +7,10 @@ import { Clock } from './clock.js';
 import { Projector } from './film.js';
 import { Winder } from './wind.js';
 import { icon } from './icons.js';
+import { still } from './picture.js';
 import { title } from '../ui/menus.js';
 
+const off = (b, on) => b.setAttribute('aria-disabled', String(!!on)); // it keeps its place for the keyboard
 const $ = (id) => document.getElementById(id), SPEEDS = [0.125, 0.25, 0.5, 1, 2], NAMES = { 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
 const LONG = 30 / TICK, NEAR = 9, REST = 2500; // the most of a clip that's shown, how close (px) the line snaps to a mark, and how long the controls stay while it plays
 const LEAD = 110, ROUGH = 6; // steps played unseen before a moment, so her pose, the camera and the bits in the air are what they were. Only a few while you drag
@@ -23,12 +25,12 @@ export class Replay {
     Object.assign(this, { view, hud, sound, city, use, happened, calm, on: false, speed: 1 }); this.winder = new Winder($('view')); this.clock = new Reel(); this.chase = new ChaseCamera(city.world); this.controls();
   }
   // `text` gives the clip as text to paste, `save` keeps it (null when it's already kept), and `done` is what to do when you leave.
-  open(clip, { name, text, done, live = null, save = null, note = '' }) {
+  open(clip, { name, text, done, live = null, save = null, oldest = null, note = '' }) {
     const { hud, view } = this; this.clip = clip; this.film = new Projector(this.city, clip); this.film.show(0); this.last = clip.length - 1; this.first = Math.max(0, clip.length - LONG); /* it can start up to a second early, on a whole reel */ this.done = done; this.live = live; this.text = null; this.said = ''; this.dragging = false; this.want = null; this.on = true;
     this.was = { hud: Object.fromEntries(['slams', 'taught', 'hint', 'killed', 'hung', 'jumped', 'quiet', 'remember', 'lesson'].map((k) => [k, hud[k]])), giants: this.city.world.giants }; Object.assign(hud, { quiet: true, remember: false, lesson: null, hint: 99, slams: 3, taught: 9 }); hud.reset(); $('hint').classList.remove('on'); $('taps').hidden = true;
     this.before = this.use(this.film.game, this.chase, this.clock); this.city.world.giants = this.film.game.giants; this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush];
     this.name = name; title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
-    $('clipCopy').hidden = !text; this.save = save; this.keeping(save ? '' : 'Saved'); this.note(note || (this.film.same ? '' : 'The town has changed since this was kept')); this.copied(''); if (text) text().then((t) => { if (this.clip === clip) this.text = t; }, (e) => { console.error(e); if (this.clip === clip) this.copied('Couldn’t Copy'); });
+    $('clipCopy').hidden = !text; this.save = save; this.oldest = oldest; this.keeping(save ? '' : 'Saved'); this.note(note || (this.film.same ? '' : 'The town has changed since this was kept')); this.copied(''); if (text) text().then((t) => { if (this.clip === clip) this.text = t; }, (e) => { console.error(e); if (this.clip === clip) this.copied('Couldn’t Copy'); });
   }
   close() {
     if (!this.on) return; const { view, hud, city } = this, { live } = this; this.playing = false;
@@ -72,7 +74,7 @@ export class Replay {
   // --- the controls -------------------------------------------------------------------------------
   controls() {
     const press = (id, name, tip, does, solid) => { const b = $(id); if (name) b.replaceChildren(icon(name, solid)); if (tip) { b.dataset.tooltip = tip; b.setAttribute('aria-label', tip.replace(/ \(.*/, '')); } b.onclick = does; };
-    press('clipLess', 'less', 'Back one second (←), or one step (Shift ←)', () => this.nudge(-50)); press('clipMore', 'more', 'Forward one second (→), or one step (Shift →)', () => this.nudge(50)); press('clipPlay', 'pause', '', () => this.pause()); press('clipSlower', 'slower', '', () => this.faster(-1)); press('clipFaster', 'faster', '', () => this.faster(1)); press('clipCopy', '', 'Copy as text, to paste into a chat or back into Clips', () => this.copy()); press('clipSave', '', '', () => this.keep()); press('clipBack', '', 'Back (Esc)', () => this.leave()); $('clipBack').prepend(icon('back'));
+    press('clipLess', 'less', 'Back one second (←), or one step (Shift ←)', () => this.nudge(-50)); press('clipMore', 'more', 'Forward one second (→), or one step (Shift →)', () => this.nudge(50)); press('clipPlay', 'pause', '', () => this.pause()); press('clipSlower', 'slower', '', () => this.faster(-1)); press('clipFaster', 'faster', '', () => this.faster(1)); press('clipCopy', '', 'Copy as text, to paste into a chat or back into Clips', () => this.copy()); press('clipSave', '', '', () => this.keep()); addEventListener('resize', () => { if (this.on) requestAnimationFrame(() => { if (this.on) this.marks(); }); }); press('clipBack', '', 'Back (Esc)', () => this.leave()); $('clipBack').prepend(icon('back'));
     const line = $('clipSeek'); line.oninput = () => { const wide = (line.clientWidth - 18) / Math.max(1, this.last - this.first), close = this.dragging && this.clip.marks.filter((m) => m.what !== 'hole').map((m) => m.step).sort((a, b) => Math.abs(a - line.value) - Math.abs(b - line.value))[0]; if (close && Math.abs(close - line.value) * wide < NEAR) line.value = close; this.want = [+line.value, this.dragging]; }; line.onpointerdown = () => { this.dragging = true; this.resume = this.playing; if (this.playing) this.pause(true); };
     line.onpointerup = line.onpointercancel = () => { if (!this.dragging) return; this.dragging = false; this.want = [+line.value, false]; line.blur(); if (this.resume) { const [to] = this.want; this.want = null; this.seek(to); this.pause(false); } };
     // First in line, so Esc leaves the clip and nothing more.
@@ -94,20 +96,27 @@ export class Replay {
   }
   line() { const s = $('clipSeek'); if (!this.dragging) s.value = this.i; s.style.setProperty('--p', `${((this.dragging ? +s.value : this.i) - this.first) / Math.max(1, this.last - this.first) * 100}%`); const now = at(this.i + 1 - this.first); if ($('clipNow').textContent !== now) $('clipNow').textContent = now; const end = this.i >= this.last ? 1 : this.i <= this.first ? -1 : 0; if (end !== this.end) { this.end = end; this.refresh(); } }
   refresh() {
-    const b = $('clipPlay'), what = this.playing ? 'Pause' : this.i >= this.last ? 'Play Again' : 'Play'; b.replaceChildren(icon({ Pause: 'pause', Play: 'play', 'Play Again': 'again' }[what], what === 'Play')); b.setAttribute('aria-label', what); $('clipLess').disabled = this.i <= this.first; $('clipMore').disabled = this.i >= this.last;
-    $('clipSpeed').textContent = NAMES[this.speed]; const [slow, fast] = [$('clipSlower'), $('clipFaster')]; slow.disabled = this.speed === SPEEDS[0]; fast.disabled = this.speed === SPEEDS[SPEEDS.length - 1]; for (const [e, off, on, end] of [[slow, slow.disabled, 'Half the speed (−)', 'As slow as it goes'], [fast, fast.disabled, 'Twice the speed (+)', 'As fast as it goes']]) { e.dataset.tooltip = off ? end : on; e.setAttribute('aria-label', off ? end : on.slice(0, -4)); }
+    const b = $('clipPlay'), what = this.playing ? 'Pause' : this.i >= this.last ? 'Play Again' : 'Play'; b.replaceChildren(icon({ Pause: 'pause', Play: 'play', 'Play Again': 'again' }[what], what === 'Play')); b.setAttribute('aria-label', what); off($('clipLess'), this.i <= this.first); off($('clipMore'), this.i >= this.last);
+    $('clipSpeed').textContent = NAMES[this.speed]; const [slow, fast] = [$('clipSlower'), $('clipFaster')]; const least = this.speed === SPEEDS[0], most = this.speed === SPEEDS[SPEEDS.length - 1]; off(slow, least); off(fast, most); for (const [e, off, on, end] of [[slow, least, 'Half the speed (−)', 'As slow as it goes'], [fast, most, 'Twice the speed (+)', 'As fast as it goes']]) { e.dataset.tooltip = off ? end : on; e.setAttribute('aria-label', off ? end : on.slice(0, -4)); }
   }
-  copied(what) { this.said = what; const b = $('clipCopy'); b.replaceChildren(icon(what === 'Copied' ? 'done' : 'copy'), ...what ? [Object.assign(document.createElement('span'), { textContent: what })] : []); clearTimeout(this.saidFor); if (what) this.saidFor = setTimeout(() => this.copied(''), 1800); }
-  note(what, seconds = 0) { $('clipNote').textContent = what; clearTimeout(this.noteFor); if (seconds) this.noteFor = setTimeout(() => { $('clipNote').textContent = ''; }, seconds * 1000); }
+  copied(what) { const b = $('clipCopy'); b.replaceChildren(icon(what === 'Copied' ? 'done' : 'copy')); clearTimeout(this.saidFor); if (what) { this.note({ Copied: 'Copied. Paste it in a chat, or in Clips on the main menu.' }[what] || what, 4); this.saidFor = setTimeout(() => this.copied(''), 1800); } }
+  // A line over the bar, with a button in it if there's something to do about it.
+  note(what, seconds = 0, act = null) { const n = $('clipNote'); n.textContent = what; if (act) n.append(Object.assign(document.createElement('button'), { textContent: act[0], onclick: act[1] })); clearTimeout(this.noteFor); if (seconds) this.noteFor = setTimeout(() => { n.textContent = ''; }, seconds * 1000); }
   // The button that keeps the clip: what it says now.
-  keeping(what) { const b = $('clipSave'); b.disabled = !!what; b.replaceChildren(icon(what === 'Saved' ? 'done' : 'save'), Object.assign(document.createElement('span'), { textContent: what || 'Save Clip' })); b.dataset.tooltip = what === 'Saved' ? 'It’s in Clips, on the main menu' : 'Keep this clip in Clips, on the main menu (S)'; }
-  async keep() {
-    if (!this.save || $('clipSave').disabled) return; const { clip } = this, mine = () => this.clip === clip; this.keeping('Saving');
-    try { await this.save(); if (mine()) { this.save = null; this.keeping('Saved'); this.note('Saved. It’s in Clips, on the main menu.', 4); } }
-    catch (e) { if (!['full', 'nowhere'].includes(e.message)) console.error(e); if (mine()) { this.keeping(''); this.note({ full: 'There’s no room left in this browser. Delete a clip in Clips, then save this one.', nowhere: 'This browser won’t keep anything here. A private window does that.' }[e.message] || 'That didn’t save. Try again.'); } }
+  keeping(what) { const b = $('clipSave'); this.busy = !!what; off(b, what); b.replaceChildren(icon(what === 'Saved' ? 'done' : 'save'), Object.assign(document.createElement('span'), { textContent: what || 'Save Clip' })); if (what) delete b.dataset.tooltip; else b.dataset.tooltip = 'Keep this clip in Clips, on the main menu (S)'; }
+  // With no room left, the oldest clip can make way (`over`).
+  async keep(over = false) {
+    if (!this.save || this.busy) return; const { clip } = this, mine = () => this.clip === clip; this.keeping('Saving'); this.note('');
+    try { await this.save(over); if (mine()) { this.save = null; this.keeping('Saved'); this.note('It’s in Clips, on the main menu.', 4); } }
+    catch (e) {
+      if (!['full', 'nowhere'].includes(e.message)) console.error(e); if (!mine()) return; this.keeping(''); const old = this.oldest && this.oldest(); if (e.message === 'full' && old && !over) { this.note(`There’s no room left in this browser. Your oldest clip is ${old}.`, 0, ['Replace It', () => { $('clipSave').focus({ preventScroll: true }); this.keep(true); }]); return; }
+      this.note({ full: 'There’s no room left in this browser. You can still copy it as text.', nowhere: 'This browser won’t keep anything here, as in a private window. You can still copy it as text.' }[e.message] || 'That didn’t save. Try again.');
+    }
   }
+  // A still from this clip, a moment after step `i`. It goes there and back before anything is shown.
+  picture(i) { const was = this.i, { view } = this; this.seek(Math.min(this.last, i + 9)); view.render(); const pic = still($('view')); this.seek(was); view.render(); return pic; }
   async copy() {
-    const clip = this.clip; if (!this.text) { this.copied('One Moment'); return; } const [line, ...rest] = this.text.split('\n'), full = [`${line}, stopped at ${at(this.i)} of ${at(clip.length)}`, ...rest].join('\n'); // where you stopped says which moment you mean
+    const clip = this.clip; if (!this.text) { this.note('One moment, it’s still being written.', 2); return; } const [line, ...rest] = this.text.split('\n'), full = [`${line}, stopped at ${at(this.i)} of ${at(clip.length)}`, ...rest].join('\n'); // where you stopped says which moment you mean
     try { await navigator.clipboard.writeText(full); this.copied('Copied'); } catch { const t = Object.assign(document.createElement('textarea'), { value: full }); document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); this.copied(ok ? 'Copied' : 'Couldn’t Copy'); }
   }
 }

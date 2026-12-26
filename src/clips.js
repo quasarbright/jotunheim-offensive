@@ -23,7 +23,7 @@ export class Clips {
 
   // A kill, in the step that's about to be kept. `says` is what it's called, `stands` how the run stands.
   kill(e, says) {
-    const now = this.film.steps, best = (k) => this.due[k]?.about.value ?? this.kept[k]?.value ?? 0, note = (k, value, more, from, due = now + AFTER) => { if (value > best(k)) this.due[k] = { from: Math.max(0, from), to: now + AFTER, due, about: { kind: k, value, says: more, on: Date.now() } }; };
+    const now = this.film.steps, best = (k) => this.due[k]?.about.value ?? this.kept[k]?.value ?? 0, note = (k, value, more, from, due = now + AFTER) => { if (value > best(k)) this.due[k] = { from: Math.max(0, from), to: now + AFTER, due, about: { kind: k, value, says: more, on: Date.now(), kill: now } }; };
     if (e.streak <= 1 || this.first === null) this.first = now; note('best', e.points, says, now - BEFORE); note('fast', Math.round(e.speed), says, now - BEFORE); if (e.streak > 1) note('streak', e.streak, '', this.first - RUNUP, now + OVER); this.lastKill = now; this.holdOn();
   }
   // The film keeps what a clip still needs.
@@ -33,16 +33,21 @@ export class Clips {
   keep(k, d, more) {
     if (!this.store) return; const clip = this.film.cut(d.from, d.to), about = { ...more.about, ...d.about, seconds: Math.round(clip.length / STEPS) }, was = this.kept[k]; this.kept[k] = about;
     const said = { best: `${about.value.toLocaleString('en-US')} points`, fast: `${about.value} m/s`, streak: `${about.value} kills` }[k];
-    this.saving = this.saving.then(async () => { const { bytes, text } = await this.press({ clip: { ...clip }, about, end: null, line: `Midgard Offensive, ${KINDS[k].toLowerCase()}, ${said}` }); await this.store.put(k, { about, bytes, text }); }).then(() => this.changed(), (e) => { console.error(e); if (this.kept[k] === about) this.kept[k] = was; });
+    this.saving = this.saving.then(async () => { about.pic = await about.pic || ''; delete about.kill; const { bytes, text } = await this.press({ clip: { ...clip }, about, end: null, line: `Midgard Offensive, ${KINDS[k].toLowerCase()}, ${said}` }); await this.store.put(k, { about, bytes, text }); }).then(() => this.changed(), (e) => { console.error(e); if (this.kept[k] === about) this.kept[k] = was; });
   }
-  // Keeps a clip for good. `text` is it as text. Says why when it can't: 'full' or 'nowhere'.
-  async save(clip, about, text) {
-    await this.ready; if (!this.store) throw new Error('nowhere'); const id = `saved-${Date.now()}`, one = { ...about, id, on: Date.now(), seconds: Math.round(clip.length / STEPS) };
+  // A still of each kill that's about to be kept, taken a moment after it. Call it right after drawing: it only asks for one when it needs it.
+  picture(take) { if (this.film.steps - this.lastKill < 8) return; for (const d of Object.values(this.due)) if (!d.about.pic && d.about.kill === this.lastKill) d.about.pic = take(); }
+  // Keeps a clip for good. `text` is it as text, `about.of` says what it's a copy of, so nobody saves the same one twice. `over`: in the place of the oldest.
+  // Says why when it can't: 'full' or 'nowhere'.
+  async save(clip, about, text, over = false) {
+    await this.ready; if (!this.store) throw new Error('nowhere'); const id = `saved-${Date.now()}`, one = { played: Date.now(), ...about, id, on: Date.now(), seconds: Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6) }, old = over ? this.oldest : null;
     const copy = { ...clip, steps: clip.steps.map((s) => ({ kinds: s.kinds.slice(), nums: s.nums.slice(), exact: null })), star: null }, { bytes } = await this.press({ clip: copy, about: one, text }); // the worker takes what it's given, and this one is still playing
-    await this.list((all) => [one, ...all], [[id, { about: one, bytes, text }]]); return one;
+    await this.list((all) => [one, ...all.filter((a) => !old || a.id !== old.id)], [[id, { about: one, bytes, text }]], old ? [old.id] : []); return one;
   }
-  async list(change, put = [], gone = []) { const run = this.saving.then(async () => { const all = change(await this.store.get('saved') || []); try { await this.store.both([...put, ['saved', all]], gone); } catch (e) { throw /quota/i.test(`${e && e.name}`) ? new Error('full') : e; } this.saved = all; this.changed(); }); this.saving = run.catch(() => {}); return run; } // another tab may have saved some too
+  get oldest() { return this.saved[this.saved.length - 1] || null; }
+  has(of) { return this.saved.some((a) => a.of === of); }
+  async list(change, put = [], gone = []) { const run = this.saving.then(async () => { const all = change(await this.store.get('saved') || []).sort((a, b) => b.on - a.on); try { await this.store.both([...put, ['saved', all]], gone); } catch (e) { throw /quota/i.test(`${e && e.name}`) ? new Error('full') : e; } this.saved = all; this.changed(); }); this.saving = run.catch(() => {}); return run; } // another tab may have saved some too
   // Gives back what puts it back where it was.
-  async drop(id) { const c = await this.store.get(id), at = this.saved.findIndex((a) => a.id === id); await this.list((all) => all.filter((a) => a.id !== id), [], [id]); return () => this.list((all) => [...all.slice(0, at), c.about, ...all.slice(at)], [[id, c]]); }
+  async drop(id) { await this.saving; const c = await this.store.get(id); await this.list((all) => all.filter((a) => a.id !== id), [], [id]); return () => this.list((all) => [c.about, ...all], [[id, c]]); }
   async get(k) { await this.saving; const c = await this.store.get(k); return { clip: await open(c.bytes), text: c.text, about: c.about }; }
 }

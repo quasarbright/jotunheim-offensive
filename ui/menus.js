@@ -78,8 +78,9 @@ export function startMenus() {
     if (/^Arrow(Left|Right)$/.test(e.code) && here.matches('.key') && !narrow) { // across to the other column
       const y = here.offsetTop, side = (k) => k.dataset.side || 'left', to = $$('.key:not(.fixed)').filter((k) => shown(k) && side(k) !== side(here)).sort((a, b) => Math.abs(a.offsetTop - y) - Math.abs(b.offsetTop - y))[0]; e.preventDefault(); to.focus({ preventScroll: true }); return;
     }
+    if (/^Arrow(Left|Right)$/.test(e.code) && here.closest('.clip-row')) { const all = $$('button', here.closest('.clip-row')), to = all[all.indexOf(here) + (e.code === 'ArrowRight' ? 1 : -1)]; e.preventDefault(); if (to) to.focus({ preventScroll: true }); return; }
     const by = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (!by) return;
-    const s = current(); if (!s) return; const all = choices(s), at = all.indexOf(here), now = s.querySelector('.on'); if (!all.length) return;
+    const s = current(); if (!s) return; const all = choices(s).filter((b) => b === here || !b.matches('.bin')), at = all.indexOf(here), now = s.querySelector('.on'); if (!all.length) return;
     e.preventDefault(); body.classList.add('keyboard'); (at < 0 ? all.find((b) => now && now.contains(b)) || all[0] : all[(at + by + all.length) % all.length]).focus({ preventScroll: true });
   }, true);
   new MutationObserver(() => { over = null; first(); if (body.dataset.panel && !['menu', 'pause'].includes(body.dataset.screen)) delete body.dataset.panel; fit(); }).observe(body, { attributes: true, attributeFilter: ['data-screen', 'data-panel'] });

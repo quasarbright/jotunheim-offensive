@@ -13,6 +13,7 @@ import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
 import { Hud, clock, killName } from './hud.js';
 import { focusTime } from './focus.js';
+import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
@@ -159,23 +160,28 @@ const stone = () => end.enter(view, [...document.querySelectorAll('#sums > div:n
 // Clip That: the last half minute again, from the pause or the death screen. The three kept ones open from the main menu.
 const about = () => ({ about: { version: document.lastModified, seed: game.seed, scene: scene && scene.id, lesson: !!lesson } });
 function clipThat() {
-  const clip = film.cut(film.steps - 30 * STEPS, film.steps), dead = screen === 'over', s = Math.min(30, Math.round(clip.length / STEPS)), more = { ...about(), end: stands(game) }, line = `Midgard Offensive, last ${s} seconds, score ${game.score.toLocaleString('en-US')}`; if (dead) end.leave(); show('clip');
-  const said = write(clip, more, line), text = () => said; replay.open(clip, { name: `Last ${s} Seconds`, live: dead ? null : { game }, text, save: saver(clip, text), done: () => { if (dead) { stone(); show('over'); $('clip2').focus({ preventScroll: true }); return; } show('pause'); $('clip1').focus({ preventScroll: true }); view.update(game, chase, steps.part, 0); view.render(); } });
+  const clip = film.cut(film.steps - 30 * STEPS, film.steps), dead = screen === 'over', s = Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6), more = { ...about(), end: stands(game) }, line = `Midgard Offensive, last ${s} seconds, score ${game.score.toLocaleString('en-US')}`; if (dead) end.leave(); show('clip');
+  const said = write(clip, more, line), text = () => said; replay.open(clip, { name: `Last ${s} Seconds`, live: dead ? null : { game }, text, ...saver(clip, `${game.seed}-${film.steps}`, text), done: () => { if (dead) { stone(); show('over'); $('clip2').focus({ preventScroll: true }); return; } show('pause'); $('clip1').focus({ preventScroll: true }); view.update(game, chase, steps.part, 0); view.render(); } });
 }
 // What a clip is called: its best kill, or how it ended.
+const topKill = (clip) => clip.marks.filter((m) => m.what === 'kill').sort((a, b) => b.points - a.points)[0];
 function called(clip) {
-  const top = clip.marks.filter((m) => m.what === 'kill').sort((a, b) => b.points - a.points)[0]; if (!top) return { name: clip.marks.some((m) => m.what === 'dead') ? 'Eaten' : 'No Kills', value: '', says: '' };
-  const names = killName({ times: 1, ...top }).split(', '); return { name: names[1] || names[0], value: top.points, says: names[1] ? names[0] : '' };
+  const top = topKill(clip), eaten = clip.marks.some((m) => m.what === 'dead'), s = Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6); if (!top) return { name: eaten ? 'Eaten' : `${s} Seconds`, value: 0, says: '', eaten: false };
+  const names = killName({ times: 1, ...top }).split(', '); return { name: names[1] || names[0], value: top.points, says: names[1] ? names[0] : '', eaten };
 }
-const saver = (clip, text) => async () => { if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); /* Firefox would ask */ await clips.save(clip, called(clip), await text()); };
-async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, { save: saver(clip, async () => text) }); }
+// How the replay keeps a clip. `of` says which moment it is, so it opens on Saved the second time.
+const saver = (clip, of, text, more = {}) => ({ save: clips.has(of) ? null : async (over) => {
+  if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); // Firefox would ask
+  const top = topKill(clip), end = clip.marks.find((m) => m.what === 'dead'), pic = await replay.picture(top ? top.step : end ? end.step - 20 : replay.i); await clips.save(clip, { ...called(clip), ...more, of, pic }, await text(), over);
+}, oldest: () => { const a = clips.oldest; return a && `${a.name}, ${new Date(a.played || a.on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; } });
+async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, { played: a.on })); }
 async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = clip.marks.find((m) => m.what === 'kill' && m.points === a.value); watch(clip, a.name, async () => text, by); }
 // Plays what somebody copied. It's played out again by the rules, so it only goes the same way while they're the same. Gives back what's wrong, if anything.
 async function watchText(text, by = null) {
   let c = null, clip = null; try { c = await read(text); } catch { return 'Part of that clip is missing. Copy it again.'; } if (!c) return 'That isn’t a clip. The button beside Save Clip copies one.';
   try { clip = acted(city, c); } catch (e) { console.error(e); return 'That clip is from another version of the game, and it can’t play in this one.'; } finally { game.reset(); }
   const p = new Projector(city, clip); p.show(clip.length - 1); const same = !c.end || p.game.score === c.end.score && p.game.kills === c.end.kills, own = async () => text.slice(Math.max(0, text.indexOf('Midgard'))); if (!same) console.warn('Goes differently here', c.about, c.end);
-  watch(clip, 'Pasted Clip', own, by, { save: saver(clip, own), note: same ? '' : 'The game has changed since this was copied, so it goes differently now' }); return '';
+  watch(clip, 'Pasted Clip', own, by, { ...saver(clip, `text-${text.trim().slice(-60)}`, own), note: same ? '' : 'The game has changed since this was copied, so it goes differently now' }); return '';
 }
 function watch(clip, name, text, by = null, more = {}) { if (screen !== 'menu') return; front.leave(view.camera); view.reset(); const from = document.body.dataset.panel; delete document.body.dataset.panel; show('clip'); replay.open(clip, { name, text, ...more, done: () => { toMenu(); if (from) document.body.dataset.panel = from; const b = by && (by.isConnected ? by : document.querySelector(`[data-clip="${by.dataset.clip}"]`)); if (b) b.focus({ preventScroll: true }); } }); }
 
@@ -218,7 +224,7 @@ function frame(raw, now = Infinity) {
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
   if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
-  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); }
+  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

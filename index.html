@@ -71,7 +71,7 @@
   </section>
   <section class="screen for-taught"><h2 id="taughtTitle" data-carve="84">You’re|Ready</h2><p id="taughtText"></p><div class="items"><button class="item go" id="taughtPlay">Play</button><button class="item" id="taughtMenu">Main Menu</button></div></section>
   <section class="screen in-controls"><div class="panel wide"><div class="head"><h2 data-carve="38">Controls</h2><p class="said" role="status"></p><button class="plain" id="resetKeys">Reset to Defaults</button></div><div class="keys"></div><div class="bursts"></div></div><button class="item back">Back</button></section>
-  <section class="screen in-clips"><div class="panel"><h2 data-carve="38">Clips</h2><div class="clips"></div><div class="paste"><label for="pasteClip">Play a clip somebody copied as text</label><input id="pasteClip" type="text" placeholder="Paste it here" autocomplete="off" spellcheck="false"><p id="pasteSays" role="status"></p></div></div><button class="item back">Back</button></section>
+  <section class="screen in-clips"><div class="panel wide"><div class="head"><h2 data-carve="38">Clips</h2><button class="plain" id="pasteOpen" aria-expanded="false" aria-controls="pasteBox">Paste a Clip</button></div><div class="paste" id="pasteBox" hidden><input id="pasteClip" type="text" placeholder="Paste a clip copied as text" aria-label="Paste a clip copied as text" autocomplete="off" spellcheck="false"><p id="pasteSays" role="status"></p></div><div class="clips"></div></div><button class="item back">Back</button></section>
   <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="item back">Back</button></section>
   <mike-footer overlay></mike-footer>
 </main>
