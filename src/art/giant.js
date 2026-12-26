@@ -248,6 +248,7 @@ export class GiantArt {
   // You heaved at its fingers.
   tug() { this.heave = 1; }
   // A crack that runs out from a joint. Slots: 0 the neck, 1 the eyes, 2 the leg, 3 and 4 the hands.
+  zap(far, strong) { const z = this.material.userData.zap.value; if (strong > 0 && far > 0 && Math.random() < 0.35) z.y = Math.random() * 9; z.x = far; z.z = this.bind.neck.y; z.w = strong; this.zapped = strong; }
   crack(slot, joint, reach, time) { this.cracks[slot] = { at: this.bind[joint], reach, time, age: 0 }; }
   // How it goes: 'melted', 'iced' or 'shattered', from the plainest cut to the best one.
   // `from` is where you're seen from: the cut slopes that way on both halves, so you see both faces.

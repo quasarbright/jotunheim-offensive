@@ -18,6 +18,7 @@ import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
 import { Fire, BURN } from './art/fire.js';
+import { Storm } from './art/storm.js';
 
 const SKY = LIGHT.haze;
 
@@ -68,7 +69,7 @@ class Wisps {
 }
 
 // The slash: a solid crescent swept by the blade, smooth along its edge and thinning to nothing at the tail.
-const TRAIL = { axe: [[0xff7a1f, 0xffb52e], [0x2a8cff, 0x7cc8ff]], air: [[0xffd21f, 0xffe95c], [0x6fc6ff, 0xe2f5ff]] }; // what the axes leave behind, and the wider sweep of a charged cut. The second of each is supercharged
+const TRAIL = { axe: [[0xff7a1f, 0xffb52e], [0x2a8cff, 0x7cc8ff]], air: [[0xffd21f, 0xffe95c], [0x6fc6ff, 0xaadfff]] }; // what the axes leave behind, and the wider sweep of a charged cut. The second of each is supercharged
 class Ribbon {
   constructor(scene, n, color, life, moon = false, smooth = 4) {
     this.n = n * smooth; this.smooth = smooth; this.life = life; this.moon = moon; this.points = []; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
@@ -100,17 +101,20 @@ export class View {
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.burrows = []; this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = TRAIL.axe[0].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = TRAIL.air[0].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.fire = new Fire(this.scene); this.clods = new Clods(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) { this.look = new Storybook(this); this.player.ghost.glow = this.fire.glow = true; }
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.fire = new Fire(this.scene); this.clods = new Clods(this.scene); this.storm = new Storm(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) { this.look = new Storybook(this); this.player.ghost.glow = this.fire.glow = true; }
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = this.player.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.fire.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); for (const b of this.burrows) b.dispose(); this.burrows = []; }
+  reset() { this.storm.clear(); this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.fire.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); for (const b of this.burrows) b.dispose(); this.burrows = []; }
 
   // What just happened, as things to see.
   react(e, game) {
     const rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), p = game.player;
     const art = e.giant && this.giants.get(e.giant), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), streak = (a) => right.clone().multiplyScalar(-(p.slashSide || 1) * Math.cos(a)).add(V(0, Math.sin(a), 0)), tilt = p.slice.tilt, steep = Math.abs(tilt) > 1.2, sweep = streak(steep ? Math.sign(tilt) * 0.95 : tilt), cross = steep ? streak(Math.sign(tilt) * (Math.PI - 0.95)) : null, way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
+    if (e.type === 'strike') this.player.bite = true;
+    if (e.type === 'slash' && p.super) this.storm.swing((i) => this.player.tips[i], (i) => { const s = this.player.group.position, out = this.player.tips[i].clone().sub(s); return s.clone().addScaledVector(out.clone().normalize(), out.length() + 1.3); });
+    if (e.type === 'kill' && e.super && art) { this.storm.kill(art, e.giant, e.point.clone(), this.still, e.more ? this.struck : null); this.struck = e.point.clone(); this.storm.bolt(() => this.player.tips[1], () => art.cut.at, { life: 0.12, w: 0.03, bow: 0.4 }); }
     if (e.punch > 0) this.shove(e, p);
     if (e.type === 'kill') { // the head comes off, water springs from the neck, a crack runs through the body and the light goes out
       const t = e.giant, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || !art || art.broken || art.melt > 0.6 ? null : art.cut), time); if (art) { art.die(rank, t, this.camera.position); w.behead(art.off, rank, way, p.vel); }
@@ -216,16 +220,16 @@ export class View {
     if (!dead) this.scuff(p, dt); if (!dead && (p.wallSlide || p.wallRun && p.wallRun.braking)) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
-    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; if (on) { const blue = p.blue ? 1 : 0; t.mesh.material.color.setHex(TRAIL.axe[blue][i]); this.air[i].mesh.material.color.setHex(TRAIL.air[blue][i]); t.life = blue ? 0.24 : 0.15; } t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
+    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; if (on) { const blue = p.blue ? 1 : 0; t.mesh.material.color.setHex(TRAIL.axe[blue][i]); this.air[i].mesh.material.color.setHex(TRAIL.air[blue][i]); this.air[i].mesh.material.opacity = blue ? 0.6 : 0.9; this.air[i].life = blue ? 0.14 : 0.24; t.life = blue ? 0.24 : 0.15; } t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
       // A charged cut sweeps a blade of air past the axes along the same path. Its edge is as far out as the cut really reaches.
       const out = tip.clone().sub(spot), far = out.length(), { tilt, pitch, side } = p.slice, ahead = V(0, Math.sin(pitch), -Math.cos(pitch)).applyQuaternion(p.rot), over = V(-side * Math.cos(tilt), Math.sin(tilt), 0).applyQuaternion(p.rot);
       const off = ahead.cross(over).normalize(); out.addScaledVector(off, -out.dot(off) * 0.55 * (1 - this.player.steeped)).normalize(); // a level or slanted one stays in the plane of the slice, wherever the axe was held
-      const edge = Math.max(far + 0.12, game.cutReach), from = heavy && far > 0.5 && out.dot(ahead) > 0; this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * 0.7)) : null, spot.clone().addScaledVector(out, edge), carry); });
+      const edge = Math.max(far + 0.12, game.cutReach), from = heavy && far > 0.5 && out.dot(ahead) > (p.super ? 0.3 : 0); this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * (p.super ? 0.45 : 0.7))) : null, spot.clone().addScaledVector(out, edge), carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt));
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     this.camera.updateMatrixWorld();
-    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.dead && !chase.free && a.rank !== 'shattered' ? 8.7 * clamp01(t.deadFor / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
-    this.wounds.update(dt, this.camera.position); this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
+    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.dead && !chase.free && a.rank !== 'shattered' ? 8.7 * clamp01((t.deadFor - (a.zapped ? 0.2 : 0)) / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
+    this.wounds.update(dt, this.camera.position); this.storm.update(dt, this.camera.position); this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
   }

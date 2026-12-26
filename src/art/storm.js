@@ -1,0 +1,50 @@
+// Supercharged lightning: a thin zap or two when she swings, and on a kill it runs from the cut down through the whole giant, lights the ice from inside and is gone.
+import { THREE, V, UP, clamp01 } from '../math.js';
+
+export const STORM = { run: 0.2, hold: 0.3, gone: 0.46, zap: 0.13, flick: 0.022 }; // in game seconds, and the kill plays in slow motion: how long it takes from the neck to the feet, when it starts to fade, when it's gone, how long a zap lasts, and how often every line changes its shape
+const MOST = 420, CORE = new THREE.Color(0xeaf6ff), HALO = new THREE.Color(0x2f86ff), rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+
+// A crooked line from a to b, in short pieces. `bow` is how far it strays.
+function crooked(a, b, bow, piece = 0.45) {
+  const n = Math.max(3, Math.min(14, Math.ceil(a.distanceTo(b) / piece))), out = [a.clone()]; let off = V();
+  for (let i = 1; i < n; i++) { off = off.multiplyScalar(0.55).addScaledVector(rand(), bow); out.push(a.clone().lerp(b, i / n).addScaledVector(off, Math.sin(i / n * Math.PI) ** 0.5)); } out.push(b.clone()); return out;
+}
+
+export class Storm {
+  constructor(scene) {
+    const make = (across, more) => { const g = new THREE.BufferGeometry(), idx = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOST * across * 2 * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MOST * across * 2 * 4), 4)); for (let i = 0; i < MOST; i++) for (let j = 0; j < across - 1; j++) { const o = i * across * 2 + j; idx.push(o, o + 1, o + across, o + 1, o + across + 1, o + across); } g.setIndex(idx); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, ...more })); m.frustumCulled = false; m.visible = false; m.renderOrder = 4; scene.add(m); return m; };
+    this.halo = make(3); this.core = make(2, { }); this.core.renderOrder = 5; this.bolts = []; this.hits = []; this.wait = 0; this.n = 0;
+    const d = new THREE.RingGeometry(0, 1, 32, 6).rotateX(-Math.PI / 2), at = d.attributes.position, c = new Float32Array(at.count * 4); for (let i = 0; i < at.count; i++) { const k = 1 - Math.min(1, Math.hypot(at.getX(i), at.getZ(i))); c.set([1, 1, 1, k ** 1.4], i * 4); } d.setAttribute('color', new THREE.BufferAttribute(c, 4));
+    this.pool = new THREE.Mesh(d, new THREE.MeshBasicMaterial({ color: 0x66b4ff, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })); this.pool.visible = false; scene.add(this.pool);
+  }
+  clear() { this.bolts = []; for (const h of this.hits) h.art.zap(0, 0); this.hits = []; this.halo.visible = this.core.visible = this.pool.visible = false; }
+  // One line between two places that may move. `w` is half its width.
+  bolt(from, to, { life = STORM.zap, w = 0.03, bow = 0.35, late = 0 } = {}) { this.bolts.push({ from, to, life, w, bow, age: -late }); }
+  // A swing that's supercharged: from the steel out to the edge of the cut, one off each axe.
+  swing(tip, edge) { this.bolt(() => tip(1), () => edge(1), { w: 0.022, bow: 0.3 }); this.bolt(() => tip(0), () => edge(0), { w: 0.018, bow: 0.3, late: 0.03 }); }
+  // A giant killed by it. `last` is the giant killed just before by the same swing, which the lightning jumps over from.
+  kill(art, giant, point, calm, last) {
+    const h = { art, giant, t: last ? -0.06 : 0, k: calm ? 0.4 : 1, calm }; this.hits.push(h); if (last) this.bolt(() => last, () => point, { life: 0.26, w: 0.1, bow: 1.3 });
+    const on = (bone, name) => () => art.on(bone, art.bind[name]), lines = [[on('neck', 'neck'), on('chest', 'chest'), 0.09]];
+    for (const s of ['L', 'R']) lines.push([on('chest', 'chest'), on('upperArm' + s, 'shoulder' + s), 0.07], [on('upperArm' + s, 'shoulder' + s), on('upperArm' + s, 'elbow' + s), 0.06], [on('foreArm' + s, 'elbow' + s), on('foreArm' + s, 'wrist' + s), 0.05], [on('chest', 'chest'), on('thigh' + s, 'hip' + s), 0.08], [on('thigh' + s, 'hip' + s), on('shin' + s, 'knee' + s), 0.07], [on('shin' + s, 'knee' + s), on('shin' + s, 'ankle' + s), 0.06]);
+    h.lines = lines.filter(([a, b]) => { try { return a() && b(); } catch { return false; } }); h.top = art.on('neck', art.bind.neck);
+  }
+  update(dt, eye) {
+    this.eye = eye; this.wait -= dt; const fresh = this.wait <= 0 && dt > 0; if (fresh) this.wait = STORM.flick;
+    this.bolts = this.bolts.filter((b) => (b.age += dt) < b.life); this.hits = this.hits.filter((h) => { h.t += dt; if (h.t < STORM.gone && !h.art.gone) return true; h.art.zap(0, 0); return false; });
+    let lit = null; for (const h of this.hits) { h.strong = h.k * (1 - clamp01((h.t - STORM.hold) / (STORM.gone - STORM.hold))) * (h.calm ? 1 : 0.8 + 0.2 * Math.sin(h.t * 190)); h.art.zap(20 * clamp01(h.t / STORM.run), h.t > 0 ? h.strong : 0); h.drawn = h.strong * (1 - clamp01((h.t - 0.19) / 0.07) * clamp01((12 - h.top.distanceTo(eye)) / 3)); /* once the body is out of the camera's way the lines go too */ if (!lit || h.strong > lit.strong) lit = h; }
+    this.pool.visible = !!lit; if (lit) { const p = lit.giant.pos, far = Math.max(8, lit.top.y); this.pool.position.set(p.x, 0.75, p.z); this.pool.scale.setScalar(far * 1.15); this.pool.material.opacity = 0.95 * lit.strong * clamp01(lit.t / STORM.run); }
+    const any = this.bolts.length || this.hits.length; this.halo.visible = this.core.visible = !!any; if (!any) return; if (!fresh && this.drawn) return; this.drawn = true;
+    this.n = 0; for (const b of this.bolts) if (b.age >= 0) this.line(crooked(b.from(), b.to(), b.bow), b.w, 1 - (b.age / b.life) ** 2);
+    for (const h of this.hits) { const reach = 20 * clamp01(h.t / STORM.run); for (const [a, b, w] of h.lines) { const p = a(), q = b(); if (h.top.distanceTo(p) > reach) continue; const near = (v) => v.addScaledVector(eye.clone().sub(v).normalize(), 1.15), path = crooked(near(p), near(q), 0.75); if (h.drawn < 0.02 || h.t <= 0) continue; this.line(path, w, h.drawn); // drawn just in front of the ice, so the body never hides it
+      if (Math.random() < (h.calm ? 0.2 : 0.75)) { const s = path[1 + Math.floor(Math.random() * (path.length - 2))]; this.line(crooked(s, s.clone().addScaledVector(rand(), 2.6), 0.9, 0.3), w * 0.5, h.drawn * 0.9); } } }
+    for (const [m, across] of [[this.halo, 3], [this.core, 2]]) { m.geometry.setDrawRange(0, this.n * (across - 1) * 6); m.geometry.attributes.position.needsUpdate = m.geometry.attributes.color.needsUpdate = true; }
+  }
+  // Draws one line, facing the camera: a white core that thins out toward its end in a soft blue halo.
+  line(path, w, strong) {
+    const P = this.halo.geometry.attributes, Q = this.core.geometry.attributes, N = path.length - 1, far = Math.max(0.35, path[0].distanceTo(this.eye) / 11), rows = path.map((p, i) => { const along = path[Math.min(N, i + 1)].clone().sub(path[Math.max(0, i - 1)]), side = along.cross(this.eye.clone().sub(p)).normalize(); return { p, side, w: w * far * (1 - 0.65 * i / N) }; });
+    for (let i = 0; i < N && this.n < MOST; i++, this.n++) for (const [e, row] of [rows[i], rows[i + 1]].entries()) {
+      for (let j = 0; j < 3; j++) { const v = row.p.clone().addScaledVector(row.side, (j - 1) * row.w * 5.5), o = this.n * 6 + e * 3 + j; P.position.setXYZ(o, v.x, v.y, v.z); P.color.setXYZW(o, HALO.r, HALO.g, HALO.b, j === 1 ? 0.75 * strong : 0); }
+      for (let j = 0; j < 2; j++) { const v = row.p.clone().addScaledVector(row.side, (j * 2 - 1) * row.w), o = this.n * 4 + e * 2 + j; Q.position.setXYZ(o, v.x, v.y, v.z); Q.color.setXYZW(o, CORE.r, CORE.g, CORE.b, strong); } }
+  }
+}
