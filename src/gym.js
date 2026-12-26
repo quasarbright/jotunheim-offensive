@@ -26,7 +26,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', vault: 'Over the edge', vaultoff: 'Pushes off', gape: 'Mouth opens', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', supercharged: 'Turns blue', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nofocus: 'Not enough Focus', focushold: 'Focus', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', vault: 'Over the edge', vaultoff: 'Pushes off', gape: 'Mouth opens', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', supercharged: 'Turns blue', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -95,7 +95,7 @@ function loop(now) {
   requestAnimationFrame(loop); const raw = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (document.hidden) return;
   if (wantTick !== null) { const to = wantTick; wantTick = null; seek(to); }
   if (playing) {
-    const dt = raw * speed; clockTime += dt; clock.advance(dt, now / 1000, () => { if (stage.ticks < lastTick()) step(); });
+    const dt = raw * speed; clockTime += dt; clock.fuel = stage.game.gauge; clock.advance(dt, now / 1000, () => { if (stage.ticks < lastTick()) step(); });
     if (stage.ticks >= lastTick()) { restart(); orbit.jump = true; }
     draw(dt, raw);
     if (raw < 0.09 && raw > 0) { slow = lerp(slow, raw > 1 / 40 ? 1 : 0, 0.02); if (slow > 0.7 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); slow = 0; resize(); } } // fewer pixels on a machine that can't keep up
@@ -190,7 +190,7 @@ function returned(row) { row.closest('details').open = true; document.body.class
 const wait = (text) => { $('wait').hidden = !text; $('wait').textContent = text; };
 async function boot() {
   // The game's own words, frost and marks, from the game's own page, so they can't drift apart from it.
-  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slice' : keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
+  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slice' : keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'focus'][i]); });
   city = buildCity(); try { view = new View($('view'), city); view.timber.onBrush = () => { if (sound && playing) sound.play({ type: 'shed', point: stage.game.player.pos, size: 0.05 }, stage.game.player); }; view.onSmash = (e) => { if (sound && playing) sound.play(e, stage.game.player); stage.chase.jolt(e.whole ? 1 : 0.45); }; view.onShed = (o) => { if (sound && playing) sound.play({ type: 'shed', point: o.a, size: o.r }, stage.game.player); }; } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   if (view.look && view.look.ready) await view.look.wait(4000);
   const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);

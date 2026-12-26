@@ -63,8 +63,8 @@ test('Runes come back slowly in the air while a slash is held, never without one
   const g = place([{ x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], V(0, 120, 0), V()), p = g.player; let i = 0; for (; i < 3000 && !p.grounded; i++) run(g, 1, () => ({ slash: true, vertical: p.tank >= BURST.cost && p.vel.y < -12 && i % 3 === 0 ? 1 : 0 })); assert.ok(i < 2500, 'she comes down');
 });
 test('Every bonus a kill can pay has a name in the kill report', () => {
-  const g = gradeKill({ speed: 60, kept: 1, knee: false }); const all = Object.fromEntries(Object.keys(g.bonuses).map((k) => [k, 500])); for (const [name] of bonusLines(all, 60)) assert.ok(name, JSON.stringify(all));
-  const names = bonusLines({ focusJump: 300, followUp: 200 }).map(([n]) => n); assert.deepEqual(names, ['Focus Jump', 'Focus Follow-Up']);
+  const g = gradeKill({ speed: 60, kept: 1, knee: false, move: 'dash' }); const all = Object.fromEntries([...Object.keys(g.bonuses), 'jump', 'followup'].map((k) => [k, 500])); for (const [name] of bonusLines(all, 60)) assert.ok(name, JSON.stringify(all));
+  const names = bonusLines({ dash: 300, jump: 200, followup: 100, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Dash', 'Focus Jump', 'Focus Follow-Up']);
   const used = fs.readFileSync(new URL('../src/scenes.js', import.meta.url), 'utf8').match(/bonuses: \{[^}]*\}/g) || []; for (const b of used) for (const [, k] of b.matchAll(/(\w+):\s*[\d(]/g)) assert.ok(bonusLines({ [k]: 500 }, 40)[0][0], k);
 });
 test('Parked slow motion waits, and comes back for what was left', () => {

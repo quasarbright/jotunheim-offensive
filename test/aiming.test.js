@@ -29,7 +29,7 @@ test('The big flip off a wall goes through the crosshair, and near a neck it pas
   }
 });
 const after = (vel = V(6, -9, -30), y = 45) => { const g = fresh(V(0, y, 120)), t = g.addGiant(V(0, 0, -200), 0), p = g.player; p.grounded = false; p.vel.copy(vel); g.killGiant(t, 30, 1); g.events.length = 0; return { g, p }; };
-const WAYS = { w: V(0, 0, -1), s: V(0, 0, 1), a: V(-1, 0, 0), d: V(1, 0, 0), up: V(0, 1, 0), down: V(0, -1, 0) }, press = (key) => (i) => (i ? {} : key === 'up' ? { vertical: 1 } : key === 'down' ? { vertical: -1 } : { taps: [key] });
+const WAYS = { w: V(0, 0, -1), s: V(0, 0, 1), a: V(-1, 0, 0), d: V(1, 0, 0), up: V(0, 1, 0) }, press = (key) => (i) => (i ? {} : key === 'up' ? { vertical: 1 } : { taps: [key] });
 test('Right after a kill one press of any direction sends her that way with all her speed plus a burst, once', () => {
   for (const [key, d] of Object.entries(WAYS)) {
     const { g, p } = after(), had = p.speed, log = run(g, 3, press(key)); assert.equal(log.filter((e) => e.type === 'burst').length, 1, key); const v = p.vel.clone().setY(p.vel.y + 0.8); assert.ok(v.clone().normalize().dot(d) > 0.99, `${key} ${v.toArray()}`); assert.ok(p.ownSpeed > had + (BURST.out[key] ?? BURST.out.level) - 4, `${key}: ${had} to ${p.ownSpeed}`);
@@ -40,7 +40,7 @@ test('A direction already held through a kill doesn’t fire by itself, and late
   const held = after(); assert.ok(!run(held.g, 60, () => ({ x: 1, y: 1 })).some((e) => e.type === 'burst')); assert.ok(!run(held.g, 5, press('d')).some((e) => e.type === 'burst'));
 });
 test('The press after a kill never sends her into the ground or through a wall', () => {
-  for (const y of [2, 5, 12]) { const { g, p } = after(V(0, -4, -45), y); let low = 99; run(g, 60, (i) => { low = Math.min(low, p.pos.y); return press('down')(i); }); assert.ok(low > 0.5, `${low}`); }
+  for (const y of [2, 5, 12]) { const { g, p } = after(V(0, -4, -45), y); let low = 99; run(g, 60, (i) => { low = Math.min(low, p.pos.y); return i ? {} : { taps: ['w'], look: V(0, -1, -0.001).normalize() }; }); assert.ok(low > 0.5, `${low}`); }
   for (const v of [30, 60, 90]) { const g = fresh(at(3, 14, 6)), p = g.player, t = g.addGiant(V(0, 0, -200), 0); g.spawning = false; p.grounded = false; p.vel.copy(w.along).multiplyScalar(v); g.killGiant(t, 30, 1); const r = into.clone().cross(V(0, 1, 0)); let deep = 9; run(g, 25, (i) => { deep = Math.min(deep, p.pos.clone().sub(w.foot).dot(w.out)); return { look: r, taps: i ? [] : ['a'] }; }); assert.ok(deep > 0.1, `${v}: ${deep}`); }
 });
 test('A kill keeps its words on screen when a smaller cut lands with it, and the cut only adds its line', () => {

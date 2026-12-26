@@ -7,8 +7,8 @@ import { BURST, CHOP, LIMIT, TICK } from '../src/config.js';
 import { PlayerArt, armFaults } from '../src/art/player.js';
 import { human } from './poses.js';
 
-const WAY = { w: V(0, 0, -1), s: V(0, 0, 1), a: V(-1, 0, 0), d: V(1, 0, 0), up: V(0, 1, 0), down: V(0, -1, 0) }, KEYS = Object.keys(WAY), out = (k) => BURST.out[k] ?? BURST.out.level;
-const press = (k, at = 0) => (i) => (k === 'up' || k === 'down' ? { vertical: i === at ? (k === 'up' ? 1 : -1) : 0 } : { taps: i === at || i === at + 4 ? [k] : i === at + 2 ? [k.toUpperCase()] : [] });
+const WAY = { w: V(0, 0, -1), s: V(0, 0, 1), a: V(-1, 0, 0), d: V(1, 0, 0), up: V(0, 1, 0) }, KEYS = Object.keys(WAY), out = (k) => BURST.out[k] ?? BURST.out.level;
+const press = (k, at = 0) => (i) => (k === 'up' ? { vertical: i === at ? 1 : 0 } : { taps: i === at || i === at + 4 ? [k] : i === at + 2 ? [k.toUpperCase()] : [] });
 const start = (vel) => { const g = fresh(V(0, 45, 180)); g.player.vel.copy(vel); return g; };
 // Your speed before and after, with the fall taken out.
 const burst = (k, vel) => { const g = start(vel), p = g.player; let before = null, n = 0; run(g, 40, (i) => { if (!has([...p.events], 'x') && p.burstAt < 0) before = p.vel.clone(); if (p.burstAt > 0 && !p.burst && !n) n = p.vel.clone(); return press(k)(i); }); return { before, after: n, p }; };
@@ -25,10 +25,10 @@ test('Forward turns the speed she has most of the way to where you look, and kee
 });
 test('It hits at once: the very next step already has all of it and more', () => { for (const k of KEYS) { const g = start(V()), p = g.player; let first = null; run(g, 12, (i) => { if (p.burstAt > 0 && first === null) first = p.vel.dot(WAY[k]); return press(k)(i); }); assert.ok(first > out(k) + BURST.surge * 0.6, `${k}: ${first}`); } });
 test('Only the surge goes over the speed limit', () => { for (const k of KEYS) { const g = start(WAY[k].clone().multiplyScalar(48)), p = g.player; run(g, 40, (i) => { const over = p.burst ? BURST.surge : 0; assert.ok(p.speedXZ <= LIMIT.horizontal + over + 0.01 && Math.abs(p.vel.y) <= LIMIT.vertical + over + 0.01, `${k} ${i}`); return press(k)(i); }); } });
-test('Up and down take one press, and holding on does nothing more', () => { for (const v of [1, -1]) assert.equal(run(start(V()), 60, () => ({ vertical: v })).filter((e) => e.type === 'burst').length, 1); });
+test('Up takes one press, holding on does nothing more, and nothing bursts straight down', () => { for (const [v, n] of [[1, 1], [-1, 0]]) assert.equal(run(start(V()), 60, () => ({ vertical: v })).filter((e) => e.type === 'burst').length, n); });
 test('One burst can cancel another, after a very short gap', () => {
-  const second = (gap) => run(start(V()), 40, (i) => ({ vertical: i === 2 ? 1 : i === 2 + gap ? -1 : 0 })).filter((e) => e.type === 'burst').length; assert.equal(second(Math.round(LIMIT.burstCooldown / TICK) - 2), 1); assert.equal(second(Math.round(LIMIT.burstCooldown / TICK)), 2);
-  const g = start(V()); run(g, 40, (i) => ({ vertical: i === 2 ? 1 : i === 15 ? -1 : 0 })); assert.ok(g.player.vel.y < -out('down') + 1, String(g.player.vel.y));
+  const second = (gap) => run(start(V()), 40, (i) => ({ look: V(0, -1, -0.001).normalize(), vertical: i === 2 ? 1 : 0, taps: i === gap - 2 || i === gap + 2 ? ['w'] : i === gap ? ['W'] : [] })).filter((e) => e.type === 'burst').length; assert.equal(second(Math.round(LIMIT.burstCooldown / TICK) - 2), 1); assert.equal(second(Math.round(LIMIT.burstCooldown / TICK)), 2);
+  const g = start(V()); run(g, 40, (i) => ({ look: V(0, -1, -0.001).normalize(), vertical: i === 2 ? 1 : 0, taps: i === 15 || i === 19 ? ['w'] : i === 17 ? ['W'] : [] })); assert.ok(g.player.vel.y < -out('w') + 1, String(g.player.vel.y));
 });
 test('With less than a third of the bar there is no burst, and it says so', () => { const g = start(V()); g.player.tank = BURST.cost - 1; const log = run(g, 12, press('up')); assert.ok(!has(log, 'burst') && has(log, 'noburst')); });
 test('A hook can be thrown in the middle of a burst', () => { const g = fresh(V(0, 14, 120)), log = run(g, 12, (i) => ({ look: V(-0.8, 0, -0.6), vertical: i === 2 ? 1 : 0, hooks: [i > 3] })); assert.ok(log.some((e) => e.type === 'fire' && e.i <= 6)); });

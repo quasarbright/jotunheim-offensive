@@ -87,7 +87,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel. Any slash cuts one. A full charge that reaches both cuts both, and it sits down with its neck open from behind. The other heel while it's on a knee tips it over | Shorter keeps it exciting. Both heels need the charge (Mike, 2026-12-26) |
-| Focus gauge | nothing | 3 s of slow motion, back at 0.1 a second and 0.2 s at most a kill (`FOCUS.gauge`). Empty, Focus still gives the strong move and the charge | Mike: "score and time replenishes", "even in a fire streak ... it shouldn't be trivial to keep your focus up", and no Focus Attack: "focus bar is better" (2026-12-26) |
+| Focus bar | nothing | 3 s of slow motion, empty at the start, filled by score (0.2 s per 1,000 points, a streak counting up to 1.5 times) and 0.05 a second by itself. Holding Shift costs 0.6 s and then all of it, Focus by itself nothing up front and three quarters (`FOCUS.gauge`). Empty, Focus still gives the strong move and the charge | Mike: "it has an initial high cost", "we want it to be earned", "scarce enough", and no Focus Attack: "focus bar is better" (2026-12-26) |
 | Focus, after a neck kill, a wall slam or a hard landing | nothing | slow motion (0.4 of full speed) for 0.5 s at 20 m/s up to 1.4 s at 70, a blue ghost on her, one strong move (Focus Jump or Focus Follow-Up) and a charge that's ready at once. The burst ends the slow motion and a charged slash brings back what was left of it. Every sound runs slower and lower in it | Mike: "blue means slow mo plus good burst plus free charge for a bit", "duration should scale with airspeed" (2026-12-26). `FOCUS`, src/focus.js, `SLOWED` in src/sound.js |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
@@ -110,5 +110,5 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 ## Controls
 
 WASD is the reference's. Right mouse hooks and left mouse slashes, with F as a second slash key. Space jumps, and in the air it bursts
-up. Shift bursts down, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
+up. Shift slows time, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
 giants-only aim have no key. Every key can be changed under Controls, and the choice is saved (`src/keys.js`).

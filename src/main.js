@@ -1,7 +1,7 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import './saves.js';
 import { lerp } from './math.js';
-import { FEEL, FEELS, RANK, TICK, LAND } from './config.js';
+import { FOCUS, FEEL, FEELS, RANK, TICK, LAND } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -121,7 +121,7 @@ async function capture(then, now = false) { // `now`: nobody has clicked here ye
 const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false, now = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
+function begin(tutorial = false, now = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { game.gauge.left = FOCUS.gauge.full; scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
@@ -174,11 +174,11 @@ function frame(raw, now = Infinity) {
   if (screen === 'play') {
     steps.fuel = game.gauge; steps.advance(dt, now, (at) => {
       let i = quiet;
-      if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
+      if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK, game); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.slowed > 0; hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.remains > 0; hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
     if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view);
