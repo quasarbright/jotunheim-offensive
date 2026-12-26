@@ -51,7 +51,7 @@ test('While it is blue every slash is Supercharged from the start, hook or no ho
 const letGo = (after, o = {}) => { const g = air(), p = g.player; Object.assign(p.perfectFor, o); let on = -1, shown = null; run(g, 110, (i) => { p.pos.y = 300; if (on < 0 && p.super) on = i; const hold = on < 0 || i < on + after; if (!hold && shown === null) shown = p.perfect; return { slash: hold }; }); return { p, g, shown }; };
 test('Letting go while the lightning is red makes the swing a Berserk attack, and a moment later or earlier it’s Supercharged', () => {
   let red = 0; for (let n = 0; n < 14; n++) { const { p, shown } = letGo(n); assert.equal(p.cutRed, shown > 0.13, `${n}: ${shown}`); red += p.cutRed; assert.ok(p.cutBlue); } assert.ok(red * TICK >= PERFECT.window - 0.03 && red * TICK <= PERFECT.window + 0.03, `${red}`);
-  assert.ok(!letGo(1, { rage: false }).p.cutRed && letGo(1, { rage: false }).p.perfectCut, 'the parry stands on its own');
+  assert.ok(!letGo(1, { rage: false }).p.cutRed && letGo(1, { rage: false }).p.perfectCut, 'the timing is still noticed');
 });
 test('A Berserk attack’s lightning goes on to the giants near the one it kills', () => {
   const g = air(), near = (x) => g.addGiant(V(x, 0, -200), 0), a = near(0), b = near(15); g.swing = { full: true, red: true, blue: true }; g.killGiant(a, 40, 0); run(g, 20); assert.ok(b.dead);

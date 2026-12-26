@@ -163,7 +163,7 @@ export const SCENES = [
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then leap up it, still holding W'], ['wallflip', 'Wall run straight up, then backflip away'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
-  { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [3.14, 0.06, 10], states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },
+  { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [2.8, 0.1, 10], states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },
   { id: 'wallfree', name: 'Wall run any way: facing the wall, up and to both sides', time: 4.3, on: 'hero', cam: [3.14, 0.08, 14], states: [], events: ['wallrun'], set(g, c) { atBig(g, c, 0, 2, 3, 0); g.run = null; }, act(g) { return wallAnyWay(g); } },
   ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js
 ];

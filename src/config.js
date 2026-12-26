@@ -146,8 +146,8 @@ export const CHAIN = { blue: 2, slow: 1.1, rate: 0.4 }; // `blue`: from which ki
 // Focus: after a kill, a slam or a hard landing she turns blue, time runs at `rate`, and she has one strong move: the Focus Follow-Up (any burst takes all her speed that way) or the Focus Jump (the big flip).
 // It lasts longer the faster she went in: `least` real seconds up to speed `from`, `most` at `to`, and never under `jump` for a jump, the last `ease` of them on the way back to full speed. `span` is that, and `lasts` the same in the game's own time.
 // `park`: a move of hers in it brings time back to full speed, and a charged attack with the charge Focus gave her slows it again for `attack` real seconds, or what was left if that's more, until the swing is over. Mike: "plenty of time in the slow-mo mode, both when you're about to do a dash and also when you're charging up". The rate is low so that she doesn't fall or fly much further in all that time. `over`: what ends it for good. `again`: which kills leave a second Focus for that charged attack, 'super' for one she held to Supercharged herself (not a streak's or Berserk's) or 'shattered' for that rank and up. Mike: "for any kill, you get the dash, but you only get the second slowmo if it was a supercharge kill, or maybe just a shattered?". `grace`: how much later a double tap still counts, for slower hands. `through`: how long any burst goes straight through dead giants.
-// Letting go of a slash within `window` of her own seconds of it turning Supercharged. `rage`: it's a Berserk attack. `parry`: it sends a spell back. Two abilities, so the full game can hand them out one at a time.
-export const PERFECT = { window: 0.15, rage: true, parry: true };
+// Letting go of a slash within `window` of her own seconds of it turning Supercharged. `rage`: it's a Berserk attack.
+export const PERFECT = { window: 0.15, rage: true };
 export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to: 70, jump: 1.6, ease: 0.3, grace: 0.3, through: 0.6, again: 'super', park: ['burst', 'jump', 'walljump'], over: ['fire'],
   span(speed, how) { return Math.max(how === 'jump' ? this.jump : 0, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
   lasts(seconds) { return (seconds - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } };
@@ -167,6 +167,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   move: { slide: 400, wall: 400, dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash, a Focus Jump or a Focus Follow-Up. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
+  hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
   gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
   warrior: 300, stealth: 200, // for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
@@ -191,7 +192,7 @@ export const CAMERA = {
 // How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
 export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
-export const HEARTS = { full: 3, kick: 2, beam: 2, arm: 1, grab: 1, kill: 1 };
+export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, arm: 1, grab: 1, kill: 1 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
@@ -220,6 +221,15 @@ export const GIANT = {
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
 export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: CAMERA.rumble.from[0], sweep: 62, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35,
   come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70 };
+
+// The witch (src/witch.js), in the sky. In seconds: `fade` to spin in or out of sight, `first` before she starts, `gather` for the star of ice between her hands to grow, `throw` for the throw, `rest` after a spell is gone, `hop` between two slow teleports.
+// `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.
+// `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that.
+export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 4, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, pull: 9, hit: 1.4, parry: 6.5, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
+// How her spell hunts. It starts at a fair speed and never stops gaining, so nobody outruns it for long, and it turns harder the longer it lives. `back`: once it's sent back to her.
+export const HUNT = { start: 38, gain: 13, most: 100, turn: 2.6, more: 0.9, life: 9, back: { speed: 150, turn: 9 } };
+// Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
+export const FREEZE = { stand: 0.9, most: 4, slide: 1.6, knock: 6 };
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {

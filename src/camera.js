@@ -29,6 +29,8 @@ export class ChaseCamera {
     const own = this.aimYaw - o.was; o.by += Math.abs(own); if (!w || w !== o.w || !w.way || !o.on && (o.left = (o.left ?? ROUND.time) - TICK) < 0) { this.turnsBack = null; return; } o.was = this.aimYaw; if (o.by > ROUND.own) return;
     const at = flat(w.way).addScaledVector(w.n, -ROUND.in - Math.abs(w.way.y)), off = Math.atan2(-at.x, -at.z) - this.aimYaw, by = Math.atan2(Math.sin(off), Math.cos(off)) * ROUND.pull; this.aimYaw += by; this.yaw += by; o.was = this.aimYaw;
   }
+  // Frozen, she falls and shatters whatever you were looking at, so the view comes down to where you can watch it.
+  watch(p) { if (!p.frozen) return; const by = (-0.3 - this.aimPitch) * 0.07; this.aimPitch += by; this.pitch += by; }
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
   // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
   burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }
@@ -40,7 +42,7 @@ export class ChaseCamera {
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
   tick(player, look = this.look) {
     this.world.convexes = [...this.solid.convexes || [], ...this.solid.eaves || []]; // the roofs' edges are only in its way, not in hers
-    this.round(player); const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
+    this.round(player); this.watch(player); const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
     const pos = player.pos, dt = TICK, { right, base } = this.base(pos, look), was = this.was = this.now, now = this.now = { ...was };
     // In the air the camera hangs a little toward where you were over half a second ago, so gassing hard
     // carries you out ahead of it. On the ground it catches up.

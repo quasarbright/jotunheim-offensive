@@ -1,4 +1,4 @@
-// The moment to parry: a white star on both axe blades, exactly while `left` is above 0. (The moment for a Berserk attack is the lightning turning red, Glow in player.js. Each shows without the other.) It's at its full size on the first frame and shrinks to nothing as the chance runs out.
+// The moment to let go for a Berserk attack: a white star on both axe blades, exactly while `left` is above 0, along with the lightning turning red (Glow in player.js). It's at its full size on the first frame and shrinks to nothing as the chance runs out.
 // Four thin points and white, like nothing else on her: Supercharged is blue arcs, a saved Focus a soft blue outline. It's drawn over everything, so her own back never hides it, with a dark blue edge so it shows on snow too. Small enough that the red lightning shows all around it.
 import { THREE, lerp } from '../math.js';
 
