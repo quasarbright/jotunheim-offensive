@@ -17,7 +17,7 @@ const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = 
   await p.goto(`http://localhost:${process.env.PORT || 8123}/index.html?drag&scene=${scene}${process.env.LOOK ? '&look=' + process.env.LOOK : ''}`); await p.waitForFunction(() => window.jotun, null, { timeout: 60000, polling: 200 });
   await p.evaluate(() => document.getElementById('play').click()); await p.waitForTimeout(600); const screen = await p.evaluate(() => document.body.dataset.screen); if (screen !== 'play') console.log('screen', screen);
   if (!only) await p.evaluate(async () => { window.film = (await import('/tools/film-sound.js')).film; film.start(); });
-  if (words) await p.evaluate(() => { const st = new Map(); window.wind = (T) => { for (const a of document.getAnimations()) { if (!st.has(a)) { st.set(a, T); a.pause(); } const at = (T - st.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at; } }; });
+  if (words) await p.evaluate(() => { const st = new Map(); window.wind = (T) => { for (const a of document.getAnimations()) { if (/^(flash|sparks)$/.test(a.animationName)) continue; if (!st.has(a)) { st.set(a, T); a.pause(); } const at = (T - st.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at; } }; });
   let n = 0; const motion = [], t0 = Date.now();
   for (const [from, to, slow, zoom = 1, cam = null] of JSON.parse(segs)) {
     if (n) { await p.evaluate(() => document.getElementById('restart').click()); await p.waitForTimeout(400); }

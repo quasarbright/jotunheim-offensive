@@ -1,5 +1,6 @@
 // What drives her bursts: a belt of three carved runes, one for each burst she has left. The one she spends flares, and hangs in the
 // air where she was before it breaks up into frost. The belt is drawn in her own space: hips near 0, front is -Z.
+import { runeLook } from '../runes.js';
 import { THREE, V, clamp, clamp01, dir, lerp, rng } from '../math.js';
 import { BURST } from '../config.js';
 import { Skin } from './body.js';
@@ -42,17 +43,27 @@ export class RuneBelt {
       const g = new THREE.Group(), disc = solid((s, w) => { const ring = (z, r) => ({ w, pts: ngon(8, r).map(([x, y]) => V(x, y, z)) }); s.loft([ring(-0.012, 0.082), ring(0.018, 0.084), ring(0.026, 0.074)], () => color(BRONZE)); s.loft([ring(0.02, 0.07), ring(0.04, 0.064)], () => color(STONE)); });
       const mark = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ userData: SHINE, color: DARK })); mark.scale.set(0.043, 0.043, 0.03); mark.position.z = 0.038;
       const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.z = 0.05;
-      g.add(disc, mark, halo); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); belt.add(g); return { mark, halo, on: 1, flash: 0 };
+      const pop = new THREE.Mesh(sparks(), new THREE.MeshBasicMaterial({ userData: SHINE, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); pop.visible = false;
+      g.add(disc, mark, halo, pop); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); belt.add(g); return { mark, halo, pop, on: 1, flash: 0 };
     });
   }
   update({ p, dt }) {
-    const left = (p.tank ?? BURST.tank) / BURST.cost; if (p.burst && p.burst !== this.of && p.burst.key !== 'flip') { const s = this.stones[Math.min(2, Math.round(left))]; if (s) s.flash = 1; } this.of = p.burst; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
+const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
     this.stones.forEach((s, i) => {
-      s.flash = Math.max(0, s.flash - dt / 0.4); const full = clamp01(left - i + 0.01), to = full >= 0.995 ? 1 : 0.42 * full; s.on = lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 9) * dt)); // it warms up dimly, and lights when it's ready
+      // Spent, it goes off as a tiny blast, right there on her belt. Coming back is the same blast run backward, and it lights as the last of it lands.
+      const look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
       const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
-      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + this.warm * (0.5 + 0.08 * Math.sin(this.t * 23 + i * 2)); s.halo.scale.setScalar(0.13 + 0.3 * Math.sqrt(s.flash) + 0.05 * this.warm); s.halo.visible = s.halo.material.opacity > 0.01;
+      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + this.warm * (0.5 + 0.08 * Math.sin(this.t * 23 + i * 2)); s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash) + 0.05 * this.warm); s.halo.visible = s.halo.material.opacity > 0.01;
+      const far = 1 - (1 - u) ** (look.out !== null ? 2.5 : 1.7), big = look.out !== null ? 0.34 : 0.28; s.pop.visible = u < 1; s.pop.scale.setScalar(0.05 + big * far); s.pop.position.z = 0.05 + 0.12 * far; s.pop.rotation.z = i + 0.25 * u; s.pop.material.opacity = Math.min(1, 2.2 * (1 - u));
     });
   }
+}
+let bits = null; // a tiny blast seen from the front: a burst of light, solid at its rim and gone in the middle, with uneven slivers flying off it
+function sparks() {
+  if (bits) return bits; const at = [], c = [], put = (r, a, v, hot = 0) => { at.push(Math.cos(a) * r, Math.sin(a) * r, 0); c.push(lerp(0.12, 0.9, hot), lerp(0.72, 1, hot), 1, v); }, N = 11, long = [1, 0.72, 0.9, 0.66, 0.96, 0.78, 0.7, 0.94, 0.64, 0.86, 0.74];
+  for (let i = 0; i < N; i++) { const a = (i + 0.3 * Math.sin(i * 5)) / N * Math.PI * 2, r = long[i], w = 0.11 + 0.05 * (i % 3); put(r, a, 1); put(r - 0.26, a + w, 1, 0.7); put(0.3, a, 0, 1); put(r, a, 1); put(0.3, a, 0, 1); put(r - 0.26, a - w, 1, 0.7); }
+  for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, b = (i + 1) / 22 * Math.PI * 2, R = (k) => 0.5 + 0.05 * ((k % 22) % 2); put(R(i), a, 0.85); put(0.2, a, 0, 1); put(R(i + 1), b, 0.85); put(R(i + 1), b, 0.85); put(0.2, a, 0, 1); put(0.2, b, 0, 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); return bits = g;
 }
 let disc = null; // a soft round light: bright in the middle, nothing at the rim
 function glow() { if (disc) return disc; const g = new THREE.RingGeometry(0, 1, 20, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 2.4, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return disc = g; }

@@ -1,4 +1,5 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
+import { runeLook } from './runes.js';
 import { V, clamp, clamp01 } from './math.js';
 import { BURST, SCORE } from './config.js';
 import { cutsNow, REACH } from './game.js';
@@ -95,7 +96,7 @@ export class Hud {
   update(game, view, dt) {
     const p = game.player, cam = view.camera, w = this.wide || innerWidth, h = innerHeight, alive = game.giants.filter((t) => !t.dead);
     this.text('time', clock(game.over ? game.over.time : game.time)); this.cls('hud', 'dead', !!game.over); this.cls('hud', 'ready', !!this.lesson && p.primed); this.text('giants', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US'));
-    const left = p.tank / BURST.cost; for (const [i, r] of [...document.querySelectorAll('#burst .rune')].entries()) { const f = clamp01(left - i + 0.01); r.style.setProperty('--full', f); if (f < 0.99 && r.classList.contains('on')) { r.classList.remove('spent'); void r.offsetWidth; r.classList.add('spent'); } r.classList.toggle('on', f >= 0.99); } this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
+    const left = p.tank / BURST.cost; for (const [i, r] of [...document.querySelectorAll('#burst .rune')].entries()) { const f = clamp01(left - i + 0.01); r.style.setProperty('--full', f); const look = runeLook(p, i); for (const [k, name] of [['out', 'blown'], ['back', 'pulled']]) { r.classList.toggle(name, look[k] !== null); if (look[k] !== null) r.style.setProperty('--at', (-look[k]).toFixed(3)); } r.classList.toggle('on', look.lit); } this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); $('cutword').classList.toggle('off', this.effects.aside(!!p.primed));
     cam.updateMatrixWorld();
     const goal = game.over || p.grabbed ? null : p.nearestGiant(), neck = goal && goal.part === 'neckSpot' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck
