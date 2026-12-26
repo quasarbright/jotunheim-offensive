@@ -45,5 +45,5 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.
 - **Roof ramp.** Slide up a roof fast and its ridge throws you on into the sky. The slope turns level speed into height.
 - **Kick off mid-pull.** Hooked and up against a wall, Space throws you off it.
-- **Cut for runes.** A cut lights one rune and so does a kill, so bursts can go on as long as you keep hitting. By themselves they come back fast on a wall, slower on the ground, one every 4 seconds in the air, and never while you hold a slash.
+- **Cut for runes.** A cut lights one rune and so does a kill, so bursts can go on as long as you keep hitting. By themselves they come back fast on the ground or a wall, one every 4 seconds in the air, and never while you hold a slash.
 - **Fell a tree.** One slash at a bare trunk brings a pine down the way you cut. It's solid once it lies still, and it goes to pieces on a giant without hurting it.

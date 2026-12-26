@@ -92,8 +92,8 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 
 // A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, 1 being exactly there. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
-// `refill`: how fast the runes come back, out of `tank` a second: three on the ground in 4.5 s, after `refillDelay`, and in the air one every 4 s, since at 3 she could burst up forever and never come down. None while she holds a slash. Mike: "you shouldn't gain runes when you are charging an attack", "slower than the ground" in the air.
-export const BURST = { off: 0.2, tank: 100, cost: 100 / 3, refill: { wall: 75, ground: 100 / 4.5, air: 100 / 12 }, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
+// `refill`: how fast the runes come back, out of `tank` a second: all three in 1.3 s on the ground or a wall, after `refillDelay`, and with `air` one every 4 s in the air, since at 3 she could burst up forever and never come down. None while she holds a slash. Mike: "you shouldn't gain runes when you are charging an attack", "slower than the ground" in the air.
+export const BURST = { off: 0.2, tank: 100, cost: 100 / 3, refill: 75, air: 100 / 12, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };

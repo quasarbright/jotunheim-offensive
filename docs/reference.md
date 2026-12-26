@@ -32,7 +32,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
 | Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 16 (18 down), forward goes where you look, up and down too, and turns the speed you have most of the way there (75%, 20 degrees off at the most) without losing any. The others go on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
 | Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
-| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75 on a wall, 22 on the ground, 8 in the air, 1.5 (none in the air), and nothing while a slash is held. A cut or a kill gives a third | Mike: "slower than it was before" on the ground, and in the air "slower than the ground" (2026-12-26) |
+| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75 on the ground or a wall after 1.5, 8 in the air at once, and nothing while a slash is held. A cut or a kill gives a third | Mike: in the air "slower than the ground", and never "when you are charging an attack" (2026-12-26). Any faster and up bursts would fly forever |
 | Time between bursts | 0.75 | 0.25, and as long after a jump before the first | One burst can cancel another, but not by accident (2026-12-26) |
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |

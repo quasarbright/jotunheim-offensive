@@ -436,12 +436,12 @@ export class Player {
   push(d, a) { this.accel.addScaledVector(d, a); }
   setXZ(v) { this.vel.x = v.x; this.vel.z = v.z; }
 
-  // Runes come back by themselves, fastest on a wall and slowest in the air, but not while she holds a slash. Every cut and every kill gives one too.
+  // Runes come back by themselves, slowly in the air, but not while she holds a slash. Every cut and every kill gives one too.
   earnRunes(n = 1) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
   fillTank() {
-    const R = BURST.refill, wall = this.skim || this.wallRun && !this.wallRun.again || !this.wallRun && this.wall || this.perched && this.hang && this.hang.feet.some(Boolean), air = !this.grounded && !wall; // feet on a wall. A hook alone is no help
+    const wall = this.skim || this.wallRun && !this.wallRun.again || !this.wallRun && this.wall || this.perched && this.hang && this.hang.feet.some(Boolean), air = !this.grounded && !wall; // feet on a wall. A hook alone is no help
     this.tankWait += this.dt; if (air) this.tankWait = Math.min(this.tankWait, BURST.refillDelay - this.dt); if (this.primed && this.heldSlash || !air && this.tankWait < BURST.refillDelay) return;
-    this.tank = Math.min(BURST.tank, this.tank + (air ? R.air : this.grounded ? R.ground : R.wall) * this.dt);
+    this.tank = Math.min(BURST.tank, this.tank + (air ? BURST.air : BURST.refill) * this.dt);
   }
 
   // --- slash: hold to ready, release to cut ---------------------------------------------------
