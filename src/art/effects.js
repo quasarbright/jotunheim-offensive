@@ -2,6 +2,8 @@
 import { THREE, V, clamp01, lerp, dir, rng } from '../math.js';
 import { Skin } from './body.js';
 import { poly } from './look.js';
+import { smoke, halo, flicker } from './pulverized.js';
+import { RANK } from '../config.js';
 
 // A chunk of broken ice: an uneven crystal, never a neat cube.
 function chunk() {
@@ -53,10 +55,10 @@ export class Slabs {
     this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }
   update(dt, eye) {
-    for (const o of this.list) {
+    flicker(dt, eye); for (const o of this.list) {
       o.life -= dt; o.age += dt; if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
       if (o.jolt) { const k = Math.min(o.jolt.left, dt); o.jolt.left -= k; p.addScaledVector(o.jolt.v, k); if (o.jolt.left <= 0) o.jolt = null; } if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.pool) { o.pool(p); o.pool = null; } if (o.breaks) { o.life = 0; this.scene.remove(o.g); o.then(p.clone(), o.v); continue; } if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
-      if (o.life < 1.3) p.y -= o.r * 1.5 * dt; o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
+      if (o.life < 1.3) p.y -= o.r * 1.5 * dt; if (o.hot) halo(o, eye); o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
     }
     this.list = this.list.filter((o) => o.life > 0);
   }
@@ -103,15 +105,15 @@ export class Wounds {
   }
   jet(where, time) { this.jets.push({ where, time, left: time, due: 0 }); }
   // The body comes apart where it is. `parts` are its slabs, thrown away from `center`.
-  shatter(parts, center, { out = 3, lift = 3, push = null, spin = 1.6 } = {}) {
+  shatter(parts, center, { out = 3, lift = 3, push = null, spin = 1.6, fuse = 0 } = {}) { // `fuse`: each piece goes off by itself, about that long after
     const go = push && dir(push), fast = push ? push.length() : 0;
     for (const p of parts) {
       const o = p.center.clone().sub(center); let v;
       if (push) { // flung ahead of you and out to both sides, so the middle of your view stays clear
         const side = o.addScaledVector(go, -o.dot(go)); if (side.length() < 0.5) side.add(V(go.z, 0.2, -go.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1)); side.y *= 0.4; side.normalize();
-        v = side.multiplyScalar(out * (0.75 + Math.random() * 0.6)).addScaledVector(go, fast * (0.95 + Math.random() * 0.65)).add(V(0, lift * (0.5 + Math.random() * 0.8) - push.y * 0.6, 0));
+        v = side.multiplyScalar(out * (0.75 + Math.random() * 0.6)).addScaledVector(go, fast * (0.95 + Math.random() * 0.65) + (fuse ? 14 + 16 * Math.random() : 0)).add(V(0, lift * (0.5 + Math.random() * 0.8) - push.y * 0.6, 0));
       } else { if (out < 6) o.y = 0; v = o.normalize().multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)); }
-      this.slabs.add(p, v, (0.5 + Math.random()) * spin); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5);
+      this.slabs.add(p, v, (0.5 + Math.random()) * spin, 4.6, fuse ? { hot: true, pop: fuse * (0.8 + 0.9 * Math.random()), then: (at, v) => smoke(this, at, v, p.r) } : {}); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5);
     }
   }
   // One of those pieces, or a part of the body, that she goes through: it bursts into small bits that fly on ahead and out to all sides, so she's never lost among them, and a little ice dust.
@@ -135,7 +137,23 @@ export class Wounds {
     if (rank === 'melted') this.slabs.add(head, go.multiplyScalar(7).addScaledVector(along, 0.8).add(V(0, 7, 0)), 1.8, 3.4, { ...turn, jolt, melt: 2.6, pool: (at) => this.puddle(at.clone().setY(0), 2.3) });
     else if (rank === 'killed') this.slabs.add(head, go.multiplyScalar(1.7).add(V(0, 0.6, 0)), 0.9, 3.6, { ...turn, drop: 17 }); // it just cracks off and drops
     else if (rank === 'iced') this.slabs.add(head, go.multiplyScalar(11).add(along).add(V(0, 9, 0)), 4, 6.5, { ...turn, jolt });
-    else this.slabs.add(head, go.multiplyScalar(11).add(on).add(V(0, 9, 0)), 7, 4, { ...turn, pop: 0.8, then: (at, v) => { this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
+    else this.slabs.add(head, go.multiplyScalar(11).add(on).add(V(0, 9, 0)), 7, 4, { ...turn, pop: rank === 'pulverized' ? 0.22 + RANK.fuse * 1.1 : 0.8, then: (at, v) => { if (rank === 'pulverized') return smoke(this, at, v, 2.4); this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
+  }
+  // A warrior's helmet breaks: its black pieces fly out from his neck the way the axes went, and up a little, with white ice dust along the cracks.
+  helmet(pieces, middle, way, eye, k = 1) { // k: arm and leg armor, smaller and slower
+    const back = dir(eye.clone().sub(middle).setY(0)), side = V(back.z, 0, -back.x);
+    for (const p of pieces) {
+      const out = dir(p.center.clone().sub(middle).setY(0)), near = Math.max(0, out.dot(back)); out.addScaledVector(back, -1.15 * near).addScaledVector(side, (out.dot(side) < 0 ? -1 : 1) * near * 1.1); // round you, never over your view
+      this.slabs.add(p, out.multiplyScalar((10 + Math.random() * 7) * k).addScaledVector(way, 6 * k).add(V(0, 3 + Math.random() * 5, 0)), 3 + Math.random() * 3, 5);
+      for (let i = 0; i < 5 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r), jit().multiplyScalar(14).add(V(0, 3, 0)), 0.14 + Math.random() * 0.2, { color: 0xf2f9ff });
+    }
+  }
+  // Arm or leg armor bursts straight off the limb, every piece away from its middle, so it's gone at once and you see what was under it.
+  burst(pieces, middle, way) {
+    for (const p of pieces) {
+      this.slabs.add(p, dir(p.center.clone().sub(middle).add(V(0, 0.2, 0))).multiplyScalar(15 + Math.random() * 7).addScaledVector(way, 5).add(V(0, 4, 0)), 2.5 + Math.random() * 3, 9);
+      for (let i = 0; i < 5 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r), jit().multiplyScalar(14).add(V(0, 3, 0)), 0.12 + Math.random() * 0.18, { color: 0xf2f9ff });
+    }
   }
   // A hand or foot cut off: it tumbles away and lies in the snow a while.
   cutOff(piece, way, up = 6) {

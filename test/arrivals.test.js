@@ -8,7 +8,7 @@ import { SPAWN } from '../src/config.js';
 // A run where nothing can hurt you, seen from one place. Gives every arrival with what the player saw.
 function watch(minutes, seed, look, each = () => {}) {
   const g = new Game(city, { seed }), log = []; g.checkGrab = g.checkGiantHits = g.checkSlash = () => {};
-  for (let i = 0; i < minutes * 3000; i++) { const to = look(i, g); g.tick(input(g.player, { look: to })); each(g, i); for (const e of g.events) if (e.type === 'spawn') log.push({ time: g.time, pos: e.giant.pos.clone(), from: g.player.pos.clone(), look: to }); g.events.length = 0; }
+  for (let i = 0; i < minutes * 3000; i++) { const to = look(i, g); g.tick(input(g.player, { look: to })); each(g, i); for (const e of g.events) if (e.type === 'spawn') log.push({ time: g.time, pos: e.giant.pos.clone(), from: g.player.pos.clone(), look: to, way: e.giant.downAs }); g.events.length = 0; }
   return { g, log };
 }
 const turning = (i) => V(Math.sin(i / 200), 0, -Math.cos(i / 200));
@@ -25,11 +25,11 @@ test('Every so often there is a breather when nobody arrives', () => {
 test('There are never more giants alive than the limit for that moment', () => {
   const { g } = watch(11, 5, turning, (h) => assert.ok(h.giants.filter((t) => !t.dead).length <= arrivals(h.time).alive)); assert.equal(g.giants.length, 10);
 });
-test('A giant never appears close to you or where you can see it', () => {
-  for (const seed of [1, 2]) for (const e of watch(4, seed, turning, (g, i) => { if (i % 300 === 0 && g.giants.length) g.giants[0].gone = true; }).log.slice(SPAWN.start)) {
-    const eye = e.from, to = e.pos.clone().setY(7).sub(eye); assert.ok(to.length() > SPAWN.clear);
-    assert.ok(to.clone().normalize().dot(e.look) < SPAWN.inView || city.world.raycast(eye, to.clone().normalize(), to.length()), 'in plain view');
-  }
+// Mike: "giants crawl out" of the snow, and the next one should be soon with you.
+test('Every new giant climbs out of the snow in a street, never close to you, and mostly within reach', () => {
+  let near = 0, all = 0; for (const seed of [1, 2]) for (const e of watch(4, seed, turning, (g, i) => { if (i % 300 === 0 && g.giants.length) g.giants[0].gone = true; }).log.slice(SPAWN.start)) {
+    const d = e.pos.distanceTo(e.from); all++; if (d < SPAWN.ring[1] + 60) near++; assert.ok(d > SPAWN.clear - 2, `${d}`); assert.equal(e.way, 'snow');
+  } assert.ok(near > all * 0.9, `${near} of ${all}`);
 });
 test('A run starts with two giants already in town, well apart', () => {
   const { log } = watch(0.05, 4, turning); assert.equal(log.length, 2); for (const a of log) for (const b of log) assert.ok(a === b || a.pos.distanceTo(b.pos) >= SPAWN.apart);
@@ -49,4 +49,10 @@ test('The number alive grows with your kills early on, and never past the limit 
 });
 test('A kill that makes room brings the next giant within seconds', () => {
   const { g, log } = watch(0.7, 4, turning, (h, i) => { if (i === 500) { h.giants[0].gone = true; h.kills = 2; } }); assert.ok(log.some((e) => e.time > 10 && e.time < 10 + SPAWN.soon + 1.5), log.map((e) => e.time).join()); void g;
+});
+test('Once you have killed a few they come two and then three together, close to each other', () => {
+  for (const [kills, n] of [[0, 1], [6, 2], [16, 3]]) {
+    const g = new Game(city, { seed: 3 }); g.checkGrab = g.checkGiantHits = g.checkSlash = () => {}; for (let i = 0; i < 5; i++) g.tick(input(g.player, {})); g.giants.length = 0; g.kills = g.killsSeen = kills; g.spawnIn = 0; g.time = 50; g.events.length = 0; g.tick(input(g.player, {}));
+    const came = g.events.filter((e) => e.type === 'spawn').map((e) => e.giant.pos); assert.equal(came.length, n); for (const p of came) assert.ok(p.distanceTo(came[0]) < SPAWN.near && p.distanceTo(g.player.pos) > SPAWN.clear);
+  }
 });

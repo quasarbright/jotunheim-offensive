@@ -8,7 +8,7 @@ import { focusTime } from '../src/focus.js';
 import { Film, Projector, acted, goOn, paceOf, pacing, playOn, STEPS, KEEP, LONGEST } from '../src/film.js';
 import { ASKS, asked, steady, stands, unpack } from '../src/record.js';
 import { open, press, read, write } from '../src/squeeze.js';
-import { Clips } from '../src/clips.js';
+import { Clips, kindOf, newest, star } from '../src/clips.js';
 import { buildCity } from '../src/city.js';
 import { rng } from '../src/math.js';
 import { replayClip } from '../tools/replay.mjs';
@@ -70,4 +70,10 @@ test('A clip you save stays till you delete it, comes back with Undo, and says s
   const c = await clips.get(a.id); assert.equal(c.text, 'the text'); assert.equal(c.clip.length, clip.length); assert.equal(new Projector(film.city, c.clip).same, true);
   const back = await clips.drop(a.id); assert.deepEqual(clips.saved.map((x) => x.id), [b.id]); assert.ok(!kept.has(a.id)); await back(); assert.deepEqual(clips.saved.map((x) => x.id), [b.id, a.id]); assert.ok(kept.has(a.id));
   full = true; await assert.rejects(clips.save(clip, { name: 'x' }, 't'), /full/); assert.equal(clips.saved.length, 2); full = false; assert.ok(clips.has('x-1') && !clips.has('x-2')); assert.ok(clips.has('text-the text') && !clips.has('text-another'), 'the same clip, copied and pasted'); assert.equal(clips.oldest.id, a.id); await clips.save(clip, { name: 'y' }, 't', true); assert.deepEqual(clips.saved.map((x) => x.name), ['y', 'Eaten']); assert.ok(!kept.has(a.id));
+});
+
+test('A copy of a record marks the same kill as the record, and copies from one kill keep their order', () => {
+  const kill = (step, points, speed) => ({ what: 'kill', step, points, speed }), marks = [kill(10, 900, 40), kill(20, 500, 62), { what: 'dead', step: 30 }], clip = { marks };
+  for (const [k, value, step] of [['best', 900, 10], ['fast', 62, 20], ['streak', 2, null]]) { const of = `${k}-123`; assert.equal(kindOf({ of }), k); assert.equal(star(k, clip, value)?.step ?? null, step, k); }
+  assert.deepEqual(['12-900', 'text-abc', undefined].map((of) => kindOf({ of })), ['best', 'best', 'best']); const at = (on) => ({ played: 5, on }); assert.deepEqual([at(1), at(3), at(2)].sort(newest).map((a) => a.on), [3, 2, 1]);
 });

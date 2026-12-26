@@ -1,5 +1,6 @@
 // Clip That: plays a clip back in the real drawing, sound and words, with a line to scrub along. The rules never run: every step is put back as it stood (film.js).
 // It borrows the picture from the run you paused, and hands it back at the run's own last moment.
+import { diedAs } from './effects.js';
 import { V, clamp, lerp } from './math.js';
 import { TICK } from './config.js';
 import { ChaseCamera } from './camera.js';
@@ -90,7 +91,7 @@ export class Replay {
   marks() {
     const box = $('clipMarks'), wide = box.clientWidth, { star } = this.clip, taken = []; box.textContent = '';
     for (const m of [...this.clip.marks].sort((a, b) => (b === star) - (a === star))) {
-      if (m.what === 'hole' || m.step < this.first) continue; const x = (m.step - this.first) / Math.max(1, this.last - this.first), i = document.createElement('i'), t = document.createElement('span'); i.className = t.className = m.what + (star && m !== star && m.what === 'kill' ? ' other' : ''); i.style.left = `${x * 100}%`; t.textContent = m === star ? this.name : m.what === 'kill' ? 'Kill' : 'Eaten'; box.append(i, t);
+      if (m.what === 'hole' || m.step < this.first) continue; const x = (m.step - this.first) / Math.max(1, this.last - this.first), i = document.createElement('i'), t = document.createElement('span'); i.className = t.className = m.what + (star && m !== star && m.what === 'kill' ? ' other' : ''); i.style.left = `${x * 100}%`; t.textContent = m === star ? this.name : m.what === 'kill' ? 'Kill' : diedAs(m.how); box.append(i, t);
       const half = t.offsetWidth / 2, mid = clamp(x * wide, half - 8, wide - half + 8); if (taken.some(([a, b]) => mid + half + 6 > a && mid - half - 6 < b)) { t.remove(); continue; } taken.push([mid - half, mid + half]); t.style.left = `${mid}px`;
     }
   }

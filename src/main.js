@@ -12,6 +12,7 @@ import { Touch } from './touch.js';
 import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
 import { Hud, clock, killName } from './hud.js';
+import { diedAs } from './effects.js';
 import { focusTime } from './focus.js';
 import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
@@ -19,7 +20,7 @@ import { Pace, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
-import { Clips, KINDS, tail } from './clips.js';
+import { Clips, KINDS, kindOf, star, tail } from './clips.js';
 import { read, write } from './squeeze.js';
 import { SCENES } from './scenes.js';
 import { NEW, ASKED } from './art/look.js';
@@ -144,8 +145,8 @@ function keepBest() { const best = store.get('best3', 0); if (!lesson && game.sc
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 
 function finish() {
-  clips.tick(about, true);   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); settle();
-  $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You' }[game.over.how] || 'A Giant|Ate You'); settle();
+  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
@@ -166,7 +167,7 @@ function clipThat() {
 // What a clip is called: its best kill, or how it ended.
 const topKill = (clip) => clip.marks.filter((m) => m.what === 'kill').sort((a, b) => b.points - a.points)[0];
 function called(clip) {
-  const top = topKill(clip), eaten = clip.marks.some((m) => m.what === 'dead'), s = Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6); if (!top) return { name: eaten ? 'Eaten' : `${s} Seconds`, value: 0, says: '', eaten: false };
+  const top = topKill(clip), end = clip.marks.find((m) => m.what === 'dead'), eaten = !!end && diedAs(end.how), s = Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6); if (!top) return { name: eaten || `${s} Seconds`, value: 0, says: '', eaten: false };
   const names = killName({ times: 1, ...top }).split(', '); return { name: names[1] || names[0], value: top.points, says: names[1] ? names[0] : '', eaten };
 }
 // How the replay keeps a clip. `of` says which moment it is, so it opens on Saved the second time.
@@ -174,11 +175,11 @@ const saver = (clip, of, text, more = {}) => ({ save: clips.has(of) ? null : asy
   if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); // Firefox would ask
   const top = topKill(clip), end = clip.marks.find((m) => m.what === 'dead'), pic = await replay.picture(top ? top.step : end ? end.step - 20 : replay.i); await clips.save(clip, { ...called(clip), ...more, of, pic }, await text(), over);
 }, oldest: () => { const a = clips.oldest; return a && (a.title ? a.name : `${a.name}, ${new Date(a.played || a.on).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`); } });
-async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, copyOf(k, a))); }
+async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k); clip.star = star(k, clip, a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, copyOf(k, a))); }
 // A record can be kept for good before a better one takes its place. The copy is called what the record is, and when it was.
 const copyOf = (k, a) => ({ played: a.on, name: `${KINDS[k]} (${day(a.on, true)})`, title: KINDS[k], line: SAYS[k](a.value), says: a.says });
 async function keepKept(k) { const { clip, text, about: a } = await clips.get(k); await clips.save(clip, { ...called(clip), ...copyOf(k, a), of: `${k}-${a.on}`, pic: a.pic || '' }, text); }
-async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = clip.marks.find((m) => m.what === 'kill' && m.points === a.value); watch(clip, a.title || a.name, async () => text, by); }
+async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = star(kindOf(a), clip, a.title ? +a.line.replace(/\D/g, '') : a.value); watch(clip, a.title || a.name, async () => text, by); }
 // Plays what somebody copied. It's played out again by the rules, so it only goes the same way while they're the same. Gives back what's wrong, if anything.
 async function watchText(text, by = null) {
   let c = null, clip = null; try { c = await read(text); } catch { return 'Part of that clip is missing. Copy it again.'; } if (!c) return 'That isn’t a clip. The button beside Save Clip copies one.';
@@ -194,8 +195,8 @@ function happened(e, unheard = false) {
   const p = game.player; record(e); view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
   if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
-  const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
-  if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  const size = e.type === 'kill' ? (e.rank === 'tortured' ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
+  if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }
   if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   focusTime(e, steps);

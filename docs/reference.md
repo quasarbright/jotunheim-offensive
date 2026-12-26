@@ -95,7 +95,9 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the neck from the front or side | the head blocks it | kills. A light slash aimed at the eyes takes those, and a full charge only when the neck can't be reached (`takesNecks`, `neckAhead` in src/player.js) | Mike: "full charge going for the neck sounds reasonable" (2026-12-26) |
 | Time held before being eaten | 4.6 | 4.6 | |
-| Kick and stomp | none | both stun you, for 2.6 once you’re down, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
+| Kick, swinging arm and stomp | none | a kick or an arm throws and stuns you, for 2.6 once you’re down, and it can pick you up while you are. A stomp kills | My ask, and "stomp should kill" (2026-12-26) |
+| Hearts | none | three. A kick takes two, a swinging arm or a grab one, though a grab never takes the last. Every kill gives one back. Nothing else does (`HEARTS`) | Mike: "just health. botw-like hearts", "1 heart per kill" (2026-12-26) |
+| Warriors | none | none for the first two kills, then a third of the giants, half from ten kills and two thirds from 25 (`SPAWN.warriors`). Armor on arms and legs and a helmet, one cut each, never back. A Supercharged slash goes through. They roar to call others and take hold of a rope that's on them too long | Mike's two kinds of giants (2026-12-26) |
 | Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |
 | Hitting a titan's body | halves your speed | halves your speed | |
 
@@ -103,7 +105,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 | | Reference | Ours | Why |
 |---|---|---|---|
-| Score for a kill | damage from speed | 100, up to 750 for speed, 400 out of a jump from a slide or off a wall with nothing else after it (Slide Jump, Wall Jump), 200 more when the slide jump left a slope or a roof (Stunt Jump), 300 straight out of a dash, 200 out of a Focus Jump, 100 out of a Focus Follow-Up and nothing off the hook, 6 a meter up to 500 for how far away that dash or jump began (Long Shot, from 15 m), up to 300 for coming at his front (Head-On, `SCORE.front`), 300 while it's blinded and thrashing. Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 250 more for flying 2 to 5 seconds with no hook and no burst. A cut pays 30 and a quarter of the same bonuses | My ask |
+| Score for a kill | damage from speed | 100, up to 750 for speed, 400 out of a jump from a slide or off a wall with nothing else after it (Slide Jump, Wall Jump), 200 more when the slide jump left a slope or a roof (Stunt Jump), 300 straight out of a dash, 200 out of a Focus Jump, 100 out of a Focus Follow-Up and nothing off the hook, 6 a meter up to 500 for how far away that dash or jump began (Long Shot, from 15 m), up to 300 for coming at his front (Head-On, `SCORE.front`), 300 while it's blinded and thrashing. 300 for a warrior, 200 for one that never knew you were there (Stealth). Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 250 more for flying 2 to 5 seconds with no hook and no burst. A cut pays 30 and a quarter of the same bonuses | My ask |
 | Kill ranks | none | by what the kill paid, streak and all: Melted under 700, Sliced and Iced from 700, Shattered from 1,200 (`RANK`). A plain hook kill pays about 930, a dash kill 1,400 to 1,800 | Mike: "a score threshold thing", "let streak contribute" (2026-12-26) |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |

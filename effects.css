@@ -59,3 +59,6 @@
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #cutword { bottom: auto; left: 0; right: 0; } .touch #cutword .bonuses { max-height: 34px; line-height: 17px; overflow: hidden; } .touch #hud:has(#cutword.on) :is(#hint, #note) { opacity: 0; } }
 /* A folded phone: one word and one row, or they'd cover her. */
 @media (max-width: 760px) and (max-height: 600px) and (max-aspect-ratio: 1) { .touch #cutword { --u: .56px; } .touch #cutword .multi ~ .word { display: none; } .touch #cutword .bonuses { max-height: 17px; } }
+#cutword.pulverized { --size: calc(84 * var(--u)); } #cutword.pulverized > .word .ice { fill: #e9f8ff; } #cutword.pulverized > .word .lit { fill: #fff; } #cutword.pulverized > .word .mid { fill: #7fd0ff; } #cutword.pulverized > .word .deep { fill: #1f63ff; opacity: .9; }
+#cutword.pulverized > .word { filter: drop-shadow(0 0 calc(10 * var(--u)) #4fc3ff) drop-shadow(0 0 calc(26 * var(--u)) #2b7bff); } #cutword.pulverized:not(.calm) > .word { animation: doom .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+#cutword.pulverized:not(.calm) .shard { animation-delay: .34s, calc(1.7s + var(--i) * .02s); } #cutword.pulverized:not(.calm) :is(.rim, .edge) { animation-delay: 1.8s; } #cutword.pulverized:not(.calm) .face .glow { animation-delay: .3s, 1.8s; }

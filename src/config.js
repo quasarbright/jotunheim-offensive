@@ -154,7 +154,7 @@ export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to
 export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8, leap: { most: 2, reach: 25, gap: 0.07 } };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
-export const SCORE = {
+export const SCORE = { tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
   base: 100, streak: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
@@ -163,6 +163,7 @@ export const SCORE = {
   move: { slide: 400, wall: 400, dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash, a Focus Jump or a Focus Follow-Up. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
+  warrior: 300, stealth: 200, // for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
   frenzy: 300, // for killing it while it's blinded and thrashing about
@@ -170,8 +171,8 @@ export const SCORE = {
   cut: 30, share: 0.25, // eyes, a leg and a hand, each time, and how much of a kill's bonuses for the way she got there they pay too
   show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
-export const RANK = { iced: 700, shattered: 1200, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
-  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 } };
+export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
+  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 2, /* how hard they go off: 1 is strong, 2 is over the top */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -184,17 +185,24 @@ export const CAMERA = {
 
 // How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
 export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
+// Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
+export const HEARTS = { full: 3, kick: 2, arm: 1, grab: 1, kill: 1 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
-  handHeals: 15, kneeHeals: 5, footGrows: 1.1,
+  handHeals: 15, kneeHeals: 5, footGrows: 1.1, buds: 1.8, backBite: 3.6, // buds: how long before a hand or foot is back you can see it growing. backBite: flat on its back with no hands or feet, how near its face it can still bite you
+ 
   eatTime: 5.417 * 0.85,
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
+  rope: { after: 3, look: 0.5, close: 2.3, late: 0.7, haul: 1.7, dangle: 2.4, bite: 5.2 }, // a warrior: a rope on him this long and he goes for it. He looks at it, his hand gets there at `close` (or up to `late` after), and he hauls you to his mouth over `haul`, where you dangle this far off his hand, and he eats you from this close
+  ouch: { time: 0.65, leg: 0.9, arm: 0.12, attack: 0.25 }, // arm or leg armor breaks: how long it flinches, how fast the arm jerks back, and how soon after that it can come for you again
+  cover: { first: 2.4, on: 2.4, off: 2.6, near: 24, hand: 2.1 }, // a warrior with a bare neck keeps a hand over it: straight after the helmet breaks, then on and off while you're about
+  call: { far: 55, at: 0.55, time: 1.6 }, // a warrior who sees you roars, and every giant this near has seen you too
   chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
@@ -203,10 +211,12 @@ export const GIANT = {
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {
+  warriors: [[0, 0], [2, 0.34], [10, 0.5], [25, 0.67]], // the share of new giants that are warriors, by how many you've killed, dealt out evenly rather than by luck
+  group: [[0, 1], [6, 2], [16, 3]], near: 45, // how many come together, by how many you've killed, and how close the others are to the first. Mike: "spawn in groups" as time goes on
   start: 2, apart: 120, // how many are in town when you begin, and the room between them
   alone: 75, most: [[0, 2], [75, 3], [150, 4]], // a gentle start: until your first kill, or this long, only the nearest one comes for you, and there are never more than `most` alive, or one more than you've killed
   wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
   few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
   rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives
-  clear: 60, inView: 0.5, far: 100, // never closer than `clear` or in plain view; if every way in is in view, one past `far`
+  ring: [80, 150], clear: 60, inView: 0.5, // they climb out of the snow this far from you, and the rest of a group never closer than `clear`
 };

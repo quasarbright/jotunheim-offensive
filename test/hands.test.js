@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HANDS, SLASH } from '../src/config.js';
+import { SCORE, HANDS, SLASH } from '../src/config.js';
 import { cutsNow } from '../src/game.js';
 import { V, fresh, run, has, FORWARD } from './help.js';
 
@@ -25,7 +25,7 @@ test('With the hook out, a light slash chips a neck and the hook stays in', () =
 test('A second light slash kills for the lowest rank and the plain 100, and a full charge on a chipped neck pays like any other', () => {
   const twice = (hold, prep = () => {}) => { const c = at('neckSpot', NECK); swing(c, false); assert.ok(c.t.chipped && !c.t.dead); prep(c); const e = swing(c, false, { hold }).find((x) => x.type === 'kill'); assert.ok(e); return e; };
   const light = twice(4), wild = twice(4, (c) => { c.t.blind = 5; }), full = twice(FULL), plain = swing(at('neckSpot', NECK), false, { hold: FULL }).find((x) => x.type === 'kill');
-  for (const e of [light, wild]) { assert.ok(e.light); assert.equal(e.points, 100); assert.deepEqual(e.bonuses, {}); } assert.ok(!full.light); assert.equal(full.points, plain.points);
+  for (const e of [light, wild]) { assert.ok(e.light); assert.equal(e.points, 100); assert.deepEqual(e.bonuses, {}); } assert.ok(!full.light); assert.equal(full.points, plain.points - SCORE.stealth); // the unhurt one never knew she was there
 });
 test('One slash never lands twice on a neck, a chip never heals, and it costs no speed', () => {
   const c = at('neckSpot', NECK), log = swing(c, false, { ticks: 60 }); assert.equal(log.filter((e) => e.type === 'chip').length, 1); c.t.hurtKnee('L'); c.t.hurtEyes(); c.p.reset(V(0, 60, 250)); run(c.g, 900); assert.ok(c.t.chipped);

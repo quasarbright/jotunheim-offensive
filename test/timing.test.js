@@ -36,7 +36,7 @@ test('Only a kneeling giant pays less: cutting its hands costs nothing, and blin
   const kill = (hurt) => { const { g, t, p } = stage(); hurt(t); const before = g.score; g.killGiant(t, 40, 0.5); void p; return g.score - before; }, full = kill(() => {});
   assert.ok(kill((t) => t.hurtEyes()) > full + 250); assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
 });
-const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85), 0); return { g, t, p: g.player }; };
+const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85), 0); t.alert = 100; return { g, t, p: g.player }; };
 // Mike: "a focus jump kill should be worth more than a focus kill", "a regular dash should be worth more than that", "Grapple hook kill worth less than all those".
 test('The move that carried her in pays: a dash most, then a Focus Jump, then a Follow-Up, and the hook nothing', () => {
   const kill = (move, down) => { const { g, t } = stage(); g.swing = { full: true, move }; t.down = down; g.killGiant(t, 40, 0.5); return g.events.find((e) => e.type === 'kill'); }, hook = kill(null);
@@ -78,3 +78,4 @@ test('Coming at him from the front pays up to 300, from the side or above half, 
   const names = (v) => bonusLines({ front: v }).map(([n]) => n); assert.deepEqual(names(200), ['Head-On']); assert.deepEqual(names(190), []); // named from 60 degrees off his front
   const paid = (z) => { const h = fresh(), k = h.addGiant(V(0, 0, 85), 0); k.roam = () => {}; h.player.reset(k.point('neckSpot').add(V(0, 0, 1))); h.player.vel.copy(k.forward).multiplyScalar(z * 30); h.swing = { full: true }; h.events.length = 0; h.speedKept = () => 1; h.killGiant(k, 30, 0.5); return h.events.find((e) => e.type === 'kill').points; }; assert.equal(paid(-1) - paid(1), 300);
 });
+test('A kill that pays 5,000 with its streak is Pulverized, a point less is Shattered', () => { assert.equal(rankOf(4999), 'shattered'); assert.equal(rankOf(5000), 'pulverized'); assert.ok(RANK.hold.pulverized > 0 && [1, 2].includes(RANK.pop)); });
