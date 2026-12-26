@@ -39,3 +39,12 @@ test('A helmet covers his eyes, and a giant that isn’t a warrior wears no armo
   let [g, t] = above(true), log = hit(g, t, 'eyes'); assert.ok(has(log, 'helmet') && !has(log, 'eyes') && t.blind <= 0); assert.ok(has(hit(g, t, 'eyes'), 'eyes'));
   [g, t] = above(false); assert.ok(Object.values(t.armor).every((x) => !x)); assert.ok(has(hit(g, t, 'calfL'), 'knee'));
 });
+// Mike: "if his hand is in between you and the neck, the attack should hit the hand instead of the neck", from the front too.
+const guarded = (from) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player; t.helmet = false; t.alert = 100; t.tryAttack = t.tryBite = () => false; t.roam = () => {}; const n = t.point('neckSpot'), at = n.clone().add(from); run(g, 45, () => { p.pos.copy(at); p.vel.set(0, 0, 0); return { look: n.clone().sub(at).normalize() }; }); return { g, t, p, n, at }; };
+const flyIn = (c, full) => { const { g, t, p } = c, to = t.point('neckSpot', p.pos).sub(p.pos).normalize(); p.vel.copy(to).multiplyScalar(24); if (full) charge(p); let shown = null, go = false; return { log: run(g, 45, (i) => { const m = g.slashTargets()[0]; if (!go) { shown = m && m.part; go = i > 6 && !!(m && m.now); } return { look: to, slash: !go }; }), shown }; };
+test('A bare neck is guarded on the side she’s on, back or front, and the hand takes the cut there, as the mark shows', () => {
+  for (const [x, z] of [[0.3, 9], [6, 6], [-6, 6], [0, -9]]) for (const full of [true, false]) { const c = guarded(V(x, 0, z)); assert.ok(c.t.guards(c.p.pos), `${x},${z}: open`); assert.equal(c.t.cover.front, z < 0); const { log, shown } = flyIn(c, full); assert.match(shown, /^hand/, `${x},${z}: ${shown}`); assert.ok(log.some((e) => e.type === 'armor' || e.type === 'evade'), `${x},${z} ${full}: ${log.map((e) => e.type).join()}`); assert.ok(!c.t.dead); }
+});
+test('From the side his hand isn’t on, a full charge takes the head', () => {
+  const c = guarded(V(0, 0, 9)); c.p.pos.copy(c.n).add(V(0, 0, -9)); assert.ok(!c.t.guards(c.p.pos)); const { log, shown } = flyIn(c, true); assert.equal(shown, 'neckSpot'); assert.ok(c.t.dead, log.map((e) => e.type).join());
+});

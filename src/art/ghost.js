@@ -3,13 +3,18 @@
 // runes' blue, so it never reads as the fire.
 import { THREE, clamp01, lerp } from '../math.js';
 
-const SHELLS = [[1, 0.13], [0.84, 0.15], [0.69, 0.17], [0.55, 0.2], [0.42, 0.24], [0.3, 0.3], [0.18, 0.5]]; // how far out each one is, and how strong
+const NOWHERE = { value: new THREE.Vector4() }, SHELLS = [[1, 0.13], [0.84, 0.15], [0.69, 0.17], [0.55, 0.2], [0.42, 0.24], [0.3, 0.3], [0.18, 0.5]]; // how far out each one is, and how strong
 export const BIRD = { value: new THREE.Vector4() }; // where the raven on her shoulder is, in the world, and how much room he gets: the light stays clear of him, so you see his feathers drain
+// One see-through skin round a body or an axe, `wide.value` meters out. Its geometry needs `round`, normals averaged at shared corners.
+export function outline(clear = true) { // `clear`: it stays off the raven
+  const m = new THREE.MeshBasicMaterial({ color: 0x35cfff, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), wide = { value: 0 };
+  m.onBeforeCompile = (s) => { s.uniforms.uWide = wide; s.uniforms.uBird = clear ? BIRD : NOWHERE; s.vertexShader = 'attribute vec3 round; uniform float uWide; uniform vec4 uBird; varying vec3 vEye, vBird;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + round * uWide;').replace('#include <project_vertex>', '#include <project_vertex>\n vec4 back = projectionMatrix * (mvPosition + vec4(normalize(mvPosition.xyz) * 0.3, 0.0)); gl_Position.z = back.z / back.w * gl_Position.w; // sorted a little behind her, so it only shows round her\n vEye = mvPosition.xyz; vBird = (viewMatrix * vec4(uBird.xyz, 1.0)).xyz;'); s.fragmentShader = 'uniform vec4 uBird; varying vec3 vEye, vBird;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'if (uBird.w > 0.0) diffuseColor.a *= smoothstep(0.7, 1.35, length(cross(normalize(vEye), vBird)) / uBird.w);\n #include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'ghost';
+  return { m, wide };
+}
 export class Ghost {
   constructor(body) {
     this.shells = SHELLS.map(([out, a]) => {
-      const m = new THREE.MeshBasicMaterial({ color: 0x35cfff, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), wide = { value: 0 };
-      m.onBeforeCompile = (s) => { s.uniforms.uWide = wide; s.uniforms.uBird = BIRD; s.vertexShader = 'attribute vec3 round; uniform float uWide; uniform vec4 uBird; varying vec3 vEye, vBird;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + round * uWide;').replace('#include <project_vertex>', '#include <project_vertex>\n vec4 back = projectionMatrix * (mvPosition + vec4(normalize(mvPosition.xyz) * 0.3, 0.0)); gl_Position.z = back.z / back.w * gl_Position.w; // sorted a little behind her, so it only shows round her\n vEye = mvPosition.xyz; vBird = (viewMatrix * vec4(uBird.xyz, 1.0)).xyz;'); s.fragmentShader = 'uniform vec4 uBird; varying vec3 vEye, vBird;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'if (uBird.w > 0.0) diffuseColor.a *= smoothstep(0.7, 1.35, length(cross(normalize(vEye), vBird)) / uBird.w);\n #include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'ghost';
+      const { m, wide } = outline();
       const mesh = new THREE.SkinnedMesh(body.mesh.geometry, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2; mesh.bind(body.mesh.skeleton, body.mesh.bindMatrix); body.group.add(mesh); return { mesh, m, wide, out, a };
     }); this.paint(false); this.t = 9; this.k = 0; this.soft = 1;
   }
