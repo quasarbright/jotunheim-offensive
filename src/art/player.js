@@ -431,13 +431,16 @@ export class PlayerArt {
     const o = this.wallway ||= { k: 0, turn: 0, side: 1, tip: 0, q: new THREE.Quaternion() }, n = wr && p.wallNormal && V(p.wallNormal.x, 0, p.wallNormal.z).normalize(); let climb = 0;
     if (wr) {
       const right = V(-n.z, 0, n.x).negate(), way = wr.way || p.vel, h = way.dot(right), v = way.y, aim = (wr.way || wr.kind === 'side') && Math.hypot(h, v) > (wr.way ? 0.01 : 2) ? Math.atan2(v, h) : wr.kind === 'up' ? Math.PI / 2 : wr.side > 0 ? Math.PI : 0, off = Math.atan2(Math.sin(aim - o.turn), Math.cos(aim - o.turn));
-      o.turn += o.on ? off * (1 - Math.exp(-15 * dt)) : off; o.on = true; const c = Math.cos(o.turn), up = Math.sin(o.turn); const drop = smooth((-up - 0.72) / 0.24); climb = Math.max(smooth((up - 0.3) / 0.62), drop); // straight down she faces the wall again, as she does when she slides
+      const by = o.on ? off * (1 - Math.exp(-15 * dt)) : off; o.turn += by; if (dt) o.rate = lerp(o.on ? o.rate || 0 : 0, o.on ? clamp(by / dt, -9, 9) : 0, 1 - Math.exp(-14 * dt)); o.on = true; const c = Math.cos(o.turn), up = Math.sin(o.turn); const drop = smooth((-up - 0.72) / 0.24); climb = Math.max(smooth((up - 0.3) / 0.62), drop); // straight down she faces the wall again, as she does when she slides
        if (Math.abs(c) > 0.12) o.side = c > 0 ? -1 : 1;
       const face = right.clone().multiplyScalar(up < 0 ? clamp(c * 3, -1, 1) : c).addScaledVector(n, -Math.max(0, up) * smooth(up / 0.5) - drop).normalize();
-      let tip = up < 0 ? clamp(c * 3, -1, 1) * (1 - drop) * Math.min(1.05, Math.asin(-up) * 0.9) : 0.42 * Math.sin(2 * o.turn); const hook = p.hooks[0]; if (hook && hook.state === 'attached') { const d = dir(hook.target.clone().sub(p.pos)); tip += 0.5 * d.dot(right) * climb + 0.2 * d.dot(right); }
-      o.tip = lerp(o.tip, clamp(tip, -1.1, 1.1), 1 - Math.exp(-12 * dt));
+      let tip = up < 0 ? clamp(c * 3, -1, 1) * (1 - drop) * Math.min(1.05, Math.asin(-up) * 0.9) : 0.42 * Math.sin(2 * o.turn);
+      // Turning, she banks into it like a runner on a curve. Swinging round her hook she hangs off the rope: her head toward it, her feet out on the wall.
+      const hook = p.hooks[0], d = hook && hook.state === 'attached' && dir(hook.target.clone().sub(p.pos)), soon = d && wr.way ? 0.85 * smooth((0.45 - d.dot(wr.way)) / 0.4) * smooth((d.y - 0.25) / 0.3) : 0; /* already as she passes under it */ o.swing = lerp(o.swing || 0, wr.swing ? 1 : soon, 1 - Math.exp(-(wr.swing ? 22 : 14) * dt)); if (up > 0) tip = lerp(tip, 0, Math.min(1, Math.abs(o.rate) / 5)) - clamp(o.rate * 0.1, -0.62, 0.62) * (1 - o.swing);
+      if (d) { const over = d.dot(right), at = Math.atan2(Math.abs(over), d.y); tip = lerp(tip + over * (0.2 + 0.5 * climb), Math.sign(over) * Math.min(at, 1.7 * smooth((Math.PI - at) / 1.5)), o.swing); } // `at`: how far round from straight up the rope pulls. Past level she's over on her side, and she comes upright again as the hook goes under her
+      const most = lerp(1.1, 1.7, o.swing); o.tip = lerp(o.tip, clamp(tip, -most, most), 1 - Math.exp(-lerp(12, 45, o.swing) * dt));
       o.q.setFromAxisAngle(n, -o.tip).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-face.x, -face.z)));
-    } else { o.on = false; o.tip *= Math.exp(-10 * dt); }
+    } else { o.on = false; o.swing = 0; o.tip *= Math.exp(-10 * dt); }
     o.k = lerp(o.k, wr ? 1 : 0, 1 - Math.exp(-(wr ? 18 : 14) * dt)); if (o.k < 0.004) o.k = 0; if (o.k) rot.slerp(o.q, o.k); return { side: wr ? o.side : 0, climb };
   }
   spring(k, kind) { this.sprung = { t: 0, k: Math.min(1, k), kind, odd: this.leapFoot = !this.leapFoot }; } // she has just jumped off something, this hard
@@ -517,11 +520,11 @@ export class PlayerArt {
       q['hand' + near].copy(wallAt(side * 0.41, 0.45 + 0.03 * w, 0.24)); q['blade' + near].copy(wallDir(-side * 0.38, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
       q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
     };
-    // Straight up a wall: high steps, arms low and trailing.
+    // Straight up a wall: high steps, and the arms pumping.
     const upWall = (u) => {
       const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
       u.footL = step(-1); u.footR = step(1); for (const n of ['footL', 'footR']) u[n].set(u[n].x * 0.88, u[n].y - 0.16, u[n].z * 0.9); u.sole = 1; u.y = 0.05 * Math.abs(w); u.pitch = 0.4; u.twist = 0.18 * w; u.hips = 0.4; u.head = 0.36;
-      u.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); u.handR.set(0.36, -0.06, 0.3 - 0.1 * w); u.bladeL.set(-0.3, -0.72, 0.62); u.bladeR.set(0.3, -0.72, 0.62);
+      for (const [n, k] of [['L', -1], ['R', 1]]) { const a = k * w; u['hand' + n].set(k * 0.36, 0.02 + 0.2 * a, 0.2 - 0.24 * a); u['blade' + n].set(k * 0.34, -0.62 + 0.3 * a, 0.72); } // the arms pump against the legs, and the axes point back, out of the wall
     };
     // Braking along a wall: both boots jammed against it out ahead of her, knees bent, hips low, leaning back over them, with the near axe dragging behind.
     const skid = (q, side, k) => {

@@ -39,6 +39,11 @@ function wallTurn(g) {
   const n = g.time - r.at; if (n > 0.8) r.to ||= p.pos.clone().addScaledVector(w.along, 16).setY(p.pos.y + 7).addScaledVector(w.out, -3); if (r.to && p.vel.dot(w.along) < -0.93 * p.speed) r.off = true;
   const way = r.off ? w.along.clone().negate() : w.along; return { y: 1, look: r.to && !r.off ? r.to.clone().sub(p.pos).normalize() : way.clone().addScaledVector(w.out, -0.15).normalize(), hooks: [!!r.to && !r.off], reel: !!r.to && !r.off };
 }
+// Facing the wall and running along it, then the other key: up, over and back, and once more.
+function wallBack(g) {
+  const w = bigWall(g), p = g.player, n = g.time; if (!g.run) { atBig(g, null, -12, 1.2, 9, 0); p.vel.copy(w.along).multiplyScalar(26).addScaledVector(w.out, -3); g.run = { at: 0, side: Math.sign(w.along.dot(V(w.out.z, 0, -w.out.x))) }; }
+  return { x: g.run.side * (n < 1.1 || n > 2.7 ? 1 : -1), y: 0, look: w.out.clone().negate() };
+}
 // Facing the wall, the keys take her any way over it: up, right, up, left, and slanting between.
 function wallAnyWay(g) {
   const w = bigWall(g), p = g.player; let r = g.run; if (!r || g.time - r.at > 4.4) { atBig(g, null, 0, 2, 3, 0); p.vel.copy(w.out).multiplyScalar(-12).setY(6); r = g.run = { at: g.time }; }
@@ -163,7 +168,8 @@ export const SCENES = [
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then leap up it, still holding W'], ['wallflip', 'Wall run straight up, then backflip away'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
-  { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [2.8, 0.1, 10], states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },
-  { id: 'wallfree', name: 'Wall run any way: facing the wall, up and to both sides', time: 4.3, on: 'hero', cam: [3.14, 0.08, 14], states: [], events: ['wallrun'], set(g, c) { atBig(g, c, 0, 2, 3, 0); g.run = null; }, act(g) { return wallAnyWay(g); } },
+  { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [3.14, 0.06, 10], view: 'game', states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },
+  { id: 'wallback', name: 'Wall run facing the wall, then right back: up and over in a tight arc', time: 4.2, on: 'hero', cam: [3.14, 0.06, 11], view: 'game', states: [], events: ['wallrun'], set(g, c) { atBig(g, c, -12, 1.2, 9, 0); g.run = null; }, act(g) { return wallBack(g); } },
+  { id: 'wallfree', name: 'Wall run any way: facing the wall, up and to both sides', time: 4.3, on: 'hero', cam: [3.14, 0.08, 14], view: 'game', states: [], events: ['wallrun'], set(g, c) { atBig(g, c, 0, 2, 3, 0); g.run = null; }, act(g) { return wallAnyWay(g); } },
   ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js
 ];
