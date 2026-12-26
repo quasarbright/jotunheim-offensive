@@ -6,6 +6,8 @@ import { THREE } from '../src/math.js';
 import { GiantArt } from '../src/art/giant.js';
 import { Slabs } from '../src/art/effects.js';
 import { Saved } from '../src/art/saved.js';
+import { Glow } from '../src/art/player.js';
+import { Twinkle } from '../src/art/twinkle.js';
 import { Fire } from '../src/art/fire.js';
 
 const drawn = (g, warrior) => { const t = g.addGiant(V(0, 0, 0), 0, warrior), a = new GiantArt(new THREE.Scene(), t.id); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; return [t, a]; };
@@ -26,4 +28,13 @@ test('A saved Focus lights both axes until it’s spent, only where she holds on
 test('The blue fire turns yellow without going out first', () => {
   const g = fresh(), f = new Fire(new THREE.Scene()), art = { group: new THREE.Group() }; g.streak = 5; g.streakLeft = 3; let low = 1; const run = (s) => { for (let t = 0; t < s; t += 0.02) { g.streakLeft -= 0.02; f.update(g, art, 0.02); low = Math.min(low, f.k); } };
   run(0.6); low = 1; run(2.3); g.streak = 3; g.streakLeft = 3; run(1.5); assert.ok(low > 0.5 && f.blue < 0.1, `${low} ${f.blue}`);
+});
+test('The star on both blades is there from the first moment of the chance to the last, and not a frame longer', () => {
+  const s = new Twinkle([0, 1].map(() => new THREE.Mesh())), go = (k, shown = [true, true]) => { s.update(k, shown, new THREE.Quaternion()); return s.parts.map((p) => p.core.visible); };
+  assert.deepEqual(go(0), [false, false]); assert.deepEqual(go(1), [true, true]); assert.equal(s.parts[0].core.scale.x, 1); assert.deepEqual(go(0.01), [true, true]); assert.deepEqual(go(0), [false, false]); assert.deepEqual(go(1, [true, false]), [true, false]);
+});
+test('The lightning is fully red while the chance lasts, then runs through purple back to blue at once', () => {
+  const g = new Glow([0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry()))), step = (now) => { g.update(0.02, true, 1, [true, true], new THREE.Quaternion(), true, 1, false, now); return g.parts[0].lit.material.color; };
+  for (let i = 0; i < 20; i++) step(false); assert.ok(step(false).b > step(false).r); for (let i = 0; i < 7; i++) { const c = step(true); assert.ok(c.r > 0.9 && c.b < 0.1, 'red from the first frame to the last'); }
+  for (let i = 0; i < 4; i++) step(false); const c = step(false).clone(); assert.ok(c.b > 0.5 && c.r > 0.2, 'purple'); for (let i = 0; i < 5; i++) step(false); assert.ok(step(false).r < 0.1);
 });

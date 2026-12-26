@@ -61,7 +61,8 @@ export class Game {
     if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkGiantHits(); runLeaps(this); if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten); }
     this.trees.tick(this);
     if (this.spawning) this.spawn();
-    if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { this.streak = 0; this.streakLeft = 0; }
+    if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { const down = this.streak >= SCORE.blaze; this.streak = down ? SCORE.fire : 0; this.streakLeft = down ? SCORE.streak : 0; } // Mike: "blue should fade down into yellow, which should fade down into nothing"
+    p.blaze = this.streak >= SCORE.blaze && !this.over;
     for (const e of p.events) this.events.push({ ...e, who: 'player' });
     p.events.length = 0;
     for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
@@ -166,7 +167,7 @@ export class Game {
       return;
     }
     const frames = p.slashFrames;
-    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false, both: p.twoHanded };
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, perfect: p.cutRed && !p.endless, auto: p.cutAuto, /* Supercharged without having to hold it, so it pays nothing extra */ move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false, both: p.twoHanded };
     if (p.deadly) this.swing.full = true; // a full charge cuts a neck in one go. Anything less only chips it
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
@@ -252,7 +253,7 @@ export class Game {
   breakHelmet(t, more = false) { const p = this.player; t.breakHelmet(); p.earnRunes(); this.emit('helmet', { more, giant: t, point: t.point('neckSpot', p.pos), dir: dir(p.vel) }); }
   // A cut pays the same bonuses for how she got there as a kill, at a small share and without the streak, also on a part that grew back.
   payCut(at, t) {
-    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, move, stunt: s?.stunt, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!s?.blue && !s.red }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
+    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, move, stunt: s?.stunt, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!s?.blue && !s.auto }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
     fillRush(this, points); this.score += points; return points;
   }
   // How far down the line of her dash this point is, in a straight line from where it started, or 0 when it wasn't aimed this way. Mike: "if the ray of the dash is really close and then it ends up being a strike with no dashes or any other stuff in between".
@@ -262,10 +263,10 @@ export class Game {
   // A kill sends her on a little faster to the next one.
   shove() { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); }
   killGiant(t, speed, off, light = false, more = false, from = null, tortured = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top. `from`: Berserk's lightning jumped here from another giant, so it pays the same and moves nothing of hers
-    const frenzy = t.blind > 0, { great, bonuses, points: worth } = tortured ? { great: false, bonuses: {}, points: SCORE.tortured } : light || from ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, knee: t.down, move: this.swing?.move, stunt: this.swing?.stunt, warrior: t.warrior, unseen: !t.aggro && !frenzy && !t.down && !t.chipped, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!this.swing?.blue && !this.swing.red });
+    const frenzy = t.blind > 0, { great, bonuses, points: worth } = tortured ? { great: false, bonuses: {}, points: SCORE.tortured } : light || from ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, knee: t.down, move: this.swing?.move, stunt: this.swing?.stunt, warrior: t.warrior, unseen: !t.aggro && !frenzy && !t.down && !t.chipped, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!this.swing?.blue && !this.swing.auto });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round(worth / 10) * 10), swing = !from && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
-    const rank = tortured ? 'tortured' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red;
+    const rank = tortured ? 'tortured' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red; if (swing.perfect && bonuses.super) { bonuses.perfect = bonuses.super; delete bonuses.super; } // the same points, by the name of what she did
     if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; if (!from) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from) this.player.killed(t, this.streak, speed);
     fillRush(this, own * Math.min(times, RUSH.streak));

@@ -1,6 +1,7 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { Ghost } from './ghost.js';
 import { Saved } from './saved.js';
+import { Twinkle } from './twinkle.js';
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET, onFoot } from '../player.js';
@@ -232,7 +233,9 @@ function hatchet() {
 const AXE_ENDS = [[V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)], BLADE.map(([y, z]) => V(0, y, z))]; // the corners of each axe that could touch the ground
 // One pulse of light through both axes when a slash is fully charged: the steel lights up and a soft halo swells and fades.
 // Supercharged, it happens again bigger and in blue: the steel goes nearly white, a deep blue halo stays round it, and small arcs jump off it. That's brighter and harder than the blue fire on her, so the two never look alike.
-const HEAT = { lit: new THREE.Color(0xffa63d), halo: new THREE.Color(0xff9a2e) }, COLD = { lit: new THREE.Color(0x3d9dff), halo: new THREE.Color(0x0f5dff) }, RAGE = { lit: new THREE.Color(0xff3a22), halo: new THREE.Color(0xff1206) }; // charged, Supercharged, and in Berserk
+const HEAT = { lit: new THREE.Color(0xffa63d), halo: new THREE.Color(0xff9a2e) }, COLD = { lit: new THREE.Color(0x3d9dff), halo: new THREE.Color(0x0f5dff) }, RAGE = { lit: new THREE.Color(0xff3a22), halo: new THREE.Color(0xff1206) }, BETWEEN = { lit: new THREE.Color(0xb04dff), halo: new THREE.Color(0x8a1cff) }; // charged, Supercharged, in Berserk, and on the way from red to blue
+const COOLS = 0.16; // seconds from red back to blue once the moment for a Berserk attack is over
+const cooling = (n, k) => (k > 0.5 ? BETWEEN[n].clone().lerp(RAGE[n], k * 2 - 1) : COLD[n].clone().lerp(BETWEEN[n], k * 2));
 class Arcs {
   constructor() {
     this.n = 11; this.steps = 5; this.geo = new THREE.BufferGeometry(); const N = this.n * this.steps * 4, idx = []; for (let i = 0; i < N; i += 4) idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
@@ -248,7 +251,8 @@ class Arcs {
     P.needsUpdate = true;
   }
 }
-class Glow {
+const ARC = new THREE.Color(0xff8a70);
+export class Glow {
   constructor(blades) {
     const g = new THREE.RingGeometry(0, 1, 24, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 3, i * 3, i * 3 + 3); // soft to nothing at the rim
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.t = 9; this.w = 0;
@@ -256,11 +260,12 @@ class Glow {
   }
   // A bright pulse the moment she's fully charged, then a small steady warmth for as long as the next cut is a full one: while she holds it, through the swing, and for a while after a kill.
   // `more` runs from 0 to 1 as she holds on past a full charge, and `blue` is when she gets there.
-  update(dt, on, warm, free, face, blue = false, more = 0, red = false) {
-    if (red) on = blue = true; const { lit: L, halo: H } = red ? RAGE : COLD;
+  // `now`: this is the moment to let go for a Berserk attack. Everything turns red at once, brighter and bigger too, so it shows without seeing the color, and then runs through purple back to blue.
+  update(dt, on, warm, free, face, blue = false, more = 0, red = false, now = false) {
+    if (red) on = blue = true; this.rage = red || !blue ? 0 : now ? 1 : Math.max(0, (this.rage || 0) - dt / COOLS); const rage = this.rage, L = red ? RAGE.lit : cooling('lit', rage), H = red ? RAGE.halo : cooling('halo', rage), wild = red || rage > 0.5;
     if (on && !this.on || blue && !this.blue) this.t = 0; this.on = on; this.blue = blue; this.cold = blue ? 1 : this.cold * Math.exp(-9 * dt); const cold = Math.max(this.cold, more ** 5 * 0.4); this.t += dt; const t = this.t, k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2; this.k = k;
     this.w = lerp(this.w, warm, 1 - Math.exp(-(warm > this.w ? 16 : 7) * dt)); this.age = (this.age || 0) + dt; const low = this.w * (0.92 + 0.08 * Math.sin(this.age * 9));
-    this.parts.forEach(({ b, lit, halo, arcs }, i) => { const at = Math.max(k, low * lerp(0.5, 0.9, this.cold)), shown = at > 0.003 && free[i]; lit.visible = halo.visible = shown; arcs.update(dt, shown ? Math.max(this.cold * this.w, blue ? k : 0, more > 0.6 ? (more - 0.5) * 0.5 : 0) : 0, red); if (!shown) return; lit.material.color.copy(HEAT.lit).lerp(L, cold); halo.material.color.copy(HEAT.halo).lerp(H, cold); arcs.mesh.material.color.set(red ? 0xffc2ae : 0xdcf2ff); lit.material.opacity = 0.95 * at; halo.material.opacity = lerp(0.8, 1, this.cold) * Math.max(k, low * lerp(0.42, 0.62, this.cold)); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4)) * lerp(1, 1.25, this.cold) * (red ? 1.3 + 0.12 * Math.sin(this.age * 31 + i * 2) : 1)); halo.quaternion.copy(b.quaternion).invert().multiply(face); arcs.mesh.quaternion.copy(halo.quaternion); });
+    this.parts.forEach(({ b, lit, halo, arcs }, i) => { const at = Math.max(k, rage, low * lerp(0.5, 0.9, this.cold)), shown = at > 0.003 && free[i]; lit.visible = halo.visible = shown; arcs.update(dt, shown ? Math.max(this.cold * this.w, blue ? k : 0, more > 0.6 ? (more - 0.5) * 0.5 : 0) : 0, wild); if (!shown) return; lit.material.color.copy(HEAT.lit).lerp(L, cold); halo.material.color.copy(HEAT.halo).lerp(H, cold); arcs.mesh.material.color.set(red ? 0xffc2ae : 0xdcf2ff).lerp(ARC, rage); lit.material.opacity = 0.95 * at; halo.material.opacity = lerp(0.8, 1, this.cold) * Math.max(k, rage, low * lerp(0.42, 0.62, this.cold)); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4)) * lerp(1, 1.25, this.cold) * (red ? 1.3 + 0.12 * Math.sin(this.age * 31 + i * 2) : 1 + 0.55 * rage)); halo.quaternion.copy(b.quaternion).invert().multiply(face); arcs.mesh.quaternion.copy(halo.quaternion); });
   }
 }
 // A smooth path through evenly spaced points, from 0 to 1.
@@ -406,7 +411,7 @@ export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
-    const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades); this.saved = new Saved(this.blades);
+    const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades); this.saved = new Saved(this.blades); this.twinkle = new Twinkle(this.blades);
     this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
     { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
@@ -600,12 +605,13 @@ export class PlayerArt {
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
-    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
+    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK * (p.own || 1) : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
+    const hers = dt * (p.primed || cutting ? p.own || 1 : 1); // in Focus the world is slow and her slashes aren't
     if ((p.primed || cutting || held)) {
       const between = (n) => (!p.slice ? 0 : p.slice.was && p.slice.was[n] !== undefined ? lerp(p.slice.was[n], p.slice[n] || 0, alpha) : p.slice[n] || 0); // drawn between two steps, like everything else
       const legs = [q.footL.clone(), q.footR.clone()], low = { y: q.y, roll: q.roll, sole: q.sole, toe: q.toe, feet }, onWall = !p.grounded && !!(p.wallRun || p.wallSlide || p.slammed), bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn, tilt = between('tilt'), steep = this.steepen(tilt, dt, cutting), aim = p.sliding ? clamp(between('pitch'), -0.2, 0.35) : between('pitch') * (tilt * between('pitch') < 0 ? 1 - 0.5 * steep : 1), level = p.slice && p.slice.cross !== undefined ? between('cross') : 0, slid = p.sliding, x = Math.max(steep, level), up = clamp(tilt / 1.4, -1, 1);
       // Winds up on the target's side. If the side changes while holding, the arms sweep round the front, along the first half of a cut and back up the mirrored one.
-      if (!this.windup) { this.turn = side; this.short = 1; } else if (!cutting) this.turn += clamp(side - this.turn, -dt * 8, dt * 8); if (!cutting) this.short = 1 - clamp01(this.windup / 0.1); this.windup += dt; const lone = cutting && hung && p.heavy ? 1 : 0;
+      if (!this.windup) { this.turn = side; this.short = 1; } else if (!cutting) this.turn += clamp(side - this.turn, -hers * 8, hers * 8); if (!cutting) this.short = 1 - clamp01(this.windup / 0.1); this.windup += hers; const lone = cutting && hung && p.heavy ? 1 : 0;
       const u = (1 - this.turn) / 2, across = 0.5 - 0.5 * Math.cos(u * Math.PI), round = Math.min(across, 1 - across) * (1 - x), quick = 1 - (1 - clamp01(since / 0.15)) ** 2.2, swung = !cutting ? 0 : this.bite && since > BITE.from ? lerp(1 - (1 - BITE.from / 0.15) ** 2.2, 1, 1 - (1 - clamp01((since - BITE.from) / BITE.time)) ** 1.5) : quick, e = cutting ? lerp(Math.max(round, 0.3 * this.short), 1, swung) : round; /* with no time to wind up she whips it round from her side */
       cut(q, e, slid ? bob : p.grounded ? (still ? lerp(-0.12, -0.2, e) : bob - 0.05) : 0, slid ? lerp(lerp(0.08, -0.42, (1 + gliding[0]) / 2), lerp(0.3, -0.08, (1 + gliding[0]) / 2), e) : p.grounded ? lerp(0.34, 0.42, e) : lerp(0.36, 0.5, e), slid ? 0.04 : 0.12, tilt, aim, level, steep);
       q.head = lerp(0.16, -0.1, e); q.toe = p.grounded ? 0 : 0.9;
@@ -654,7 +660,7 @@ export class PlayerArt {
       q.y = lerp(q.y, -0.16 * (1 - go), w); q.pitch = lerp(q.pitch, lerp(0.55, 0.05, go), w); q.toe = lerp(q.toe, go, w); q.footL.lerp(V(-0.12, lerp(-0.6, -1.03, go), lerp(-0.12, 0.16, go)), w); q.footR.lerp(V(0.13, lerp(-0.66, -0.5, go), lerp(0, -0.34, go)), w);
       if (!busy) { q.handL.lerp(V(-0.42, lerp(-0.2, 0.5, go), lerp(0.12, -0.2, go)), w); q.handR.lerp(V(0.44, lerp(-0.2, 0.42, go), lerp(0.16, -0.06, go)), w); }
     }
-    const o = this.pose, k = (r) => 1 - Math.exp(-r * dt);
+    const o = this.pose, k = (r) => 1 - Math.exp(-r * hers);
     for (const n of ['y', 'pitch', 'twist', 'roll', 'head', 'look', 'cock', 'hips', 'toe', 'sole', 'tuck']) o[n] = lerp(o[n], q[n], k(rate));
     if (p.evade && !hung) { o.twist = q.twist; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) o[n].copy(q[n]); }
     for (const n of ['footL', 'footR']) o[n].lerp(q[n], k(feet));
@@ -693,7 +699,7 @@ export class PlayerArt {
     const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
     let j; for (let round = 0; ; round++) {
       for (const [i, s] of [[0, 'L'], [1, 'R']]) { const by = this.apart[i]; shown['hand' + s] = own[s].clone().add(V(by.x / 0.88, by.y, by.z / 0.9)); }
-      this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * dt }; j = this.joints = joints(shown, this.elbows); if (round > 18) break;
+      this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * hers }; j = this.joints = joints(shown, this.elbows); if (round > 18) break;
       if (!apartNow) { const step = !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
       const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, 0.3));
     } this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
@@ -719,8 +725,9 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy || this.rush?.on ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0, !!this.rush?.on); // the halo faces the camera
-    this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, [this.blades[0].visible, this.blades[1].visible && !this.fan.visible], !!(p.primed && p.charged || p.attacking && p.heavy)); // a Focus kept for the next charge attack
+    this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy || this.rush?.on ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0, !!this.rush?.on, p.perfect > 0 && p.perfectFor?.rage !== false || p.attacking && !!p.cutRed); // the halo faces the camera
+    const armed = [this.blades[0].visible, this.blades[1].visible && !this.fan.visible]; this.twinkle.update(p.dead || p.perfectFor?.parry === false ? 0 : p.perfect || 0, armed, rot.clone().invert().multiply(this.eye || rot));
+    this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, armed, !!(p.primed && p.charged || p.attacking && p.heavy)); // a Focus kept for the next charge attack
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye);
     this.belt.update({ p, dt }); const rush = this.rush || {}; this.rushed = rush.on ? (this.rushed || 0) + dt : 0; this.ghost.update({ focus: rush.on ? { left: (0.3 + 0.2 * rush.left) * clamp01(this.rushed / 0.35), of: 1, t: this.rushed } : p.focus, red: !!rush.on, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);

@@ -44,7 +44,7 @@ test('Readying and swinging never changes where you fly, until the charge is ful
 });
 test('In every direction the neck breaks when the axes get to it, not before', () => {
   for (const s of SCENES.filter((x) => /^slice-(?!hold)/.test(x.id))) { const g = fresh(), art = new PlayerArt(new THREE.Scene()); s.set(g); let neck, near = [], at = -1;
-    for (let i = 0; i < 80 && (at < 0 || near.length < at + 5); i++) { const t = g.giants[0]; if (t && !t.dead) neck = t.point('neckSpot').clone(); const log = run(g, 1, () => s.act(g, {})); art.update(g.player, 1, 0.02); if (!g.player.attacking) continue; if (log.some((e) => e.type === 'kill')) at = near.length;
+    for (let i = 0; i < 80 && (at < 0 || near.length < at + 5); i++) { const t = g.giants[0]; if (t && !t.dead) neck = t.point('neckSpot').clone(); const log = run(g, 1, () => s.act(g, {})); art.update(g.player, 1 / g.player.own, 0.02); if (!g.player.attacking) continue; if (log.some((e) => e.type === 'kill')) at = near.length;
       near.push(Math.min(...art.tips.map((tip, k) => { const b = art.hands[k]; let m = 9; for (let u = 0; u <= 1; u += 0.2) m = Math.min(m, b.clone().lerp(tip, u).distanceTo(neck)); return m; }))); }
     assert.ok(at > 0, `${s.id}: never broke`); assert.ok(near[at] < 1.8 && near[at] < Math.min(...near) + 0.75, `${s.id}: axes ${near[at].toFixed(1)} away when it broke, ${Math.min(...near).toFixed(1)} at best`); }
 });

@@ -13,10 +13,10 @@ test('For a moment after a kill a forward burst takes all her speed to where you
   const { g, p } = killed(), had = p.speed; run(g, 5, (i) => ({ look: LOOK, y: 1, taps: tap(0)(i) })); assert.ok(across(p, LOOK) < 1, `${across(p, LOOK)} across`); assert.ok(p.ownSpeed > had + BURST.out.level - 3, `${had} to ${p.ownSpeed}`);
   const late = killed(), n = Math.ceil((FOCUS.lasts(FOCUS.span(30)) + FOCUS.grace) * 50) + 3; run(late.g, n + 5, (i) => ({ look: LOOK, y: 0, taps: tap(n)(i) })); assert.ok(across(late.p, LOOK) < 2, `later on a double tap goes there too: ${across(late.p, LOOK)}`);
 });
-test('A kill leaves her axes charged for a while, one slash uses it up', () => {
+test('In Focus every slash is charged at once, and after it none is', () => {
   const quick = (wait) => { const { g, p } = killed(); run(g, wait, () => ({})); const log = run(g, 1, () => ({ slash: true })); return [has(log, 'charged'), g, p]; };
-  assert.ok(quick(5)[0]); assert.ok(quick(Math.floor(CHAIN.hot * 50) - 3)[0]); assert.ok(!quick(Math.ceil(CHAIN.hot * 50) + 3)[0]);
-  const [, g, p] = quick(5); run(g, 40, () => ({})); assert.equal(p.hot, 0); assert.ok(!has(run(g, 2, () => ({ slash: true })), 'charged'));
+  const long = Math.round(FOCUS.lasts(FOCUS.span(30)) * 50); assert.ok(quick(5)[0]); assert.ok(quick(long - 3)[0]); assert.ok(!quick(long + 3)[0]);
+  const [, g, p] = quick(5); run(g, 40, () => ({})); assert.equal(p.hot, 0); assert.ok(!p.focusSaved); assert.ok(!has(run(g, 2, () => ({ slash: true })), 'charged'));
 });
 // Sliding past a giant's heels at 34 m/s, `x` to the side of its middle.
 const heels = (x, full, prep = () => {}) => { const g = fresh(V(x, 1.3, 130)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; t.tryAttack = t.tryBite = () => false; prep(t); p.vel.set(0, 0, -34); let from = 0; const log = []; for (let i = 0; i < 200 && p.pos.z > 78; i++) { const d = p.pos.z - t.point('calfL').z, on = full ? d < full && d > 1.2 : d < 6.8 && (from ||= i) && i - from < 6; log.push(...run(g, 1, () => ({ slash: on, y: 1, look: FORWARD.clone() }))); } return { t, knees: log.filter((e) => e.type === 'knee') }; };
@@ -46,13 +46,13 @@ test('Focus lasts longer the faster she went in, and longer still for a jump at 
   const c = new Clock(); let n = 0, now = 0; c.slow(1.4, FOCUS.rate, FOCUS.ease); const pace = []; for (let i = 0; i < 84; i++) { now += 1 / 60; pace.push(c.pace); c.advance(1 / 60, now, () => n++); }
   assert.ok(c.slowed < 0.02 && Math.abs(n * TICK - FOCUS.lasts(1.4)) < 0.05, `${c.slowed} left, ${n * TICK} s of the game`); assert.ok(pace.every((v, i) => !i || v >= pace[i - 1])); assert.ok(pace[30] === FOCUS.rate && pace.at(-1) > 0.9);
 });
-test('A burst in Focus brings time back at once, the charged attack slows it again, and the end of the swing or a hook ends it', () => {
+test('A burst in Focus brings time back at once, the charged attack slows it again, the end of the swing leaves it slow, and a hook ends it', () => {
   const c = new Clock(), say = (type, more) => focusTime({ type, ...more }, c), wait = (s) => { for (let i = 0; i < s * 60; i++) c.advance(1 / 60, Infinity, () => {}); };
-  say('strike'); assert.ok(c.pace === CHAIN.rate); say('focus', { how: 'followup', time: 1 }); wait(0.3); say('burst'); assert.equal(c.pace, 1); wait(1); say('focuscut'); assert.ok(c.pace === FOCUS.rate && Math.abs(c.slowed - FOCUS.attack) < 0.03, `${c.slowed}`); say('slashed'); assert.equal(c.pace, 1); say('focuscut'); assert.equal(c.pace, 1);
-  say('focus', { how: 'jump', time: 1 }); say('walljump'); say('focuscut'); wait(FOCUS.attack - 0.2); assert.ok(c.pace > FOCUS.rate); wait(0.3); assert.equal(c.pace, 1); say('focus', { how: 'jump', time: 1 }); say('slashed'); assert.ok(c.pace < 1, 'a swing from before it changes nothing'); say('fire'); assert.equal(c.pace, 1);
+  say('strike'); assert.ok(c.pace === CHAIN.rate); say('focus', { how: 'followup', time: 1 }); wait(0.3); say('burst'); assert.equal(c.pace, 1); wait(1); say('focuscut'); assert.ok(c.pace === FOCUS.rate && Math.abs(c.slowed - FOCUS.attack) < 0.03, `${c.slowed}`); say('slashed'); assert.equal(c.pace, FOCUS.rate); say('fire'); assert.equal(c.pace, 1);
+  say('focus', { how: 'jump', time: 1 }); say('walljump'); say('focuscut'); wait(FOCUS.attack - 0.2); assert.ok(c.pace > FOCUS.rate); wait(0.3); assert.equal(c.pace, 1); say('focus', { how: 'jump', time: 1 }); say('fire'); assert.equal(c.pace, 1);
 });
 test('She is in Focus until she uses it, and the slash after it says so', () => {
-  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.by === 'followup'); const log = run(g, 30, (i) => ({ slash: i < 5 })); assert.ok(has(log, 'focuscut') && has(log, 'slashed'));
+  const { g, p } = killed(); run(g, 3); assert.ok(p.focusing('followup')); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focus, null); assert.ok(p.dash.focus && p.after.by === 'followup'); assert.ok(p.focusSaved); const log = run(g, 50, (i) => ({ slash: i < 14 })); assert.ok(has(log, 'focuscut') && has(log, 'slashed') && !p.focusSaved);
 });
 test('A Follow-Up is as fast after bumping into the giant as without it', () => {
   const go = (slow) => { const { g, p } = killed(V(0, 0, -45)); if (slow) p.vel.setLength(12); run(g, 1, () => ({ look: LOOK, taps: ['w'] })); return p.speed; }; assert.ok(go(true) > 45); 

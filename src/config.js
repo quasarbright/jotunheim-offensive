@@ -140,10 +140,12 @@ export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` as the blades go in. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { hot: 1.9, blue: 2, slow: 1.1, rate: 0.4 }; // `hot`: how long a kill or a Focus Jump leaves her charged, and from which kill in a row on that's Supercharged (`blue`). `slow`: the most real seconds time runs slow while the blades are on their way into a neck
+export const CHAIN = { blue: 2, slow: 1.1, rate: 0.4 }; // `blue`: from which kill in a row on the next charge is Supercharged. `slow`: the most real seconds time runs slow while the blades are on their way into a neck
 // Focus: after a kill, a slam or a hard landing she turns blue, time runs at `rate`, and she has one strong move: the Focus Follow-Up (any burst takes all her speed that way) or the Focus Jump (the big flip).
 // It lasts longer the faster she went in: `least` real seconds up to speed `from`, `most` at `to`, and never under `jump` for a jump, the last `ease` of them on the way back to full speed. `span` is that, and `lasts` the same in the game's own time.
 // `park`: a move of hers in it brings time back to full speed, and a charged attack with the charge Focus gave her slows it again for `attack` real seconds, or what was left if that's more, until the swing is over. Mike: "plenty of time in the slow-mo mode, both when you're about to do a dash and also when you're charging up". The rate is low so that she doesn't fall or fly much further in all that time. `over`: what ends it for good. `grace`: how much later a double tap still counts, for slower hands. `through`: how long any burst goes straight through dead giants.
+// Letting go of a slash within `window` of her own seconds of it turning Supercharged. `rage`: it's a Berserk attack. `parry`: it sends a spell back. Two abilities, so the full game can hand them out one at a time.
+export const PERFECT = { window: 0.15, rage: true, parry: true };
 export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to: 70, jump: 1.6, ease: 0.3, grace: 0.3, through: 0.6, park: ['burst', 'jump', 'walljump'], over: ['fire'],
   span(speed, how) { return Math.max(how === 'jump' ? this.jump : 0, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
   lasts(seconds) { return (seconds - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } };
@@ -151,11 +153,11 @@ export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to
 // Berserk (src/rush.js): infinite runes and Supercharged slashes for a while. `full`: the points that fill its circle, four or five good kills, a streak counting up to `streak` times. It fills by scoring alone, and not while they run. `time`: how many seconds they last.
 // `name` is what the screen calls it, and this is the only place it's written.
 // In it every slash is Supercharged at once, and its lightning jumps from a giant she kills to up to `most` others within `reach` meters that nothing solid hides, one every `gap` seconds. Mike: "only to nearby things", "a couple max per actual cut kill", "a little bit of staggering".
-export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8, leap: { most: 2, reach: 25, gap: 0.07 } };
+export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 20, leap: { most: 2, reach: 25, gap: 0.07 } };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
 export const SCORE = { tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
-  base: 100, streak: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points
+  base: 100, streak: 5, fire: 3, blaze: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points. From `fire` in a row she burns, and from `blaze` she burns blue and every slash is Supercharged. When the time runs out blue drops to `fire`, and that to nothing
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
   // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds

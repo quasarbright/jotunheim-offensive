@@ -53,8 +53,8 @@ test('A kill keeps its words on screen when a smaller cut lands with it, and the
 // Mike: "blue jumps should have the same short term charge thing".
 test('A big flip off a wall or a hard landing leaves her charged like a kill does, a late jump doesn’t, and a stronger charge she has stays', () => {
   const jump = (wait, how = () => {}) => { const g = fresh(at(10, 14, 12)), p = g.player; g.spawning = false; p.vel.copy(into).multiplyScalar(40).setY(2); p.lastVel.copy(p.vel); let slam = 0, gone = 0; how(p); run(g, 110, () => { if (p.slammed) slam++; if (p.flip) gone++; if (gone === 10) how(p, true); return { look: slam ? w.out.clone() : into.clone(), jumpPressed: slam === wait && !!p.slammed, slash: gone > 40 && gone < 45 }; }); return { p, gone }; };
-  let hot = 0; const early = jump(10, (p, now) => { if (now) hot = p.hot; }); assert.ok(early.gone && hot > 1, `${hot}`);
-  let late = 1; jump(48, (p, now) => { if (now) late = p.hot; }); assert.equal(late, 0);
-  const g = fresh(at(10, 14, 12)), p = g.player; p.hot = CHAIN.hot; p.hotBlue = true; p.heat(); assert.ok(p.hotBlue); p.hot = 0; p.primed = true; p.charged = false; p.heat(); assert.ok(p.charged && !p.hot);
-  const land = fresh(V(0, 25, 120)), q = land.player; land.spawning = false; q.grounded = false; q.vel.set(0, -38, -14); let down = 0, had = 0; run(land, 80, () => { if (q.landing) down++; if (q.flip) had = Math.max(had, q.hot); return { jumpPressed: down === 6 }; }); assert.ok(had > 1, `${had}`);
+  let saved = false; const early = jump(10, (p, now) => { if (now) saved = p.focusSaved; }); assert.ok(early.gone && saved);
+  let late = true; jump(48, (p, now) => { if (now) late = p.focusSaved; }); assert.ok(!late);
+  const g = fresh(at(10, 14, 12)), p = g.player; p.hotBlue = true; p.heat(); assert.ok(p.hotBlue && p.focusSaved); p.primed = true; p.charged = false; p.heat(); assert.ok(p.charged && !p.hot);
+  const land = fresh(V(0, 25, 120)), q = land.player; land.spawning = false; q.grounded = false; q.vel.set(0, -38, -14); let down = 0, had = 0; run(land, 80, () => { if (q.landing) down++; if (q.flip) had = Math.max(had, q.focusSaved ? 2 : 0); return { jumpPressed: down === 6 }; }); assert.ok(had > 1, `${had}`);
 });
