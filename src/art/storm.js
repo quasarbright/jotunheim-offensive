@@ -19,13 +19,13 @@ export class Storm {
   }
   clear() { this.bolts = []; this.strikes = []; this.flash = 0; for (const h of this.hits) h.art.zap(0, 0); this.hits = []; this.halo.visible = this.core.visible = this.pool.visible = false; }
   // One line between two places that may move. `w` is half its width.
-  bolt(from, to, { life = STORM.zap, w = 0.03, bow = 0.35, late = 0 } = {}) { this.bolts.push({ from, to, life, w, bow, age: -late }); }
+  bolt(from, to, { life = STORM.zap, w = 0.03, bow = 0.35, late = 0, hot = 1 } = {}) { this.bolts.push({ from, to, life, w, bow, hot, age: -late }); }
   // A swing that's supercharged: from the steel out to the edge of the cut, one off each axe.
   swing(tip, edge) { this.bolt(() => tip(1), () => edge(1), { w: 0.022, bow: 0.3 }); this.bolt(() => tip(0), () => edge(0), { w: 0.018, bow: 0.3, late: 0.03 }); }
   // A giant killed by it. `last` is the giant killed just before by the same swing, which the lightning jumps over from.
   kill(art, giant, point, calm, last) {
     if (!last) this.drawn = false; if (!last) this.strikes.push({ to: point.clone(), age: 0, k: calm ? 0.5 : 1, calm, next: 0 });
-    const h = { art, giant, t: last ? -0.06 : -0.03, k: calm ? 0.4 : 1, calm }; this.hits.push(h); if (last) this.bolt(() => last, () => point, { life: 0.26, w: 0.1, bow: 1.3 });
+    const h = { art, giant, t: last ? -0.13 : -0.03, k: calm ? 0.4 : 1, calm }; this.hits.push(h); if (last) this.bolt(() => last, () => point, { life: 0.3, w: 0.13, bow: 0.9, late: 0.04, hot: 2.2 });
     const on = (bone, name) => () => art.on(bone, art.bind[name]), lines = [[on('neck', 'neck'), on('chest', 'chest'), 0.09]];
     for (const s of ['L', 'R']) lines.push([on('chest', 'chest'), on('upperArm' + s, 'shoulder' + s), 0.07], [on('upperArm' + s, 'shoulder' + s), on('upperArm' + s, 'elbow' + s), 0.06], [on('foreArm' + s, 'elbow' + s), on('foreArm' + s, 'wrist' + s), 0.05], [on('chest', 'chest'), on('thigh' + s, 'hip' + s), 0.08], [on('thigh' + s, 'hip' + s), on('shin' + s, 'knee' + s), 0.07], [on('shin' + s, 'knee' + s), on('shin' + s, 'ankle' + s), 0.06]);
     h.lines = lines.filter(([a, b]) => { try { return a() && b(); } catch { return false; } }); h.top = art.on('neck', art.bind.neck);
@@ -46,7 +46,7 @@ export class Storm {
     let lit = null; for (const h of this.hits) { h.strong = h.k * (1 - clamp01((h.t - STORM.hold) / (STORM.gone - STORM.hold))) * (h.calm ? 1 : 0.8 + 0.2 * Math.sin(h.t * 190)); h.art.zap(20 * clamp01(h.t / STORM.run), h.t > 0 ? h.strong : 0); h.drawn = h.strong * (1 - clamp01((h.t - 0.19) / 0.07) * clamp01((12 - h.top.distanceTo(eye)) / 3)); /* once the body is out of the camera's way the lines go too */ if (!lit || h.strong > lit.strong) lit = h; }
     this.pool.visible = !!lit; if (lit) { const f = this.flash; const p = lit.giant.pos, far = Math.max(8, lit.top.y); this.pool.position.set(p.x, 0.75, p.z); this.pool.scale.setScalar(far * (1.15 + 1.6 * f)); this.pool.material.opacity = Math.max(0.9 * f, 0.95 * lit.strong * clamp01(lit.t / STORM.run)); }
     const any = this.bolts.length || this.hits.length; this.halo.visible = this.core.visible = !!any; if (!any) return; if (!fresh && this.drawn) return; this.drawn = true;
-    this.n = 0; for (const s of this.strikes) this.strike(s, eye); for (const b of this.bolts) if (b.age >= 0) this.line(crooked(b.from(), b.to(), b.bow), b.w, 1 - (b.age / b.life) ** 2);
+    this.n = 0; for (const s of this.strikes) this.strike(s, eye); for (const b of this.bolts) if (b.age >= 0) this.line(crooked(b.from(), b.to(), b.bow), b.w, 1 - (b.age / b.life) ** 2, b.hot > 1 ? 0.1 : 0.65, b.hot);
     for (const h of this.hits) { const reach = 20 * clamp01(h.t / STORM.run); for (const [a, b, w] of h.lines) { const p = a(), q = b(); if (h.top.distanceTo(p) > reach) continue; const near = (v) => v.addScaledVector(eye.clone().sub(v).normalize(), 1.15), path = crooked(near(p), near(q), 0.75); if (h.drawn < 0.02 || h.t <= 0) continue; this.line(path, w, h.drawn); // drawn just in front of the ice, so the body never hides it
       if (Math.random() < (h.calm ? 0.2 : 0.75)) { const s = path[1 + Math.floor(Math.random() * (path.length - 2))]; this.line(crooked(s, s.clone().addScaledVector(rand(), 2.6), 0.9, 0.3), w * 0.5, h.drawn * 0.9); } } }
     for (const [m, across] of [[this.halo, 3], [this.core, 2]]) { m.geometry.setDrawRange(0, this.n * (across - 1) * 6); m.geometry.attributes.position.needsUpdate = m.geometry.attributes.color.needsUpdate = true; }
