@@ -92,9 +92,9 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 
 // A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, 1 being exactly there. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
-// `back`: how fast the runes come back by themselves, out of `tank` a second: one every 4 s, wherever she is, since at 3 she could burst up forever and never come down. None while she holds a slash. `cut` and `kill`: how many a hit gives. Mike: "let's make runes more expensive. 2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
+// `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is, since at 3 she could burst up forever and never come down, and at 4 a player who only dashes still scored more than one who mixes in the hook. None while she holds a slash. `cut` and `kill`: how many a hit gives. Mike: "let's make runes more expensive. 2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
 // `runes`: how many she has. The game as it is gives her all six, three on the back of her belt and three in front. The full game is to start with the three on the back. A full `tank` is all of them, and each costs `cost`.
-export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.2, back: 100 / 12, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
+export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.2, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
@@ -149,9 +149,10 @@ export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to
 
 // Infinite runes for a while (src/rush.js). `full`: the points that fill the gauge, four or five good kills, a streak counting up to `streak` times. It fills by scoring alone, and not while they run. `time`: how many seconds they last.
 // `name` is what the screen calls it, and this is the only place it's written.
-export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8 };
+// In it every slash is Supercharged at once, and its lightning jumps from a giant she kills to up to `most` others within `reach` meters that nothing solid hides, one every `gap` seconds. Mike: "only to nearby things", "a couple max per actual cut kill", "a little bit of staggering".
+export const RUSH = { name: 'Berserk', full: 5500, streak: 1.5, time: 8, leap: { most: 2, reach: 25, gap: 0.07 } };
 
-// What a neck kill is worth: (base + speed + speed kept + no hook) × leg × streak. Speed and speed kept set the rank.
+// What a neck kill is worth: (base + speed + speed kept + no hook) × leg × streak. That sets the rank.
 export const SCORE = {
   base: 100, streak: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
@@ -168,7 +169,7 @@ export const SCORE = {
   cut: 30, share: 0.25, // eyes, a leg and a hand, each time, and how much of a kill's bonuses for the way she got there they pay too
   show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
-export const RANK = { iced: 600, shattered: 1000, // by the kill's own points, every bonus counted and the streak left out, so a streak alone can't shatter anything. Mike: "melted versus sliced versus shattered should just be a score threshold thing"
+export const RANK = { iced: 700, shattered: 1300, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays about 970, a dash kill 1,400 to 1,800, and nothing much over 3,000 without a streak
   hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };

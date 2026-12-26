@@ -21,7 +21,7 @@ test('Hooking a house passes the first lesson, and looking at it does not', () =
   const b = lesson(); b.go(150, at(true)); assert.equal(b.t.step.id, 'air');
 });
 test('The next burst lesson only starts once another burst is allowed', () => { const { g, t, go } = lesson('burst'); air(g); go(9, taps(2, 8)); const at = g.player.burstAt; while (t.step.id === 'burst') go(1); assert.ok(g.time - at > LIMIT.burstCooldown); });
-test('A rune really comes back every 4 seconds, as the gas lesson says', () => assert.equal(BURST.cost / BURST.back, 4));
+test('A rune really comes back every 6 seconds, as the gas lesson says', () => assert.ok(Math.abs(BURST.cost / BURST.back - 6) < 1e-9));
 test('A single tap to steer is never called too slow', () => { const { g, t, go } = lesson('burst'); air(g, 80); go(40, taps(2)); assert.equal(t.slip, null); assert.ok(t.tried); });
 test('A double tap in the air passes the burst lesson', () => { const { g, t, go } = lesson('burst'); air(g); go(12, taps(2, 8)); assert.equal(t.taps, 2); assert.ok(t.ending !== null); });
 test('One tap lights the first key, then it goes out', () => { const { g, t, go } = lesson('burst'); air(g); go(4, taps(2)); assert.equal(t.taps, 1); go(20); assert.equal(t.taps, 0); assert.equal(t.slip, null); });

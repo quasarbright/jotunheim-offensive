@@ -13,7 +13,7 @@ const k = (key, says) => ({ key, says }); // `says` is for a button that says so
 // Why a double tap didn't become a burst.
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
-  empty: 'Out of runes. One comes back every 4 seconds.',
+  empty: 'Out of runes. One comes back every 6 seconds.',
 };
 
 const hold = () => ({ start(t) { t.held = 0; }, tick(t, g) { t.held = g.player.hooks.some((h) => h.state === 'attached') ? t.held + t.dt : 0; if (t.held > HOLD) t.done(); } });
@@ -79,7 +79,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air. Each burst uses a rune. One comes back every 4 seconds. A cut lights one, and a kill two.'] }, line: ['In the air, press', k('jump'), 'again to burst up. Each burst uses a rune. One comes back every 4 seconds. A cut lights one, and a kill two.'], start() {},
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air. Each burst uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'] }, line: ['In the air, press', k('jump'), 'again to burst up. Each burst uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'], start() {},
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 'up') t.done(REST); } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],
     start(t) { t.dodged = false; t.quiet = 0; },

@@ -18,13 +18,13 @@ test('The gauge starts empty, only scoring fills it, more in a streak but only s
 });
 test('Its key does nothing until it is full. Then runes never run out for as long as it says, points fill nothing meanwhile, and it ends empty', () => {
   const g = fresh(V(0, 300, 0)), p = g.player; g.rush.left = 0.99; assert.deepEqual(run(g, 0.02, () => ({ rush: true })), ['norush']); assert.ok(!g.rush.on);
-  g.rush.left = 1; p.tank = 0; assert.ok(run(g, 0.02, () => ({ rush: true })).includes('rush')); let n = 0; const log = run(g, RUSH.time - 0.1, (i) => { if (i % 50 === 25) kill(g); return { vertical: i % 15 === 0 ? 1 : 0, slash: i % 100 > 60 }; }); n = log.filter((e) => e === 'burst').length; assert.ok(n >= 24, `${n} bursts`); assert.equal(p.tank, BURST.tank); assert.ok(g.rush.on && g.rush.left < 0.03, `${g.rush.left}`);
-  assert.ok(run(g, 0.2).includes('rushover')); assert.deepEqual(g.rush, { left: 0, on: false }); run(g, 0.04, (i) => ({ vertical: i ? 0 : 1 })); assert.ok(p.tank < BURST.tank, 'and a burst costs one again');
+  g.rush.left = 1; p.tank = 0; assert.ok(run(g, 0.02, () => ({ rush: true })).includes('berserk')); let n = 0; const log = run(g, RUSH.time - 0.1, (i) => { if (i % 50 === 25) kill(g); return { vertical: i % 15 === 0 ? 1 : 0, slash: i % 100 > 60 }; }); n = log.filter((e) => e === 'burst').length; assert.ok(n >= 24, `${n} bursts`); assert.equal(p.tank, BURST.tank); assert.ok(g.rush.on && g.rush.left < 0.03, `${g.rush.left}`);
+  assert.ok(run(g, 0.2).includes('berserkend')); assert.deepEqual(g.rush, { left: 0, on: false }); run(g, 0.04, (i) => ({ vertical: i ? 0 : 1 })); assert.ok(p.tank < BURST.tank, 'and a burst costs one again');
 });
 // Mike: "2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
-test('A kill gives two runes, a cut one, and by themselves they come one every 4 seconds, the same on the ground, a wall and in the air', () => {
+test('A kill gives two runes, a cut one, and by themselves they come one every 6 seconds, the same on the ground, a wall and in the air', () => {
   const g = fresh(V(0, 60, 0)), p = g.player; p.tank = 0; kill(g); assert.ok(Math.abs(p.tank - 2 * BURST.cost) < 1e-9); p.tank = 0; g.chip(g.addGiant(V(0, 0, -99), 0)); assert.ok(Math.abs(p.tank - BURST.cost) < 1e-9);
-  for (const at of [V(0, 200, 0), V(0, 1.03, 100)]) { const q = fresh(at); q.spawning = false; run(q, 0.4); q.player.tank = 0; run(q, 4); assert.ok(Math.abs(q.player.tank - BURST.cost) < 0.2, `${q.player.tank}`); }
+  for (const at of [V(0, 200, 0), V(0, 1.03, 100)]) { const q = fresh(at); q.spawning = false; run(q, 0.4); q.player.tank = 0; run(q, 6); assert.ok(Math.abs(q.player.tank - BURST.cost) < 0.2, `${q.player.tank}`); }
 });
 test('Slow motion that comes by itself is long enough to look round in, and the charged attack after it has time of its own', () => {
   const c = new Clock(), wait = (s) => { for (let i = 0; i < s * 60; i++) c.advance(1 / 60, i / 60, () => {}); }; assert.ok(FOCUS.span(0) >= 1 && FOCUS.span(99) >= 2.5 && FOCUS.span(0, 'jump') >= 1.5);

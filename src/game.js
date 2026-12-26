@@ -1,5 +1,5 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
-import { freshRush, fillRush, runRush } from './rush.js';
+import { freshRush, fillRush, runRush, leap, runLeaps } from './rush.js';
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
 import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH } from './config.js';
 import { Player } from './player.js';
@@ -12,8 +12,10 @@ export { REACH };
 export function gradeKill({ speed, kept = 1, knee = false, move = null, far = 0, frenzy = false, air = 0, flown = 0, front = 0, charged = false }) {
   const S = SCORE.speed, K = SCORE.kept, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), held = K.points * ratio(kept, K.none, K.all) * ratio(speed, K.from, K.to), leg = knee ? SCORE.leg : 1, by = SCORE.move[move] || 0, long = far >= SCORE.far.from ? Math.min(SCORE.far.most, SCORE.far.points * far) : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0, face = SCORE.front.most * front, extra = by + long + wild + pure + blue + face;
   const worth = SCORE.base + fast + held, points = (worth + extra) * leg, bonuses = { ...(move && { [move]: by * leg }), far: long * leg, super: blue * leg, front: face * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg, kept: held * leg };
-  return { points, bonuses, great: points - extra * leg >= SCORE.great, rank: points >= RANK.shattered ? 'shattered' : points >= RANK.iced ? 'iced' : 'melted' };
+  return { points, bonuses, great: points - extra * leg >= SCORE.great };
 }
+// What a kill is called, by what it paid in the end.
+export const rankOf = (points) => (points >= RANK.shattered ? 'shattered' : points >= RANK.iced ? 'iced' : 'melted');
 
 // How fast giants arrive this far into a run.
 export function arrivals(time) {
@@ -45,7 +47,7 @@ export class Game {
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
-    this.rush = freshRush(); // infinite runes, and how close she is to them
+    this.rush = freshRush(); this.leaps = []; // Berserk and how close she is to it, and the jumps of its lightning still on their way
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -56,7 +58,7 @@ export class Game {
     if (!this.over) { p.tick(input); this.noteAir(); }
     for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
-    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkGiantHits(); }
+    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkGiantHits(); runLeaps(this); }
     this.trees.tick(this);
     if (this.spawning) this.spawn();
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { this.streak = 0; this.streakLeft = 0; }
@@ -136,7 +138,7 @@ export class Game {
       return;
     }
     const frames = p.slashFrames;
-    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, move: p.after.by, near: Infinity, hit: false, both: p.twoHanded };
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, move: p.after.by, near: Infinity, hit: false, both: p.twoHanded };
     if (p.deadly) this.swing.full = true; // a full charge cuts a neck in one go. Anything less only chips it
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
@@ -206,7 +208,7 @@ export class Game {
   chip(t, more = false) { const p = this.player; t.chip(p.pos); p.earnRunes(); this.emit('chip', { more, giant: t, point: t.point('neckSpot', p.pos), dir: dir(p.vel) }); }
   // A cut pays the same bonuses for how she got there as a kill, at a small share and without the streak, also on a part that grew back.
   payCut(at, t) {
-    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, kept: 0, move, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!s?.blue }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
+    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, kept: 0, move, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!s?.blue && !s.red }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
     fillRush(this, points); this.score += points; return points;
   }
   // The share of her speed she keeps in the pass that kills this giant: what touching it just before cost her, and what it's about to. Nearly every bonk comes within
@@ -223,15 +225,17 @@ export class Game {
   headOn(t) { const v = this.player.vel; return v.length() < 1 ? 0 : v.angleTo(t.forward) / Math.PI * (1 - (1 - SCORE.front.below) * Math.max(0, dir(v).y)); }
   // A kill sends her on a little faster to the next one.
   shove() { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); }
-  killGiant(t, speed, off, light = false, more = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top
-    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, kept: this.speedKept(t), knee: t.down, move: this.swing?.move, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!this.swing?.blue });
+  killGiant(t, speed, off, light = false, more = false, from = null) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top. `from`: Berserk's lightning jumped here from another giant, so it pays the same and moves nothing of hers
+    const frenzy = t.blind > 0, { great, bonuses, points: worth } = light || from ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, kept: this.speedKept(t), knee: t.down, move: this.swing?.move, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!this.swing?.blue && !this.swing.red });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
-    const times = this.streak, own = Math.max(10, Math.round(worth / 10) * 10), swing = this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
-    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
-    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); this.player.killed(t, this.streak, speed);
+    const times = this.streak, own = Math.max(10, Math.round(worth / 10) * 10), swing = !from && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
+    const rank = light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red;
+    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; if (!from) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
+    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from) this.player.killed(t, this.streak, speed);
     fillRush(this, own * Math.min(times, RUSH.streak));
     t.kill(); t.rank = rank; if (!more) this.shove(); // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: !!this.swing?.blue, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
+    if (red && !light && !from) leap(this, t);
+    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more: more || !!from, super: !!swing.blue || red, red, ...(from && { chained: true, from }), streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
 
   // --- being hit -------------------------------------------------------------------------------------

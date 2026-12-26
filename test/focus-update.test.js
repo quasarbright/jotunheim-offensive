@@ -60,7 +60,7 @@ test('Hanging fully reeled in, D and A swing her, W and S too, it dies down when
 // Mike: "you shouldn't gain runes when you are charging an attack", and "you also get them slowly over time".
 test('Runes come back by themselves, slowly and as slowly on the ground, never while a slash is held, and never fast enough to stay up', () => {
   const ground = [{ x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], back = (y, slash) => { const g = place(ground, V(0, y, 0), V()), p = g.player; run(g, 90, () => ({ slash })); p.tank = 0; run(g, 100, () => ({ slash })); return p.tank / BURST.cost; };
-  assert.ok(Math.abs(back(900, false) - 0.5) < 0.03, `${back(900, false)}`); assert.ok(Math.abs(back(1.05, false) - 0.5) < 0.03); assert.equal(back(900, true), 0); assert.equal(back(1.05, true), 0);
+  assert.ok(Math.abs(back(900, false) - 1 / 3) < 0.03, `${back(900, false)}`); assert.ok(Math.abs(back(1.05, false) - 1 / 3) < 0.03); assert.equal(back(900, true), 0); assert.equal(back(1.05, true), 0);
   const g = place(ground, V(0, 120, 0), V()), p = g.player; let i = 0; for (; i < 6000 && !p.grounded; i++) run(g, 1, () => ({ vertical: p.tank >= BURST.cost && p.vel.y < -12 && i % 3 === 0 ? 1 : 0 })); assert.ok(i < 5500, 'she comes down');
 });
 test('Every bonus a kill can pay has a name in the kill report', () => {
