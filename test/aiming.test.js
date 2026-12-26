@@ -47,7 +47,7 @@ test('A kill keeps its words on screen when a smaller cut lands with it, and the
   const saved = globalThis.document, el = () => ({ className: '', classList: { contains: () => false }, style: {} }); globalThis.document = { getElementById: el };
   try { for (const type of ['eyes', 'knee', 'evade', 'sever', 'chip']) for (const up of [true, false]) {
     const said = [], hud = Object.create(Hud.prototype); Object.assign(hud, { report: up ? {} : null, effects: { killUp: up, also: (n, v) => said.push(['also', v]), hit: (k) => said.push(['hit', k]) } }); hud.react({ type, points: 30, both: false }, {}); assert.deepEqual(said, up ? [['also', 30]] : [['hit', type]], type);
-  } const said = [], hud = Object.create(Hud.prototype); Object.assign(hud, { report: null, effects: { hit: (k) => said.push(k) } }); for (const downAs of [null, 'sit']) hud.react({ type: 'knee', points: 30, giant: { downAs } }, {}); assert.deepEqual(said, ['knee', 'sit'], 'one leg, then sat down');
+  } const said = [], hud = Object.create(Hud.prototype); Object.assign(hud, { report: null, effects: { hit: (k, size, line) => said.push(k, line) } }); for (const downAs of [null, 'sit']) hud.react({ type: 'knee', points: 30, giant: { downAs } }, {}); assert.deepEqual(said, ['knee', 'Having second thoughts about standing  +30', 'knee', 'Sitting this one out  +30']);
   } finally { globalThis.document = saved; }
 });
 // Mike: "blue jumps should have the same short term charge thing".
