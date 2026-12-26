@@ -38,17 +38,16 @@ export const WORN = `
 vec3 worn(vec3 albedo, vec3 p, vec3 n, float full, out float line, out float fold) {
   float d = NONE_, inner = NONE_; for (int i = 0; i < 4; i++) { float r = vRim[i]; if (r < 100.0) d = min(d, r); else if (r < 900.0) inner = min(inner, r - 200.0); }
   vec2 at = vLay.xy + vLay.z * 61.0; float away = 1.0 - 0.85 * smoothstep(22.0, 48.0, distance(p, cameraPosition)), dot_ = max(length(fwidth(p)), 1e-4), near = 1.0 - smoothstep(0.05, 0.16, dot_); // dot_: how many meters a dot of the screen covers
-  float rag = fNoise(at * vec2(0.9, 2.0) + 7.0), chip = fNoise(at * vec2(4.0, 6.0)), w = 0.028 + 0.09 * rag * rag + 0.06 * smoothstep(0.60, 0.74, chip);
-  line = (1.0 - smoothstep(w, w + max(dot_ * 1.2, 0.012), d)) * away * (0.55 + 0.45 * rag); fold = exp(-max(inner, 0.0) * 3.0);
+  float rag = fNoise(at * vec2(0.9, 2.0) + 7.0), chip = fNoise(at * vec2(4.0, 6.0)), w = 0.018 + 0.05 * rag * rag + 0.05 * smoothstep(0.60, 0.74, chip), some = smoothstep(0.46, 0.60, fNoise(at * vec2(0.35, 1.3) + 3.0)); // some corners are worn, most are clean
+  line = (1.0 - smoothstep(w, w + max(dot_ * 1.2, 0.012), d)) * away * (0.12 + 0.88 * some); fold = exp(-max(inner, 0.0) * 3.0);
   bool snow = full > 0.62 && albedo.b > albedo.r * 0.97; if (snow) return albedo;
   float drift = fNoise(at * vec2(0.16, 0.5)), stroke = smoothstep(0.52, 0.52 + max(0.05, dot_ * 2.0), fNoise(at * vec2(0.3, 2.4)) * 0.75 + fNoise(at * vec2(1.1, 7.0) + 19.0) * 0.25);
   { float g = dot(albedo, vec3(0.3, 0.5, 0.2)), red = clamp((albedo.r - max(albedo.g, albedo.b) * 1.7) * 3.0, 0.0, 1.0); albedo = mix(albedo, vec3(g) * vec3(1.16, 0.98, 0.86), mix(0.34, 0.20, red)) * vec3(1.06, 1.10, 1.12); } // weathered: paler, and closer to each other
   albedo *= 1.0 + 0.20 * exp(-d * 2.6) - 0.07; // rounded a little toward its corners
   albedo *= 0.90 + 0.24 * drift; albedo = mix(albedo, albedo * vec3(0.90, 0.875, 0.93), stroke * (0.35 + 0.65 * near));
-  if (vLay.z > 1.0 && abs(n.y) < 0.55) { // frost: up from the snow, and out from the corners of big timbers in patches with a crisp edge, the way moss sits on old stone
+  if (vLay.z > 1.0 && abs(n.y) < 0.55) { // frost: up from the snow, with a crisp edge
     float along = dot(p.xz, vec2(-n.z, n.x)), foot = 0.45 + 0.7 * fJag(along * 0.42, 3.0) + 0.35 * fJag(along * 1.35, 9.0) - p.y;
-    float patch_ = fNoise(vec2(along * 0.23, p.y * 0.17) + 31.0), rough = fJag(vLay.x * 1.1 + vLay.z * 9.0, 5.0) * 0.30 + fJag(vLay.x * 3.1, 8.0) * 0.12, rim_ = smoothstep(0.50, 0.72, patch_) * 0.62 - rough * 0.9 - d;
-    rim_ = min(rim_, vLay.w * 0.24 - d); float k = max(smoothstep(-dot_, dot_, foot), vLay.w < 0.75 ? 0.0 : smoothstep(-dot_, dot_, rim_)); albedo = mix(albedo, vec3(0.62, 0.72, 0.86) * (0.9 + 0.1 * drift), k * 0.8 * away); line *= 1.0 - 0.5 * k; }
+    float k = smoothstep(-dot_, dot_, foot); albedo = mix(albedo, vec3(0.62, 0.72, 0.86) * (0.9 + 0.1 * drift), k * 0.8 * away); line *= 1.0 - 0.5 * k; }
   return albedo;
 }
 `.replaceAll('NONE_', '1000.0');

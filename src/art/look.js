@@ -78,9 +78,9 @@ export class Halos {
 const PLAIN = FINISH ? 'vec3(0.17, 0.46, 0.64)' : 'vec3(0.074, 0.327, 0.61)'; // a weak spot with its light out
 // Clear ice: dark and deep where you look straight in, pale where it turns away, and it mirrors the sky above and the snow below, softly.
 const CLEAR = `vec3 back = inverseTransformDirection(reflect(-toEye, normal), viewMatrix); float turn = 1.0 - clamp(dot(toEye, normal), 0.0, 1.0), sheen = 0.05 + 0.55 * turn * turn * turn, sky = smoothstep(-0.15, 0.75, back.y);
-      if (vBody > 0.5 && diffuseColor.b > diffuseColor.r * 1.3) { float rim = smoothstep(0.52, 0.64, turn), lip = smoothstep(0.80, 0.90, turn), shine = smoothstep(0.86, 0.90, dot(reflect(-sunV, normal), toEye)), full = dot(outgoingLight, vec3(0.34));
-        outgoingLight = mix(outgoingLight, vec3(full) * vec3(0.52, 1.06, 1.42), 0.45) * mix(vec3(0.80, 0.90, 0.98), vec3(1.16, 1.14, 1.08), smoothstep(0.05, 0.5, turn)); // the light in it goes a little green, as thick ice does
-        outgoingLight += mix(vec3(0.12, 0.24, 0.42), vec3(0.50, 0.80, 0.94), sky) * (sheen * 0.7 + 0.16 * rim + 0.22 * lip) + diffuseColor.rgb * through * 0.9 + vec3(0.8, 0.95, 1.0) * shine * full * 0.5; }
+      if (vBody > 0.5 && diffuseColor.b > diffuseColor.r * 1.3) { float rim = smoothstep(0.52, 0.64, turn), lip = smoothstep(0.80, 0.90, turn), full = dot(outgoingLight, vec3(0.34));
+        outgoingLight = mix(outgoingLight, vec3(full) * vec3(0.52, 1.06, 1.42), 0.35) * mix(vec3(0.72, 0.84, 0.98), vec3(1.12, 1.12, 1.08), smoothstep(0.05, 0.5, turn)); // the light in it goes a little green, as thick ice does
+        outgoingLight += mix(vec3(0.12, 0.24, 0.42), vec3(0.50, 0.80, 0.94), sky) * (sheen * 0.7 + 0.16 * rim + 0.22 * lip) + diffuseColor.rgb * through * 0.9; }
       else outgoingLight += diffuseColor.rgb * edge * 0.4;`;
 export const BITE = 0.78; // how steep the sides of the notch are
 // Ice: light comes through from behind, and any face colored brighter than white shines on its own.

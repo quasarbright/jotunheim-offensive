@@ -8,6 +8,7 @@ import { norseLook, norseGiant, norseJaw, norseEyes, bareEyes, norseHair } from 
 import { helmet } from './helmet.js';
 import { Skin, Body } from './body.js';
 import { armor } from './armor.js';
+import { FINISH } from './finish.js';
 import { BITE, ice, cutIce, loose, spotColor, Halos, SPOTS } from './look.js';
 import { whiten } from './pulverized.js';
 
@@ -187,7 +188,7 @@ const CUT = { lean: 0.45, up: -0.3, under: -1.05, sides: 16 }; // how steep, and
 function cutFace(r, from, at, wide) { // from: where its sides start, at: the height of the middle of the face
   const pos = [], col = [], n = CUT.sides, p = (i, k, y) => { const q = i / n * Math.PI * 2; return V(Math.cos(q) * r * k, y ?? at + Math.cos(q) * r * k * CUT.lean, Math.sin(q) * r * k); }, tri = (c, ...v) => v.forEach((q, i) => { const k = c[i] || c; pos.push(q.x, q.y, q.z); col.push(k.r, k.g, k.b); });
   // Solid ice all the way through: sides in broken facets like the rest of the body, a thin bright edge, then a flat face that gets paler toward the middle.
-  const mix = (a, b, k) => a.clone().lerp(b, k), side = [0.15, 0.6, 0.3, 0.85, 0], edge = 0.95, rim = mix(C.mid, C.pale, 0.55), heart = mix(C.pale, C.snow, 0.55);
+  const mix = (a, b, k) => a.clone().lerp(b, k), side = FINISH ? [0.6, 0.6, 0.6, 0.6, 0.6] : [0.15, 0.6, 0.3, 0.85, 0], edge = 0.95, rim = mix(C.mid, C.pale, 0.55), heart = mix(C.pale, C.snow, 0.55);
   for (let i = 0; i < n; i++) { const quad = (c, a, b, d, e) => { tri(c, a, b, d); tri(c, a, d, e); }; tri(mix(C.deep, C.mid, side[i % 5]), p(i, wide, from), p(i + 1, wide, from), p(i + 1, 1)); tri(mix(C.deep, C.mid, side[(i * 2 + 1) % 5]), p(i, wide, from), p(i + 1, 1), p(i, 1)); quad(C.snow, p(i, 1), p(i + 1, 1), p(i + 1, edge), p(i, edge)); tri([rim, rim, heart], p(i, edge), p(i + 1, edge), V(0, at, 0)); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }

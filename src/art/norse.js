@@ -15,7 +15,7 @@ const KIND = [
   { name: 'Raider', seed: 9, waist: [1.5, 1.1, 1.1], hip: [1.55, 1.05, 1.05], ribs: [1.9, 1.5, 1.45], chest: [2.55, 1.7, 1.5], arm: 0.95, wrist: 0.72, leg: 1.02, neck: 1.05, head: [0.9, 0.9, 1.5], hide: 2.9, top: 'spike', ice: [0x4c7fa3, 0x355f86, 0x739fbb], hump: 0, rough: 0.04 },
   { name: 'Old Boulder', seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, top: 'bare', ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
 ];
-if (FINISH) Object.assign(KIND[1], { whole: true, arm: 0.68, wrist: 0.5, leg: 0.72, neck: 0.98, ice: [0x74b6d2, 0x4f97bc, 0xa6d8e6] }); // one body in one piece, to compare
+if (FINISH) Object.assign(KIND[1], { whole: true, arm: 0.68, wrist: 0.5, leg: 0.72, neck: 0.98, ice: [0x5a9fc6, 0x3b7daa, 0x8cc6de] }); // one body in one piece, to compare
 let NORSE = KIND[0]; // the one being built
 export const norseLook = (i) => { const N = NORSE = KIND[i]; [ICE, DEEP, PALE].forEach((c, k) => c.set(N.ice[k])); return { name: N.name, shoulder: WIDE[i].shoulder, neck: N.neck, head: N.head, arm: N.arm * 0.75, fist: N.wrist * 1.15, leg: N.leg * 0.8, seed: N.seed, top: N.top, whole: N.whole }; };
 
@@ -63,12 +63,12 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
     part(hip, kn, [[-0.1, l * 0.9, l * 0.95, { pelvis: 0.7, [Th]: 0.3 }], [0.1, l * 1.04, l * 1.1, { pelvis: 0.3, [Th]: 0.7 }], [0.38, l * 1.04, l * 1.12, { [Th]: 1 }], [0.7, l * 0.86, l * 0.92, { [Th]: 1 }], [0.94, l * 0.76, l * 0.82, { [Th]: 0.8, [S]: 0.2 }], [1.05, l * 0.7, l * 0.76, { [Th]: 0.4, [S]: 0.6 }]], () => DEEP);
     part(kn, an, [[-0.1, l * 0.68, l * 0.8, { [Th]: 0.45, [S]: 0.55 }], [0.06, l * 0.78, l * 0.9, { [Th]: 0.1, [S]: 0.9 }], [0.26, l * 0.82, l * 0.9, { [S]: 1 }, -0.12], [0.44, l * 0.85, l * 0.92, { [S]: 1 }, -0.14], [0.62, l * 0.76, l * 0.82, { [S]: 1 }, -0.08], [0.8, l * 0.64, l * 0.68, { [S]: 1 }], [1.0, l * 0.62, l * 0.7, { [S]: 0.6, [X]: 0.4 }]], (i) => (i === 0 ? ICE : DEEP)); split('calf' + s, kn, an, 0.1, 0.92, V(0, 0, 1), (t) => l * 0.88 + 0.2 - (l * 0.27 + 0.16) * Math.max(0, (t - 0.55) / 0.45), 0.62, { [S]: 1 });
     const wf = { [X]: 1 }, foot = (z, w, t, x0 = 0) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.92, t * 0.55 - 0.53], [-w * 0.45, t - 0.53], [w * 0.4, t - 0.53], [w * 0.92, t * 0.5 - 0.53], [w, -0.53]].map(([x, y]) => an.clone().add(V((x + x0) * k, y, z))) });
-    if (N0.whole) continue; skin.loft([foot(0.95, l * 0.46, 0.55), foot(0.45, l * 0.66, 1.05), foot(-0.3, l * 0.76, 1.15), foot(-1.1, l * 0.92, 0.72, 0.05)], () => ICE);
-    for (let i = 0; i < 4; i++) { const x = l * (-0.66 + i * 0.44) + 0.05, big = i === 0 ? 1.25 : 1, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.8, t - 0.53], [w * 0.8, t - 0.53], [w, -0.53]].map(([p, y]) => an.clone().add(V((p + x) * k, y, z))) }); skin.loft([c(-0.95, l * 0.22 * big, 0.62), c(-1.45 + i * 0.06, l * 0.22 * big, 0.55), c(-1.75 + i * 0.1, l * 0.13 * big, 0.26)], () => PALE); }
+    if (!N0.whole) skin.loft([foot(0.95, l * 0.46, 0.55), foot(0.45, l * 0.66, 1.05), foot(-0.3, l * 0.76, 1.15), foot(-1.1, l * 0.92, 0.72, 0.05)], () => ICE);
+    for (let i = 0; i < 4; i++) { const l = N0.whole ? 0.98 : N0.leg, x = l * (-0.66 + i * 0.44) + 0.05, big = i === 0 ? 1.25 : 1, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.8, t - 0.53], [w * 0.8, t - 0.53], [w, -0.53]].map(([p, y]) => an.clone().add(V((p + x) * k, y, z))) }); skin.loft([c(-0.95, l * 0.22 * big, 0.62), c(-1.45 + i * 0.06, l * 0.22 * big, 0.55), c(-1.75 + i * 0.1, l * 0.13 * big, 0.26)], () => PALE); }
   }
   if (N0.hide && !N0.whole) hide(skin, P, N0, rand);
   finish(skin, look, rng(N0.seed + 1), P(0, 4.62, 0.11), look.neck + 0.5);
-  if (N0.whole) { const { field } = wholeBody(skin, j, TONES); wrap(skin, j, field); }
+  if (N0.whole) { wrap(skin, j, wholeBody(skin, j, TONES)); }
 }
 
 // Its face below the guard, half an outline at a few heights: [side, depth]. The jaw's top edge is the same line as the cheeks' lower edge, so a shut mouth leaves no seam.
@@ -119,7 +119,7 @@ export function norseJaw(look) {
   const rows = [[-0.09, [[0, -0.86], [0.3, -0.84], [0.48, -0.58], [0.58, 0]]], [-0.02, [[0, -1.03], [0.35, -1.0], [0.58, -0.68], [0.7, 0]]], [0.15, [[0, -0.97], [0.34, -0.93], [0.66, -0.68], [0.78, -0.02]]], [0.28, [[0, -1.01], [0.32, -0.96], [0.68, -0.68], [0.8, -0.04]]], [0.37, LIP]];
   low.loft(rows.map(([y, half]) => face([...half, ...back].map(([x, z]) => [x * fw, z * fd]), y, w)), (i) => (i === 0 ? DEEP : ICE)); if (NORSE.whole) low.soften(0, 0.8);
   const z = (x) => -(1.0 - Math.min(x, 0.3) * 0.15 - Math.max(0, x - 0.3) * 0.95), line = new Skin(['a']), put = (s, pts, col) => { for (const k of [-1, 1]) s.patch(pts.map(([x, y]) => V(k * x * fw, y, (z(x) - 0.016) * fd)), w, col, V(0, 0.3, 0)); };
-  put(line, [[0, 0.345], [0.19, 0.34], [0.31, 0.305], [0.3, 0.288], [0.18, 0.315], [0, 0.32]], DARK); put(low, [[0, 0.2], [0.14, 0.205], [0.1, 0.165], [0, 0.16]], SHADE); // the mouth, its corners set down, and the shadow under the lip
+  put(line, [[0, 0.345], [0.19, 0.34], [0.31, 0.305], [0.3, 0.288], [0.18, 0.315], [0, 0.32]], DARK); if (!NORSE.whole) put(low, [[0, 0.2], [0.14, 0.205], [0.1, 0.165], [0, 0.16]], SHADE); // the mouth, its corners set down, and the shadow under the lip
   // A jagged row of ice teeth along each lip, all the way round to the back of the jaw, tucked behind the lip while the mouth is shut.
   const path = [[0, -1.0], [0.32, -0.955], [0.68, -0.675], [0.75, -0.3]], along = (d) => { for (let i = 0; i < 3; i++) { const [a, b] = path[i], [c, e] = path[i + 1], l = Math.hypot(c - a, e - b); if (d <= l || i === 2) return { x: a + (c - a) * d / l, z: b + (e - b) * d / l, tx: (c - a) / l, tz: (e - b) / l }; d -= l; } };
   const teeth = (s, y, n, sign, sizes) => { for (const k of [-1, 1]) for (let i = 0; i < n; i++) { const wide = 1.14 / n, r = wide * 0.52, q = along((i + 0.5) * wide), len = sign * sizes[(i + (k > 0 ? 0 : 3)) % sizes.length], p = (a, deep, up) => V(k * (q.x + q.tx * a - q.tz * -deep * -1) * fw, y + up, (q.z + q.tz * a + q.tx * deep) * fd);

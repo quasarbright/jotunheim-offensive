@@ -71,8 +71,8 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #if BAKED == 0
   albedo = worn(albedo, vSpot, n, dot(albedo, vec3(0.3, 0.5, 0.2)), line, fold);
   #elif BAKED != 3
-  vec3 tri = fPlane(vSpot.xz, BAKED == 1 ? 7.5 : 5.0); vec3 flat_ = n; n = normalize(n + vec3(tri.x, 0.0, tri.y) * (BAKED == 1 ? 0.16 : 0.11));
-  { float far_ = 1.0 - smoothstep(8.0, 50.0, distance(vSpot, cameraPosition)); if (far_ > 0.0) { vec3 small = fPlane(vSpot.xz + 90.0, 3.1); n = normalize(n + vec3(small.x, 0.0, small.y) * 0.09 * far_); } }
+  vec3 tri = fPlane(vSpot.xz, BAKED == 1 ? 7.5 : 5.0); vec3 flat_ = n; n = normalize(n + vec3(tri.x, 0.0, tri.y) * (BAKED == 1 ? 0.085 : 0.075));
+  { float far_ = 1.0 - smoothstep(8.0, 50.0, distance(vSpot, cameraPosition)); if (far_ > 0.0) { vec3 small = fPlane(vSpot.xz + 90.0, 3.1); n = normalize(n + vec3(small.x, 0.0, small.y) * 0.05 * far_); } }
   #endif` : ''}
   vec3 p = vSpot, b = baked(p, n), light = b, glowing = vec3(0.0); float vis = sunny(albedo, direct, sunIn), lit = min(vis * 1.45, 1.0), full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   #if BAKED != 3
@@ -93,7 +93,7 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #endif
   vec3 warm = tSun * lit; ${FINISH ? `
   #if BAKED == 0
-  { float dim = dot(light, vec3(0.33)); light *= mix(vec3(0.92, 0.80, 1.16), vec3(1.32, 1.16, 0.98), smoothstep(0.0, 12.0, p.y)); // walls go from violet at the foot to warm at the top
+  { float dim = dot(light, vec3(0.33)); if (full > 0.5 && albedo.b > albedo.r) light *= vec3(0.86, 1.04, 1.10); else light *= mix(vec3(0.92, 0.80, 1.16), vec3(1.32, 1.16, 0.98), smoothstep(0.0, 12.0, p.y)); // walls go from violet at the foot to warm at the top
     light += (vec3(0.19, 0.105, 0.20) + tUp * 0.10) * (1.0 - smoothstep(0.0, 0.30, dim)) * (1.0 - 0.6 * lit); // the darkest places keep the color of what they're made of
     body *= 1.0 - 0.3 * fold * vec3(1.0, 0.9, 0.7); body += (body * 0.8 + 0.035) * line; } // a worn corner is paler
   #elif BAKED != 3
