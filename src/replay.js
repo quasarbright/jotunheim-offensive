@@ -94,7 +94,10 @@ export class Replay {
       const half = t.offsetWidth / 2, mid = clamp(x * wide, half - 8, wide - half + 8); if (taken.some(([a, b]) => mid + half + 6 > a && mid - half - 6 < b)) { t.remove(); continue; } taken.push([mid - half, mid + half]); t.style.left = `${mid}px`;
     }
   }
-  line() { const s = $('clipSeek'); if (!this.dragging) s.value = this.i; s.style.setProperty('--p', `${((this.dragging ? +s.value : this.i) - this.first) / Math.max(1, this.last - this.first) * 100}%`); const now = at(this.i + 1 - this.first); if ($('clipNow').textContent !== now) $('clipNow').textContent = now; const end = this.i >= this.last ? 1 : this.i <= this.first ? -1 : 0; if (end !== this.end) { this.end = end; this.refresh(); } }
+  // While it plays, the picture is on its way from the last step to this one, and so is the handle: it glides at any speed.
+  line() {
+    const s = $('clipSeek'), here = this.playing && this.i < this.last ? Math.max(this.first, this.i - 1 + this.clock.part) : this.i; if (!this.dragging) s.value = here; s.style.setProperty('--p', `${((this.dragging ? +s.value : here) - this.first) / Math.max(1, this.last - this.first) * 100}%`); const now = at(this.i + 1 - this.first); if ($('clipNow').textContent !== now) { $('clipNow').textContent = now; s.setAttribute('aria-valuetext', now); } const end = this.i >= this.last ? 1 : this.i <= this.first ? -1 : 0; if (end !== this.end) { this.end = end; this.refresh(); }
+  }
   refresh() {
     const b = $('clipPlay'), what = this.playing ? 'Pause' : this.i >= this.last ? 'Play Again' : 'Play'; b.replaceChildren(icon({ Pause: 'pause', Play: 'play', 'Play Again': 'again' }[what], what === 'Play')); b.setAttribute('aria-label', what); off($('clipLess'), this.i <= this.first); off($('clipMore'), this.i >= this.last);
     $('clipSpeed').textContent = NAMES[this.speed]; const [slow, fast] = [$('clipSlower'), $('clipFaster')]; const least = this.speed === SPEEDS[0], most = this.speed === SPEEDS[SPEEDS.length - 1]; off(slow, least); off(fast, most); for (const [e, off, on, end] of [[slow, least, 'Half the speed (−)', 'As slow as it goes'], [fast, most, 'Twice the speed (+)', 'As fast as it goes']]) { e.dataset.tooltip = off ? end : on; e.setAttribute('aria-label', off ? end : on.slice(0, -4)); }

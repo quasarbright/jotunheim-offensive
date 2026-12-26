@@ -33,7 +33,7 @@ export class Clips {
   // After every step: whatever has played out gets kept. `all`: the run stops here, so what there is of it. `maybe`: it's only paused, so it's kept again once it has played out.
   tick(about, all = false, maybe = false) { if (this.first === null) return; for (const [k, d] of Object.entries(this.due)) if (all || this.film.steps >= d.due) { if (!maybe) delete this.due[k]; this.keep(k, d, about()); } this.holdOn(); if (this.film.hold === Infinity) this.first = null; }
   keep(k, d, more) {
-    if (!this.store) return; const clip = this.film.cut(d.from, d.to), about = { ...more.about, ...d.about, seconds: Math.round(clip.length / STEPS) }, was = this.kept[k]; this.kept[k] = about;
+    if (!this.store) return; const clip = this.film.cut(d.from, d.to), about = { ...more.about, ...d.about, seconds: Math.floor(clip.length / STEPS + 1e-6) }, was = this.kept[k]; this.kept[k] = about;
     const said = { best: `${about.value.toLocaleString('en-US')} points`, fast: `${about.value} m/s`, streak: `${about.value} kills` }[k];
     this.saving = this.saving.then(async () => { about.pic = await about.pic || ''; delete about.kill; const { bytes, text } = await this.press({ clip: { ...clip }, about, end: null, line: `Midgard Offensive, ${KINDS[k].toLowerCase()}, ${said}` }); await this.store.put(k, { about, bytes, text }); }).then(() => this.changed(), (e) => { console.error(e); if (this.kept[k] === about) this.kept[k] = was; });
   }
