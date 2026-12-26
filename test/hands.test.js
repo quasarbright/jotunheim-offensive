@@ -20,10 +20,10 @@ test('A piece of armor that was hit flies off white, and is black again soon aft
   const s = new Slabs(new THREE.Scene(), () => {}), piece = () => ({ geometry: new THREE.BoxGeometry(), material: new THREE.MeshLambertMaterial(), matrix: new THREE.Matrix4(), center: V(0, 40, 0), r: 1 }), eye = V(0, 40, 30);
   s.add(piece(), V(), 0, 5, { flash: true }); s.add(piece(), V(), 0); const [hit, other] = s.list; s.update(0.02, eye); assert.equal(hit.lit.material.opacity, 1); assert.ok(!other.lit); for (let i = 0; i < 20; i++) s.update(0.02, eye); assert.ok(!hit.lit && hit.g.children.length === 1 && hit.life > 0);
 });
-test('A saved Focus lights both axes until it’s spent, only where she holds one, and leaves the steel gold while the slash is charged', () => {
-  const s = new Saved([0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1)))), go = (on, free = [true, true], hot = false) => { for (let i = 0; i < 30; i++) s.update(0.02, on, free, hot); return s.parts.map((p) => p.tint.visible); };
-  assert.deepEqual(go(false), [false, false]); assert.deepEqual(go(true), [true, true]); assert.ok(s.parts[0].tint.material.opacity > 0.5); assert.deepEqual(go(true, [true, false]), [true, false]);
-  go(true, [true, true], true); assert.ok(s.parts[0].tint.material.opacity < 0.02 && s.parts[0].shells[0].m.opacity > 0.1); assert.deepEqual(go(false), [false, false]);
+test('A saved Focus draws a blue line round both axes until it’s spent, only where she holds one, and leaves the axes themselves as they are', () => {
+  const blades = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1))), s = new Saved(blades), go = (on, free = [true, true]) => { for (let i = 0; i < 30; i++) s.update(0.02, on, free); return s.parts.map((p) => p.shells.every((q) => q.mesh.visible)); };
+  assert.deepEqual(go(false), [false, false]); assert.deepEqual(go(true), [true, true]); assert.ok(Math.max(...s.parts[0].shells.map((q) => q.m.opacity)) > 0.9); assert.deepEqual(go(true, [true, false]), [true, false]); assert.deepEqual(go(false), [false, false]);
+  for (const b of blades) for (const m of b.children) assert.equal(m.material.side, THREE.BackSide, 'something is painted over the axe'); // the far side of a bigger shape, so it only shows round the edge
 });
 test('The blue fire turns yellow without going out first', () => {
   const g = fresh(), f = new Fire(new THREE.Scene()), art = { group: new THREE.Group() }; g.streak = 5; g.streakLeft = 3; let low = 1; const run = (s) => { for (let t = 0; t < s; t += 0.02) { g.streakLeft -= 0.02; f.update(g, art, 0.02); low = Math.min(low, f.k); } };

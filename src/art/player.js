@@ -727,7 +727,7 @@ export class PlayerArt {
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy || this.rush?.on ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0, !!this.rush?.on, p.perfect > 0 && p.perfectFor?.rage !== false || p.attacking && !!p.cutRed); // the halo faces the camera
     const armed = [this.blades[0].visible, this.blades[1].visible && !this.fan.visible]; this.twinkle.update(p.dead || p.perfectFor?.parry === false ? 0 : p.perfect || 0, armed, rot.clone().invert().multiply(this.eye || rot));
-    this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, armed, !!(p.primed && p.charged || p.attacking && p.heavy)); // a Focus kept for the next charge attack
+    this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, armed); // a Focus kept for the next charge attack
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye);
     this.belt.update({ p, dt }); const rush = this.rush || {}; this.rushed = rush.on ? (this.rushed || 0) + dt : 0; this.ghost.update({ focus: rush.on ? { left: (0.3 + 0.2 * rush.left) * clamp01(this.rushed / 0.35), of: 1, t: this.rushed } : p.focus, red: !!rush.on, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);

@@ -69,7 +69,7 @@ export class Hud {
     if (e.type === 'burst' && e.key === 'up' && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('jotunheim.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (this.lesson) return;
     const p = game.player; if (e.type === 'slash' && p.blue && !p.cutAuto && this.reds < 3) { this.reds = p.perfectCut ? 3 : this.reds + 1; this.keep('reds', this.reds); if (!p.perfectCut) this.soon('Let go the moment the lightning turns red, for a Berserk attack', 4); } // until she's done it once, or been told three times
-    if (e.type === 'burst' && p.focusSaved && this.keeps < 2) { this.keeps++; this.keep('keeps', this.keeps); this.soon(['Blue axes: hold ', thumbs() ? 'Slice' : { key: keyName('slash') }, ' to go back into Focus'], 4); }
+    if (e.type === 'burst' && p.focusSaved && this.keeps < 2) { this.keeps++; this.keep('keeps', this.keeps); this.soon(['Blue outline: hold ', thumbs() ? 'Slice' : { key: keyName('slash') }, ' to go back into Focus'], 4); }
     if (e.type === 'kill' && !this.quiet && this.taught < 6) { this.taught = e.super ? 9 : this.taught + 1; this.keep('kills', this.taught); if (this.taught === 6) this.soon(['Hold ', thumbs() ? 'Slice' : { key: keyName('slash') }, ' longer with no hook out to supercharge it'], 4); } // on the sixth kill, unless they've found it
     if (e.type === 'release' && this.hint === 2 && (thumbs() || ++this.lets >= 4)) this.nextHint(); // read often enough by the fourth hook
     if (e.type === 'jump' && thumbs() && !this.jumped) { this.jumped = 1; if (this.remember) try { localStorage.setItem('jotunheim.jumped', 1); } catch { /* private mode */ } }

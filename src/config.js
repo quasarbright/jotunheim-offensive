@@ -174,7 +174,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
-  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 1, /* how hard they go off: 1 is strong, 2 is over the top */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
+  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 2, /* how hard they go off: 1 is strong, 2 is the wilder one, which Mike picked */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
