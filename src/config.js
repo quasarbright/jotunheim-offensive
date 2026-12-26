@@ -160,8 +160,9 @@ export const SCORE = {
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
   // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
-  move: { dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a dash, a Focus Jump or a Focus Follow-Up. With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
+  move: { slide: 400, wall: 400, dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash, a Focus Jump or a Focus Follow-Up. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
+  stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
   frenzy: 300, // for killing it while it's blinded and thrashing about

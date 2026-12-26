@@ -5,7 +5,8 @@ import { Sound } from '../src/sound.js';
 import { readFileSync } from 'node:fs';
 import { V, fresh, run, city } from './help.js';
 import { plainWall } from '../src/wallrun.js';
-import { PUNCH, RUNWALL as R, SLIDEJUMP } from '../src/config.js';
+import { PUNCH, RUNWALL as R, SLIDEJUMP, SCORE } from '../src/config.js';
+import { gradeKill } from '../src/game.js';
 import { openRoofs } from '../src/moves.js';
 import { ChaseCamera } from '../src/camera.js';
 import { rightOf } from '../src/math.js';
@@ -77,4 +78,17 @@ test('Almost straight off the ground the blue jump is a spin, and any other way 
   for (const [look, keys, spin] of [[V(0, 1, 0.2), [0, 0], true], [V(0, 1, 0.2), [0, -1], false], [V(0, 1, 0.2), [1, 0], false], [V(0, 0, 1), [0, 1], false]]) {
     const p = Object.create(Player.prototype); Object.assign(p, { pos: V(), world: { giants: [], raycast: () => null }, input: { look: look.normalize(), x: keys[0], y: keys[1] }, landing: { speed: 25 }, vel: V(), time: 0, after: {}, emit() {}, punchy() {} }); p.groundFlip(); assert.equal(p.flip.spin, spin, `${look.toArray()} ${keys}`); assert.ok(p.flip.time > 0.9);
   }
+});
+// Mike: "have a bonus for a slide kill where you slide jump and then kill with nothing else", "similar for walljump", "probably want that higher score than dashes", "extra for off a ramp or a rooftop. call it stunt jump".
+test('A jump out of a slide or off a wall carries her into a kill for more than a dash, until she does anything else', () => {
+  for (const [name, want] of [['slide', 'slide'], ['side', 'wall'], ['flip', 'wall'], ['leap', 'wall'], ['slam', 'jump'], ['giant', null]]) { const { p } = JUMPS[name](); assert.equal(p.after.by, want, name); if (want === 'slide') assert.equal(p.after.stunt, false); }
+  const { move, stunt } = SCORE; for (const k of ['dash', 'jump', 'followup']) for (const mine of ['slide', 'wall']) assert.ok(move[mine] > move[k]);
+  const pay = (o) => gradeKill({ speed: 40, ...o }), plain = pay({}).points; assert.equal(pay({ move: 'slide' }).points - plain, move.slide); const S = pay({ move: 'slide', stunt: true }); assert.equal(S.points - plain, move.slide + stunt.points); assert.equal(S.bonuses.stunt, stunt.points); assert.equal(pay({ move: 'wall', stunt: true }).points - plain, move.wall);
+});
+test('A hook, a dash, the ground or a wall after the jump takes the Slide Jump and the Wall Jump away', () => {
+  const go = (o) => { const g = fresh(V(0, 60, 150)), p = g.player; run(g, 1, () => ({})); p.height = 1; p.carry('slide'); assert.equal(p.after.by, 'slide'); assert.equal(p.after.stunt, true, 'high up'); run(g, 4, (i) => o(p, i)); return p.after.by; };
+  assert.equal(go(() => ({})), 'slide'); assert.equal(go((p, i) => ({ taps: i === 0 || i === 2 ? ['a'] : i === 1 ? ['A'] : [] })), 'dash'); for (const k of ['grounded', 'wallRun', 'wallSlide', 'slammed']) { const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p[k] = true; p.tickFocus(); assert.equal(p.after.by, null, k); } const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p.hooks[0].state = 'attached'; p.tickFocus(); assert.equal(p.after.by, null);
+});
+test('A jump out of a slide on a slope or a roof is a Stunt Jump', () => {
+  const g = fresh(V(0, 60, 150)), p = g.player; for (const [height, sloped, y, want] of [[1, false, 1, false], [1, true, 1, true], [1, false, 9, true], [9, false, 10, false]]) { p.pos.y = y; p.height = height; p.sloped = sloped; p.slideJump(); assert.equal(p.after.stunt, want, `${height} ${sloped} ${y}`); }
 });

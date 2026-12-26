@@ -8,10 +8,10 @@ import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
 
 export { REACH };
-// `flown` is the same with bursts allowed. `move` is what carried her into it: 'dash', 'jump', 'followup', or null for the hook. `front` is 0 from behind to 1 straight at his front, see headOn. `air` is seconds of pure airtime, see noteAir.
-export function gradeKill({ speed, knee = false, move = null, far = 0, frenzy = false, air = 0, flown = 0, front = 0, charged = false }) {
-  const S = SCORE.speed, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), leg = knee ? SCORE.leg : 1, by = SCORE.move[move] || 0, long = far >= SCORE.far.from ? Math.min(SCORE.far.most, SCORE.far.points * far) : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0, face = SCORE.front.most * front, extra = by + long + wild + pure + blue + face;
-  const worth = SCORE.base + fast, points = (worth + extra) * leg, bonuses = { ...(move && { [move]: by * leg }), far: long * leg, super: blue * leg, front: face * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg };
+// `flown` is the same with bursts allowed. `move` is what carried her into it: 'slide', 'wall', 'dash', 'jump', 'followup', or null for the hook. `front` is 0 from behind to 1 straight at his front, see headOn. `air` is seconds of pure airtime, see noteAir.
+export function gradeKill({ speed, knee = false, move = null, far = 0, frenzy = false, air = 0, flown = 0, front = 0, charged = false, stunt = false }) {
+  const S = SCORE.speed, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), leg = knee ? SCORE.leg : 1, by = SCORE.move[move] || 0, leapt = stunt && move === 'slide' ? SCORE.stunt.points : 0, long = far >= SCORE.far.from ? Math.min(SCORE.far.most, SCORE.far.points * far) : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0, face = SCORE.front.most * front, extra = by + leapt + long + wild + pure + blue + face;
+  const worth = SCORE.base + fast, points = (worth + extra) * leg, bonuses = { ...(move && { [move]: by * leg }), stunt: leapt * leg, far: long * leg, super: blue * leg, front: face * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg };
   return { points, bonuses, great: points - extra * leg >= SCORE.great };
 }
 // What a kill is called, by what it paid in the end.
@@ -157,7 +157,7 @@ export class Game {
       return;
     }
     const frames = p.slashFrames;
-    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, move: p.after.by, near: Infinity, hit: false, both: p.twoHanded };
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, blue: p.blue, red: p.cutRed, move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false, both: p.twoHanded };
     if (p.deadly) this.swing.full = true; // a full charge cuts a neck in one go. Anything less only chips it
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
@@ -227,7 +227,7 @@ export class Game {
   chip(t, more = false) { const p = this.player; t.chip(p.pos); p.earnRunes(); this.emit('chip', { more, giant: t, point: t.point('neckSpot', p.pos), dir: dir(p.vel) }); }
   // A cut pays the same bonuses for how she got there as a kill, at a small share and without the streak, also on a part that grew back.
   payCut(at, t) {
-    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, move, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!s?.blue && !s.red }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
+    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, move, stunt: s?.stunt, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!s?.blue && !s.red }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
     fillRush(this, points); this.score += points; return points;
   }
   // How far down the line of her dash this point is, in a straight line from where it started, or 0 when it wasn't aimed this way. Mike: "if the ray of the dash is really close and then it ends up being a strike with no dashes or any other stuff in between".
@@ -237,7 +237,7 @@ export class Game {
   // A kill sends her on a little faster to the next one.
   shove() { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); }
   killGiant(t, speed, off, light = false, more = false, from = null) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top. `from`: Berserk's lightning jumped here from another giant, so it pays the same and moves nothing of hers
-    const frenzy = t.blind > 0, { great, bonuses, points: worth } = light || from ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, knee: t.down, move: this.swing?.move, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!this.swing?.blue && !this.swing.red });
+    const frenzy = t.blind > 0, { great, bonuses, points: worth } = light || from ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, knee: t.down, move: this.swing?.move, stunt: this.swing?.stunt, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t), charged: !!this.swing?.blue && !this.swing.red });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round(worth / 10) * 10), swing = !from && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red;

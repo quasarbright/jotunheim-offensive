@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { followRunes } from './runes.js';
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { CHAIN, FOCUS, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH } from './config.js';
+import { CHAIN, FOCUS, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay, closestOnSegment } from './world.js';
 import { givenBack, hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = this.cutRed = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.hotBlue = this.cutBlue = this.cutRed = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -210,8 +210,10 @@ export class Player {
   slideJump() {
     const v = flat(this.vel), s = v.length(), ready = ratio(this.time - this.slidOff, ...SLIDEJUMP.again); this.slidOff = this.time; this.vel.y += SLIDEJUMP.up;
     if (s > 1) this.vel.addScaledVector(v, SLIDEJUMP.speed * (1 - ratio(s, ...SLIDEJUMP.fades)) * ready / s);
-    this.punchy('jump', 'slide', { n: UP.clone() });
+    this.punchy('jump', 'slide', { n: UP.clone() }); this.carry('slide');
   }
+  // The jump that carries her now, for the score, until she touches something or does anything else. Mike: "where you slide jump and then kill with nothing else", "similar for walljump", "extra for off a ramp or a rooftop. call it stunt jump".
+  carry(by) { Object.assign(this.after, { by, from: null, stunt: by === 'slide' && (this.sloped || this.pos.y - this.height > SCORE.stunt.from) }); }
   // Every jump that isn't the plain one off the ground says so here, so the camera, blast, sound and pose all follow.
   punchy(event, how, data = {}) { this.emit(event, { how, punch: PUNCH[how], dir: dir(this.vel.clone()), ...data }); }
 
@@ -286,7 +288,7 @@ export class Player {
     }
     // Over the top of a roof with speed: straight on, like off a ramp.
     d = dir(d); const up = this.uphill; this.uphill = this.sliding && (d.y > 0.2 || up && d.y > up.y - 0.2) ? (up && up.y > d.y ? up : d.clone()) : null;
-    if (up && !this.uphill && this.sliding && this.runSpeed >= KNEE.ramp) { d = up; this.launched = this.time; this.sliding = this.grounded = false; this.emit('launch', { speed: this.runSpeed }); }
+    if (up && !this.uphill && this.sliding && this.runSpeed >= KNEE.ramp) { d = up; this.launched = this.time; this.sliding = this.grounded = false; this.emit('launch', { speed: this.runSpeed }); this.carry('slide'); }
     this.vel.copy(d).multiplyScalar(this.runSpeed);
     const f = dir(flat(this.forward)), x = rightOf(f); this.room = this.runSpeed > 1 && !slideAnim ? Math.min(...[-0.2, 0, 0.2].map((k) => { const h = this.world.raycast(this.pos.clone().addScaledVector(x, k).setY(this.pos.y + 0.6), f, 2, OBSTACLE); return h ? h.dist : 9; })) : 9; // how far it is to what's in front of her face, so she doesn't lean into it
   }

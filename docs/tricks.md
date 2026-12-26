@@ -27,6 +27,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again. Pulled all the way in, A, D, W and S swing you, and you leave with that speed.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
+- **Stunt jump.** Jump out of a slide or off a wall and kill with nothing else on the way, no hook, no burst, no landing: 400 more, the best any move pays. Off a slope or a roof the slide jump pays another 200.
 - **Dash in.** A kill straight out of a dash pays 300 more, out of a Focus Jump 200, out of a Focus Follow-Up 100, and off the hook nothing. The farther away the dash or jump began, the better: Long Shot pays 6 a meter from 15 meters on, up to 500, as long as you flew straight at him. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime, up to 250, and wall runs count as air. Cuts to eyes, hands and legs pay a quarter of the same.
 - **Come at him from the front.** Head-On pays up to 300 for flying straight at his front, half from the side or from above, nothing from behind, and coming up at him from below less.
 - **Eyes or neck.** A full charge goes for the neck, from the front too, wherever your crosshair is. It only takes the eyes when it can't reach the neck from there. To take the eyes, let go before the charge is full.
