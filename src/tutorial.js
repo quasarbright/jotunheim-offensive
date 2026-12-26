@@ -103,7 +103,7 @@ export const STEPS = [
       for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the ring on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
-  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind, and goes wild in a real run. There, let go before a full charge, which goes for the neck.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
+  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go before your axes glow, since a full charge goes for the neck.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
   { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'chip') t.tell('That wasn’t fully charged, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 

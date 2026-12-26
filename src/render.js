@@ -233,7 +233,7 @@ export class View {
       if (!t.dead) this.weep(t, a, dt); }
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
-    this.seen.update(this.scene, this.giants, !dead && (!!this.slow || p.focus?.left > 0), dt); if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
+    this.seen.update(this.scene, this.giants, !dead && (!!this.slow || p.focus?.left > 0), dt, this.camera.position, game.world); if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
     this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke

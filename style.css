@@ -122,7 +122,7 @@ body.calm #grip kbd { animation: none; }
 mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !important; color: #fff !important; background: #14263df2 !important; opacity: 1 !important; width: max-content !important; border-radius: 0 !important; } mike-footer a { color: #ffc27a !important; }
 
 @media (min-height: 1100px) and (min-width: 1800px) { #hud .tally, #burst, #hint, #note, #tip, #taps, #grip div { zoom: 1.5; } #cross, .mark { --s: 56px; } #neckSpot { width: 66px; margin: -33px; } #finder { width: 36px; margin: -18px; } #shout span { font-size: 32px; } mike-footer { zoom: 1.3; } }
-@media (max-width: 1100px), (max-height: 700px) { #hud .tally, #burst { zoom: .8; } .tally { top: 18px; } .top-left { left: 18px; } .top-right { right: 18px; } #hint, #note, #tip { font-size: 18px; max-width: calc(100vw - 370px); } }
+@media (max-width: 1100px), (max-height: 700px) { #hud .tally, #burst { zoom: .8; } #burst { bottom: calc((var(--low) + 6px) / .8); } .tally { top: 18px; } .top-left { left: 18px; } .top-right { right: 18px; } #hint, #note, #tip { font-size: 18px; max-width: calc(100vw - 370px); } }
 @media (max-width: 960px) { #hint, #tip { top: 124px; max-width: 92vw; } #note { top: 180px; } #shout { top: 124px; } #shout.quiet b { font-size: 28px; } #hud:has(#shout.on) #hint { opacity: 0; } }
 @media (max-height: 800px) { .keys .key { height: 38px; } .bursts { margin-top: 10px; padding-top: 12px; } .panel.wide { padding-top: 24px; padding-bottom: 20px; } }
 @media (max-width: 700px) { #burst em { display: none; } }

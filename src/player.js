@@ -498,7 +498,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
     for (let t = SLASH.look; t <= seconds + 1e-6; t += SLASH.look) { at.copy(this.vel).multiplyScalar(t); at.y -= drop * t * t; least = Math.min(least, closestOnSegment(to, was, at).distanceTo(to)); was.copy(at); }
     return least;
   }
-  neckAhead(giant) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= REACH.neckSpot * this.reach; }
+  neckAhead(giant, near = 1) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= REACH.neckSpot * this.reach * near; }
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.blue ? SLASH.biggest : SLASH.bigger) : 1; }
   // Whether the slash she's holding or swinging is Supercharged. A swing stays what it was when she let go, though its kill may charge her for the next.
   get blue() { return this.attacking ? this.cutBlue : this.super; }
@@ -575,7 +575,7 @@ killed(t, n = 1, speed = this.speed) { this.hot = CHAIN.hot; this.hotBlue = n >=
       const mine = held && held.giant === giant ? held.part : null, front = giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
-      const face = front && giant.blind <= 0 && (this.takesNecks ? !this.neckAhead(giant) && this.nears(giant, 'eyes', SLASH.releaseTime) <= REACH.eyes * this.reach : look.dot(giant.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1))); // while you hold, it only changes when that's clear
+      const face = front && giant.blind <= 0 && (this.takesNecks ? !this.neckAhead(giant, mine === 'neckSpot' ? 1.1 : 1) && /* it stays on the neck through a near thing */ this.nears(giant, 'eyes', SLASH.releaseTime) <= REACH.eyes * this.reach : look.dot(giant.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1))); // while you hold, it only changes when that's clear
       for (const part of front ? [face ? 'eyes' : 'neckSpot'] : giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
         const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
