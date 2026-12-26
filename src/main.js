@@ -19,7 +19,7 @@ import { Pace, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
-import { Clips, KINDS } from './clips.js';
+import { Clips, KINDS, tail } from './clips.js';
 import { read, write } from './squeeze.js';
 import { SCENES } from './scenes.js';
 import { NEW, ASKED } from './art/look.js';
@@ -30,7 +30,7 @@ import { Tutorial, DONE } from './tutorial.js';
 import { startMenus, title } from '../ui/menus.js';
 import { MenuSound } from '../ui/menu-sound.js';
 import { keysScreen } from '../ui/keys-screen.js';
-import { clipsScreen } from '../ui/clips-screen.js';
+import { clipsScreen, SAYS } from '../ui/clips-screen.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('jotunheim.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } } };
@@ -173,15 +173,15 @@ function called(clip) {
 const saver = (clip, of, text, more = {}) => ({ save: clips.has(of) ? null : async (over) => {
   if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); // Firefox would ask
   const top = topKill(clip), end = clip.marks.find((m) => m.what === 'dead'), pic = await replay.picture(top ? top.step : end ? end.step - 20 : replay.i); await clips.save(clip, { ...called(clip), ...more, of, pic }, await text(), over);
-}, oldest: () => { const a = clips.oldest; return a && `${a.name}, ${new Date(a.played || a.on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; } });
-async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, { played: a.on })); }
+}, oldest: () => { const a = clips.oldest; return a && `${a.name}, ${new Date(a.played || a.on).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; } });
+async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, { played: a.on, name: KINDS[k], line: SAYS[k](a.value), says: a.says })); }
 async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = clip.marks.find((m) => m.what === 'kill' && m.points === a.value); watch(clip, a.name, async () => text, by); }
 // Plays what somebody copied. It's played out again by the rules, so it only goes the same way while they're the same. Gives back what's wrong, if anything.
 async function watchText(text, by = null) {
   let c = null, clip = null; try { c = await read(text); } catch { return 'Part of that clip is missing. Copy it again.'; } if (!c) return 'That isn’t a clip. The button beside Save Clip copies one.';
   try { clip = acted(city, c); } catch (e) { console.error(e); return 'That clip is from another version of the game, and it can’t play in this one.'; } finally { game.reset(); }
   const p = new Projector(city, clip); p.show(clip.length - 1); const same = !c.end || p.game.score === c.end.score && p.game.kills === c.end.kills, own = async () => text.slice(Math.max(0, text.indexOf('Midgard'))); if (!same) console.warn('Goes differently here', c.about, c.end);
-  watch(clip, 'Pasted Clip', own, by, { ...saver(clip, `text-${text.trim().slice(-60)}`, own), note: same ? '' : 'The game has changed since this was copied, so it goes differently now' }); return '';
+  watch(clip, 'Pasted Clip', own, by, { ...saver(clip, `text-${tail(text)}`, own), note: same ? '' : 'The game has changed since this was copied, so it goes differently now' }); return '';
 }
 function watch(clip, name, text, by = null, more = {}) { if (screen !== 'menu') return; front.leave(view.camera); view.reset(); const from = document.body.dataset.panel; delete document.body.dataset.panel; show('clip'); replay.open(clip, { name, text, ...more, done: () => { toMenu(); if (from) document.body.dataset.panel = from; const b = by && (by.isConnected ? by : document.querySelector(`[data-clip="${by.dataset.clip}"]`)); if (b) b.focus({ preventScroll: true }); } }); }
 

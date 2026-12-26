@@ -4,6 +4,8 @@ import { open } from './squeeze.js';
 import { STEPS } from './film.js';
 
 export const KINDS = { best: 'Best Kill', fast: 'Fastest Kill', streak: 'Longest Streak' };
+export const newest = (a, b) => (b.played || b.on) - (a.played || a.on); // the order on the board
+export const tail = (text) => String(text || '').trim().slice(-60); // enough of a copied clip to know it by
 const BEFORE = 7 * STEPS, RUNUP = 4 * STEPS, AFTER = 3 * STEPS, OVER = 5.2 * STEPS; // how much a clip holds before the kill, before a streak's first one, and after. A streak is over once this long passes without a kill
 
 // The browser's own store for bigger things. Without one (private mode), nothing is kept and nothing is said.
@@ -36,17 +38,17 @@ export class Clips {
     this.saving = this.saving.then(async () => { about.pic = await about.pic || ''; delete about.kill; const { bytes, text } = await this.press({ clip: { ...clip }, about, end: null, line: `Midgard Offensive, ${KINDS[k].toLowerCase()}, ${said}` }); await this.store.put(k, { about, bytes, text }); }).then(() => this.changed(), (e) => { console.error(e); if (this.kept[k] === about) this.kept[k] = was; });
   }
   // A still of each kill that's about to be kept, taken a moment after it. Call it right after drawing: it only asks for one when it needs it.
-  picture(take) { if (this.film.steps - this.lastKill < 8) return; for (const d of Object.values(this.due)) if (!d.about.pic && d.about.kill === this.lastKill) d.about.pic = take(); }
+  picture(take) { for (const d of Object.values(this.due)) if (!d.about.pic && this.film.steps - d.about.kill >= 8) d.about.pic = take(); }
   // Keeps a clip for good. `text` is it as text, `about.of` says what it's a copy of, so nobody saves the same one twice. `over`: in the place of the oldest.
   // Says why when it can't: 'full' or 'nowhere'.
   async save(clip, about, text, over = false) {
-    await this.ready; if (!this.store) throw new Error('nowhere'); const id = `saved-${Date.now()}`, one = { played: Date.now(), ...about, id, on: Date.now(), seconds: Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6) }, old = over ? this.oldest : null;
+    await this.ready; if (!this.store) throw new Error('nowhere'); const id = `saved-${Date.now()}`, one = { played: Date.now(), ...about, tail: tail(text), id, on: Date.now(), seconds: Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6) }, old = over ? this.oldest : null;
     const copy = { ...clip, steps: clip.steps.map((s) => ({ kinds: s.kinds.slice(), nums: s.nums.slice(), exact: null })), star: null }, { bytes } = await this.press({ clip: copy, about: one, text }); // the worker takes what it's given, and this one is still playing
     await this.list((all) => [one, ...all.filter((a) => !old || a.id !== old.id)], [[id, { about: one, bytes, text }]], old ? [old.id] : []); return one;
   }
-  get oldest() { return this.saved[this.saved.length - 1] || null; }
-  has(of) { return this.saved.some((a) => a.of === of); }
-  async list(change, put = [], gone = []) { const run = this.saving.then(async () => { const all = change(await this.store.get('saved') || []).sort((a, b) => b.on - a.on); try { await this.store.both([...put, ['saved', all]], gone); } catch (e) { throw /quota/i.test(`${e && e.name}`) ? new Error('full') : e; } this.saved = all; this.changed(); }); this.saving = run.catch(() => {}); return run; } // another tab may have saved some too
+  get oldest() { return this.saved.reduce((x, a) => (x && x.on <= a.on ? x : a), null); }
+  has(of) { return this.saved.some((a) => a.of === of || `text-${a.tail}` === of); }
+  async list(change, put = [], gone = []) { const run = this.saving.then(async () => { const all = change(await this.store.get('saved') || []).sort(newest); try { await this.store.both([...put, ['saved', all]], gone); } catch (e) { throw /quota/i.test(`${e && e.name}`) ? new Error('full') : e; } this.saved = all; this.changed(); }); this.saving = run.catch(() => {}); return run; } // another tab may have saved some too
   // Gives back what puts it back where it was.
   async drop(id) { await this.saving; const c = await this.store.get(id); await this.list((all) => all.filter((a) => a.id !== id), [], [id]); return () => this.list((all) => [c.about, ...all], [[id, c]]); }
   async get(k) { await this.saving; const c = await this.store.get(k); return { clip: await open(c.bytes), text: c.text, about: c.about }; }
