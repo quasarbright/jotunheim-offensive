@@ -4,7 +4,7 @@ import { Skin } from './body.js';
 
 const C = (h) => new THREE.Color(h), TONES = [0x3f8fc4, 0x4b9dce, 0x3582b8, 0x5aaad6].map(C), SNOW = C(0xeef5fb), DARK = C(0x0d2140), GAP = C(0x1b4f80), RIM = C(0xa9def5); // where the edges are knocked off they catch the light
 // A cube with its edges knocked off. size: half its width, height and depth. up: which way its height goes. turn: how far it's turned on that, in degrees.
-export function cube(skin, at, [w, h, d], weight, color, { up = V(0, 1, 0), turn = 0, edge = 0.16, rough = 0.13, face = V(0, 0, -1) } = {}) {
+export function cube(skin, at, [w, h, d], weight, color, { up = V(0, 1, 0), turn = 0, edge = 0.12, rough = 0.2, face = V(0, 0, -1) } = {}) {
   const u = dir(up), f = dir(face.clone().addScaledVector(u, -face.dot(u))).applyAxisAngle(u, turn * Math.PI / 180), s = u.clone().cross(f), e = Math.min(edge, w * 0.45, h * 0.45, d * 0.45);
   // Every corner is a little off, so no two sides are quite square: split ice, not boxes.
   let n = Math.abs(at.x * 7.13 + at.y * 3.71 + at.z * 5.9 + w * 11.7 + 1.3); const off = () => { n = (n * 9.731 + 0.377) % 1; return (n - 0.5) * 2 * rough; }, lean = [0, 1].map(() => [0, 1, 2, 3].map(() => [off() * w, off() * h * 0.6, off() * d])), corner = [3, 2, 2, 1, 1, 0, 0, 3];
@@ -12,6 +12,11 @@ export function cube(skin, at, [w, h, d], weight, color, { up = V(0, 1, 0), turn
   skin.loft([ring(-h, e * 0.8), ring(-h + e, 0), ring(h - e, 0), ring(h, e * 0.8)], (i, k) => (color === DARK || color.b > 2 || color === SNOW || (i === 1 && k % 2 === 0) ? color : color.clone().lerp(RIM, i === 0 ? 0.08 : i === 1 ? 0.24 : 0.4)));
 }
 
+// A splinter of ice, broken off crooked at the end. len: how long, r: how thick at the root.
+function shard(skin, at, up, len, r, weight, color, turn = 0) {
+  const u = dir(up), s = dir(u.clone().cross(V(0.2, 0.1, 1))), f = s.clone().cross(u), ring = (t, k, off) => ({ w: weight, pts: [0, 1, 2, 3, 4].map((i) => { const a = turn + i * 1.257 + (i % 2) * 0.25; return at.clone().addScaledVector(s, Math.cos(a) * r * k + off * r).addScaledVector(f, Math.sin(a) * r * k * 0.8).addScaledVector(u, t * len + (t > 0.9 ? Math.cos(a * 1.5) * r * 0.45 : 0)); }) });
+  skin.loft([ring(-0.15, 0.9, 0), ring(0.35, 1, 0.05), ring(1, 0.28, 0.35)], (i, k) => color.clone().lerp(RIM, k === 1 ? 0.4 : 0));
+}
 // The three of them, broader than before: a heap of ice weighs something.
 const BUILD = { Spire: { chest: [1.95, 1.4], belly: [1.4, 1.15], hips: [1.4, 1.1], arm: 0.66, fist: 0.8, leg: 0.8 }, Berg: { chest: [2.35, 1.75], belly: [1.95, 1.55], hips: [1.65, 1.25], arm: 0.78, fist: 0.96, leg: 0.92 }, Tusk: { chest: [2.6, 1.55], belly: [1.45, 1.15], hips: [1.4, 1.1], arm: 0.74, fist: 1.16, leg: 0.86 } };
 export function cubeBody({ skin, j, look: plain, rand, spot, spotColor, inHead }) {
@@ -20,23 +25,25 @@ export function cubeBody({ skin, j, look: plain, rand, spot, spotColor, inHead }
   const [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips, put = (p, size, w, o = {}) => cube(skin, p, size, w, o.color || tone(), o), cap = (p, w, d, wt, turn) => cube(skin, p, [w, 0.11, d], wt, SNOW, { turn, edge: 0.1 }); // snow lying on top
   // The trunk: hips, belly, chest, none of them quite square to the next, with light between.
   put(P(0, 0.42, 0), [hw * 0.7, 0.22, hd * 0.7], hips, { color: GAP }); put(P(0, 1.78, 0), [bw * 0.66, 0.22, bd * 0.66], mid, { color: GAP });
-  put(P(0, -0.3, 0), [hw * 1.02, 0.66, hd * 1.02], hips, { turn: 5, edge: 0.2 }); put(P(0.06, 1.1, -0.05), [bw * 0.98, 0.6, bd * 0.98], mid, { turn: -11, up: V(0.06, 1, 0.05), edge: 0.2 }); put(P(0, 2.95, 0.02), [cw * 1.0, 1.12, cd * 1.02], chest, { turn: 4, up: V(-0.05, 1, -0.06), edge: 0.24 });
-  put(P(-cw * 0.3, 3.2, -cd * 0.62), [cw * 0.72, 0.82, cd * 0.62], chest, { turn: -13, up: V(0.1, 1, 0.1), edge: 0.24 }); put(P(cw * 0.42, 2.35, -cd * 0.5), [cw * 0.6, 0.66, cd * 0.64], chest, { turn: 16, up: V(-0.12, 1, 0), edge: 0.2 }); put(P(cw * 0.3, 3.3, cd * 0.66), [cw * 0.66, 0.74, cd * 0.55], chest, { turn: 14, up: V(-0.1, 1, 0.12), edge: 0.22 }); put(P(-cw * 0.45, 2.3, cd * 0.55), [cw * 0.55, 0.6, cd * 0.55], chest, { turn: -18, edge: 0.2 }); put(P(bw * 0.4, 0.75, -bd * 0.55), [bw * 0.55, 0.55, bd * 0.55], hips, { turn: 20, up: V(0.1, 1, 0) }); // smaller ones frozen onto it
+  put(P(0, -0.3, 0), [hw * 1.02, 0.66, hd * 1.02], hips, { turn: 5, edge: 0.13 }); put(P(0.06, 1.1, -0.05), [bw * 0.98, 0.6, bd * 0.98], mid, { turn: -11, up: V(0.06, 1, 0.05), edge: 0.13 }); put(P(0, 2.8, 0.06), [cw * 1.0, 1.08, cd * 1.02], chest, { turn: 4, up: V(-0.05, 1, -0.06), edge: 0.13 });
+  put(P(-cw * 0.3, 2.86, -cd * 0.62), [cw * 0.72, 0.78, cd * 0.62], chest, { turn: -13, up: V(0.1, 1, 0.1), edge: 0.13 }); put(P(cw * 0.42, 2.15, -cd * 0.5), [cw * 0.6, 0.66, cd * 0.64], chest, { turn: 16, up: V(-0.12, 1, 0), edge: 0.13 }); put(P(cw * 0.26, 3.35, cd * 0.8), [cw * 0.7, 0.72, cd * 0.55], chest, { turn: 14, up: V(-0.1, 1, 0.12), edge: 0.13 }); put(P(-cw * 0.45, 2.3, cd * 0.55), [cw * 0.55, 0.6, cd * 0.55], chest, { turn: -18, edge: 0.13 }); put(P(bw * 0.4, 0.75, -bd * 0.55), [bw * 0.55, 0.55, bd * 0.55], hips, { turn: 20, up: V(0.1, 1, 0) }); // smaller ones frozen onto it
   const neckW = { chest: 0.4, neck: 0.6 }, n = 8, round = (y, r, w) => ({ w, pts: Array.from({ length: n }, (_, i) => { const q = (i + 0.5) / n * 6.283; return P(Math.cos(q) * look.neck * r, y, 0.1 + Math.sin(q) * look.neck * r); }) });
   skin.loft([round(3.95, 1.16, chest), round(4.3, 1.14, neckW), round(4.7, 1.12, neckW), round(5.08, 1.14, { neck: 1 })], (i, k) => spotColor('neckSpot', [0.8, 1, 0.8][i] * (k % 2 ? 0.94 : 1)));
   // The head: one big cube, a heavy brow, and something on top.
   const N = j.neck, [fw, fd] = look.head, h = (x, y, z) => N.clone().add(V(x, y, z)), W = { head: 1 }, from = skin.pos.length;
-  put(h(0, 0.98, 0.05), [fw * 1.04, 0.62, fd * 0.98], W, { edge: 0.14, rough: 0.02 }); put(h(0, 0.3, 0.12), [fw * 0.86, 0.36, fd * 0.8], W, { color: GAP }); put(h(0, 1.3, -fd * 0.72), [fw * 1.1, 0.17, fd * 0.44], W, { turn: 2, edge: 0.08, rough: 0.05 });
-  if (look.name === 'Spire') { put(h(-0.14, 1.72, 0.16), [0.5, 0.42, 0.46], W, { turn: 21, up: V(-0.16, 1, 0.1) }); put(h(0.42, 1.62, 0.3), [0.26, 0.26, 0.28], W, { turn: -14, up: V(0.3, 1, 0) }); }
-  if (look.name === 'Berg') { cap(h(0, 1.7, 0.1), fw * 0.98, fd * 0.84, W, 0); put(h(-0.5, 1.88, 0.25), [0.3, 0.24, 0.3], W, { turn: 24 }); }
-  if (look.name === 'Tusk') for (const k of [-1, 1]) { put(h(k * fw * 1.0, 1.3, -fd * 0.1), [0.34, 0.26, 0.34], W, { turn: k * 10, up: V(k * 0.9, 1, 0), rough: 0.05 }); put(h(k * fw * 1.42, 1.56, -fd * 0.28), [0.3, 0.36, 0.3], W, { turn: k * 14, up: V(k * 0.55, 1, -0.5) }); } // two blunt horns
+  put(h(0, 0.98, 0.05), [fw * 1.04, 0.62, fd * 0.98], W, { edge: 0.14, rough: 0.02 }); put(h(0, 0.3, 0.12), [fw * 0.86, 0.36, fd * 0.8], W, { color: GAP }); put(h(-0.04, 1.27, -fd * 0.78), [fw * 1.14, 0.2, fd * 0.52], W, { turn: 3, up: V(0.05, 1, 0.22), edge: 0.08, rough: 0.05 });
+  // Broken ice for a crown, never the same twice: tall splinters, a low jagged ridge, or two snapped horns.
+  const top = (x, y, z, ux, uy, uz, len, r, t) => shard(skin, h(x * fw, y, z * fd), V(ux, uy, uz), len, r, W, TONES[t % 4], x * 3 + t);
+  if (look.name === 'Spire') { top(-0.3, 1.4, 0.1, -0.2, 1, 0.25, 1.15, 0.36, 1); top(0.35, 1.4, 0.3, 0.3, 1, 0.45, 0.8, 0.32, 3); top(-0.75, 1.3, 0.5, -0.6, 1, 0.5, 0.6, 0.27, 0); top(0.72, 1.3, -0.15, 0.55, 1, 0.1, 0.45, 0.24, 2); }
+  if (look.name === 'Berg') { top(-0.8, 1.3, 0.0, -0.9, 0.8, 0.1, 0.7, 0.34, 2); top(-0.25, 1.4, 0.35, -0.25, 1, 0.5, 0.6, 0.42, 0); top(0.45, 1.4, 0.1, 0.3, 1, 0.3, 0.45, 0.4, 3); top(0.85, 1.2, 0.35, 1, 0.6, 0.35, 0.8, 0.32, 1); }
+  if (look.name === 'Tusk') { top(-0.8, 1.35, -0.1, -0.85, 1, -0.15, 1.35, 0.34, 1); top(0.8, 1.35, -0.1, 0.9, 0.8, -0.1, 0.7, 0.36, 3); top(0.05, 1.4, 0.5, 0, 1, 0.8, 0.5, 0.44, 0); }
   for (let i = from; i < skin.pos.length; i += 3) inHead(V().fromArray(skin.pos, i).sub(N)).add(N).toArray(skin.pos, i);
 
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, U = 'upperArm' + s, F = 'foreArm' + s, H = 'hand' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, J = (q) => j[q + s], sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), o = look.arm, r = look.fist;
     const bone = (a, b, t0, t1, w, d, wt, opt = {}) => put(at(a, b, (t0 + t1) / 2), [w, a.distanceTo(b) * (t1 - t0) / 2, d], wt, { up: b.clone().sub(a), ...opt });
-    put(at(sh, el, 0.04).add(V(0, 0.12, 0)), [o * 1.6, o * (k > 0 ? 1.75 : 1.4), o * 1.6], { chest: 0.6, [U]: 0.4 }, { turn: k * 14 + sway(6), edge: 0.18 }); cap(at(sh, el, 0.04).add(V(0, 0.2 + o * (k > 0 ? 1.75 : 1.4), 0)), o * 1.36, o * 1.36, { chest: 0.6, [U]: 0.4 }, k * 14);
-    bone(sh, el, 0.8, 1.0, o * 0.66, o * 0.66, { [U]: 0.6, [F]: 0.4 }, { color: GAP }); bone(sh, el, 0.36, 0.92, o * 1.0, o * 1.02, { [U]: 1 }, { turn: sway(12) }); bone(el, wr, 0.0, 0.74, Math.max(o, r) * 1.16, Math.max(o, r) * 1.16, { [F]: 1 }, { turn: sway(10), edge: 0.18 });
+    put(at(sh, el, 0.04).add(V(0, 0.12, 0)), [o * 1.6, o * (k > 0 ? 1.75 : 1.4), o * 1.6], { chest: 0.6, [U]: 0.4 }, { turn: k * 14 + sway(6), edge: 0.13 }); cap(at(sh, el, 0.04).add(V(0, 0.2 + o * (k > 0 ? 1.75 : 1.4), 0)), o * 1.36, o * 1.36, { chest: 0.6, [U]: 0.4 }, k * 14);
+    bone(sh, el, 0.8, 1.0, o * 0.66, o * 0.66, { [U]: 0.6, [F]: 0.4 }, { color: GAP }); bone(sh, el, 0.36, 0.92, o * 1.0, o * 1.02, { [U]: 1 }, { turn: sway(12) }); bone(el, wr, 0.0, 0.74, Math.max(o, r) * 1.16, Math.max(o, r) * 1.16, { [F]: 1 }, { turn: sway(10), edge: 0.13 });
     bone(el, wr, 0.7, 1.0, r * 0.74, r * 0.74, { [F]: 0.8, [H]: 0.2 });
     // The hand: a cube for the palm and two for each finger, all of it glowing.
     const d = dir(j['fingers' + s].clone().sub(wr)), out = dir(d.clone().cross(V(0, 0, -1))); if (out.x * k < 0) out.negate(); const g = Math.max(1, r * 1.25), q = (a, b, c) => wr.clone().addScaledVector(d, a).addScaledVector(out, b).add(V(0, 0, -c));
@@ -45,15 +52,15 @@ export function cubeBody({ skin, j, look: plain, rand, spot, spotColor, inHead }
     for (let i = 0; i < 3; i++) { const c = (0.35 - i * 0.35) * g, l = (i === 1 ? 0.56 : 0.5) * g; digit(i, q(0.8 * g, 0, c), q(0.8 * g + l, 0, c * 1.1), q(0.8 * g + l * 1.95, 0, c * 1.12), 0.165 * g); }
     digit(3, q(0.2 * g, -0.03, 0.34 * g), q(0.52 * g, -0.1, 0.72 * g), q(0.95 * g, -0.12, 0.92 * g), 0.175 * g); j['palm' + s] = { d, out, g };
     const hip = J('hip'), kn = J('knee'), an = J('ankle'), l = look.leg;
-    bone(hip, kn, 0.86, 1.0, l * 0.62, l * 0.62, { [T]: 0.5, [S]: 0.5 }, { color: GAP }); bone(hip, kn, 0.05, 0.94, l * 1.04, l * 1.1, { pelvis: 0.1, [T]: 0.9 }, { turn: sway(8), edge: 0.18 }); bone(kn, an, 0.0, 0.9, l * 1.0, l * 1.04, { [S]: 1 }, { turn: sway(7), edge: 0.18 });
-    spot('calf' + s, at(kn, an, 0.5).add(V(0, 0, l * 1.04)), V(0, 0, 1), V(0, 1, 0), l * 0.5, 0.8, { [S]: 1 });
+    bone(hip, kn, 0.86, 1.0, l * 0.62, l * 0.62, { [T]: 0.5, [S]: 0.5 }, { color: GAP }); bone(hip, kn, 0.05, 0.94, l * (k > 0 ? 0.98 : 1.1), l * 1.1, { pelvis: 0.1, [T]: 0.9 }, { turn: k * 8 + sway(6) }); put(at(hip, kn, k > 0 ? 0.35 : 0.6).add(V(k * l * 0.5, 0, -l * 0.55)), [l * 0.62, l * 0.7, l * 0.6], { [T]: 1 }, { turn: k * 22, up: V(k * 0.12, 1, 0.1) }); if (k > 0) { bone(kn, an, 0.0, 0.62, l * 1.12, l * 1.1, { [S]: 1 }, { turn: 9 }); bone(kn, an, 0.52, 0.94, l * 0.9, l * 0.96, { [S]: 1 }, { turn: -13 }); } else { bone(kn, an, 0.02, 0.36, l * 0.9, l * 0.92, { [S]: 1 }, { turn: -15 }); bone(kn, an, 0.28, 0.93, l * 1.12, l * 1.1, { [S]: 1 }, { turn: 6 }); }
+    spot('calf' + s, at(kn, an, 0.5).add(V(0, 0, l * 1.12)), V(0, 0, 1), V(0, 1, 0), l * 0.5, 0.8, { [S]: 1 });
     const f = (x, y, z) => an.clone().add(V(x * k, y, z)), wf = { [X]: 1 }; put(f(0.05, -0.18, -0.1), [l * 0.92, 0.35, l * 1.1], wf, { edge: 0.1 }); for (let i = 0; i < 3; i++) put(f((i - 1) * l * 0.6 + 0.05, -0.3, -0.98 - l * 0.32), [l * 0.26, 0.23, 0.3], wf, { edge: 0.07 });
   }
 }
 // The lower jaw is a cube too, with square teeth. Built round the neck joint like the others.
 export function cubeJaw(look, rand) {
   const [fw, fd] = look.head, low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), w = { a: 1 };
-  cube(low, V(0, 0.02, -fd * 0.2), [fw * 1.02, 0.27, fd * 1.0], w, TONES[1], { edge: 0.1, rough: 0.05 }); const tooth = (s, x, y, h, z) => cube(s, V(x * fw, y, -fd * (z - 0.12)), [fw * 0.12, h, 0.09], w, TONES[3], { edge: 0.03, turn: (rand() - 0.5) * 16 });
+  cube(low, V(0, 0.1, -fd * 0.22), [fw * 0.96, 0.2, fd * 0.98], w, TONES[1], { edge: 0.1, rough: 0.05 }); const tooth = (s, x, y, h, z) => cube(s, V(x * fw, y, -fd * (z - 0.12)), [fw * 0.12, h, 0.09], w, TONES[3], { edge: 0.03, turn: (rand() - 0.5) * 16 });
   for (const [x, h] of [[-0.78, 0.13], [-0.4, 0.09], [0.06, 0.11], [0.48, 0.08], [0.8, 0.14]]) tooth(low, x, 0.3 + h * 0.6, h, 1.02); for (const [x, h] of [[-0.6, 0.1], [-0.2, 0.13], [0.26, 0.09], [0.64, 0.12]]) tooth(up, x, 0.42 - h * 0.2, h, 0.9);
   cube(up, V(0, 0.34, -fd * 0.2), [fw * 0.9, 0.22, fd * 0.66], w, DARK); cube(hole, V(0, 0.5, -fd * 0.2), [fw * 0.84, 0.5, fd * 0.62], w, DARK.clone().multiplyScalar(0.7)); return { low: low.geometry(), up: up.geometry(), hole: hole.geometry() };
 }
