@@ -10,8 +10,11 @@ const ICE = 'mix', VOICE = 'beast';
 // Only a giant that was sliced in two lands with a crash. A melted one sinks and a shattered one is already in pieces.
 export const quietFall = (e) => !!(e.heavy && e.giant.dead && e.giant.rank && e.giant.rank !== 'iced');
 const clampv = (x) => Math.max(0, Math.min(1, x));
-// The song for beating Ymir, played once from its start.
+// The song for beating Ymir. It goes round until you leave the scene, and quietly on if you keep going.
 const SONG = 'you-saved-the-kingdom';
+export const ROUND = { time: 7.68, under: 0.33 }; // 16 beats of it, 125 a minute, and how loud it is once you're playing again
+// `n` samples of a song once from its start, then again with what rang on past them added in: that second part can repeat forever.
+export function goRound(x, n) { const out = new Float32Array(2 * n); for (let i = 0; i < n; i++) { out[i] = x[i] || 0; out[n + i] = (x[i] || 0) + (x[n + i] || 0); } return out; }
 const ECHO = { time: 4.5, gap: 0.46, keep: 0.58, loud: 0.75, hall: 0.9 }; // seconds until it's silent, seconds between repeats, how much of each one comes back, and how loud
 // The menus: a dry tick of ice as the hook reaches another item, and the full charge with a hammer hitting an anvil on top as you choose it.
 const MENU = {
@@ -43,8 +46,15 @@ export class Sound {
   }
   setVolume(v) { this.volume = v; if (this.ctx) for (const o of [this.out, this.hits, this.music]) o.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
   pause() { if (this.ctx) this.ctx.suspend(); }
-  playSong(name) { const buf = this.clips[name], c = this.ctx; if (!buf) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.connect(g).connect(this.music); s.start(); this.song = { s, g }; }
-  stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.08); s.stop(t + 0.5); this.song = null; }
+  playSong(name) {
+    const buf = this.clips[name], c = this.ctx; if (!buf) return; this.stopSong(); const s = c.createBufferSource(), g = c.createGain(), n = Math.round(ROUND.time * c.sampleRate);
+    // The first time through, then every later one, with the end of the one before still ringing under its start. So it goes round on the beat with no gap.
+    const all = c.createBuffer(buf.numberOfChannels, 2 * n, c.sampleRate); for (let i = 0; i < buf.numberOfChannels; i++) all.copyToChannel(goRound(buf.getChannelData(i), n), i);
+    s.buffer = all; s.loop = true; s.loopStart = ROUND.time; s.loopEnd = 2 * ROUND.time; s.connect(g).connect(this.music); s.start(); this.song = { s, g };
+  }
+  // Down under the sounds of the game, over about a second.
+  quietSong() { if (this.song) this.song.g.gain.setTargetAtTime(ROUND.under, this.ctx.currentTime, 0.35); }
+  stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.2); s.stop(t + 1.2); this.song = null; }
   charge(k = 1) { this.clink({ pitch: 1750, time: 0.55, gain: 0.16 * k }); this.clink({ pitch: 2620, time: 0.5, gain: 0.12 * k, at: 0.05 }); this.puff({ from: 2200, to: 6000, time: 0.32, gain: 0.5 * k, q: 2, attack: 0.05 }); } // a held slash is at its strongest
   // Held on past that with no hook out, it goes again: the same ring, higher and with a hard front on it, over everything else for an instant.
   supercharge() {
@@ -56,7 +66,7 @@ export class Sound {
     const c = this.ctx, t = c.currentTime, all = this.out, g = c.createGain(), was = this.menus ||= {}; for (const k of step === 'move' ? ['move'] : ['move', 'choose']) if (was[k]) was[k].gain.setTargetAtTime(0, t, k === 'move' ? 0.006 : 0.03);
     was[step] = g; g.connect(all); this.out = g; try { MENU[step === 'move' ? 'move' : 'choose'](this, 0.96 + 0.08 * Math.random()); } finally { this.out = all; }
   }
-  hush() { this.stopSong(); if (this.ctx) for (const l of [this.wind, this.blaze, this.ghost, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
+  hush(song = false) { if (!song) this.stopSong(); if (this.ctx) for (const l of [this.wind, this.blaze, this.ghost, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
   // A burst of filtered noise that sweeps from one pitch to another.
   puff({ from, to = from, time, gain, q = 1, type = 'bandpass', at = 0, attack = 0.004, into = this.out }) {
     const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t); b.frequency.exponentialRampToValueAtTime(to, t + time);

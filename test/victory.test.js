@@ -14,6 +14,11 @@ test('Winning is announced once, and the run can go on from where it was', () =>
   assert.equal(g.events.filter((e) => e.type === 'won').length, 1); assert.deepEqual(g.won, { time: at }); run(g, 50); assert.ok(g.time > at && !g.over && g.score >= 900 && g.kills === 26);
   const dead = new Game(city, { seed: 3 }); dead.over = { how: 'eaten', time: 0 }; dead.win(); assert.equal(dead.won, null, 'you can’t win after you die');
 });
+test('The song goes round on the beat, with its end still ringing under the next start', async () => {
+  const { goRound, ROUND } = await import('../src/sound.js'); assert.ok(Math.abs(ROUND.time / (60 / 125) - 16) < 1e-9 && ROUND.under > 0.2 && ROUND.under < 0.5);
+  assert.deepEqual([...goRound([1, 2, 3, 4, 5], 3)], [1, 2, 3, 5, 7, 3]); assert.deepEqual([...goRound([1], 2)], [1, 0, 1, 0]);
+});
+
 test('The song is in the game, small, and credited as Mike’s own', () => {
   const credits = readFileSync(new URL('../audio/CREDITS.md', import.meta.url), 'utf8').split('# Music'), name = 'you-saved-the-kingdom.mp3', file = readFileSync(new URL('../audio/' + name, import.meta.url));
   assert.ok(file.length < 400_000); assert.ok(credits[1].includes(name) && credits[1].includes('Mike') && !credits[0].includes(name)); assert.deepEqual(readdirSync(new URL('../audio/', import.meta.url)).filter((f) => !/\.wav$|CREDITS/.test(f)), [name]);

@@ -117,7 +117,7 @@ function capture(then, orStay = false) {
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); victory.leave(); wrap(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { input.forget(); capture(() => { sound.stopSong(); bestBefore = store.get('best3', 0); touch.start(); end.leave(); victory.leave(); wrap(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
@@ -135,7 +135,7 @@ function won() {
   document.body.classList.remove('told'); document.querySelector('.for-won').inert = true; if (finale) finale.open(); victory.enter(view); sound.play({ type: 'victory' }, game.player); show('won'); if (document.pointerLockElement) document.exitPointerLock();
 }
 function told() { document.body.classList.add('told'); document.querySelector('.for-won').inert = false; stale = new Set(input.held); settle(); /* you may still be tapping */ const go = $('keepGoing'); if (!go.closest('.screen').contains(document.activeElement)) go.focus({ preventScroll: true }); }
-function keepGoing() { capture(() => { sound.hush(); victory.leave(); wrap(); steps.reset(); game.boss = null; show('play'); }); }
+function keepGoing() { capture(() => { sound.hush(true); sound.quietSong(); victory.leave(); wrap(); steps.reset(); game.boss = null; show('play'); }); }
 
 function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); settle();
