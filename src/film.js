@@ -39,7 +39,7 @@ export class Film {
   // One step: `more` is anything else to keep with it (`events`, where she looks), `numbers` what she was asked to do, as `steady` in record.js gave it.
   // Steps from `hold` on stay longer than the rest, up to `LONGEST` seconds.
   keep(game, more, numbers = null) {
-    for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, speed: Math.round(e.speed), rank: e.rank }); else if (e.type === 'dead') this.note({ what: 'dead' }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
+    for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, speed: Math.round(e.speed), rank: e.rank, times: e.times || 1, frenzy: !!e.frenzy }); else if (e.type === 'dead') this.note({ what: 'dead' }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
     let r = this.reels[this.reels.length - 1]; if (!r || r.ends.length === STEPS) { r = this.fresh(); this.reels.push(r); }
     this.frame = (this.frame || 0) + 1; this.seen = new Set(); this.ki = this.ni = 0; if (this.steps % 25 === 0 && (this.k.length < 200000)) this.room();
     this.write(game); this.write(game.player); this.write(game.giants); this.write(game.trees); this.write(more); this.write(!r.ends.length && game.trees.cut.length ? game.world.convexes.filter((c) => !this.places.at.has(c)) : null);

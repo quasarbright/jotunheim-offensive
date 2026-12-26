@@ -13,12 +13,13 @@ import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
 import { Hud, clock, killName } from './hud.js';
 import { focusTime } from './focus.js';
+import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
-import { Clips, KINDS } from './clips.js';
+import { Clips, KINDS, tail } from './clips.js';
 import { read, write } from './squeeze.js';
 import { SCENES } from './scenes.js';
 import { NEW, ASKED } from './art/look.js';
@@ -29,7 +30,7 @@ import { Tutorial, DONE } from './tutorial.js';
 import { startMenus, title } from '../ui/menus.js';
 import { MenuSound } from '../ui/menu-sound.js';
 import { keysScreen } from '../ui/keys-screen.js';
-import { clipsScreen } from '../ui/clips-screen.js';
+import { clipsScreen, SAYS } from '../ui/clips-screen.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('jotunheim.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } } };
@@ -48,14 +49,14 @@ let steps = new Clock();
 const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
-let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
+let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
 const show = (name) => { if (name !== 'play' && hold) hold.cancel(); screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
 function boot() {
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); view.onSmash = (e) => { sound.play(e, game.player); chase.jolt(e.whole ? 1 : 0.45); }; hud = new Hud(!scene); input.drag = params.has('drag'); film = new Film(city); clips = new Clips(film, { changed: () => { if (Object.keys(clips.kept).length) store.set('clips', 1); clipsScreen(clips.kept, watchKept, { best: store.get('topkill', 0), fast: store.get('topspeed', 0), streak: store.get('topstreak', 0) }); } }); $('clipsItem').hidden = !store.get('clips', 0); /* there from the first frame, so nothing moves under your hand */ replay = new Replay({ view, hud, sound, city, happened, use: (...to) => { const was = [game, chase, steps]; [game, chase, steps] = to; return was; } }); touch = new Touch(input, () => pause());
+  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); view.onSmash = (e) => { sound.play(e, game.player); chase.jolt(e.whole ? 1 : 0.45); }; hud = new Hud(!scene); input.drag = params.has('drag'); film = new Film(city); board = clipsScreen({ watch: watchKept, saved: watchSaved, drop: (id) => clips.drop(id), paste: watchText }); clips = new Clips(film, { changed: () => board(clips, { best: store.get('topkill', 0), fast: store.get('topspeed', 0), streak: store.get('topstreak', 0) }) }); board({ kept: {}, saved: [] }); replay = new Replay({ view, hud, sound, city, happened, use: (...to) => { const was = [game, chase, steps]; [game, chase, steps] = to; return was; } }); touch = new Touch(input, () => pause());
   // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
@@ -91,7 +92,7 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
-  const open = () => { if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: async (text) => { const c = await read(text), clip = acted(city, c), p = new Projector(city, clip); p.show(clip.length - 1); const same = !c.end || p.game.score === c.end.score && p.game.kills === c.end.kills; if (!same) console.warn('This clip was copied from another version of the rules, so it goes differently here', c.about, c.end); game.reset(); watch(clip, same ? 'Pasted Clip' : 'Not the Same Rules', async () => text.slice(text.indexOf('Midgard'))); } }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
+  const open = () => { if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: watchText }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
   if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
@@ -159,11 +160,30 @@ const stone = () => end.enter(view, [...document.querySelectorAll('#sums > div:n
 // Clip That: the last half minute again, from the pause or the death screen. The three kept ones open from the main menu.
 const about = () => ({ about: { version: document.lastModified, seed: game.seed, scene: scene && scene.id, lesson: !!lesson } });
 function clipThat() {
-  const clip = film.cut(film.steps - 30 * STEPS, film.steps), dead = screen === 'over', s = Math.min(30, Math.round(clip.length / STEPS)), more = { ...about(), end: stands(game) }, line = `Midgard Offensive, last ${s} seconds, score ${game.score.toLocaleString('en-US')}`; if (dead) end.leave(); show('clip');
-  replay.open(clip, { name: `Last ${s} Seconds`, live: dead ? null : { game }, text: () => write(clip, more, line), done: () => { if (dead) { stone(); show('over'); $('clip2').focus({ preventScroll: true }); return; } show('pause'); $('clip1').focus({ preventScroll: true }); view.update(game, chase, steps.part, 0); view.render(); } });
+  const clip = film.cut(film.steps - 30 * STEPS, film.steps), dead = screen === 'over', s = Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6), more = { ...about(), end: stands(game) }, line = `Midgard Offensive, last ${s} seconds, score ${game.score.toLocaleString('en-US')}`; if (dead) end.leave(); show('clip');
+  const said = write(clip, more, line), text = () => said; replay.open(clip, { name: `Last ${s} Seconds`, live: dead ? null : { game }, text, ...saver(clip, `${game.seed}-${film.steps}`, text), done: () => { if (dead) { stone(); show('over'); $('clip2').focus({ preventScroll: true }); return; } show('pause'); $('clip1').focus({ preventScroll: true }); view.update(game, chase, steps.part, 0); view.render(); } });
 }
-async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by); }
-function watch(clip, name, text, by = null) { if (screen !== 'menu') return; front.leave(view.camera); view.reset(); const from = document.body.dataset.panel; delete document.body.dataset.panel; show('clip'); replay.open(clip, { name, text, done: () => { toMenu(); if (from) document.body.dataset.panel = from; if (by) by.focus({ preventScroll: true }); } }); }
+// What a clip is called: its best kill, or how it ended.
+const topKill = (clip) => clip.marks.filter((m) => m.what === 'kill').sort((a, b) => b.points - a.points)[0];
+function called(clip) {
+  const top = topKill(clip), eaten = clip.marks.some((m) => m.what === 'dead'), s = Math.floor(Math.min(30 * STEPS, clip.length) / STEPS + 1e-6); if (!top) return { name: eaten ? 'Eaten' : `${s} Seconds`, value: 0, says: '', eaten: false };
+  const names = killName({ times: 1, ...top }).split(', '); return { name: names[1] || names[0], value: top.points, says: names[1] ? names[0] : '', eaten };
+}
+// How the replay keeps a clip. `of` says which moment it is, so it opens on Saved the second time.
+const saver = (clip, of, text, more = {}) => ({ save: clips.has(of) ? null : async (over) => {
+  if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); // Firefox would ask
+  const top = topKill(clip), end = clip.marks.find((m) => m.what === 'dead'), pic = await replay.picture(top ? top.step : end ? end.step - 20 : replay.i); await clips.save(clip, { ...called(clip), ...more, of, pic }, await text(), over);
+}, oldest: () => { const a = clips.oldest; return a && `${a.name}, ${new Date(a.played || a.on).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`; } });
+async function watchKept(k, by) { const { clip, text, about: a } = await clips.get(k), from = { best: 'points', fast: 'speed' }[k]; clip.star = clip.marks.find((m) => m.what === 'kill' && m[from] === a.value); watch(clip, KINDS[k], async () => text, by, saver(clip, `${k}-${a.on}`, async () => text, { played: a.on, name: KINDS[k], line: SAYS[k](a.value), says: a.says })); }
+async function watchSaved(id, by) { const { clip, text, about: a } = await clips.get(id); clip.star = clip.marks.find((m) => m.what === 'kill' && m.points === a.value); watch(clip, a.name, async () => text, by); }
+// Plays what somebody copied. It's played out again by the rules, so it only goes the same way while they're the same. Gives back what's wrong, if anything.
+async function watchText(text, by = null) {
+  let c = null, clip = null; try { c = await read(text); } catch { return 'Part of that clip is missing. Copy it again.'; } if (!c) return 'That isn’t a clip. The button beside Save Clip copies one.';
+  try { clip = acted(city, c); } catch (e) { console.error(e); return 'That clip is from another version of the game, and it can’t play in this one.'; } finally { game.reset(); }
+  const p = new Projector(city, clip); p.show(clip.length - 1); const same = !c.end || p.game.score === c.end.score && p.game.kills === c.end.kills, own = async () => text.slice(Math.max(0, text.indexOf('Midgard'))); if (!same) console.warn('Goes differently here', c.about, c.end);
+  watch(clip, 'Pasted Clip', own, by, { ...saver(clip, `text-${tail(text)}`, own), note: same ? '' : 'The game has changed since this was copied, so it goes differently now' }); return '';
+}
+function watch(clip, name, text, by = null, more = {}) { if (screen !== 'menu') return; front.leave(view.camera); view.reset(); const from = document.body.dataset.panel; delete document.body.dataset.panel; show('clip'); replay.open(clip, { name, text, ...more, done: () => { toMenu(); if (from) document.body.dataset.panel = from; const b = by && (by.isConnected ? by : document.querySelector(`[data-clip="${by.dataset.clip}"]`)); if (b) b.focus({ preventScroll: true }); } }); }
 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
@@ -204,7 +224,7 @@ function frame(raw, now = Infinity) {
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
   if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
-  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); }
+  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));
