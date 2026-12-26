@@ -41,7 +41,7 @@ def starer():
 
 def glass(f, d, soft=0.004):  # a struck splinter of ice: partials that don't line up, the high ones gone first
     t = secs(d); return sum(np.sin(2 * np.pi * f * r * t + r) * np.exp(-t * (3.2 + 1.7 * i) * 1.6 / d) * g for i, (r, g) in enumerate(((1, 1), (2.32, 0.55), (4.25, 0.35), (6.63, 0.2)))) * np.clip(t / soft, 0, 1)
-def witch():  # she spins in from 0.15 to 1.65, gathers from 1.7, throws at 3.45, the star is on the hero at 5.9 and is struck back in slow motion, and hits her at 7.07
+def witch():  # she spins in from 0.15 to 1.65, gathers from 1.7, throws at 3.45, the star is on the hero at 6.3 and is struck back in slow motion, and hits her at 7.65
     d = 8.6; m = np.zeros(int(d * SR)); put(m, 0, wind(d, 2), 0.12); notes = (1175, 1397, 1568, 1865, 2093, 2349)
     s = secs(1.6); u = s / 1.6; turn = sweep(5.4 * (1 - u) ** 1.2 / 2 + 0.4); put(m, 0.1, noise(1.6, 350, 2600) * (0.55 + 0.45 * np.sin(turn * 2)) * np.sin(np.pi * u) ** 0.8, 0.42)  # a whirl of snow, slowing as she stops
     for i in range(13): put(m, 0.2 + 1.35 * (i / 13) ** 1.2, glass(notes[(i * 4) % 6] * (1 + 0.5 * (i % 2)), 0.5), 0.035 + 0.02 * rng.random())
@@ -49,12 +49,12 @@ def witch():  # she spins in from 0.15 to 1.65, gathers from 1.7, throws at 3.45
     for i in range(11): put(m, 1.75 + 1.5 * (i / 11) ** 0.8, glass(notes[i % 6] * (1 + i / 22), 0.45), 0.03 + 0.05 * i / 11)
     put(m, 1.8, load('icecrack', 1.5), 0.13); put(m, 2.6, load('icecrack', 1.9), 0.17)
     w = secs(0.55); put(m, 3.25, noise(0.55, 500, 4500) * np.sin(np.pi * np.clip(w / 0.55, 0, 1)) ** 2, 0.55); put(m, 3.45, load('icesmash2', 1.5), 0.32); put(m, 3.45, glass(880, 1.2), 0.16)
-    n = 2.45; p = secs(n); near = p / n; f = 330 + 420 * near ** 1.5; whirl = 0.6 + 0.4 * np.sin(sweep(9 + 16 * near))  # it whirs faster and higher the longer it hunts
+    n = 2.85; p = secs(n); near = p / n; f = 330 + 420 * near ** 1.5; whirl = 0.6 + 0.4 * np.sin(sweep(9 + 16 * near))  # it whirs faster and higher the longer it hunts
     put(m, 3.45, (np.sin(sweep(f)) * 0.34 + np.sin(sweep(f * 2.32)) * 0.16 + noise(n, 1400, 7000) * 0.75) * whirl * (0.12 + 0.88 * near ** 2) * env(p, 0.1, 0.02), 0.42)
-    put(m, 5.9, load('icesmash', 1.25), 0.6); put(m, 5.9, drum(1), 0.42); put(m, 5.9, glass(1568, 1.4), 0.3); put(m, 5.9, glass(2349, 1.1), 0.16)  # struck: one clean hit
-    b = secs(0.86); y = b / 0.86; put(m, 6.2, (noise(0.86, 900, 7000) * 0.8 + np.sin(sweep(1150 - 420 * y)) * 0.3) * (0.3 + 0.7 * np.abs(1 - 2 * y)) * env(b, 0.05, 0.02), 0.42)
-    put(m, 7.07, load('icesmash', 0.85), 0.75); put(m, 7.07, load('icesmash2', 0.7), 0.5); put(m, 7.09, load('icefall', 1.0), 0.4); put(m, 7.07, drum(1), 0.4)
-    for i in range(12): put(m, 7.1 + 0.9 * rng.random(), glass(notes[i % 6] * 1.5, 0.6), 0.045)
+    put(m, 6.3, load('icesmash', 1.25), 0.6); put(m, 6.3, drum(1), 0.42); put(m, 6.3, glass(1568, 1.4), 0.3); put(m, 6.3, glass(2349, 1.1), 0.16)  # struck: one clean hit
+    b = secs(1.04); y = b / 1.04; put(m, 6.6, (noise(1.04, 900, 7000) * 0.8 + np.sin(sweep(1150 - 420 * y)) * 0.3) * (0.3 + 0.7 * np.abs(1 - 2 * y)) * env(b, 0.05, 0.02), 0.42)
+    put(m, 7.65, load('icesmash', 0.85), 0.75); put(m, 7.65, load('icesmash2', 0.7), 0.5); put(m, 7.67, load('icefall', 1.0), 0.4); put(m, 7.65, drum(1), 0.4)
+    for i in range(12): put(m, 7.68 + 0.8 * rng.random(), glass(notes[i % 6] * 1.5, 0.6), 0.045)
     return m
 
 m = {'starer': starer, 'witch': witch}[sys.argv[1]](); m = np.tanh(m * 1.15); m *= 0.9 / np.abs(m).max(); n = int(0.03 * SR); m[-n:] *= np.linspace(1, 0, n)
