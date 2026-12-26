@@ -93,7 +93,7 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #endif
   vec3 warm = tSun * lit; ${FINISH ? `
   #if BAKED == 0
-  { float dim = dot(light, vec3(0.33)); if (full > 0.5 && albedo.b > albedo.r) light *= vec3(0.86, 1.04, 1.10); else light *= mix(vec3(0.92, 0.80, 1.16), vec3(1.32, 1.16, 0.98), smoothstep(0.0, 12.0, p.y)); // walls go from violet at the foot to warm at the top
+  { float dim = dot(light, vec3(0.33)); if (full > 0.3 && albedo.b > albedo.r) light *= vec3(0.86, 1.04, 1.10); else light *= mix(vec3(0.92, 0.80, 1.16), vec3(1.32, 1.16, 0.98), smoothstep(0.0, 12.0, p.y)); // walls go from violet at the foot to warm at the top
     light += (vec3(0.19, 0.105, 0.20) + tUp * 0.10) * (1.0 - smoothstep(0.0, 0.30, dim)) * (1.0 - 0.6 * lit); // the darkest places keep the color of what they're made of
     body *= 1.0 - 0.3 * fold * vec3(1.0, 0.9, 0.7); body += (body * 0.8 + 0.035) * line; } // a worn corner is paler
   #elif BAKED != 3
