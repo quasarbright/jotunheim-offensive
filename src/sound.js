@@ -54,7 +54,7 @@ export class Sound {
   }
   // Down under the sounds of the game, over about a second.
   quietSong() { if (this.song) this.song.g.gain.setTargetAtTime(ROUND.under, this.ctx.currentTime, 0.35); }
-  stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.2); s.stop(t + 1.2); this.song = null; }
+  stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.2); s.stop(this.ctx.state === 'suspended' ? t : t + 1.2); this.song = null; }
   charge(k = 1) { this.clink({ pitch: 1750, time: 0.55, gain: 0.16 * k }); this.clink({ pitch: 2620, time: 0.5, gain: 0.12 * k, at: 0.05 }); this.puff({ from: 2200, to: 6000, time: 0.32, gain: 0.5 * k, q: 2, attack: 0.05 }); } // a held slash is at its strongest
   // Held on past that with no hook out, it goes again: the same ring, higher and with a hard front on it, over everything else for an instant.
   supercharge() {
