@@ -2,7 +2,7 @@
 import { THREE, V, clamp01, dir, lerp } from '/src/math.js';
 import { RING, INWARD } from '/src/layout.js';
 import { Starer, StarerArt, Stare, STARE } from '/src/art/starer.js';
-import { WitchArt, Spell, WITCH } from '/src/art/witch.js';
+import { WitchArt, Spell, HUNT, hunt, WITCH } from '/src/art/witch.js';
 const J = window.jotun, smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 let now = null;
 const SIDE = 5, seat = () => { const [ax, az] = RING[SIDE], [bx, bz] = RING[SIDE + 1], n = INWARD[SIDE]; return { at: V(ax + (bx - ax) * 0.27, 0, az + (bz - az) * 0.27), yaw: Math.atan2(-n.x, -n.z), n }; };
@@ -19,26 +19,42 @@ const starer = (view) => ({
   close() { this.art.dispose(); for (const m of [...this.beam.all, ...this.beam.burst]) J.view.scene.remove(m); },
 });
 // The witch over the rooftops of the main street: she calls the light, throws it, and drifts.
-const still = (o = {}) => ({ yaw: Math.PI, vel: V(), pose: { L: 'call', R: 'call' }, charge: { L: 1, R: 1 }, ...o });
+const still = (o = {}) => ({ yaw: Math.PI, vel: V(), pose: { L: 'under', R: 'over' }, charge: 0.32, ...o });
 const witch = (view, act = () => still(), home = V(0, 24, 60)) => ({
   open() { this.w = new WitchArt(J.view.scene); this.pos = home.clone(); this.home = home; },
   step(dt, T) { const a = act(T, this, dt); this.yaw = a.yaw; this.pos.addScaledVector(a.vel, dt); this.w.update(dt, { pos: this.pos, ...a }, this.eye || J.view.camera.position); },
   camera(T) { view(this, T, (x, y, z) => this.pos.clone().add(V(x, y, z))); this.w.storm.drawn = false; this.eye = J.view.camera.position.clone(); },
   close() { this.w.dispose(); if (this.spell) this.spell.dispose(); },
 });
-// She runs down the main street with the spell after her, and turns aside at the last moment.
-const FREE = 3.86, LAND = 6.7, prey = (T) => { const t = T - FREE, late = Math.max(0, T - LAND + 0.42); return V(-0.6 + 2.9 * Math.sin(t * 1.9) - 7 * late * Math.min(1, late * 2.5), 1.05, 70 + t * 9 - 3 * late); };
-// A whole cast: she drifts in, calls the light, draws one hand back while the spell grows in it, and throws it.
+// The whole story: the witch spins into the sky, gathers her star of ice and throws it. The hero flies down the main street on her hooks, played by the real rules at the speed Mike plays at, with the star gaining on her.
+// Then a Supercharged swing, right as it charges, sends it back faster than it came.
+const FREE = 3.45, HOME = V(-1, 33, -2), FLY = { at: V(3.847, 13.638, 22), vel: V(0, 8.592, 41.294), hooks: [[0, 23, -0.112, 0.35], [37, 59, 0.237, 0.708]], slash: 60 };
+const keysOf = (o, i) => { const n = o.n++, h = FLY.hooks.find((q) => n >= q[0] && n < q[1]), yaw = h ? h[2] : 0, up = h ? h[3] : 0.05, held = n >= FLY.slash && !o.parried, back = held && o.near < 1; const look = back ? dir(o.sp.clone().sub(J.game.player.pos)) : V(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)); return Object.assign(i, { x: 0, y: o.parried ? 0 : back ? -1 : 1, look, hooks: [!!h, false], reel: !!h, slash: held }); };
+const hit = (o, p, n) => { const w = J.view.wounds; for (let i = 0; i < n; i++) { const d = V(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).normalize(); w.chip(p.clone().addScaledVector(d, Math.random()), d.multiplyScalar(5 + Math.random() * 15), 0.12 + Math.random() * 0.25, { life: 1.6 }); } for (let i = 0; i < 9; i++) { const d = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(3.5); o.w.storm.bolt(() => p, () => p.clone().add(d), { life: 0.3, w: 0.03, bow: 0.4, hot: 1.4, piece: 0.35 }); } };
 const cast = (T, o, dt) => {
-  const fly = 1 - smooth(T / 1.6), up = smooth((T - 1.2) / 1.3), a = { yaw: Math.PI, vel: V(0, 0, 11 * fly), pose: { L: 'drift', R: 'drift' }, charge: { L: 0, R: 0 } }; if (T > 1.1) { a.pose = { L: 'call', R: 'call' }; a.charge = { L: up, R: up }; } if (T > 3.0) { a.pose = { L: 'call', R: 'draw' }; a.yaw -= 0.35 * smooth((T - 3) / 0.5); } if (T > FREE - 0.3) { a.pose = { L: 'drift', R: 'throw' }; a.yaw = Math.PI - 0.35 + 0.65 * smooth((T - FREE + 0.3) / 0.3) - 0.3 * smooth((T - FREE - 0.5) / 0.8); a.charge = { L: up * (1 - smooth((T - 3.5) / 0.3)), R: 0 }; } if (T > 4.3) a.pose = { L: 'drift', R: 'drift' }; if (T > FREE + 0.1) { const go = smooth((T - FREE - 0.1) / 0.7) * (1 - 0.8 * smooth((T - LAND + 0.3) / 0.8)); a.vel = V(-1, -4.6, 10.6).multiplyScalar(go); }
-  if (T > 3.1 && dt && o.w.j) { if (!o.spell) o.spell = new Spell(J.view.scene, o.w.storm); if (T < FREE) { o.sp = o.w.palm('R'); o.sv = V(0, -5, 15); o.spell.path.length = 0; o.spell.update(dt, o.sp, 0.42 * smooth((T - 3.1) / 0.45)); } else { const goal = prey(Math.min(T, LAND - 0.4)).setY(T < LAND - 0.6 ? 1.3 : 0.2), left = Math.max(0.05, LAND - T), far = goal.clone().sub(o.sp); o.sv.lerp(dir(far).multiplyScalar(Math.min(30, far.length() / left)), 1 - Math.exp(-dt * (2.2 + 9 * clamp01((T - 5.6) / 1)))); if (T < LAND) o.sp.addScaledVector(o.sv, dt); else if (!o.hit) { o.hit = true; const w = J.view.wounds, p = o.sp.clone().setY(0.1); w.ring(p, 6, 0.5); w.snow(p, 40, 2.4); for (let i = 0; i < 9; i++) { const a = i * 0.7; o.w.storm.bolt(() => p, () => p.clone().add(V(Math.cos(a) * 3.2, 0.3 + (i % 3) * 0.7, Math.sin(a) * 3.2)), { life: 0.28, w: 0.03, bow: 0.4, hot: 1.4, piece: 0.35 }); } } o.spell.update(dt, o.sp, T < LAND ? 0.42 + 0.58 * smooth((T - FREE) / 0.3) : (1 + 4.5 * Math.min(1, (T - LAND) / 0.1)) * Math.max(0, 1 - (T - LAND) / 0.32)); } } return a;
+  const h = clamp01((T - 0.15) / 1.5), a = { yaw: 0 + Math.PI, vel: V(), pose: { L: 'cross', R: 'cross' }, charge: 0, here: smooth(h), spin: 17 * (1 - h) ** 1.2, turn: -17 * 1.5 * (1 - h) ** 2.2 / 2.2 };
+  if (T > 1.55) a.pose = { L: 'under', R: 'over' }; if (T > 1.7) a.charge = 0.5 * smooth((T - 1.7) / 1.0);
+  if (T > 2.85) { a.pose = { L: 'aim', R: 'draw' }; a.turn = -0.5 * smooth((T - 2.85) / 0.4); } if (T > FREE - 0.14) { a.pose = { L: 'drift', R: 'throw' }; a.turn = -0.5 + 0.9 * smooth((T - FREE + 0.14) / 0.25); } if (T > FREE + 0.35) { a.pose = { L: 'drift', R: 'thrown' }; a.turn = 0.4 * (1 - smooth((T - FREE - 0.35) / 0.8)); } if (T > FREE + 1) a.pose = { L: 'drift', R: 'drift' };
+  if (T > 2.85) a.charge = 0; if (o.dead) a.here = 0; if (!dt || !o.w.j) return a;
+  if (T > 2.85 && !o.gone) { // the star goes from between her hands to the hand she throws with, and then it hunts
+    if (!o.spell) { o.spell = new Spell(J.view.scene, o.w.storm); o.sp = V(); }
+    if (T < FREE) { o.sp.copy(o.w.held()).lerp(o.w.tip('R').add(V(0, 0.3, 0)), smooth((T - 2.85) / 0.3)); o.sv = V(0, -4, 30); o.spell.path.length = 0; o.spell.update(dt, o.sp, 0.5); return a; }
+    const age = T - FREE, p = J.game.player.pos, goal = o.parried ? o.w.group.position.clone().add(V(0, 2.2, 0)) : p, clear = (from, way, far) => J.game.city.world.raycast(from, way, far); hunt(o.sp, o.sv, goal, age, dt, !!o.parried, clear); const far = o.sp.distanceTo(goal), closing = Math.max(5, o.sv.length() - (o.parried ? 0 : J.game.player.speed)); o.near = far / closing;
+    if (!o.parried && (far < 4.2 || o.near < 0.05) && (J.game.player.super || far < 2.4)) { o.parried = T; o.sv.copy(dir(o.sp.clone().sub(p)).add(V(0.5, 0.35, 0)).multiplyScalar(HUNT.back.speed)); hit(o, o.sp.clone(), 16); console.log('parried at', T.toFixed(2), 'z', p.z.toFixed(0), 'tick', o.n, 'super', J.game.player.super, 'spell', (HUNT.start + HUNT.gain * age).toFixed(0), 'her', J.game.player.speed.toFixed(0)); }
+    if (o.parried && far < 2.6) { o.gone = T; o.dead = true; hit(o, goal, 90); console.log('hit at', T.toFixed(2)); }
+    o.spell.update(dt, o.sp, 0.5 + 0.8 * smooth(age / 0.3)); }
+  if (o.gone) o.spell.update(dt, o.sp, (1.3 + 2.2 * Math.min(1, (T - o.gone) / 0.08)) * Math.max(0, 1 - (T - o.gone) / 0.3)); return a;
 };
 // She flies past down the street, her robe and hair streaming.
-const past = (T) => ({ yaw: Math.PI / 2 + 0.25, vel: V(-13 * Math.cos(0.25), 0.4 * Math.sin(T * 2), 13 * Math.sin(0.25)), pose: { L: 'drift', R: 'drift' }, charge: { L: 0.45, R: 0.45 } });
+const past = (T) => ({ yaw: Math.PI / 2 + 0.25, vel: V(-13 * Math.cos(0.25), 0.4 * Math.sin(T * 2), 13 * Math.sin(0.25)), pose: { L: 'drift', R: 'drift' }, charge: 0 });
 const pin = (pos, yaw) => { const p = J.game.player; p.pos.copy(pos); p.prevPos.copy(pos); p.vel.set(0, 0, 0); p.yaw = yaw; };
 const keys = {}, key = (code, on) => { if (!!keys[code] !== on) { keys[code] = on; dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true })); } }, run = (yaw) => { key('KeyW', true); J.chase.yaw = J.chase.aimYaw = yaw; };
 export const SHOTS = {
-  'witch-cast': Object.assign(witch((o, T, at) => { if (T < FREE + 0.05) return look(V(6.4 - T * 0.3, 25.2, 71), V(2, 25.5, 60 + 0.2 * T), 36); const p = prey(T), near = smooth((T - 4.4) / 1.8), far = 13 - 3.5 * near; look(V(1.6, 2.4, p.z + far), V(-0.6, 2.4 + far * (0.34 - 0.13 * near), p.z), 70 - 6 * near); }, cast, V(2.2, 24, 51.5)), { stand(T) { const a = prey(Math.max(T, 3.9)), v = prey(Math.max(T, 3.9) + 0.02).sub(a).divideScalar(0.02), p = J.game.player; pin(a, Math.atan2(-v.x, -v.z)); p.vel.copy(v); run(p.yaw); } }),
+  'witch-cast': Object.assign(witch((o, T, at) => { const p = J.game.player.pos.clone().lerp(J.game.player.prevPos, 0.5); o.eyeAt ??= V();
+    if (T < FREE + 0.12) return look(at(1.8 - 0.5 * T, -2.6 + 0.35 * T, 10.8 - 0.9 * T), at(0, 0.75 + 0.27 * T, 0), 38); if (o.parried && T > o.parried + 0.42) return look(at(5.5, -2.4, 9.5), at(-0.3, 1.2, 0), 40);
+    const c = V(p.x * 0.7 + 3.2, p.y + 2.0, p.z + 5), aim = p.clone().add(V(-1.0, 0.9, 0)).lerp(o.sp || p, 0.12); if (o.parried) { o.still ??= c.clone(); c.copy(o.still); c.z = p.z + 5; aim.copy(p).lerp(o.sp, 0.1).add(V(0, 1.4, 0)); } look(c, aim, 66); }, cast, HOME), {
+    rate(T) { return this.parried && T < this.parried + 0.1 ? 0.25 : 1; },
+    stand(T) { const g = J.game; this.n ??= 0; this.near ??= 9; if (T < FREE) { pin(FLY.at, Math.PI); this.n = 0; J.chase.yaw = J.chase.aimYaw = Math.PI; return; } if (!this.tick) { this.tick = g.tick; const o = this; g.tick = function (i) { return o.tick.call(this, keysOf(o, i)); }; g.player.vel.copy(FLY.vel); } }, stop() { if (this.tick) delete J.game.tick; }, free: true }),
   'witch-past': witch((o, T, at) => look(V(-1 - T * 3, 24.5, 74), o.pos.clone().add(V(-1, 1.2, 0)), 38), past, V(20, 25, 57)),
   'witch-far': witch((o, T, at) => look(V(4, 9, 108), V(1, 20, 60), 55)),
   'witch-lead': witch((o, T, at) => look(at(0, 1.5, 8.6), at(0, 0.95, 0), 40), () => still({ yaw: 0 }), V(0, 24, 60)),
@@ -47,11 +63,12 @@ export const SHOTS = {
   'witch-side': witch((o, T, at) => look(at(7, 1.6, 2.5), at(0, 1.25, 0), 40)),
   'witch-face': witch((o, T, at) => look(at(0.5, 2.55, 2.2), at(0, 2.5, 0), 34)),
   'witch-crown': witch((o, T, at) => look(at(-0.6, 2.7, -2.6), at(0, 2.3, 0), 36)),
-  'witch-hand': witch((o, T, at) => look(at(-0.9, 2.9, 2), at(-0.75, 2.8, 0), 30), () => still({ charge: { L: 0, R: 0 } })),
+  'witch-hand': witch((o, T, at) => look(at(-0.9, 2.9, 2), at(-0.75, 2.8, 0), 30), () => still({ charge: 0 })),
+  'witch-fade': witch((o, T, at) => look(at(0.6, 1.0, 9), at(0, 1.0, 0), 40), (T) => { const h = clamp01((T - 0.2) / 1.4); return still({ pose: { L: 'cross', R: 'cross' }, charge: 0, here: smooth(h), spin: 14 * (1 - h), turn: -14 * 1.4 * (1 - h) ** 2 / 2 }); }),
   // The whole stare, cut like a trailer: his face, from the wall's foot, from the street, and the eye shutting again.
   'starer-stare': Object.assign(starer((o, T, at) => { if (T < 3.2) look(at(21 - T * 0.5, 5, 57), at(5.5, 0, 57.4), 27); else if (T < 4.3) look(at(34, 11, 38), at(4, 1.5, 53), 36); else if (T < 7.3) { const kick = Math.max(0, 1 - (T - SHOT) / 0.6) * (T > SHOT ? 0.35 : 0); look(at(81, 3.5, 3.4 + kick * Math.sin(T * 70)), at(4, 10, 24 + kick * Math.sin(T * 57)), 56); } else look(at(24, 7, 54), at(4.5, 0, 55.6), 34); }), { stand(T, dt) { const a = this.run(T), v = this.run(T + 0.02).sub(a).divideScalar(0.02), p = J.game.player; pin(a, Math.atan2(-v.x, -v.z)); p.vel.copy(v); run(p.yaw); } }),
   'starer-scale': Object.assign(starer((o, T, at) => look(at(26, -5, 53.5), at(3, -2.6, 54.6), 38)), { stand() { const s = this.s; pin(s.at.clone().addScaledVector(s.n, 2.6).addScaledVector(this.right, -6.4).setY(51.2), s.yaw); } }),
-  'witch-scale': Object.assign(witch((o, T, at) => look(V(-1, 3.6, 91), V(0.4, 5.2, 70), 42), () => still({ charge: { L: 0.7, R: 0.7 } }), V(-3.6, 1.7, 77)), { giants: true, stand() { if (!J.game.giants.length) { const t = J.game.addGiant(V(8.5, 0, 56), Math.PI, false); t.roam = () => {}; } J.game.giants[0].alert = 0; pin(V(0.6, 1.05, 78), 0); } }),
+  'witch-scale': Object.assign(witch((o, T, at) => look(V(-1, 3.6, 91), V(0.4, 5.2, 70), 42), () => still(), V(-3.6, 1.7, 77)), { giants: true, stand() { if (!J.game.giants.length) { const t = J.game.addGiant(V(8.5, 0, 56), Math.PI, false); t.roam = () => {}; } J.game.giants[0].alert = 0; pin(V(0.6, 1.05, 78), 0); } }),
   'starer-front': starer((o, T, at) => look(at(27, 6, 54), at(4, 0, 55), 42)),
   'starer-side': starer((o, T, at) => look(at(14, 24, 58), at(3, 0, 55), 40)),
   'starer-face': starer((o, T, at) => look(at(19, 5, 57), at(5.5, 0, 57.6), 26)),
@@ -59,6 +76,6 @@ export const SHOTS = {
   'starer-hand': starer((o, T, at) => look(at(17, 12, 56), at(3, 1, 52.5), 28)),
   'starer-street': starer((o, T, at) => look(at(82, 8, 9), at(4, 0, 46), 50)),
 };
-const rest = (dt) => { const g = J.game; g.giants.length = 0; g.spawning = false; g.player.dropHooks(); if (now.shot.stand) now.shot.stand(now.T, dt); J.step(dt); if (!now.shot.giants) g.giants.length = 0; J.view.player.group.visible = !!now.shot.stand; };
-export function open(name, t) { if (now) now.shot.close(); key('KeyW', false); const shot = Object.create(SHOTS[name]); now = { shot, T: 0 }; shot.open(); const n = Math.round(t * 60); for (let i = 0; i < n; i++) { if (n - i < 40) rest(1 / 60); shot.step(1 / 60, now.T); now.T += 1 / 60; if (n - i < 40) shot.camera(now.T); } step(1 / 60); }
-export function step(dt) { rest(dt); now.shot.step(dt, now.T); now.T += dt; now.shot.camera(now.T); }
+const rest = (dt) => { const g = J.game; g.giants.length = 0; g.spawning = false; if (!now.shot.free) g.player.dropHooks(); if (now.shot.stand) now.shot.stand(now.T, dt); J.step(dt); if (!now.shot.giants) g.giants.length = 0; J.view.player.group.visible = !!now.shot.stand; };
+export function open(name, t) { if (now) { now.shot.close(); if (now.shot.stop) now.shot.stop(); } key('KeyW', false); const shot = Object.create(SHOTS[name]); now = { shot, T: 0 }; shot.open(); const n = Math.round(t * 60); for (let i = 0; i < n; i++) { if (shot.free || n - i < 40) rest(1 / 60); shot.step(1 / 60, now.T); now.T += 1 / 60; if (shot.free || n - i < 40) shot.camera(now.T); } step(1 / 60); }
+export function step(dt) { if (now.shot.rate) dt *= now.shot.rate(now.T); rest(dt); now.shot.step(dt, now.T); now.T += dt; now.shot.camera(now.T); }
