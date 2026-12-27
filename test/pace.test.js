@@ -1,7 +1,8 @@
 // Drawing less when a machine can't keep up.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { Pace, levels } from '../src/pace.js';
+import { Pace, levels, Counter } from '../src/pace.js';
 
 // Plays frames that take `cost(level)` seconds, and says which levels it went through.
 const play = (p, seconds, cost) => { const seen = [p.at]; for (let t = 0; t < seconds;) { const dt = cost(p.now); t += dt; if (p.frame(dt)) seen.push(p.at); } return seen; };
@@ -36,3 +37,9 @@ test('A screen that waits for its next turn hides the first step, so it looks fu
 test('A 120 screen that runs at 70 is left alone', () => { const p = glowing(2, false); assert.deepEqual(play(p, 60, () => 1 / 70), [0]); });
 test('Held to 30 by the browser saving battery, it looks once, comes back sharp, and hardly ever looks again', () => { const p = glowing(2, false), seen = play(p, 900, () => 1 / 30); assert.equal(p.at, 0); assert.ok(seen.filter((a, i) => !a && i).length <= 5, seen.join()); });
 test('Plugged in again, the picture comes all the way back', () => { const p = glowing(2, false); play(p, 60, (l) => (l.ratio > 1.1 ? 1 / 40 : 1 / 60)); assert.ok(p.at >= 3); p.fresh(); play(p, 60 * p.at + 60, () => 1 / 60); assert.equal(p.at, 0); });
+// Mike: "It feels like the frame counter just always says 60 FPS, by the way, even though sometimes it looks smoother or not smooth."
+test('The frame count is the real one, and one slow frame shows for three seconds', () => {
+  for (const real of [30, 60, 120, 144]) { const c = new Counter(); for (let i = 0; i < real; i++) c.frame(1 / real); assert.ok(Math.abs(c.rate - real) <= 1, `${c.rate} for ${real}`); assert.equal(c.slowest, Math.round(1000 / real)); }
+  const c = new Counter(), run = (s) => { for (let t = 0; t < s; t += 1 / 120) c.frame(1 / 120); }; run(1); c.frame(0.05); run(2); assert.equal(c.slowest, 50); assert.equal(c.rate, 120); run(2); assert.equal(c.slowest, 8);
+});
+test('?dev counts frames too, though it never draws less', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /if \(fps && counter\.frame\(raw\)\)/); assert.doesNotMatch(main, /pace\.mean/); });
