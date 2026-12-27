@@ -61,10 +61,24 @@ function bear(hot, lit = false) {
   return g;
 }
 
+// --- the warning of a spell ------------------------------------------------------------------------
+// Cut from red glass like her hearts: a badge shaped like the runes with the witch's star in it, and a chevron that turns round it to say which way. Drawn 260 units wide. The pale rim outside the dark one keeps red apart from red wood.
+export function warning(star, px) {
+  const make = (draw) => { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = c.height = px; q.scale(px / 260, px / 260); q.translate(130, 130); q.lineJoin = 'round'; draw(q); return c; };
+  const path = (q, pts) => { q.beginPath(); pts.forEach(([x, y]) => q.lineTo(x, y)); q.closePath(); }, fill = (q, pts, color) => { path(q, pts); q.fillStyle = q.strokeStyle = color; q.fill(); q.lineWidth = 0.6; q.stroke(); };
+  const rims = (q, pts) => { for (const [wide, color] of [[21, '#dff4ff'], [13, '#0b1428']]) { path(q, pts); q.lineWidth = wide; q.strokeStyle = color; q.stroke(); } };
+  // Every edge slopes up to a flat top. Its color goes by how far it leans toward the light, up and to the left, and each slope is two facets.
+  const cut = (q, out, top, flat) => { out.forEach((a, i) => { const k = (i + 1) % out.length, b = out[k], n = [b[1] - a[1], a[0] - b[0]], l = (n[0] * -0.5 + n[1] * -0.86) / Math.hypot(...n), tone = (d) => { const t = Math.max(-1, Math.min(1, l + d)); return t > 0 ? `rgb(255 ${46 + 120 * t} ${58 + 100 * t})` : `rgb(${255 + 105 * t} ${36 + 30 * t} ${52 + 28 * t})`; }; fill(q, [a, b, top[k]], tone(0.12)); fill(q, [a, top[k], top[i]], tone(-0.12)); }); if (flat) fill(q, top, flat); };
+  const ring = (r) => Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) * Math.PI / 4; return [Math.cos(a) * r, Math.sin(a) * r]; }), glint = (q, pts) => { path(q, pts); q.fillStyle = '#fff6f2'; q.fill(); };
+  const badge = make((q) => { rims(q, ring(56)); cut(q, ring(56), ring(47), '#ff2a3e'); fill(q, ring(43), '#0b1428'); q.drawImage(star, -50, -50, 100, 100); glint(q, [[-40, -31], [-31, -40], [-22, -43.5], [-24, -40], [-30, -37], [-37, -30]]); });
+  const chevron = make((q) => { const o = [[0, -121], [64, -73], [64, -37], [0, -78], [-64, -37], [-64, -73]], t = [[0, -110], [56, -68], [56, -51], [0, -87], [-56, -51], [-56, -68]]; rims(q, o); cut(q, o, t); fill(q, [t[0], t[1], t[2], t[3]], '#ff2238'); fill(q, [t[0], t[3], t[4], t[5]], '#ff3f4e'); glint(q, [[-9, -111], [-30, -95], [-28, -92], [-8, -107]]); });
+  return { badge, chevron };
+}
+
 // --- taking the pictures ---------------------------------------------------------------------------
 export const ARC = Array.from({ length: 6 }, (_, i) => -66 + 26.4 * i); // where each rune stands over him, in degrees from the top (style.css)
 // Draws everything once. Gives canvases: `heart` (the jewel alone), `empty` (its setting), `runes` [{ dark, lit, part }], where `part` is the sign alone, and for the bear `cold`, `hot`,
-// `light` (what each rune throws on him), `eyes` (lit, with their glow), `aura` (the red glow behind him) and `shade` (a dark one, so he stands out from the snow). `spell` is a witch's star of ice.
+// `light` (what each rune throws on him), `eyes` (lit, with their glow), `aura` (the red glow behind him) and `shade` (a dark one, so he stands out from the snow). `warn` is the warning of a witch's spell: { badge, chevron }.
 export function pictures(size = 2) {
   const canvas = document.createElement('canvas'), r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), sky = new THREE.HemisphereLight(0xc4d6ff, 0x39425e, 1.7), sun = new THREE.DirectionalLight(0xfff0dc, 2.6); r.setClearColor(0, 0); sun.position.set(-0.6, 0.9, 0.9); scene.add(sky, sun);
   // `half` is how much the picture shows from its middle to its edge, in the thing's own units.
@@ -76,7 +90,7 @@ export function pictures(size = 2) {
   const glow = (from, layers) => { const out = document.createElement('canvas'), q = out.getContext('2d'); out.width = out.height = D; for (const [color, wide] of layers) { q.shadowColor = color; q.shadowBlur = wide * size; q.drawImage(from, 0, 0); } return out; };
   all.shade = glow(all.cold, [['#0b1424', 5], ['#0b1424', 2.5]]); all.aura = glow(all.hot, [['#ff2a10', 34], ['#ff3b1f', 16], ['#ff5a30', 7]]);
   const awake = head(true, true); awake.children[0].material.colorWrite = false; const lit = take([awake], half, D); all.eyes = glow(lit, [['#ff8a1a', 22], ['#ff9a1e', 12], ['#ffc02e', 7], ['#ffc02e', 7], ['#ffe08a', 3]]);
-  { const s = star(); s.rotation.set(0.25, 0.35, 0.2); all.spell = glow(take([s], 1.3, D), [['#0b1a33', 9], ['#0b1a33', 5], ['#2fb4ff', 12]]); } // a witch's spell, for its warning
+  { const s = star(); s.rotation.set(0.25, 0.35, 0.2); all.warn = warning(take([s], 0.92, D), D); } // a witch's spell is coming
   sky.visible = sun.visible = false; all.light = ARC.map((a) => { const l = new THREE.PointLight(0x2fc4ff, 1300, 0, 2); l.position.set(96 * Math.sin(a * Math.PI / 180), 96 * Math.cos(a * Math.PI / 180), -4); return take([gray, l], half, D); });
   r.dispose(); r.forceContextLoss(); return all;
 }
