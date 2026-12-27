@@ -45,3 +45,16 @@ test('The frame count is the real one, and one slow frame shows for three second
 test('?dev counts frames, and draws less on a slow machine like the real game', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /counter\.frame\(raw, card\?\.done\(\)\)/); assert.match(main, /!scene && pace\.frame\(raw\)/); assert.doesNotMatch(main, /pace\.mean/); });
 // The page can ask for 120 frames a second while the graphics card finishes only 40 of them.
 test('Only what the graphics card finished counts as a frame, and the wait for it shows', () => { const c = new Counter(); for (let i = 0; i < 240; i++) c.frame(1 / 120, i % 3 ? 0 : 1); assert.ok(Math.abs(c.rate - 40) <= 1, `${c.rate}`); assert.equal(c.slowest, 25); });
+
+// Graphics settings. Mike: "Have presets like low, medium, high for quality, and make it so you could set a target frame rate, default to 60 for the auto, but the target frame rate thing is disabled when auto is disabled".
+test('High is the whole picture, and each preset below it draws less, with nothing better further down its list', () => {
+  for (const [ratio, phone] of [[1, false], [2, false], [2, true]]) { const [low, mid, high] = ['Low', 'Medium', 'High'].map((q) => levels(ratio, phone, true, q)); assert.deepEqual(high, levels(ratio, phone, true));
+    assert.ok(low[0].ratio < mid[0].ratio || phone && ratio === 1, `${ratio}`); assert.ok(mid[0].ratio < high[0].ratio); assert.ok(high[0].bloom && mid[0].bloom && !low[0].bloom); assert.ok(!mid[0].glass && !low[0].glass);
+    for (const l of [low, mid]) for (const x of l) { assert.ok(x.ratio <= l[0].ratio && !x.glass && x.samples === l[0].samples); if (!l[0].bloom) assert.ok(!x.bloom); assert.ok(x.shadows >= l[0].shadows); } }
+});
+test('With Auto-Optimize off it stays exactly on the preset, however slow', () => { const p = glowing(1, false); p.set({ list: levels(1, false, true, 'Medium'), auto: false }); assert.deepEqual(play(p, 60, () => 1 / 20), [0]); });
+test('It holds the target you pick, above 60 too, and lets 60 be at 60', () => {
+  const cost = (l) => Math.max(1 / 144, 0.002 + 0.010 * l.ratio ** 2 - (l.bloom ? 0 : 0.001)); // 83 a second at its best
+  const at = (target) => { const p = glowing(1, false); p.set({ target }); for (let i = 0; i < 30; i++) p.see(1 / 144); play(p, 90, cost); return p; }; assert.equal(at(60).at, 0); const fast = at(120); assert.ok(fast.at > 0 && cost(fast.now) < 1 / 110, `${fast.at}`);
+});
+test('A 60 screen asked for 120 keeps its best picture', () => { const p = glowing(1, false); p.set({ target: 120 }); assert.deepEqual(play(p, 120, () => 1 / 60), [0]); });
