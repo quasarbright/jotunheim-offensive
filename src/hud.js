@@ -41,13 +41,13 @@ export { clock };
 const HEART = '<svg viewBox="-16 -15 32 30"><path class="rim" d="M0 12L-12.5-0.5V-7L-7-12H-3.5L0-8.5L3.5-12H7L12.5-7V-0.5Z"/><path class="lit" d="M0 12L-12.5-0.5V-7L-7-12H-3.5L0-8.5Z"/><path class="shade" d="M0 12V-8.5L3.5-12H7L12.5-7V-0.5Z"/><path class="glint" d="M-9.5-2.5V-6L-6.2-9.2H-4.5L-7-5.5Z"/></svg>';
 // Each bonus worth naming.
 const BONUS = { slide: 'Slide Jump', wall: 'Wall Jump', stunt: 'Stunt Jump', warrior: 'Warrior', stealth: 'Stealth', dash: 'Burst', jump: 'Focus Jump', followup: 'Focus Follow-Up', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', gaze: 'Laser Giant', unfocused: 'Third Eye', hex: 'Witch', parried: 'Her Own Spell', super: 'Supercharged', perfect: 'Berserk Attack', front: 'Head-On' };
-const RANKS = ['killed', 'melted', 'iced', 'shattered', 'tortured', 'unfocused', 'pulverized']; // from the lamest up
+const RANKS = ['killed', 'melted', 'iced', 'shattered', 'tortured', 'unfocused', 'returned', 'pulverized']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
 export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([name, v, k]) => name && v >= (k === 'front' ? SCORE.front.named : SCORE.show)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
-export const killName = ({ rank, times, frenzy }) => [WORDS[frenzy && !['shattered', 'tortured', 'unfocused', 'pulverized'].includes(rank) ? 'chilled' : rank], multi(times)].filter(Boolean).join(', ');
+export const killName = ({ rank, times, frenzy }) => [WORDS[frenzy && !['shattered', 'tortured', 'unfocused', 'returned', 'pulverized'].includes(rank) ? 'chilled' : rank], multi(times)].filter(Boolean).join(', ');
 // One of the stones over the bottom of the screen, like the ones on her belt.
 const stone = (lines) => { const edge = 'M-10-24H10L24-10V10L10 24H-10L-24 10V-10Z', sign = `<path class="sign" d="${lines.map((l) => 'M' + l.map(([x, y]) => `${(x * 13).toFixed(1)} ${(-y * 13).toFixed(1)}`).join('L')).join('')}"/>`; return `<i class="rune"><svg viewBox="-30 -30 60 60"><path class="rim" d="${edge}"/><path class="well" d="${edge}"/>${sign}</svg><svg class="lit" viewBox="-30 -30 60 60">${sign}</svg></i>`; };
 export class Hud {
@@ -86,8 +86,8 @@ export class Hud {
   reportKill(e) {
     const r = this.report = e.more && this.report || { gains: [], paid: 0, bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.paid += e.points; r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    const chilled = frenzy && !['shattered', 'tortured', 'unfocused', 'pulverized'].includes(rank), paid = thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003');
-    this.effects.hit(chilled ? 'chilled' : rank, ['tortured', 'unfocused'].includes(rank) ? 'shattered' : rank, chilled ? `${SMALL.chilled}\u2003${paid}` : paid, e.streak, r.great, [...(r.top.light ? [['Not Fully Charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
+    const chilled = frenzy && !['shattered', 'tortured', 'unfocused', 'returned', 'pulverized'].includes(rank), paid = thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003');
+    this.effects.hit(chilled ? 'chilled' : rank, ['tortured', 'unfocused', 'returned'].includes(rank) ? 'shattered' : rank, chilled ? `${SMALL.chilled}\u2003${paid}` : paid, e.streak, r.great, [...(r.top.light ? [['Not Fully Charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed)]);
   }
   keep(k, v) { if (this.remember) try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }

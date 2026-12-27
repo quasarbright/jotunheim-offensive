@@ -29,7 +29,7 @@ test('A Supercharged slash sends it back round anything, it kills her, and you g
   for (const block of [false, true]) {
     const m = thrown(met()), { g, t, p } = m; t.spell.pos.copy(OPEN).add(V(0, 0, -4)); t.spell.was.copy(t.spell.pos); swing(p); let log = hold(m, OPEN, 1); assert.ok(log.some((e) => e.type === 'parry')); assert.ok(t.spell.back); assert.ok(p.focus && p.slowed > 0); assert.equal(g.hearts, HEARTS.full);
     if (block) t.world = { ...city.world, raycast: (a, d, far) => (a.z < 40 && a.z > 30 ? { dist: 1, normal: V(1, 0, 0), point: a.clone().add(d) } : null), blocked: () => false };
-    const kills = g.kills; log = hold(m, OPEN, 200, () => t.dead); const e = log.find((q) => q.type === 'kill'); assert.ok(e, 'it never got to her'); assert.equal(g.kills, kills + 1); assert.equal(e.bonuses.parried, SCORE.parried); assert.equal(e.bonuses.hex, SCORE.hex); assert.ok(e.sent); assert.ok(log.length < 400);
+    const kills = g.kills; log = hold(m, OPEN, 200, () => t.dead); const e = log.find((q) => q.type === 'kill'); assert.ok(e, 'it never got to her'); assert.equal(g.kills, kills + 1); assert.equal(e.rank, 'returned'); assert.equal(e.bonuses.parried, SCORE.parried); assert.equal(e.bonuses.hex, SCORE.hex); assert.ok(e.sent); assert.ok(log.length < 400);
   }
 });
 test('A charged slash that isn’t Supercharged doesn’t send it back', () => { const m = thrown(met()); m.t.spell.pos.copy(OPEN).add(V(0, 0, -4)); m.t.spell.was.copy(m.t.spell.pos); swing(m.p, false); assert.ok(!hold(m, OPEN, 1).some((e) => e.type === 'parry')); });
@@ -65,3 +65,4 @@ test('She and a laser giant never go for you at the same moment, and both get th
   for (let i = 0; i < 4000; i++) { g.hearts = 3; t.away = 99; s.sees = () => true; const look = t.pos.clone().sub(OPEN).normalize(); for (const e of hold(m, OPEN, 1, () => false, { look })) { if (e.type === 'gather') cast++; if (e.type === 'beam') beams++; } if (t.casting && s.stage !== 'rest') both++; if (p.stun || p.frozen) { p.stun = null; p.frozen = null; } if (g.over) break; }
   assert.equal(both, 0); assert.ok(cast >= 3 && beams >= 3, `${cast} spells, ${beams} beams`);
 });
+test('Flying straight into her as she shatters carries you on through the pieces', () => { const { g, t, p } = met(OPEN, V(0, 0, -30)); t.away = 99; const at = t.point('chest'); p.pos.copy(at).add(V(0, 0, 9)); p.prevPos.copy(p.pos); p.vel.set(0, 0, -40); g.killGiant(t, 0, 0); for (let i = 0; i < 25; i++) g.tick(input(p)); assert.ok(p.pos.z < at.z - 4 && p.vel.z < -30, `${p.pos.z - at.z} ${p.vel.z}`); });
