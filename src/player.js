@@ -889,8 +889,8 @@ export class Player {
   }
   tickFrozen(input) {
     const f = this.frozen, was = this.vel.clone(); f.t += TICK; this.dt = TICK; this.input = { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false }; this.grounded = false; this.integrate(); this.accel.set(0, 0, 0);
-    const down = this.world.raycast(this.pos, V(0, -1, 0), 1.06, SOLID), hit = was.sub(this.vel).add(V(0, -GRAVITY * TICK, 0)).length() > FREEZE.knock || f.sky && down; if (down) { this.pos.y += 1.03 - down.dist; if (this.vel.y < 0) this.vel.y = 0; this.vel.multiplyScalar(1 - 0.9 * TICK); }
-    this.grounded = !!down; this.next.copy(this.pos).addScaledVector(this.vel, TICK); this.lastVel.copy(this.vel); if (hit || f.t > (f.sky ? FREEZE.most : f.still ? FREEZE.stand : FREEZE.slide)) f.broke = true;
+    const down = this.world.raycast(this.pos, V(0, -1, 0), 1.06, SOLID), hit = was.clone().sub(this.vel).add(V(0, -GRAVITY * TICK, 0)).length() > FREEZE.knock || f.sky && down; if (down) { this.pos.y += 1.03 - down.dist; if (this.vel.y < 0) this.vel.y = 0; this.vel.multiplyScalar(1 - 0.9 * TICK); }
+    this.grounded = !!down; this.next.copy(this.pos).addScaledVector(this.vel, TICK); this.lastVel.copy(this.vel); if (hit || f.t > (f.sky ? FREEZE.most : f.still ? FREEZE.stand : FREEZE.slide)) { f.broke = true; f.hit = was; } // the pieces keep the speed she had
   }
 
   // --- being caught ---------------------------------------------------------------------------------

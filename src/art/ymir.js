@@ -5,6 +5,7 @@ import { Skin, Body } from './body.js';
 import { ice, poly, white, FLASH, beatNow, BEAT, spotColor, Halos } from './look.js';
 import { walk } from './cracks.js';
 import { kingHelm } from './ymirhelm.js';
+import { TRIAL } from './finish.js';
 import { SIDES, PLATES, YMIR } from './ymirpose.js';
 
 // Everything about the glowing cracks, in one place, because they aren't settled. width: half the main crack, in
@@ -188,7 +189,7 @@ function pieces(p) {
 
 export class YmirArt {
   constructor(scene) {
-    const m = this.model = model || (model = build()); this.scene = scene; this.skin = ice(); this.armor = poly({ rim: 0.9, near: true, side: THREE.DoubleSide });
+    const m = this.model = model || (model = build()); this.scene = scene; this.skin = ice(TRIAL); this.armor = poly({ rim: 0.9, near: true, side: THREE.DoubleSide });
     this.body = new Body(m.body, this.skin, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const wear = (g, mat) => { const q = new THREE.SkinnedMesh(g, mat); q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = q.receiveShadow = mat === this.armor; this.group.add(q); return q; };
     this.horns = wear(m.horns, this.armor); this.eyes = wear(m.eyes, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); this.lids = wear(m.lids, this.skin); this.plates = {};

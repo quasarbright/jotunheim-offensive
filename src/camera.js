@@ -115,9 +115,10 @@ export class ChaseCamera {
   }
   // The picture: between the last two steps, `part` of the way, looking where the mouse points right now.
   draw(player, pos, part, dt) {
+    const bits = player.frozen && player.frozen.bits, t = this.tail = bits ? this.tail || { by: V(), k: 0 } : null; if (t) { const go = 1 - Math.exp(-5 * dt); t.by.lerp(bits.clone().sub(pos), go); t.k += (1 - t.k) * go; pos = pos.clone().add(t.by); } // it goes after what's left of her as that rolls away, and closer
     const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part); base.y -= mix('low'); this.roll = mix('roll');
     this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75)).add(was.aside.clone().lerp(now.aside, part)).addScaledVector(right, lerp(was.over.x, now.over.x, part)).addScaledVector(UP, lerp(was.over.y, now.over.y, part));
-    this.fov = mix('fov') + ARM.wide * lerp(was.down || 0, now.down || 0, part); this.dist = this.openTo(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
+    this.fov = mix('fov') + ARM.wide * lerp(was.down || 0, now.down || 0, part); this.dist = this.openTo(this.target, look.clone().negate(), t ? lerp(mix('dist'), 5.6, t.k) : mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
       const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);

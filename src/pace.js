@@ -5,7 +5,9 @@ import { lerp } from './math.js';
 // The aim is 60 frames a second. It goes by whole seconds, so a hitch when something breaks never changes the picture, and a screen that draws 120 times a second is held to the same aim.
 const AIM = 1 / 55, BLOCK = 1, SLOW = 4, OF = 5, HELPED = 0.93, AGAIN = 60, EASY = 45; // a second is slow if its frames last longer than this on average; steps down when SLOW of the last OF seconds were, or the first two after a step down; what's left of a frame's time if a step helped; seconds until it may try again after nothing helped (doubles each time); easy seconds before it tries a step back up
 // Sharpness (pixels drawn per screen pixel), and how many frames each picture of the shadows lasts. With `glow` there's one more step: the glow goes off, once the picture is down to a pixel per screen pixel or so.
-export function levels(ratio, phone, glow = false) {
+// `glass` is off from the first step down, and always on a phone: the ice then has no broken facets inside, and keeps its reflections.
+export function levels(ratio, phone, glow = false) { return steps(ratio, phone, glow).map((l, i) => ({ ...l, glass: !phone && i === 0 })); }
+function steps(ratio, phone, glow) {
   const list = [{ ratio, shadows: 1 }]; for (let r = ratio * 0.8; r > (phone ? 0.9 : 0.6); r *= 0.8) list.push({ ratio: Math.max(phone ? 1 : 0.7, r), shadows: phone && r < 1.4 ? 2 : 1 }); if (!glow) return list;
   const i = Math.max(1, list.findLastIndex((l) => l.ratio > 0.95)); return [...list.slice(0, i + 1).map((l) => ({ ...l, bloom: true })), ...list.slice(i).map((l) => ({ ...l, bloom: false }))];
 }

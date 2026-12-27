@@ -2,6 +2,7 @@
 import { THREE, V, clamp01, lerp, dir, rng } from '../math.js';
 import { Skin } from './body.js';
 import { poly, white, FLASH } from './look.js';
+import { GLASS } from './finish.js';
 import { smoke, halo, flicker } from './pulverized.js';
 import { RANK } from '../config.js';
 
@@ -66,7 +67,7 @@ export class Slabs {
   clear() { for (const o of this.list) this.scene.remove(o.g); this.list = []; }
 }
 
-const ICE = [0x2f74b0, 0x4c9bcd, 0x8fd0ea, 0xdff2fb, 0x24609c], MELT = [0x86dcf6, 0x5cc8ee, 0xc9f3ff, 0xeefcff], any = (a) => a[Math.floor(Math.random() * a.length)], jit = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+const ICE = GLASS ? [0x5aa6cf, 0x7cc0de, 0xa6dcee, 0xdff2fb, 0x4288b8] : [0x2f74b0, 0x4c9bcd, 0x8fd0ea, 0xdff2fb, 0x24609c], MELT = [0x86dcf6, 0x5cc8ee, 0xc9f3ff, 0xeefcff], any = (a) => a[Math.floor(Math.random() * a.length)], jit = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
 // A lopsided blot, flat on the ground.
 function blot(seed) { const g = new THREE.CircleGeometry(1, 17).rotateX(-Math.PI / 2), a = g.attributes.position; for (let i = 1; i < a.count - 1; i++) { const t = i / 16 * 6.2832, k = 0.84 + 0.13 * Math.sin(t * 2 + seed) + 0.1 * Math.sin(t * 3 + seed * 2); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); return g; }
 const BLOT = blot(1);

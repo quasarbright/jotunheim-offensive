@@ -246,7 +246,7 @@ export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, r
 export const TURN = 4;
 export const HUNT = { start: 38, gain: 13, most: 100, turn: 2.6, more: 0.9, life: 9, back: { speed: 150, turn: 9 } };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
-export const FREEZE = { stand: 0.9, most: 4, slide: 1.6, knock: 6 };
+export const FREEZE = { stand: 0.9, most: 4, slide: 0.8, knock: 6 };
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {
