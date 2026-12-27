@@ -1,0 +1,23 @@
+// Gets every shader ready while the game loads. A graphics card builds a shader the first time something is drawn with it, which stops the picture for a moment, so the first kill, spell or beam of a run used to stutter.
+// Everything a run can put on the screen is drawn once, out of sight: what's already there but hidden (sparks, fire, trails), one of each kind of giant, and the runestone.
+// three.js throws a shader away with the last thing that used it, and builds it again for the next one, so what's drawn here is taken off the screen but never let go.
+import { THREE, V } from '../math.js';
+import { Game } from '../game.js';
+import { SEATS } from '../starer.js';
+import { Stare } from './starer.js';
+import { IceBlock } from './hex.js';
+
+export function warm(view, city, end) {
+  const kept = new Set(), stay = () => {}, { scene, renderer: r, camera } = view, game = new Game(city, { seed: 1, giants: false });
+  const once = () => {
+    view.render(); const hid = [], culled = [];
+    scene.traverse((o) => { for (const m of [o.material].flat()) if (m) { kept.add(m); m.dispose = stay; } if (o.isLight || !o.isObject3D) return; if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    const old = r.getRenderTarget(); if (view.look) r.setRenderTarget(view.look.glow.full); // the same kind of picture the game draws into, or they would be other shaders
+    r.compile(scene, camera); r.shadowMap.needsUpdate = true; r.render(scene, camera); r.setRenderTarget(old);
+    for (const o of hid) o.visible = false; for (const o of culled) o.frustumCulled = true;
+  };
+  view.reset(); for (const warrior of [false, false, false, true]) game.addGiant(V(0, 0, 60), 0, warrior); game.addWitch(V(0, 20, 60)); game.addStarer(SEATS[0]);
+  for (const t of game.giants) view.giants.set(t, view.drawn(t)); const pieces = new THREE.Group(); for (const [t, a] of view.giants) if (!t.aloft) for (const s of a.slabs()) pieces.add(new THREE.Mesh(s.geometry, s.material)); scene.add(pieces); const beam = new Stare(scene); view.ice ||= new IceBlock(scene); if (view.player.body && !view.fire.rims) view.fire.outline(view.player); once(); beam.dispose(); scene.remove(pieces);
+  if (end) { end.enter(view, [['Score', '0', ''], ['Kills', '0', ''], ['Time', '0:00', '']]); once(); end.leave(); }
+  view.reset(); for (const m of kept) delete m.dispose;
+}

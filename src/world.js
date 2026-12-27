@@ -85,6 +85,30 @@ export function nearestToRay(o, d, a, b) {
   return { on: a.clone().addScaledVector(u, s), line: o.clone().addScaledVector(d, t) };
 }
 
+// Which solids are near a line or a ball, without asking all of them: the town in squares of CELL meters, seen from above. A list of solids is never changed, only replaced, so each list gets its own map the first time it's asked.
+// They come out in the list's order, so what a ray hits is the same as when it's tried against every one.
+const CELL = 12, SLACK = 0.01, maps = new WeakMap();
+class Near {
+  constructor(list) {
+    this.list = list; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const { min, max } of list) { x0 = Math.min(x0, min.x); z0 = Math.min(z0, min.z); x1 = Math.max(x1, max.x); z1 = Math.max(z1, max.z); }
+    this.x0 = x0 - SLACK; this.z0 = z0 - SLACK; this.w = list.length ? Math.floor((x1 + SLACK - this.x0) / CELL) + 1 : 0; this.d = list.length ? Math.floor((z1 + SLACK - this.z0) / CELL) + 1 : 0; this.cells = Array.from({ length: this.w * this.d }, () => []); this.seen = new Uint32Array(list.length); this.turn = 0; this.found = [];
+    list.forEach(({ min, max }, i) => { const [a, b] = this.span(min.x - SLACK, max.x + SLACK, this.x0, this.w), [c, d] = this.span(min.z - SLACK, max.z + SLACK, this.z0, this.d); for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) this.cells[z * this.w + x].push(i); });
+  }
+  span(a, b, from, n) { return [Math.max(0, Math.floor((a - from) / CELL)), Math.min(n - 1, Math.floor((b - from) / CELL))]; }
+  start() { this.turn++; this.found.length = 0; }
+  row(z, a, b) { for (let x = a; x <= b; x++) for (const i of this.cells[z * this.w + x]) if (this.seen[i] !== this.turn) { this.seen[i] = this.turn; this.found.push(i); } }
+  end() { const f = this.found; f.sort((a, b) => a - b); const out = new Array(f.length); for (let i = 0; i < f.length; i++) out[i] = this.list[f[i]]; return out; }
+  box(x0, x1, z0, z1) { this.start(); const [a, b] = this.span(x0, x1, this.x0, this.w), [c, d] = this.span(z0, z1, this.z0, this.d); for (let z = c; z <= d; z++) this.row(z, a, b); return this.end(); }
+  // Row by row, only the stretch of the line that's in it.
+  line(o, d, max) {
+    const ex = o.x + d.x * max, ez = o.z + d.z * max, lo = Math.min(o.z, ez), hi = Math.max(o.z, ez); if (!(Math.abs(ex) < 1e7 && Math.abs(ez) < 1e7)) return this.list;
+    this.start(); const [c, e] = this.span(lo - SLACK, hi + SLACK, this.z0, this.d);
+    for (let z = c; z <= e; z++) { let a = o.x, b = ex; if (Math.abs(d.z) > 1e-6) { const at = (q) => o.x + d.x * Math.max(0, Math.min(max, (q - o.z) / d.z)), top = this.z0 + z * CELL; a = at(top - SLACK); b = at(top + CELL + SLACK); } const [x0, x1] = this.span(Math.min(a, b) - SLACK, Math.max(a, b) + SLACK, this.x0, this.w); this.row(z, x0, x1); }
+    return this.end();
+  }
+}
+const near = (list) => { let m = maps.get(list); if (!m) maps.set(list, m = new Near(list)); return m; };
+
 export class World {
   constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.giants = []; this.trunks = []; }
 
@@ -93,7 +117,7 @@ export class World {
     let best = null;
     const take = (dist, normal, kind, extra) => { if (!best || dist < best.dist) best = { dist, normal, kind, ...extra }; };
     if ((mask & GROUND) && d.y < 0 && o.y > 0) { const t = -o.y / d.y; if (t <= max) take(t, V(0, 1, 0), GROUND); }
-    if (mask & OBSTACLE) for (const c of this.convexes) {
+    if (mask & OBSTACLE) for (const c of near(this.convexes).line(o, d, max)) {
       if (past && past(c)) continue;
       const h = rayConvex(o, d, best ? best.dist : max, c);
       if (h) take(h.dist, h.normal, OBSTACLE, { convex: c });
@@ -120,7 +144,7 @@ export class World {
       const x = p.x - t.x, z = p.z - t.z, far = t.r + r; if (x > far || x < -far || z > far || z < -far || p.y > t.top) continue;
       const d = Math.hypot(x, z); if (d < far) hit(d > 1e-4 ? V(x / d, 0, z / d) : V(1, 0, 0), far - d, t);
     }
-    for (const c of this.convexes) {
+    for (const c of near(this.convexes).box(p.x - r, p.x + r, p.z - r, p.z + r)) {
       if (p.x < c.min.x - r || p.x > c.max.x + r || p.z < c.min.z - r || p.z > c.max.z + r || p.y < c.min.y - r || p.y > c.max.y + r) continue;
       let best = -Infinity, n = null;
       for (const pl of c.planes) { const s = pl.n.dot(p) - pl.d; if (s > best) { best = s; n = pl.n; } if (s > r) break; }

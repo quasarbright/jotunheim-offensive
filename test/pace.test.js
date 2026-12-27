@@ -42,4 +42,6 @@ test('The frame count is the real one, and one slow frame shows for three second
   for (const real of [30, 60, 120, 144]) { const c = new Counter(); for (let i = 0; i < real; i++) c.frame(1 / real); assert.ok(Math.abs(c.rate - real) <= 1, `${c.rate} for ${real}`); assert.equal(c.slowest, Math.round(1000 / real)); }
   const c = new Counter(), run = (s) => { for (let t = 0; t < s; t += 1 / 120) c.frame(1 / 120); }; run(1); c.frame(0.05); run(2); assert.equal(c.slowest, 50); assert.equal(c.rate, 120); run(2); assert.equal(c.slowest, 8);
 });
-test('?dev counts frames too, though it never draws less', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /if \(fps && counter\.frame\(raw\)\)/); assert.doesNotMatch(main, /pace\.mean/); });
+test('?dev counts frames, and draws less on a slow machine like the real game', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /counter\.frame\(raw, card\?\.done\(\)\)/); assert.match(main, /!scene && pace\.frame\(raw\)/); assert.doesNotMatch(main, /pace\.mean/); });
+// The page can ask for 120 frames a second while the graphics card finishes only 40 of them.
+test('Only what the graphics card finished counts as a frame, and the wait for it shows', () => { const c = new Counter(); for (let i = 0; i < 240; i++) c.frame(1 / 120, i % 3 ? 0 : 1); assert.ok(Math.abs(c.rate - 40) <= 1, `${c.rate}`); assert.equal(c.slowest, 25); });
