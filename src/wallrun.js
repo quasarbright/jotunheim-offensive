@@ -84,7 +84,7 @@ function slam(p) {
 export function tickSlam(p) {
   const w = p.slammed; if (!w) return slam(p);
   if (p.input.jumpPressed || p.early !== null && p.time - p.early <= R.early + TICK) { const big = p.focusing('jump'); p.slammed = p.early = null; p.wallUsed = { at: p.time, n: w.n, t: 0, up: false }; jumpOff(p, { kind: 'up', n: w.n, slam: true, slammed: big && w.speed }); return false; }
-  if ((w.t += TICK) >= w.time || p.hooked || p.grounded || p.burst || p.input.slash || p.input.slashTap) { p.slammed = null; p.leftWall = { kind: 'up', n: w.n, slam: true, at: p.time }; if (!p.burst) p.vel.y = -2; return false; } // and slides on down
+  if ((w.t += TICK) >= w.time || p.hooked || p.grounded || p.burst || (p.focusing('jump') ? p.releasedAt > p.time - w.t : p.input.slash || p.input.slashTap)) { p.slammed = null; p.leftWall = { kind: 'up', n: w.n, slam: true, at: p.time }; if (!p.burst) p.vel.y = -2; return false; } // and slides on down. In Focus she can charge while she holds on (Mike), and only the swing itself lets go
   const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), w.n.clone().negate(), R.reach + 0.5 + w.speed * TICK * 2, OBSTACLE); if (!hit) { p.slammed = null; /* as far off as slam caught it, which is further the faster she came */ return false; }
   const k = lerpPerFrame(0.35, TICK), off = (hit.dist - R.slam.gap) * k; p.pos.addScaledVector(w.n, -off); p.vel.set(0, 0, 0); p.face(w.n.clone().negate(), 14); return true;
 }

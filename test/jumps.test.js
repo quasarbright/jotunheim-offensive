@@ -46,7 +46,8 @@ test('Off a slam the flip is the strongest jump there is, and the leap up a wall
 });
 test('She holds on for most of a second after a slam, less after a grazing one, and Space, a slash or a burst gets her out of it at once', () => {
   const hold = (keys = () => none) => { const g = slam(), p = g.player; let n = 0, since = 0; run(g, 100, () => { if (p.slammed) { n++; since++; } return p.slammed ? keys(p, since) : none; }); return n / 50; };
-  assert.ok(hold() > 0.6, String(hold())); for (const k of [{ jumpPressed: true }, { slash: true }, { vertical: 1 }]) assert.ok(hold((p, n) => (n >= 10 ? { ...none, ...k } : none)) < 0.45, JSON.stringify(k));
+  assert.ok(hold() > 0.6, String(hold())); for (const k of [{ jumpPressed: true }, { slash: true }, { vertical: 1 }]) assert.ok(hold((p, n) => (n >= 10 && n < 14 ? { ...none, ...k } : none)) < 0.45, JSON.stringify(k));
+  assert.ok(hold((p, n) => (n >= 10 ? { ...none, slash: true } : none)) > 0.6, 'and a slash still held only charges: the swing is what lets go');
 });
 test('Sliding and jumping over and over never gets you going faster than the hooks', () => {
   const g = slide(24), p = g.player; let top = 0; const log = run(g, 900, () => { top = Math.max(top, p.speedXZ); return { ...along, look: V(-p.pos.x * 0.02, 0, 0).add(p.vel.clone().setY(0).normalize()).normalize(), jumpPressed: p.sliding }; }); assert.ok(log.filter((e) => e.type === 'jump').length > 2); assert.ok(top < 24 + SLIDEJUMP.speed + 2, String(top));

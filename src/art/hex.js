@@ -7,31 +7,75 @@ const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPI
 // After one light cut she's a cut away from shattering, and it shows till the end: the collar is gone from one shoulder, and a red crack runs from there over her chest and down the sleeve.
 // Drawn by where a spot is on her as she was modeled (x to her right, y up, before she moves), so it stays put on her whatever she does.
 const CRACK = [[0.24, 1.42, 0.14, 1.365], [0.14, 1.365, 0.115, 1.28], [0.115, 1.28, 0.03, 1.235], [0.03, 1.235, 0.055, 1.15], [0.055, 1.15, -0.02, 1.07], [-0.02, 1.07, 0.005, 1.0], [0.115, 1.28, 0.15, 1.2], [0.03, 1.235, -0.075, 1.265], [-0.075, 1.265, -0.11, 1.22], [0.055, 1.15, 0.105, 1.1], [0.2, 1.4, 0.27, 1.33], [0.27, 1.33, 0.34, 1.365], [0.34, 1.365, 0.43, 1.28], [0.27, 1.33, 0.28, 1.26]];
-const crackable = (m, cut, lines) => {
+// How she dies. `cut`: in two along your slash, and the halves slide apart before they burst. `bolt`: lit up by the lightning, then all of her at once. `crumble`: after two light cuts she sags and falls to bits, straight down.
+// `sent`: her own spell turns her to ice, spikes shoot out of it, and it bursts away from you. The lightning pins her where she is until she goes. `weight`: how hard her pieces fall. Times are in game seconds, which run slow after a kill.
+export const DEATH = { cut: 0.17, bolt: 0.13, crumble: 0.1, sent: 0.2, weight: 36, sizes: [[11, 0.46, 0.72], [22, 0.26, 0.42], [28, 0.12, 0.22]] };
+const crackable = (m, cut, lines, dying) => {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'crack' + lines; m.onBeforeCompile = (s, r) => {
-    was.call(m, s, r); s.uniforms.uCut = cut; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBorn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBorn = position;');
+    was.call(m, s, r); s.uniforms.uCut = cut; Object.assign(s.uniforms, dying); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBorn; varying vec3 vNow;').replace('#include <project_vertex>', 'vNow = transformed;\n#include <project_vertex>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBorn = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vBorn; uniform float uCut;
+      varying vec3 vBorn; varying vec3 vNow; uniform float uCut, uHalf, uIce, uLit; uniform vec4 uSlash;
       float gap(vec2 p, vec4 l) { vec2 d = l.zw - l.xy; float k = clamp(dot(p - l.xy, d) / dot(d, d), 0.0, 1.0); return distance(p, l.xy + d * k) / mix(1.0, 0.75, k); }`)
-      .replace('void main() {', 'void main() { if (uCut > 0.5) { vec3 q = vBorn - vec3(0.17, 1.375, 0.0), a = normalize(vec3(1.0, -0.25, 0.0)); float t = dot(q, a); if (vBorn.y > 1.3 && (vBorn.x > 0.18 && t < 0.3 && length(q - a * t) > 0.07 && abs(vBorn.z) < 0.2 || vBorn.x > 0.09 && vBorn.y > 1.42 && vBorn.y < 1.7 && length(vBorn.xz) > 0.135)) discard; }');
+      .replace('void main() {', 'void main() { float side = uHalf * (dot(vNow, uSlash.xyz) - uSlash.w); if (side < 0.0) discard; if (uCut > 0.5) { vec3 q = vBorn - vec3(0.17, 1.375, 0.0), a = normalize(vec3(1.0, -0.25, 0.0)); float t = dot(q, a); if (vBorn.y > 1.3 && (vBorn.x > 0.18 && t < 0.3 && length(q - a * t) > 0.07 && abs(vBorn.z) < 0.2 || vBorn.x > 0.09 && vBorn.y > 1.42 && vBorn.y < 1.7 && length(vBorn.xz) > 0.135)) discard; }');
     if (lines) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (uCut > 0.5 && vBorn.z < 0.075 && vColor.r < 0.9) { float g = 1.0; ${CRACK.map((l) => `g = min(g, gap(vBorn.xy, vec4(${l.map((n) => n.toFixed(3)).join()})));`).join(' ')} float in1 = 1.0 - smoothstep(0.009, 0.013, g), out1 = 1.0 - smoothstep(0.013, 0.045, g); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.02, 0.08), 0.85 * out1); totalEmissiveRadiance = mix(totalEmissiveRadiance * (1.0 - 0.7 * out1), vec3(1.25, 0.06, 0.06), in1); }`);
+      if (uCut > 0.5 && vBorn.z < 0.075 && vColor.r < 0.9) { float g = 1.0; ${CRACK.map((l) => `g = min(g, gap(vBorn.xy, vec4(${l.map((n) => n.toFixed(3)).join()})));`).join(' ')} float in1 = 1.0 - smoothstep(0.009, 0.013, g), out1 = 1.0 - smoothstep(0.013, 0.045, g); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.02, 0.08), 0.85 * out1); totalEmissiveRadiance = mix(totalEmissiveRadiance * (1.0 - 0.7 * out1), vec3(1.25, 0.06, 0.06), in1); }
+      if (uIce > 0.0) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.8, 1.0) * (0.75 + 0.5 * dot(diffuseColor.rgb, vec3(0.33))), uIce); totalEmissiveRadiance += uIce * vec3(0.05, 0.2, 0.3); }
+      if (uHalf != 0.0) { if (!gl_FrontFacing && side < 0.9) totalEmissiveRadiance = vec3(0.5, 0.95, 1.2); /* you see into the cut, and it's lit ice in there */ totalEmissiveRadiance += vec3(0.7, 1.1, 1.25) * (1.0 - smoothstep(0.03, 0.12, side)); }
+      totalEmissiveRadiance += uLit * vec3(0.75, 1.0, 1.2);`);
   };
 };
+const AREAS = [];
+// Her own spell going off in her: long spikes of ice, out of the middle of her every way.
+class Thorns {
+  constructor(scene) {
+    this.group = new THREE.Group(); const g = new THREE.OctahedronGeometry(1, 0); this.geos = [g]; const m = new THREE.MeshLambertMaterial({ color: 0xa9e2f8, emissive: 0x2f7fb4, flatShading: true });
+    for (let i = 0; i < 16; i++) { const y = 1 - 2 * (i + 0.5) / 16, a = i * 2.4, r = Math.sqrt(1 - y * y), way = V(Math.cos(a) * r, y, Math.sin(a) * r), l = 1.7 + 1.5 * ((i * 7) % 5) / 5, q = new THREE.Mesh(g, m); q.scale.set(0.24, l, 0.24); q.position.copy(way).multiplyScalar(l * 0.62); q.quaternion.setFromUnitVectors(V(0, 1, 0), way); q.castShadow = true; this.group.add(q); } scene.add(this.group);
+  }
+  grow(pos, rot, age) { this.group.position.copy(pos); this.group.quaternion.copy(rot); this.group.scale.setScalar(0.25 + 1.05 * smooth(age / 0.035) + 0.15 * age / DEATH.sent); }
+}
 export class HexArt extends WitchArt {
-  constructor(scene) { super(scene); this.spell = new Spell(scene, this.storm); this.flying = false; this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.hurt = 0; this.cut = { value: 0 }; crackable(this.material, this.cut, true); crackable(this.first.material, this.cut, false); }
+  constructor(scene) { super(scene); this.spell = new Spell(scene, this.storm); this.flying = false; this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.slim = 0.62; this.hurt = 0; this.cut = { value: 0 }; this.dying = { uHalf: { value: 0 }, uIce: { value: 0 }, uLit: { value: 0 }, uSlash: { value: new THREE.Vector4() } }; this.death = null; crackable(this.material, this.cut, true, this.dying); crackable(this.first.material, this.cut, false, this.dying); }
   update(t, alpha, dt) {
+    if (this.death || this.broken) { this.storm.update(dt, this.eye, this.group.position); this.spell.update(dt, this.group.position, 0, 1); this.fall(dt); return; }
     this.cut.value = t.chipped ? 1 : 0;
     const h = smooth(t.here), gone = 1 - h, [L, R] = POSE[t.act] || POSE.drift, pos = t.prevPos.clone().lerp(t.pos, alpha), s = t.spell, look = s ? Math.atan2(s.pos.y - pos.y - 1.6 * WITCH.size, Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)) : -0.35; this.hurt = Math.max(0, this.hurt - dt * 2.5);
     super.update(dt, { pos: pos.add(V(0, 0.25 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: { L, R }, charge: smooth(t.gather), look: Math.max(-0.5, Math.min(0.4, look)), spin: SPIN * gone ** 1.2, turn: -SPIN * HEX.fade * gone ** 2.2 / 2.2, here: this.broken ? 0 : h }, this.eye);
     if (this.broken) this.flakes.visible = false; const on = !!s && !t.dead; if (on && !this.flying) this.spell.path = []; this.flying = on; this.spell.update(dt, on ? s.was.clone().lerp(s.pos, alpha) : pos, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1);
   }
-  // Pieces of ice in the colors of her gown, from all over her.
-  shards(n) { return Array.from({ length: n }, (_, i) => { const y = Math.random(), a = Math.random() * 6.283, r = (0.12 + 0.5 * (1 - y) ** 1.6) * WITCH.size; return { at: this.out(V(Math.sin(a) * r / WITCH.size, 0.15 + y * 1.65, Math.cos(a) * r / WITCH.size)), color: [0xc0ebfb, 0x69b8e4, 0xeefcff, 0x4a93cc, 0xf2f7ff][i % 5], size: 0.1 + 0.26 * Math.random() ** 2 }; }); }
+  // She's dead, in the pose she had. `normal`: which way the cut faces. `along`: how fast what's left of her goes on.
+  end(how, at, normal, along) {
+    const D = this.dying, mid = this.out(V(0, 0.95, 0)); this.group.updateMatrixWorld(true); this.star.update(0, mid, 0); this.flakes.visible = false; this.storm.clear(); this.material.blendAlpha = 1; this.material.depthWrite = true; this.body.mesh.visible = this.first.visible = false;
+    const n = normal.clone().normalize(); D.uSlash.value.set(n.x, n.y, n.z, n.dot(at.clone().lerp(mid, 0.5))); // near the middle of her, so there are two real halves
+    const part = (side) => { const q = new THREE.SkinnedMesh(this.body.mesh.geometry, this.material); q.bindMode = 'detached'; q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = true; q.matrixAutoUpdate = false; q.onBeforeRender = () => { D.uHalf.value = side; this.material.uniformsNeedUpdate = true; }; this.scene.add(q); return { q, side, vel: along.clone().multiplyScalar(how === 'bolt' ? 0.3 : 1).addScaledVector(n, side * 3.5), off: V(), turn: new THREE.Quaternion(), axis: V(-n.z, 0.25, n.x).multiplyScalar(side).normalize(), rate: 2.6 }; };
+    this.death = { how, mid, along, age: 0, left: DEATH[how], n, block: null, parts: how === 'cut' ? [part(1), part(-1)] : [part(0)] }; if (how !== 'cut') for (const o of this.death.parts) { o.rate = how === 'crumble' ? 1.3 : how === 'sent' ? 0.5 : 0; o.axis = V(1, 0, 0.35).applyAxisAngle(V(0, 1, 0), this.group.rotation.y).normalize(); }
+    if (how === 'sent') this.death.block = new Thorns(this.scene); this.place(0);
+  }
+  place(dt) { const d = this.death; for (const o of d.parts) { o.off.addScaledVector(o.vel, dt); o.turn.premultiply(new THREE.Quaternion().setFromAxisAngle(o.axis, o.rate * dt)); o.q.matrix.makeTranslation(-d.mid.x, -d.mid.y, -d.mid.z).premultiply(new THREE.Matrix4().compose(d.mid.clone().add(o.off), o.turn, V(1, 1, 1))); o.q.matrixWorldNeedsUpdate = true; } }
+  // One frame of dying. `onBreak(pieces, at, how)` is called once, when she comes apart.
+  fall(dt) {
+    const d = this.death, D = this.dying; if (!d || dt <= 0) return; d.age += dt; const o = d.parts[0];
+    if (d.how === 'cut') for (const q of d.parts) q.vel.y -= 9 * dt; else if (d.how === 'crumble') o.vel.y -= 20 * dt; else if (d.how === 'bolt') D.uLit.value = 0.9 * clamp01(d.age / 0.04) * (0.8 + 0.2 * Math.sin(d.age * 190));
+    else D.uIce.value = smooth(d.age / 0.06);
+    this.place(dt); if (d.block) { d.block.grow(d.mid.clone().add(o.off), o.turn, d.age); } if (d.age < d.left) return;
+    const pieces = this.pieces(d), at = d.mid.clone(); if (d.how !== 'cut') at.add(o.off); else at.addScaledVector(d.parts[0].off, 0.5).addScaledVector(d.parts[1].off, 0.5); this.clearDeath(); this.broken = true; if (this.onBreak) this.onBreak(pieces, at, d.how);
+  }
+  clearDeath() { const d = this.death; if (!d) return; for (const o of d.parts) this.scene.remove(o.q); if (d.block) { this.scene.remove(d.block.group); d.block.geos.forEach((g) => g.dispose()); } this.death = null; }
+  // Heavy lumps of ice, each with the color she had there inside it. They go on the way the part of her they broke from was going.
+  pieces(d) {
+    const g = this.body.mesh.geometry, P = g.attributes.position, C = g.attributes.color, n = P.count / 3, a = V(), b = V(), c = V(), out = [], few = (x, y) => x + (y - x) * Math.random(); if (!AREAS.length) { let sum = 0; for (let i = 0; i < n; i++) { a.fromBufferAttribute(P, i * 3); b.fromBufferAttribute(P, i * 3 + 1).sub(a); c.fromBufferAttribute(P, i * 3 + 2).sub(a); AREAS.push(sum += b.cross(c).length()); } }
+    for (const [i, [many, lo, hi]] of DEATH.sizes.entries()) for (let k = 0; k < many; k++) {
+      const pick = (k + Math.random()) / many * AREAS[n - 1]; let l = 0, h = n - 1; while (l < h) { const m = (l + h) >> 1; if (AREAS[m] < pick) l = m + 1; else h = m; }
+      const at = this.body.mesh.getVertexPosition(l * 3, V()).applyMatrix4(this.body.mesh.matrixWorld); at.lerp(V(d.mid.x, at.y, d.mid.z), i === 2 ? 0.05 : 0.22); const o = d.parts.length < 2 ? d.parts[0] : d.parts[at.dot(d.n) > this.dying.uSlash.value.w ? 0 : 1], p = at.clone().applyMatrix4(o.q.matrix); if (d.how === 'sent' && k % 2) p.addScaledVector(V(few(-1, 1), few(-1, 1), few(-1, 1)).normalize(), few(1.5, 3.6)); /* where the spikes were */ const way = p.clone().sub(d.mid).sub(o.off), far = way.length(); way.normalize();
+      const v = (d.how === 'bolt' ? d.along : o.vel).clone().multiplyScalar(few(0.75, 1.08)).addScaledVector(way, { cut: few(3, 9), bolt: few(5, 15), crumble: few(1, 3.5), sent: few(5, 16) }[d.how] * (0.6 + 0.3 * far)).add(V(few(-1, 1), few(-0.8, 0.7), few(-1, 1)).multiplyScalar({ cut: 7, bolt: 9, crumble: 3.2, sent: 7 }[d.how])); // the small ones are thrown about as much as the big ones, so they never fly in a clump
+      const col = [C.getX(l * 3), C.getY(l * 3), C.getZ(l * 3)].map((x) => clamp01(x)), tone = new THREE.Color(...col); out.push({ p, v, r: few(lo, hi) * (d.how === 'sent' ? 1.3 : 1), i, fall: DEATH.weight, color: new THREE.Color([0xa9e2f8, 0x8fd0ee, 0xc9effc, 0x7cc3e6][k % 4]).lerp(tone, 0.45), core: i === 2 && k % 2 ? null : tone, spin: few(3, 10) });
+    }
+    return out;
+  }
   roar() { this.hurt = 1; }
-  zap() {} die(rank) { this.rank = rank; }
+  zap(reach, k) { this.dying.uLit.value = Math.max(this.death ? this.dying.uLit.value : 0, 0.8 * k); } die(rank) { this.rank = rank; }
+  on(bone, at) { return at ? this.out(at) : null; } // where the lightning runs over her
   slabs() { return []; }
-  dispose() { this.spell.dispose(); super.dispose(); }
+  dispose() { this.clearDeath(); this.spell.dispose(); super.dispose(); }
 }
 
 // What her spell turns her into: a rough block of clear ice round her, with a few more grown on it. White cracks run through it as she fights her way out.

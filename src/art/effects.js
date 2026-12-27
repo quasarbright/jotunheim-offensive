@@ -206,13 +206,17 @@ class Stream {
   dispose() { this.scene.remove(this.mesh); this.geometry.dispose(); }
 }
 
+const STILL = V();
 // Light snow in the air: a box of flakes that goes wherever the camera does, each one wrapping round its edges.
 export class Snowfall {
   constructor(scene, n = 700, box = 56) {
-    const g = new THREE.BufferGeometry(), a = Array.from({ length: n * 3 }, () => Math.random() * box); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); this.uniforms = { uEye: { value: V() }, uTime: { value: 0 } };
-    const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, transparent: true, depthWrite: false, vertexShader: `uniform vec3 uEye; uniform float uTime; varying float vFade; void main() { float k = fract(position.x * 7.31); vec3 p = position + vec3(uTime * 1.1 + sin(uTime * 0.8 + k * 6.0) * 0.6, -uTime * (1.3 + k), cos(uTime * 0.6 + k * 9.0) * 0.6);
+    const g = new THREE.BufferGeometry(), a = Array.from({ length: n * 3 }, () => Math.random() * box); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); this.uniforms = { uEye: { value: V() }, uTime: { value: 0 }, uBlown: { value: V() } };
+    const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, transparent: true, depthWrite: false, vertexShader: `uniform vec3 uEye, uBlown; uniform float uTime; varying float vFade; void main() { float k = fract(position.x * 7.31); vec3 p = position + uBlown * (0.7 + 0.6 * k) + vec3(uTime * 1.1 + sin(uTime * 0.8 + k * 6.0) * 0.6, -uTime * (1.3 + k), cos(uTime * 0.6 + k * 9.0) * 0.6);
       p = mod(p - uEye, ${box.toFixed(1)}) - ${(box / 2).toFixed(1)}; float d = length(p); vFade = smoothstep(${(box / 2).toFixed(1)}, ${(box / 3).toFixed(1)}, d) * smoothstep(1.0, 4.0, d); gl_Position = projectionMatrix * viewMatrix * vec4(p + uEye, 1.0); gl_PointSize = min(9.0, (1.0 + k) * 46.0 / max(gl_Position.w, 0.1)); }`, fragmentShader: 'varying float vFade; void main() { vec2 q = abs(gl_PointCoord - 0.5); if (q.x + q.y > 0.5) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, 0.8 * vFade); }' });
     this.points = new THREE.Points(g, m); this.points.name = 'snowfall'; this.points.frustumCulled = false; scene.add(this.points);
   }
-  update(eye, dt) { this.uniforms.uEye.value.copy(eye); this.uniforms.uTime.value += dt; }
+  // `wind`: which way it blows and how hard (m/s), out past the big wall. It picks up and dies down over about a third of a second.
+  update(eye, dt, wind = null) {
+    this.wind ||= V(); this.wind.lerp(wind || STILL, 1 - Math.exp(-dt * 7)); this.uniforms.uBlown.value.addScaledVector(this.wind, dt); this.uniforms.uEye.value.copy(eye); this.uniforms.uTime.value += dt;
+  }
 }

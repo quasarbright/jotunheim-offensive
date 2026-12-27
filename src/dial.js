@@ -6,7 +6,7 @@ import { clamp01 } from './math.js';
 
 let kept = null, waiting = []; // the pictures of everything (src/art/display.js), taken once
 export const whenDrawn = (f) => { if (kept) f(kept); else waiting.push(f); };
-export function drawDisplay() { if (kept) return; kept = pictures(Math.min(3, Math.max(1.5, (globalThis.devicePixelRatio || 1) * (innerWidth >= 1800 ? 1.5 : 1)))); waiting.forEach((f) => f(kept)); waiting = []; }
+export function drawDisplay() { if (kept) return; try { kept = pictures(Math.min(3, Math.max(1.5, (globalThis.devicePixelRatio || 1) * (innerWidth >= 1800 ? 1.5 : 1)))); } catch (e) { return console.error(e); } waiting.forEach((f) => f(kept)); waiting = []; }
 // `press` is what it says under him once he's full.
 export const dial = (press) => `<canvas class="aura"></canvas><canvas class="head"></canvas><canvas class="eyes"></canvas><p class="press">${press}</p><b class="secs"></b>`;
 // How red he is, 0 to 1. The last step is held back, so nearly full never looks like full. In Berserk he starts as red as he gets, and it drains.

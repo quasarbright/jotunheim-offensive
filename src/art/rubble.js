@@ -17,9 +17,10 @@ function lump(seed) {
 
 export class Rubble {
   // `on.tap(at, hard, r)`: a piece knocks on something. `on.roll(from, to, r)`: a big one plows the snow.
-  constructor(scene, on = {}) {
+  // `most`: how many pieces can lie about at once.
+  constructor(scene, on = {}, most = 0) {
     this.on = on; this.list = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color();
-    const n = RUBBLE.sizes.reduce((a, [k]) => a + k, 0), skin = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2f7fb4, emissiveIntensity: 0.55, vertexColors: true, flatShading: true, transparent: true, opacity: 0.86 }), solid = poly({ rim: 0.4 });
+    const n = this.most = most || RUBBLE.sizes.reduce((a, [k]) => a + k, 0), skin = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2f7fb4, emissiveIntensity: 0.55, vertexColors: true, flatShading: true, transparent: true, opacity: 0.86 }), solid = poly({ rim: 0.4 });
     this.kinds = [3, 8, 14].map((seed) => { const g = lump(seed); return [skin, solid].map((mat) => { const q = new THREE.InstancedMesh(g, mat, n); q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); q.frustumCulled = false; q.castShadow = true; q.receiveShadow = mat === solid; q.count = 0; scene.add(q); return q; }); });
   }
   // `at` her middle, `vel` how fast she was going when she broke, `rot` how she stood.
@@ -32,9 +33,15 @@ export class Rubble {
       this.list.push({ p, v, r, i, kind: Math.floor(random() * 3), size: V(few(0.8, 1.1), few(0.75, 1), few(0.85, 1.2)).multiplyScalar(r * 1.12), q: new THREE.Quaternion().setFromAxisAngle(V(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), random() * 6), axis: V(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), spin: few(2, 7), rolls: false, still: false, taps: 0, wait: 0, grip: few(0.75, 1.35) * (i === 2 ? 1.5 : 1), color: [0xa9e2f8, 0x8fd0ee, 0xc9effc, 0x7cc3e6][Math.floor(random() * 4)], core: i < 2 && random() < 0.6 ? HER[Math.floor(random() * 7)] : i === 2 && random() < 0.3 ? HER[Math.floor(random() * 7)] : null });
     }
   }
+  // Any other lumps, each with where it is, how fast it goes, its size and colors. The oldest make room. `last`: how long one lies there once it's still.
+  add(world, lumps, random = Math.random) {
+    const few = (a, b) => a + (b - a) * random(), any = () => V(random() - 0.5, random() - 0.5, random() - 0.5).normalize(); this.world = world;
+    for (const { p, v, r, i, color, core = null, fall, spin = few(2, 8), last = few(5, 8) } of lumps) this.list.push({ p, v, r, i, kind: Math.floor(random() * 3), size: V(few(0.8, 1.1), few(0.8, 1.15), few(0.85, 1.2)).multiplyScalar(r * 1.12), q: new THREE.Quaternion().setFromAxisAngle(any(), random() * 6), axis: any(), spin, rolls: false, still: false, taps: 0, wait: 0, grip: few(0.75, 1.35) * (i === 2 ? 1.5 : 1), color, core, fall, last });
+    if (this.list.length > this.most) this.list.splice(0, this.list.length - this.most);
+  }
   step(dt, random = Math.random) {
     for (const o of this.list) {
-      if (o.still) continue; const { p, v } = o, from = p.clone(); o.wait -= dt; v.y -= RUBBLE.fall * dt;
+      if (o.still) { if (o.last !== undefined) o.last -= dt; continue; } const { p, v } = o, from = p.clone(); o.wait -= dt; v.y -= (o.fall || RUBBLE.fall) * dt;
       const go = v.clone().multiplyScalar(dt), far = go.length(), wall = far > 1e-6 && Math.hypot(v.x, v.z) > 1 ? this.world.raycast(p, V(v.x, 0, v.z).normalize(), Math.hypot(go.x, go.z) + o.r, SOLID) : null;
       if (wall && v.dot(wall.normal) < 0) { const hard = -v.dot(wall.normal); v.addScaledVector(wall.normal, 1.32 * hard); this.tap(o, hard); go.copy(v).multiplyScalar(dt); }
       p.add(go); const down = v.y <= 0 ? this.world.raycast(p.clone().setY(p.y - go.y + 0.05), V(0, -1, 0), o.r + 0.05 - go.y + RUBBLE.floor, SOLID) : null, floor = down ? down.point.y + (down.normal.y > 0.95 && down.point.y < 0.2 ? RUBBLE.floor : 0.12) + o.r * 0.62 : -1; o.rolls = false;
@@ -49,8 +56,8 @@ export class Rubble {
   }
   tap(o, hard) { if (hard < 1.6 || o.wait > 0 || o.taps > 4) return; o.taps++; o.wait = 0.07; if (this.on.tap) this.on.tap(o.p, hard, o.r); }
   update(dt, eye) {
-    if (!this.list.length) return; for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) this.step(Math.min(left, 1 / 60)); const n = this.kinds.map(() => [0, 0]);
-    for (const o of this.list) { const near = clamp01((o.p.distanceTo(eye) - 1) / 1.5), draw = (at, size, color) => { const q = this.kinds[o.kind][at], i = n[o.kind][at]++; q.setMatrixAt(i, this.m.compose(o.p, o.q, size)); q.setColorAt(i, this.c.set(color)); }; const s = o.size.clone().multiplyScalar(near); if (o.i === 2 && o.core) draw(1, s, o.core); else { draw(0, s, o.color); if (o.core) draw(1, s.clone().multiplyScalar(0.62), o.core); } }
+    if (!this.list.length) return; this.list = this.list.filter((o) => !(o.last <= 0)); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) this.step(Math.min(left, 1 / 60)); const n = this.kinds.map(() => [0, 0]);
+    for (const o of this.list) { const near = clamp01((o.p.distanceTo(eye) - 1) / 1.5) * (o.last < 0.6 ? clamp01(o.last / 0.6) : 1), draw = (at, size, color) => { const q = this.kinds[o.kind][at], i = n[o.kind][at]++; q.setMatrixAt(i, this.m.compose(o.p, o.q, size)); q.setColorAt(i, this.c.set(color)); }; const s = o.size.clone().multiplyScalar(near); if (o.i === 2 && o.core) draw(1, s, o.core); else { draw(0, s, o.color); if (o.core) draw(1, s.clone().multiplyScalar(0.62), o.core); } }
     this.kinds.forEach((k, a) => k.forEach((q, b) => { q.count = n[a][b]; q.instanceMatrix.needsUpdate = q.instanceColor.needsUpdate = true; }));
   }
   // Where the big ones are, for the camera.

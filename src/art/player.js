@@ -413,9 +413,9 @@ export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
-    const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades); this.saved = new Saved(this.blades); this.twinkle = new Twinkle(this.blades);
+    const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades); this.twinkle = new Twinkle(this.blades);
     this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
-    { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
+    { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); this.saved = new Saved([[[this.blades[0]]], [[this.blades[1]], this.fan.children, [m]]]); }
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
     this.raven = new Raven(this);
     this.strands = new Strands(this.body); // the ends of her scarf, and her braid
@@ -447,7 +447,7 @@ export class PlayerArt {
   }
   spring(k, kind) { this.sprung = { t: 0, k: Math.min(1, k), kind, odd: this.leapFoot = !this.leapFoot }; } // she has just jumped off something, this hard
   // Frozen in the ice, the axes go dark: she holds still, and so does everything on her.
-  chill(dt) { this.struck.update(dt); const none = [false, false], q = this.group.quaternion; this.glow.update(dt, false, 0, none, q); this.saved.update(dt, false, none); this.twinkle.update(0, none, q); }
+  chill(dt) { this.struck.update(dt); const none = [false, false], q = this.group.quaternion; this.glow.update(dt, false, 0, none, q); this.saved.update(dt, false, [0, 0]); this.twinkle.update(0, none, q); }
   update(her, alpha, dt) {
     const p = onFoot(her), pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
     // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
@@ -752,7 +752,7 @@ export class PlayerArt {
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy || this.rush?.on ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0, !!this.rush?.on, p.perfect > 0 && p.perfectFor?.rage !== false || p.attacking && !!p.cutRed); // the halo faces the camera
     const armed = [this.blades[0].visible, this.blades[1].visible && !this.fan.visible]; this.twinkle.update(p.dead || p.perfectFor?.rage === false ? 0 : p.perfect || 0, armed, rot.clone().invert().multiply(this.eye || rot));
-    this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, armed); // a Focus kept for the next charge attack
+    this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, [0, !this.blades[1].visible ? 2 : this.fan.visible ? 1 : 0]); // a Focus kept for the next charge attack
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt }); const rush = this.rush || {}; this.rushed = rush.on ? (this.rushed || 0) + dt : 0; this.ghost.update({ focus: rush.on ? { left: (0.3 + 0.2 * rush.left) * clamp01(this.rushed / 0.35), of: 1, t: this.rushed } : p.focus, red: !!rush.on, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
