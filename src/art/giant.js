@@ -76,7 +76,8 @@ export function buildNorse(i) {
 }
 // The warriors take a while to carve, so it's done a few milliseconds a frame from the moment the page opens. One that's needed sooner is finished on the spot.
 let early = null;
-export function ahead() { const i = [0, 1, 2].find((k) => !cache[k + LOOKS.length]); if (i === undefined) return; if (early?.i !== i) early = { i, j: solvePose(bindPose(BUILDS.kinds[i])) }; if (bodyReady(i, early.j, 3)) cache[i + LOOKS.length] = buildNorse(i); }
+// Then come the pieces each kind of giant breaks into, or the first one to die would hold up the picture.
+export function ahead() { const i = [0, 1, 2].find((k) => !cache[k + LOOKS.length]); if (i === undefined) { const m = cache.find((q) => q && !q.slabs); if (m) m.slabs = slabs(m); return; } if (early?.i !== i) early = { i, j: solvePose(bindPose(BUILDS.kinds[i])) }; if (bodyReady(i, early.j, 3)) cache[i + LOOKS.length] = buildNorse(i); }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
   if (GLASS) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { cubes: true, look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: cubeEyes(look, new THREE.Color(0x080808)) }; }
