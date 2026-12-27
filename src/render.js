@@ -20,6 +20,7 @@ import { ARMOR } from './art/armor.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, Clods, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
+import { follow, WIDE } from './art/sunlit.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
 import { Fire, BURN } from './art/fire.js';
@@ -106,7 +107,7 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.quality = quality;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
-    const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
+    const c = this.sun.shadow.camera; c.left = c.bottom = -WIDE / 2; c.right = c.top = WIDE / 2; c.near = 1; c.far = 330; 
     const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.seen = new Seen(this.scene.children); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.burrows = []; this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = TRAIL.axe[0].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = TRAIL.air[0].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
     this.rubble = new Rubble(this.scene, { roll: (a, b, r) => this.snow.stamp(a, b, r * 0.6, 0.35), tap: (at, hard, r) => { if (r > 0.15 && at.y < 1.4) this.wounds.snow(at.clone().setY(Math.max(0.3, at.y - r)), 2, 0.25 + r); if (this.player.raven.onSound) this.player.raven.onSound({ type: 'icetap', point: at.clone(), hard, big: r }); } });
@@ -294,8 +295,7 @@ export class View {
     this.camera.updateMatrixWorld();
     if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.still ? 0.3 : t.dead && !chase.free && !['shattered', 'tortured', 'pulverized'].includes(a.rank) ? 8.7 * clamp01((t.deadFor - (a.rank !== 'killed' ? 0.2 : 0)) / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
     this.rubble.update(dt, this.camera.position); if (dead && p.frozen) p.frozen.bits = this.rubble.middle(); this.wounds.update(dt, this.camera.position); if (raging(game) && !dead && (this.leap = (this.leap ?? 0.2) - dt) < 0) { this.leap = 0.12 + Math.random() * 0.4; this.storm.paint(true); this.storm.bolt(() => this.player.tips[0], () => this.player.tips[1], { w: 0.014, bow: 0.5, life: 0.09 }); } /* now and then it jumps from one axe to the other */ this.storm.update(dt, this.camera.position, this.player.group.position); if (this.look) { const light = this.still ? 0 : glareNow(); this.look.strike(Math.max(this.storm.flash, light), this.storm.flash > light && this.storm.red); }; this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
-    const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
-    this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
+    const f = this.camera.position; follow(this.sun, SUN, f.x + chase.look.x * 32, f.z + chase.look.z * 32);
   }
   // Sliding on a wall: her arm and her boots rub off a little dust and snow, and now and then a splinter. Braking there, a lot more.
   carve(p, dt) {
