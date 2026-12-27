@@ -205,6 +205,7 @@ function happened(e, unheard = false) {
   if (e.type === 'parry' && !calm()) { steps.hold(RANK.hold.iced); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);
+  if (e.type === 'quake') chase.jolt(1.2 + 0.4 * e.n); if (e.type === 'gate') chase.jolt(2.6); if (e.type === 'shock') chase.jolt(1.6 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 70));
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }

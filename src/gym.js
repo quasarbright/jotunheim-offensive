@@ -71,6 +71,7 @@ function happened(e, quiet) {
   if (e.type === 'bump' && e.hard && !calm) chase.jolt(0.9);
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm) chase.leap(e.dir, e.punch);
+  if (e.type === 'quake') chase.jolt(1.2 + 0.4 * e.n); if (e.type === 'gate') chase.jolt(2.6); if (e.type === 'shock') chase.jolt(1.6 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 70));
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
