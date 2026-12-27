@@ -20,9 +20,12 @@ function pieces() {
   };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]; for (const t of rand() < 0.5 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) tri(t.map((k) => q[k])); }
   const own = data.slice(), at = (x, y, k) => own[((y + SIZE) % SIZE * SIZE + (x + SIZE) % SIZE) * 4 + k]; for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) for (const k of [1, 2]) { const c = at(x, y, k); if (c !== at(x + 1, y, k) || c !== at(x - 1, y, k) || c !== at(x, y + 1, k) || c !== at(x, y - 1, k) || c !== at(x + 1, y + 1, k) || c !== at(x - 1, y - 1, k)) { let sum = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += at(x + i, y + j, k); data[(y * SIZE + x) * 4 + k] = sum / 9; } } // clean edges up close
-  made = new THREE.DataTexture(data, SIZE, SIZE); Object.assign(made, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return made;
+  made = new THREE.DataTexture(data, SIZE, SIZE); Object.assign(made, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); return made;
 }
 const f = (x) => x.toFixed(4), WALLS = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l, inward = nx * -ax + nz * -az > 0 ? 1 : -1; return `vec3(${f(nx * inward)}, ${f(nz * inward)}, ${f(-(nx * ax + nz * az) * inward)})`; }); // which way each side of the wall faces, and how far it is from the middle
+
+// Last in the list lies on top, so it's drawn first and what's under it is skipped.
+export function topFirst(g) { const a = g.index.array, was = a.slice(); for (let i = 0; i < a.length; i += 3) for (let k = 0; k < 3; k++) a[i + k] = was[a.length - 3 - i + k]; g.index.needsUpdate = true; }
 
 // The `lake` attribute. x: 0 for snow lying on it, 1 for ice, 2 for a crack in the top of it. y: across a crack, from -1 to 1, or how far in from the edge of a patch of snow, 0 to 1.
 export function lake() {
@@ -45,14 +48,14 @@ vec3 mirrored(vec3 at, vec3 way) { // what a look bouncing off the ice meets: th
       vec3 ice_ = mix(vec3(0.034, 0.125, 0.315), vec3(0.075, 0.245, 0.480), wide) * (0.45 + 0.75 * day);
       vec4 A = texture2D(uBroken, (vOn.xz + run * 0.7) / ${f(TILE)}), B = texture2D(uBroken, TURN * (vOn.xz + run * 1.7) / ${f(TILE * 0.83)});
       ice_ *= 0.62 + 0.75 * A.g * A.g + 0.45 * B.g;
-      if (uDeep > 0.5) { float sheet_ = 0.0, top_ = texture2D(uBroken, vOn.xz / ${f(TILE)}).r; for (int i = 0; i < 7; i++) { float d = 0.06 + float(i) * 0.17; sheet_ = max(sheet_, texture2D(uBroken, (vOn.xz + run * d) / ${f(TILE)}).a * exp(-d * 2.0)); }
-        for (int i = 0; i < 4; i++) { float d = 0.5 + float(i) * 0.26; sheet_ = max(sheet_, 0.45 * texture2D(uBroken, TURN * (vOn.xz + run * d) / ${f(TILE * 0.83)}).a * exp(-(d - 0.5) * 1.2)); }
+      if (uDeep > 0.5) { float sheet_ = 0.0, top_ = texture2D(uBroken, vOn.xz / ${f(TILE)}).r; float away_ = distance(vOn, cameraPosition); if (away_ < 40.0) { for (int i = 0; i < 5; i++) { float d = 0.06 + float(i) * 0.21; sheet_ = max(sheet_, texture2D(uBroken, (vOn.xz + run * d) / ${f(TILE)}).a * exp(-d * 2.0)); }
+        for (int i = 0; i < 2; i++) { float d = 0.55 + float(i) * 0.3; sheet_ = max(sheet_, 0.45 * texture2D(uBroken, TURN * (vOn.xz + run * d) / ${f(TILE * 0.83)}).a * exp(-(d - 0.5) * 1.2)); } } sheet_ = mix(sheet_, 0.8 * top_, smoothstep(25.0, 40.0, away_)); // far off they're too thin to see into
         sheet_ *= sheet_; ice_ += (vec3(0.13, 0.33, 0.52) * sheet_ + vec3(0.26, 0.36, 0.40) * top_ * top_) * (0.35 + 0.65 * day); }
       else ice_ += vec3(0.24, 0.52, 0.66) * texture2D(uBroken, vOn.xz / ${f(TILE)}).r * 0.7 * (0.35 + 0.65 * day);
       vec3 lean = normalize(vec3((A.b - 0.5) * 0.36, 1.0, (A.g - 0.5) * 0.36)), leanB = normalize(vec3((B.b - 0.5) * 0.56, 1.0, (B.g - 0.5) * 0.56)); // broken faces inside, each catching the sky from its own side as you cross
-      ice_ += uSkyLow * (0.42 * smoothstep(0.90, 0.995, dot(reflect(look, lean), uSunAt)) + 0.16 * smoothstep(0.80, 0.98, dot(reflect(look, leanB), uSunAt))) * (0.3 + 0.7 * day);
+      ice_ += uSkyLow * (0.52 * smoothstep(0.90, 0.995, dot(reflect(look, lean), uSunAt)) + 0.16 * smoothstep(0.80, 0.98, dot(reflect(look, leanB), uSunAt))) * (0.3 + 0.7 * day);
       vec3 back = reflect(look, vec3(0.0, 1.0, 0.0)); back.y = max(back.y, 0.004); float shine = 0.05 + 0.80 * pow(1.0 - down, 4.0);
-      ice_ = mix(ice_, mirrored(vOn, back), min(shine, 0.72)) + vec3(1.0, 0.86, 0.70) * smoothstep(0.9962, 0.9980, dot(back, uSunAt)) * (0.06 + 0.24 * A.g) * min(day, 1.0);
+      ice_ = mix(ice_, mirrored(vOn, back), min(shine, 0.72));
       if (vLake.x > 1.5) { float line_ = 1.0 - smoothstep(0.16, 0.16 + max(fwidth(vLake.y), 0.05), abs(vLake.y)); ice_ = mix(ice_, outgoingLight * vec3(0.80, 0.95, 1.0), line_ * 0.8); }
       outgoingLight = mix(ice_, drift, snow_); }
     #include <opaque_fragment>`); };

@@ -6,7 +6,7 @@
 import { charts, pack, fits, sealed, surfaces, WIDTH } from './bake.js';
 import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
-import { MIRROR } from './lake.js';
+import { MIRROR, topFirst } from './lake.js';
 import { SUN, NEW, RICH } from './look.js';
 import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 
@@ -246,7 +246,7 @@ export class Storybook {
   lay() {
     const { town, snow } = this.view, list = surfaces(town);
     const sets = list.map((o) => charts(o.geometry)), H = pack(sets); if (!fits(sealed(town, sets, H), SEAL)) { console.warn('The town has changed since its light was worked out, so the light is worked out live. Run tools/light.sh to catch up.'); return false; }
-    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); if (WOOD) corners(o.geometry, sets[i].list); o.geometry.computeBoundingBox(); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
+    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); if (WOOD) corners(o.geometry, sets[i].list); o.geometry.computeBoundingBox(); if (o.geometry.attributes.lake) topFirst(o.geometry); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
     for (const m of [snow.ground, snow.patch]) kinds.set(m.material, 1); for (const q of snow.roofs) { kinds.set(q.fine.material, 2); kinds.set(q.plain.material, 2); } return true;
   }
   // Fetches the four pictures of an hour. If one can't be had, the light stays the live kind.
