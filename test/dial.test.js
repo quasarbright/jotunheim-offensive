@@ -8,7 +8,7 @@ import { RUSH } from '../src/config.js';
 const fake = () => { const on = new Set(), vars = {}, secs = {}; return { on, vars, secs, lastElementChild: secs, classList: { toggle: (n, v) => (v ? on.add(n) : on.delete(n)), remove: (n) => on.delete(n) }, style: { setProperty: (k, v) => { vars[k] = v; } } }; };
 // Mike: "instead of having a dial that fills up, we could just have the bear get more and more red. And then once the bear is full, its eyes can glow."
 test('The bear gets redder all the way, and the last step to full is a big one', () => {
-  let was = -1; for (let i = 0; i < 100; i++) { const r = redness(i / 100, false); assert.ok(r > was && r <= 0.85); was = r; } assert.equal(redness(1, true), 1);
+  let was = -1; for (let i = 0; i < 100; i++) { const r = redness(i / 100); assert.ok(r > was && r <= 0.85); was = r; } assert.equal(redness(1), 1); assert.equal(redness(0.5, true), 0.5);
 });
 test('His eyes glow only when he is full', () => {
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8'); assert.match(css, /\.dial \.aura, \.dial \.eyes \{ opacity: 0; \}/); assert.match(css, /\.dial\.full :is\(\.aura, \.eyes\) \{ opacity: 1; \}/); assert.doesNotMatch(css, /\.dial\.raging \.eyes/);
