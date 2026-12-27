@@ -26,7 +26,7 @@ export class Witch extends Giant {
   }
   // The spot on her nearest to you.
   point(part, from) { if (part !== 'neckSpot') return super.point(part); const { a, b } = this.shape[0]; if (!from) return a.clone().lerp(b, 0.5); const q = closestOnSegment(from, a, b), out = from.clone().sub(q), d = out.length(); return d > 0.4 ? q.addScaledVector(out, 0.4 / d) : from.clone(); }
-  capsules() { return this.buried ? [] : this.shape; }
+  capsules() { return this.buried || this.dead ? [] : this.shape; } // dead she's in pieces at once, so you fly on through them
   get buried() { return this.here < 0.2; } // not there yet, or gone: nothing to hit or hook
   get eyeOpen() { return false; }
   get whole() { return true; }
@@ -85,7 +85,7 @@ export class Witch extends Giant {
   static due(s, p) { const to = p.pos.clone().sub(s.pos), d = to.length(), closing = s.vel.clone().sub(p.vel).dot(to) / Math.max(d, 1e-3); return closing > 1 ? Math.max(0, d - HEX.hit) / closing : Infinity; }
   // Whether it passed through her this step, counting how she moved too.
   touches(p) { const s = this.spell, a = s.was.clone().sub(p.prevPos), b = s.pos.clone().sub(p.pos); return this.coming && closestOnSegment(V(), a, b).length() < HEX.hit; }
-  get struck() { const s = this.spell; return !this.dead && !!s && s.back && closestOnSegment(this.point('neckSpot'), s.was, s.pos).distanceTo(this.point('neckSpot')) < 1.6; }
+  get sentHome() { const s = this.spell; return !this.dead && !!s && s.back && closestOnSegment(this.point('neckSpot'), s.was, s.pos).distanceTo(this.point('neckSpot')) < 1.6; }
   parry() { const s = this.spell; s.back = true; s.age = 0; s.vel.copy(dir(this.point('neckSpot').sub(s.pos))).multiplyScalar(HUNT.back.speed); this.returned = true; }
 
   // --- being cut -------------------------------------------------------------------------------
