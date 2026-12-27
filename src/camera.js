@@ -26,7 +26,7 @@ export class ChaseCamera {
   pointing(yaw, pitch) { const c = Math.cos(pitch); return V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c); }
   // Swung round on her hook along a wall, she'd come running back at the camera. So it comes round with her, by way of facing the wall, and stops as soon as you turn it yourself.
   round(p) {
-    const w = p.wallRun, r = this.turnsBack; if (w && w.swing && !this.calm) { if (!r || r.w !== w) this.turnsBack = { w, on: true, by: 0, was: this.aimYaw }; } else if (r) r.on = false; const o = this.turnsBack; if (!o) return;
+    const w = p.wallRun, r = this.turnsBack; if (w && (w.swing || w.turned) && !this.calm) { if (!r || r.w !== w) this.turnsBack = { w, on: true, by: 0, was: this.aimYaw }; else { r.on = true; r.left = undefined; } } else if (r) r.on = false; const o = this.turnsBack; if (!o) return;
     const own = this.aimYaw - o.was; o.by += Math.abs(own); if (!w || w !== o.w || !w.way || !o.on && (o.left = (o.left ?? ROUND.time) - TICK) < 0) { this.turnsBack = null; return; } o.was = this.aimYaw; if (o.by > ROUND.own) return;
     const at = flat(w.way).addScaledVector(w.n, -ROUND.in - Math.abs(w.way.y)), off = Math.atan2(-at.x, -at.z) - this.aimYaw, by = Math.atan2(Math.sin(off), Math.cos(off)) * ROUND.pull; this.aimYaw += by; this.yaw += by; o.was = this.aimYaw;
   }

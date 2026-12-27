@@ -28,12 +28,20 @@ test('In Focus a whole swing takes as long as a normal one on her own clock, and
 test('A Focus whose attack she never used is saved for as long as it takes. A quick tap leaves it, and holding one brings the slow motion back', () => {
   const g = air(), p = g.player; g.world.gravity = 0; kills(g); assert.ok(!p.focusSaved, 'not while it lasts'); const idle = () => { p.pos.y = 300; p.vel.set(0, 0, 0); return {}; };
   run(g, 1500, idle); assert.ok(p.focusSaved, 'half a minute later');
-  let log = run(g, 25, (i) => ({ ...idle(), slash: i < 3 })); assert.ok(has(log, 'slash') && !has(log, 'focuscut') && !has(log, 'charged') && p.focusSaved, 'a tap is a light slash');
-  log = run(g, 25, () => ({ ...idle(), slash: true })); const back = log.find((e) => e.type === 'focuscut'), full = log.find((e) => e.type === 'charged'); assert.ok(back.i * TICK >= SLASH.windup - 2 * TICK && full.i > back.i); assert.ok(!p.focusSaved && p.slowed > 0);
+  let log = run(g, 25, (i) => ({ ...idle(), slash: i < 3 })); assert.ok(has(log, 'slash') && has(log, 'focuskept') && !has(log, 'charged') && p.focusSaved && !p.slowed, 'a tap is a light slash');
+  log = run(g, 25, () => ({ ...idle(), slash: true })); const back = log.find((e) => e.type === 'focuscut'), full = log.find((e) => e.type === 'charged'); assert.ok(back.i <= 1 && full.i > back.i, 'slow from the press on'); assert.ok(!p.focusSaved && p.slowed > 0);
   run(g, 100, idle); assert.ok(!p.focusSaved, 'used up');
 });
-test('A dash with a slash held keeps full speed until she lets go, and then Focus is back for the swing', () => {
-  const g = air(), p = g.player; kills(g); run(g, 3, () => ({ slash: true })); assert.ok(p.slowed > 0); run(g, 3, (i) => ({ slash: true, taps: i ? [] : ['w'] })); assert.equal(p.slowed, 0); run(g, 20, () => ({ slash: true })); assert.equal(p.slowed, 0); const log = run(g, 3); assert.ok(has(log, 'focuscut') && has(log, 'slash') && p.slowed > 0 && p.heavy);
+// Mike: "after I do my focus dash, there's a period of time where I can't do the charge slow-mo. It should be able to happen immediately", and "Dashing should not take you out of slow-mo. For the charge slow-mo".
+test('Right after a Focus dash the charge slow motion starts on the press, or as soon as the push is over with Slash held, and another dash leaves it alone', () => {
+  for (const held of [false, true]) { const g = air(), p = g.player; g.world.gravity = 0; kills(g); run(g, 3, () => ({ slash: held })); assert.ok(p.slowed > 0); run(g, 2, (i) => ({ slash: held, taps: i ? [] : ['w'] })); assert.equal(p.slowed, 0, 'the dash uses the first one up');
+    let on = -1; run(g, 18, (i) => { if (on < 0 && p.slowed) on = i; return { slash: true }; }); assert.ok(on >= 0 && on <= (held ? 12 : 2), `${held}: slow after ${on}`); const left = p.slowed; assert.ok(p.primed && p.charged && left > 0.1, `${held}: ${left}`);
+    p.tank = 100; const log = run(g, 3, (i) => ({ slash: true, taps: [['d'], ['D'], ['d']][i] })); assert.ok(has(log, 'burst'), "dashed"); assert.ok(p.slowed > left - 0.07 && p.charged, 'still slow'); }
+});
+// Mike: "maybe we solve the charge timing problem by just giving another red flash at the time it would usually be".
+test('A slash that was Supercharged sooner than usual goes red once more 1.2 real seconds after the press, slow motion or not', () => {
+  for (const how of ['blaze', 'focus', 'plain']) { const g = air(), p = g.player; g.world.gravity = 0; if (how === 'focus') kills(g, 2); if (how === 'blaze') { kills(g, SCORE.blaze); run(g, 60); g.streak = SCORE.blaze; p.saved = false; }
+    let real = 0; const reds = []; let was = 0; run(g, 150, () => { g.streakLeft = SCORE.streak; real += TICK * p.own; if (p.perfect > was) reds.push(real); was = p.perfect; return { slash: true }; }); assert.ok(reds.some((t) => Math.abs(t - SLASH.super) < 0.16), `${how}: red at ${reds}`); assert.ok(reds.length <= 2, `${how}: ${reds}`); }
 });
 test('Nothing saved shows in Berserk or after she dies, and an attack in Focus uses it up', () => {
   const g = air(), p = g.player; kills(g); run(g, 6, (i) => ({ slash: i < 2 })); run(g, 100); assert.ok(!p.focusSaved);
@@ -57,3 +65,8 @@ test('A Berserk attack’s lightning goes on to the giants near the one it kills
   const g = air(), near = (x) => g.addGiant(V(x, 0, -200), 0), a = near(0), b = near(15); g.swing = { full: true, red: true, blue: true }; g.killGiant(a, 40, 0); run(g, 20); assert.ok(b.dead);
 });
 test('Berserk lasts long enough to be worth it', () => assert.ok(RUSH.time >= 15));
+// Mike: "if I do a supercharged slice and then right afterwards I start charging again, my weapons stay blue and no charge happens."
+test('Pressed again before a swing is over, the next one charges from nothing, whatever the last one was', () => {
+  for (const [held, hook] of [[1.35, false], [1.9, false], [0.7, false], [0.7, true]]) { const g = air(), p = g.player; if (hook) { p.hooks[0].state = 'flying'; p.solo = false; } run(g, secs(held), () => ({ slash: true })); p.hooks[0].state = 'idle'; run(g, 2); assert.ok(p.attacking); const log = run(g, secs(0.45), () => ({ slash: true })); assert.ok(p.primed, 'not primed'); assert.ok(!p.super && !p.blue, `${held}: still blue`); assert.equal(p.superAt, 0); assert.ok(!has(log, 'supercharged'));
+    const on = run(g, secs(1.3), () => ({ slash: true })); assert.ok(has(on, 'charged') || has(log, 'charged')); assert.equal(on.filter((e) => e.type === 'supercharged').length, 1, `${held} ${hook}: ${on.map((e) => e.type)}`); assert.ok(p.super); }
+});

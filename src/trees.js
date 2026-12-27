@@ -79,6 +79,16 @@ export class Trees {
     for (const g of this.were.keys()) if (!game.giants.includes(g)) this.were.delete(g);
   }
 
+  // The laser goes through whatever pines stand in it, and takes them down the way it's going. They still hide you from him until then. Mike: "the laser guy's laser should take trees down and go through them. but not for visual detection".
+  burns(game) {
+    for (const g of game.giants) { const lines = g.perched && !g.aloft && g.end && g.fire >= TREE.burn.from ? [[g.source, g.end], ...(g.back ? [[g.back.from, g.back.to]] : [])] : [];
+      for (const [a, b] of lines) this.city.pines.forEach((c, i) => {
+        if (!this.standing(i)) return; const at = enters(c, a, b, TREE.burn.wide); if (at === null) return;
+        const p = a.clone().lerp(b, at), away = dir(flat(b.clone().sub(a))), t = { i, c, cut: clamp(p.y, TREE.low, 0.115 * c.h), way: away.lengthSq() ? away : V(1, 0, 0), by: g }; this.cut.push(t);
+        game.emit('treehit', { tree: t, point: p, dir: t.way.clone(), big: true, by: g, burnt: true }); this.fell(game, t, t.way); t.w = TREE.knock.push;
+      }); }
+  }
+
   // Struck, but still standing: it trembles, and its snow comes down.
   shake(game, i, way) { if (game.time - (this.shook.get(i) ?? -9) < 1) return; this.shook.set(i, game.time); const c = this.city.pines[i]; game.emit('treeshakes', { i, c, point: V(c.x, 0.4 * c.h, c.z), dir: way }); }
   // The ones it hits on its way down.
@@ -123,7 +133,7 @@ export class Trees {
   // Where it rests against the house.
   touch(t) { const at = spine({ ...t, stop: 0 }, t.th + 0.03), from = at(0.15), to = at(0.96), s = t.close.map((o) => enters(o, from, to, 0.1)).filter((k) => k !== null); return from.lerp(to, s.length ? Math.min(...s) : 0.6); }
   tick(game) {
-    this.knocks(game);
+    this.knocks(game); this.burns(game);
     for (const t of this.cut) {
       t.was = t.th; t.wasWay = t.way; if (!t.stump) this.stump(t, game.player); if (t.state === 'gone') continue; t.t += TICK;
       if (t.state !== 'sinking' && this.meets(t, t.state === 'falling' ? game.giants.filter((g) => g !== t.by) : game.giants)) { this.smash(game, t); continue; }

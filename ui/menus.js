@@ -65,7 +65,7 @@ export function startMenus() {
   let over = null, last = null;
   document.addEventListener('mousemove', (e) => {
     const spot = `${e.clientX},${e.clientY}`; if (last === spot) return; last = spot; const r = e.target.closest(ROW); if (r === over) return; over = r;
-    const b = r && (r.matches('button') ? r : r.querySelector('input, button')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
+    const b = r && (r.matches('button') ? r : r.querySelector('input, [aria-checked=true], button:not([aria-checked])')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
   });
   document.addEventListener('mousedown', (e) => { if (body.dataset.screen !== 'play' && !e.target.closest('button, input, label, a')) e.preventDefault(); }); // a click on nothing keeps your place
   document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) setTimeout(() => { location.href = b.dataset.page; }, 160); /* long enough to hear the choice */ else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, run, input, charge } from './help.js';
 import { SEATS, Starer, roofSeats } from '../src/starer.js';
-import { STARE, SCORE, HEARTS, CAMERA } from '../src/config.js';
+import { STARE, SCORE, HEARTS, CAMERA, GIANT } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { WALL_HEIGHT } from '../src/layout.js';
 
@@ -65,4 +65,27 @@ test('The beam turns smoothly from one picture to the next, at any speed she fli
     }
     assert.ok(n > 60, `${n}`); assert.ok(rough / n < 0.03, `at ${speed} m/s, ${rough} of ${n} pictures jump`);
   }
+});
+test('Shutting his own eyes to fire never makes him cry: only cut eyes do', async () => {
+  const { View } = await import('../src/render.js'), wept = (t) => { let n = 0; const view = { beat: 0, wounds: { gush: () => (n += 1, V()) }, snow: { stamp() {} } }, a = { world: (v) => v.clone(), face: V(0, 0, -1), eyeSpots: () => [{ at: V(), side: V(1, 0, 0) }, { at: V(), side: V(-1, 0, 0) }] }; for (let i = 0; i < 20; i++) View.prototype.weep.call(view, t, a, 0.02); return n; };
+  const t = { id: 1, blind: 1, injured: { L: 0, R: 0, knee: 0 }, cutLegs: {}, severed: {}, point: () => V() };
+  assert.equal(wept({ ...t, perched: true }), 0); assert.ok(wept(t) > 0);
+});
+test('Losing one hand tips him over onto that side, he can’t fire till it’s back, and then he sits up again', () => {
+  for (const side of ['L', 'R']) for (const slope of [0, 0.6]) {
+    const g = fresh(V(0, 60, 90)), t = g.addStarer({ at: V(0, 45, 0), yaw: Math.PI, slope }), k = side === 'L' ? -1 : 1; t.clear = () => true; const log = [], go = (s) => { for (let i = 0; i < s * 50; i++) { g.player.pos.set(0, 60, 90); g.player.vel.set(0, 0, 0); g.tick(input(g.player)); log.push(...g.events); g.events.length = 0; } }; go(0.2); const up = t.local.headTop.y; t.hurtHand(side); go(3);
+    go(GIANT.handHeals - 4); assert.ok(!log.some((e) => e.type === 'stare') || log.findIndex((e) => e.type === 'stare') < log.findIndex((e) => e.type === 'drop')); go(4); assert.ok(!t.tip && Math.abs(t.local.headTop.y - up) < 1.2); go(4); assert.ok(log.some((e) => e.type === 'stare'), 'he never looks again');
+  }
+});
+// Mike: "the laser guy's laser should take trees down and go through them. but not for visual detection".
+test('A pine hides her from him, but his beam goes through it, takes it down and still gets to her', () => {
+  const at = V(-113.6, 1.03, 116), g = fresh(at.clone()), p = g.player, t = g.addStarer(SEATS[0]); t.sit(0.02); g.trees.tick(g); assert.ok(!t.sees(p) && !t.clear(p.pos) && t.clear(p.pos, true)); t.left = 0; for (let i = 0; i < 200; i++) { g.tick(input(p)); } assert.equal(t.alert, 0, 'he saw her through a tree');
+  t.stage = 'hold'; t.wake = t.aim = 1; t.left = 0.1; t.target = p.pos.clone(); const log = []; for (let i = 0; i < 150; i++) { g.tick(input(p)); log.push(...g.events); g.events.length = 0; }
+  const has = (k) => log.some((e) => e.type === k); assert.ok(has('beam') && has('treehit') && has('treelands') && has('burned'), log.map((e) => e.type).join()); assert.ok(g.trees.cut.length >= 1);
+});
+// Mike: "There should be a maximum angle that the eye can rotate along his head, and his head should try to keep track of you. I just had an instance where the laser went like horizontal with his head looking forward when I was like right next to his head."
+test('His beam never leaves further than 30 degrees from where his head points, and beside his head you’re safe till it comes round', () => {
+  for (const [r, speed] of [[6, 8], [20, 20], [60, 35]]) { const g = fresh(V(0, 60, 0)), t = g.addStarer(SEATS[3]), p = g.player; g.world.gravity = 0; t.left = 0; t.clear = () => true; let a = -1.2, way = 1, burned = 0;
+    for (let i = 0; i < 500; i++) { a += way * speed / r * 0.02; if (Math.abs(a) > 1.5) way = -Math.sign(a); const y = t.yaw + a, e = t.source; p.pos.set(e.x - Math.sin(y) * r, e.y - r * 0.3, e.z - Math.cos(y) * r); p.vel.set(-Math.cos(y), 0, Math.sin(y)).multiplyScalar(way * speed); g.tick(input(p)); if (t.end) assert.ok(t.turned(t.end) < STARE.eye + 0.03, `${r} m: ${t.turned(t.end)}`); burned += g.events.filter((e) => e.type === 'burned').length; g.events.length = 0; if (burned) break; } if (r === 6) assert.equal(burned, 0); }
+  const g = fresh(V(0, 60, 0)), t = g.addStarer(SEATS[3]), y = t.yaw + 1.1, e = t.source, at = V(e.x - Math.sin(y) * 7, e.y, e.z - Math.cos(y) * 7), p = g.player; t.clear = () => true; t.wake = 1; t.next('aim'); t.target = at.clone(); let turned = 0; for (let i = 0; i < 100; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); const was = t.head[0]; g.tick(input(p)); turned = Math.max(turned, Math.abs(t.head[0] - was) / 0.02); if (i < 10) assert.equal(t.aim, 0); } assert.ok(t.aim > 0.3 && t.turned(at) < 0.3, 'his head never came round'); assert.ok(turned <= STARE.turn + 1e-6);
 });

@@ -156,7 +156,7 @@ export class Giant {
     else if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
   }
   emit(type, data = {}) { this.events.push({ type, giant: this, ...data }); }
-  go(state) { this.state = state; this.t = 0; }
+  go(state) { this.state = state; this.t = 0; this.kneed = false; }
 
   // --- brain --------------------------------------------------------------------------------
   tick(player, others, dt = TICK) {
@@ -307,9 +307,11 @@ export class Giant {
   }
   // Whether its head can turn to you. With a chipped neck only what's straight ahead of its body is.
   canFace(p) { return !this.chipped || Math.abs(this.facing(p)) < GIANT.stiff; }
+  // Whether its face is toward you, not only its chest: how far it has turned its head counts. Flat on its back it has a rule of its own. Mike: one ate them with its head facing forward, "it would be better if he was facing me".
+  faces(p) { if (this.downAs === 'back') return true; const to = V(p.x - this.joints.headTop.x, 0, p.z - this.joints.headTop.z); return to.length() < GIANT.gaze.near || to.angleTo(this.faceWay) < GIANT.gaze.wide; }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
-    this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos)) return false;
+    this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos) || !this.faces(player.pos)) return false;
     const low = this.aggro || this.point('neckSpot', player.pos).distanceTo(player.pos) < GIANT.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
     if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
       if (low > GIANT.biteWindup) { this.saving = true; return false; }
@@ -625,6 +627,7 @@ export class Giant {
     if (this.gaping && this.state !== 'attack') p.jaw = lerp(jaw, q.jaw, k(0.24)); else if (this.state !== 'attack' && jaw > q.jaw) p.jaw = lerp(jaw, q.jaw, k(0.13));
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
+    if (this.state === 'fall' && !this.dead && !this.kneed && this.local['knee' + this.kneeSide]?.y < 1.25) { this.kneed = true; this.emit('drop', { points: [this.out(this.local['knee' + this.kneeSide]).setY(this.pos.y)], k: 1, fall: true }); } // the knee under him hits the ground
   }
   // Both heels cut (art/falls.js): the whole body follows a set way down, holds there on its hands, and follows one back up.
   lieDown(p, q, player, k, dt) {
@@ -649,7 +652,7 @@ export class Giant {
     for (const n in f) if (f[n].isVector3) p[n].copy(f[n]); else p[n] = f[n];
     p.headYaw = lerp(p.headYaw, yaw, k(0.12)); p.flat = true; p.fall = this.dead ? clamp01((this.t - 0.25) / 1.6) ** 2 : 0;
     q.handL.copy(f.handL); q.handR.copy(f.handR); q.curl = p.curl; const L = p.handL.clone(), R = p.handR.clone(); this.moveArms(p, q, handRate, dt); if (p.gripL) p.handL.copy(L); if (p.gripR) p.handR.copy(R); this.local = solvePose(p);
-    if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard }); }
+    if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard, fall: this.state === 'fall' && hard >= 1 }); } // `fall`: his whole weight comes down, for the thud
   }
   // How a wide, heavy body stands and walks: weight on its right leg, the left one forward and out, knees bent, a hunch, one shoulder lower. It keeps very still: a slow breath, and a head that turns slowly to follow you.
   slouch(q, go, ph) {

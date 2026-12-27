@@ -1,11 +1,11 @@
 // Clip That: plays a clip back in the real drawing, sound and words, with a line to scrub along. The rules never run: every step is put back as it stood (film.js).
 // It borrows the picture from the run you paused, and hands it back at the run's own last moment.
 import { diedAs } from './effects.js';
-import { V, clamp, lerp } from './math.js';
+import { V, clamp } from './math.js';
 import { TICK } from './config.js';
 import { ChaseCamera } from './camera.js';
 import { Clock } from './clock.js';
-import { Projector } from './film.js';
+import { Projector, aimed, towards } from './film.js';
 import { Winder } from './wind.js';
 import { icon } from './icons.js';
 import { still } from './picture.js';
@@ -41,18 +41,19 @@ export class Replay {
 
   // --- time --------------------------------------------------------------------------------------
   step(quiet = false) {
-    const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.city.world.giants = g.giants; this.wasLook = this.look; this.look = { yaw: more.yaw, pitch: more.pitch };
-    if (!this.wasLook) this.wasLook = this.look; c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock); /* slow for just as long as it was then */ return true;
+    const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.since = 0; this.city.world.giants = g.giants; this.look = { yaw: more.yaw, pitch: more.pitch };
+    c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); Object.assign(this.clock, more.clock); /* slow for just as long as it was then */ return true;
   }
-  draw(dt, a = 1) {
-    const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, turn = this.look.yaw - this.wasLook.yaw; c.yaw = this.wasLook.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * a; c.pitch = lerp(this.wasLook.pitch, this.look.pitch, a);
+  // Her aim never waits for a step, in slow motion or while a hit holds the picture, so it goes on from this step's to where the mouse had it by the next one: `u` of the way.
+  draw(dt, a = 1, u = 0) {
+    const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, { yaw, pitch } = aimed(this.look, this.clip.keys?.[this.i], u); c.yaw = yaw; c.pitch = pitch;
     c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = clock.focus; view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
   }
   // Goes to a step. A little further on it just plays there, unseen. Anywhere else it starts from what stood a moment before.
   seek(to, rough = false) {
     to = clamp(Math.round(to), this.first, this.last); const { view, hud, clock, chase } = this, from = this.i, lead = rough ? ROUGH : LEAD; [view.onShed, view.timber.onBrush, view.player.raven.onSound] = [null, null, null]; clock.reset();
     if (from === undefined || this.jumped !== this.clip || to < from || to > from + 60 || this.loose && !rough) {
-      const start = Math.max(0, to - lead), more = this.film.show(start), g = this.film.game, p = g.player; this.jumped = this.clip; this.i = start; this.time = start * TICK; this.look = this.wasLook = { yaw: more.yaw, pitch: more.pitch }; this.city.world.giants = g.giants;
+      const start = Math.max(0, to - lead), more = this.film.show(start), g = this.film.game, p = g.player; this.jumped = this.clip; this.i = start; this.time = start * TICK; this.look = { yaw: more.yaw, pitch: more.pitch }; this.city.world.giants = g.giants;
       chase.reset(p.pos, more.yaw, more.pitch); hud.reset(); this.winder.cancel(); chase.apply(view.camera); view.moment(g, this.clip.marks.filter((m) => m.what === 'hole' && m.step <= start).map((m) => [{ id: m.id, pos: V(...m.at), yaw: m.yaw }, (start - m.step) * TICK])); this.draw(0);
     }
     this.loose = rough; let owed = 0; while (this.i < to) { this.step(true); this.time = this.i * TICK; if (++owed < 3 && this.i < to) continue; clock.still = 0; this.draw(owed * TICK); owed = 0; }
@@ -60,8 +61,8 @@ export class Replay {
   }
   frame(raw) {
     if (this.want !== null) { const [to, rough] = this.want; this.want = null; this.seek(to, rough); }
-    if (!this.playing) return; const { clock, sound } = this, dt = raw * this.speed; clock.speed = this.speed; this.time += dt; let ended = false; clock.advance(dt, 0, () => { ended = !this.step() || ended; });
-    this.draw(dt, ended ? 1 : clock.part); sound.update(this.film.game.player, !!this.film.game.over); sound.time({ pace: clock.pace * Math.min(1, this.speed), remains: clock.remains / this.speed, began: clock.began, aim: clock.aim }); this.line(); if (ended || this.i >= this.last) this.pause(true);
+    if (!this.playing) return; const { clock, sound } = this, dt = raw * this.speed; clock.speed = this.speed; this.time += dt; this.since = (this.since || 0) + dt; let ended = false, stepped = false; clock.advance(dt, 0, () => { ended = !this.step() || ended; stepped = true; }); if (stepped) this.since = clock.left;
+    this.draw(dt, ended ? 1 : clock.part, ended ? 0 : towards(clock, this.since)); sound.update(this.film.game.player, !!this.film.game.over); sound.time({ pace: clock.pace * Math.min(1, this.speed), remains: clock.remains / this.speed, began: clock.began, aim: clock.aim }); this.line(); if (ended || this.i >= this.last) this.pause(true);
   }
   pause(on = this.playing) {
     if (!on && this.i >= this.last) this.seek(this.first); this.playing = !on; const { sound } = this; if (on) { sound.hush(); sound.pause(); } else sound.start(); this.refresh(); this.wake();
