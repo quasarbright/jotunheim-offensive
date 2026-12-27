@@ -8,7 +8,7 @@ import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
 import { MIRROR, topFirst } from './lake.js';
 import { SUN, NEW, RICH } from './look.js';
-import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
+import { dice, WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 
 const HALF = 212, ASK = typeof location === 'undefined' ? null : new URLSearchParams(location.search), PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const WANTED = ASK !== null && ASK.get('light') !== 'today', AIR = [142, 16, 142]; // AIR: how many spots across, up and along the light in the air is known at, 3 m apart and 2 m up
@@ -24,7 +24,7 @@ export const HOURS = {
 // What's different with the light worked out ahead of time. The sun stands higher and along the street, so half of the street lies in it. tools/light-bake.cpp has the same sun.
 const AHEAD = { late: { at: [-0.36, 0.50, 0.80], sun: [1.38, 1.08, 0.78], glow: 0xffe2b4, sky: [[-0.1, 0xd2cbd2], [0.02, 0xdccfcd], [0.09, 0xb3bcd8], [0.24, 0x7196d2], [0.5, 0x4470b8], [1, 0x24488c]] }, dusk: {} };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uFine: RICH, uFarSun: { value: null }, uFarAt: { value: new THREE.Matrix4() }, uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uFine: RICH, uDice: { value: WOOD ? dice() : null }, uFarSun: { value: null }, uFarAt: { value: new THREE.Matrix4() }, uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `${SNOW ? '#define SNOW_NEW' : ''}
 ${WOOD ? FINISH_PARS : ''}
