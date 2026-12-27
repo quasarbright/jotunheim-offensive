@@ -23,6 +23,9 @@ function rune(strokes, w, deep) {
 
 // --- the rune belt ------------------------------------------------------------------------------
 const STONE = 0x4d5a70, BRONZE = 0xd99a45, LEATHER = 0x5d3c28, DARK = color(0x25324a), LIT = color(0x5fe6ff), HOT = color(0xffffff);
+// One stone in its bronze ring, and the rune that's cut in it. The ones over the bottom of the screen are the same (display.js).
+export const stone = () => solid((s, w) => { const ring = (z, r) => ({ w, pts: ngon(8, r).map(([x, y]) => V(x, y, z)) }); s.loft([ring(-0.012, 0.082), ring(0.018, 0.084), ring(0.026, 0.074)], () => color(BRONZE)); s.loft([ring(0.02, 0.07), ring(0.04, 0.064)], () => color(STONE)); });
+export function sign(i) { const m = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ userData: SHINE, color: DARK })); m.scale.set(0.043, 0.043, 0.03); m.position.z = 0.038; return m; }
 // Where the stones sit, turned about the hips from the middle of the back: the first three across her back, then her front right, her front left, and the sixth where the buckle was.
 const AROUND = [[-0.98, 1], [0, 1], [0.98, 1], [2.08, 0.9], [-2.08, 0.9], [Math.PI, 0.96]];
 export class RuneBelt {
@@ -34,8 +37,8 @@ export class RuneBelt {
     this.buckle = solid((s, w) => s.loft([-0.176, -0.156].map((z) => ({ w, pts: ngon(8, 0.046, 0.054).map(([x, y]) => V(x, y + 0.05, z)) })), () => color(BRONZE))); belt.add(this.buckle);
     art.body.attach('pelvis', belt, at);
     this.stones = AROUND.map(([turn, size], i) => {
-      const g = new THREE.Group(), disc = solid((s, w) => { const ring = (z, r) => ({ w, pts: ngon(8, r).map(([x, y]) => V(x, y, z)) }); s.loft([ring(-0.012, 0.082), ring(0.018, 0.084), ring(0.026, 0.074)], () => color(BRONZE)); s.loft([ring(0.02, 0.07), ring(0.04, 0.064)], () => color(STONE)); });
-      const mark = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ userData: SHINE, color: DARK })); mark.scale.set(0.043, 0.043, 0.03); mark.position.z = 0.038;
+      const g = new THREE.Group(), disc = stone();
+      const mark = sign(i);
       const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.z = 0.05;
       const pop = new THREE.Mesh(sparks(), new THREE.MeshBasicMaterial({ userData: SHINE, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); pop.visible = false;
       g.add(disc, mark, halo, pop); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); g.scale.setScalar(size); belt.add(g); return { g, mark, halo, pop, on: 1, flash: 0 };

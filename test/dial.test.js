@@ -14,7 +14,7 @@ test('The dial is ready only when it is full, and in Berserk it counts down the 
 });
 test('It says what to press', () => { assert.ok(dial('Tap').includes('<p class="press">Tap</p>')); assert.ok(!/NaN|undefined/.test(dial('Tap'))); });
 test('Pressing too soon never takes the glow off a dial that fills right after', () => {
-  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8'); assert.match(css, /\.dial\.full svg \{ filter: drop-shadow/); const e = fake(); e.on.add('soon'); turnDial(e, { left: 1, on: false }); assert.deepEqual([...e.on], ['full']);
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8'); assert.match(css, /\.dial\.full canvas \{ filter: drop-shadow/); const e = fake(); e.on.add('soon'); turnDial(e, { left: 1, on: false }); assert.deepEqual([...e.on], ['full']);
 });
 test('Every bonus has a name, and one without is never shown', async () => {
   const { bonusLines } = await import('../src/hud.js'); assert.deepEqual(bonusLines({ perfect: 300, nonsense: 900 }), [['Berserk Attack', 300]]);

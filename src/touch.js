@@ -2,6 +2,8 @@
 // to aim, where a tap also shoots the hook. Presses go into the same line as keys, with the moment they happened.
 import { TOUCH, Tether, Pairs, Label, arrows, aimGain } from './touch-rules.js';
 import { dial, turnDial } from './dial.js';
+import { runeLook } from './runes.js';
+import { BURST } from './config.js';
 import { carve } from '../ui/carve.js';
 
 // A shard of dark ice with a bright rim, and a lit edge along its top.
@@ -35,7 +37,7 @@ export class Touch {
   clear() { this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
   // Fills in the hook for a step. In a giant's hand only Slice does anything, so it calls for you and the rest fades.
   step(p, i, at, dt, game = null) {
-    if (game) turnDial(this.keys.drop, game.rush);
+    if (game) turnDial(this.keys.drop, game.rush, Array.from({ length: BURST.runes }, (_, i) => (runeLook(game.player, i).lit ? 1 : 0)));
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
     if (this.label.step(p.wouldJump, at)) this.keys.jump.classList.toggle('jumps', this.label.on);
