@@ -293,7 +293,7 @@ export class Game {
     if (t.perched && !t.aloft && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; } const gazed = (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.parried || 0), sent = t.returned === 'home';
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
-    const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red; if (swing.perfect && bonuses.super) { bonuses.perfect = bonuses.super; delete bonuses.super; } // the same points, by the name of what she did
+    const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : sent ? 'returned' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red; if (swing.perfect && bonuses.super) { bonuses.perfect = bonuses.super; delete bonuses.super; } // the same points, by the name of what she did
     if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t, this.streak, speed, FOCUS.again === 'super' ? !!swing.held : ['shattered', 'pulverized'].includes(rank));
     fillRush(this, own * Math.min(times, RUSH.streak));
@@ -341,7 +341,7 @@ export class Game {
   checkSpells() {
     const p = this.player; for (const t of this.giants) {
       if (t.aloft && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
-      if (!t.aloft) continue; if (t.struck) { t.returned = 'home'; t.spell = null; this.killGiant(t, 0, 0); continue; } if (!t.coming || p.grabbed) continue;
+      if (!t.aloft) continue; if (t.sentHome) { t.returned = 'home'; t.spell = null; this.killGiant(t, 0, 0); continue; } if (!t.coming || p.grabbed) continue;
       if (p.attacking && p.blue && (t.spell.far < HEX.parry || t.touches(p))) { if (this.swing) this.swing.hit = true; const point = t.spell.pos.clone(); p.aimSlice(point); t.parry(); p.earnRunes(); this.emit('parry', { giant: t, point }); p.startFocus('followup', Math.max(p.speed, FOCUS.to)); continue; }
       if (!t.touches(p) || p.frozen) continue; const point = t.spell.pos.clone(); t.spell = null; this.emit('spellhit', { giant: t, point });
       if (this.hearts > HEARTS.spell) { this.hurt(HEARTS.spell, t); continue; } this.hurt(HEARTS.spell, t); this.beaten = null; p.freeze(); p.frozen.by = t; this.emit('frozen', { giant: t, point: p.pos.clone() });
