@@ -4,7 +4,7 @@
 import { V, clamp01, dir } from './math.js';
 import { Giant } from './giant.js';
 import { closestOnSegment } from './world.js';
-import { HEX, HUNT, TICK } from './config.js';
+import { HEX, HUNT, PARRY, TICK } from './config.js';
 
 const S = HEX.size, LOW = 0.27 * S, TALL = 1.62 * S, THICK = 0.32 * S; // her body, from the hem of her gown to her eyes
 // One step of the hunt: turns `vel` toward `goal` and moves `pos`. `clear(pos, way, far)` says what's in the way ({ dist, normal }), and it goes round that.
@@ -75,18 +75,20 @@ export class Witch extends Giant {
   // --- the spell -------------------------------------------------------------------------------
   fly(p, dt) {
     const s = this.spell; s.was.copy(s.pos); s.age += dt; if (!s.back && (!p || s.age > HUNT.life)) return this.fizzle();
-    const goal = s.back ? this.point('neckSpot') : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); hunt(s.pos, s.vel, goal, s.age, dt, s.back, solid);
+    if (s.back && !s.goal) return this.straight(s, dt); const goal = s.back ? s.goal.giant.point(s.goal.part, s.pos) : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); hunt(s.pos, s.vel, goal, s.age, dt, s.back, solid);
     const step = s.pos.clone().sub(s.was), long = step.length(), hit = !s.back && long > 1e-6 && this.world.raycast(s.was, step.divideScalar(long), long + 0.2); if (hit) { s.pos.copy(hit.point); return this.fizzle(); } // cover works, if you put it in the way late enough. Sent back, it stops for nothing
-    s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > 5) s.pos.copy(goal); return; }
+    s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > PARRY.tires) s.pos.copy(goal); return; }
     this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
   }
+  // Sent back at nobody: it flies on till it meets something.
+  straight(s, dt) { const way = dir(s.vel), hit = this.world.raycast(s.pos, way, HUNT.back.speed * dt); s.pos.addScaledVector(way, HUNT.back.speed * dt); if (hit || s.age > PARRY.gone) { if (hit) s.pos.copy(hit.point); this.fizzle(); } }
   fizzle() { const { pos } = this.spell; this.spell = null; this.emit('spellbreak', { point: pos.clone() }); }
   // How long till the spell gets to you, in seconds.
   static due(s, p) { const to = p.pos.clone().sub(s.pos), d = to.length(), closing = s.vel.clone().sub(p.vel).dot(to) / Math.max(d, 1e-3); return closing > 1 ? Math.max(0, d - HEX.hit) / closing : Infinity; }
   // Whether it passed through her this step, counting how she moved too.
   touches(p) { const s = this.spell, a = s.was.clone().sub(p.prevPos), b = s.pos.clone().sub(p.pos); return this.coming && closestOnSegment(V(), a, b).length() < HEX.hit; }
-  get sentHome() { const s = this.spell; return !this.dead && !!s && s.back && closestOnSegment(this.point('neckSpot'), s.was, s.pos).distanceTo(this.point('neckSpot')) < 1.6; }
-  parry() { const s = this.spell; s.back = true; s.age = 0; s.vel.copy(dir(this.point('neckSpot').sub(s.pos))).multiplyScalar(HUNT.back.speed); this.returned = true; }
+  // Hit back: off along `way`, and after `goal` ({ giant, part }) if there is one.
+  parry(way = dir(this.point('neckSpot').sub(this.spell.pos)), goal = null) { const s = this.spell; s.back = true; s.age = 0; s.goal = goal; s.vel.copy(way).multiplyScalar(HUNT.back.speed); }
 
   // --- being cut -------------------------------------------------------------------------------
   settle() {}

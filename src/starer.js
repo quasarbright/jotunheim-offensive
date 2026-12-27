@@ -15,7 +15,7 @@ export class Starer extends Giant {
   // `at` is a spot on the wall's middle line, `yaw` the way he faces, into the town. On a roof it's a spot on its ridge, and `slope` how far the roof drops per meter in front of him.
   constructor(city, at, yaw, rand = Math.random, slope = 0) {
     super(city, at, yaw, rand, false); this.perched = true; this.build = BUILDS.kinds[3]; this.pose = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; this.eye = { open: 0, power: 0 }; this.time = 0; this.head = [0, 0]; this.spin = [0, 0]; this.lean = 0; this.shut = 0;
-    this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false; this.heldOff = false; this.slip = 0;
+    this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false; this.back = null; /* his beam, sent back: { from, to, left }, see parry.js */ this.heldOff = false; this.slip = 0;
     this.slope = slope; this.pos.copy(at); if (slope) this.pos.y = at.y + ROOF.sits - 8.62; else { this.pos.addScaledVector(V(-Math.sin(yaw), 0, -Math.cos(yaw)), WALL_THICK / 2 - 2.1); this.pos.y = WALL_HEIGHT + 1.35 - 8.62; } this.prevPos.copy(this.pos); this.refresh(); this.sit(1); this.sit(1); this.prevLocal = this.local;
   }
   // The third eye can only be cut while it's open, and then it's the end of him.
@@ -46,7 +46,7 @@ export class Starer extends Giant {
       if (this.aim >= 1) this.next('hold'); else if (this.aim <= 0 && !see) this.rest();
     } else if (this.stage === 'hold') { if (this.left <= 0) { this.next('fire'); this.burned = false; this.behind = null; this.emit('beam', { point: this.source }); } }
     else if (this.stage === 'fire') { if (!p && this.burned) this.left = Math.min(this.left, 0.22); /* she's in pieces: the light goes, so you see them */ this.fire = clamp01((STARE.fire - this.left) / 0.07) * clamp01(this.left / 0.25); if (p && !this.burned) this.chase(p, see, dt); if (this.left <= 0) { this.emit('rested'); return this.rest(); } }
-    if (this.target) this.end = this.reachOf(this.target);
+    if (this.target) this.end = this.back && p ? this.back.from.clone().addScaledVector(dir(this.source.sub(this.back.from)), 1.7) : this.reachOf(this.target); // sent back, it stops at her blades
   }
   rest() { this.next('rest'); this.lost = 0; }
   // The beam sweeps after you, faster than you can run or swing at an easy pace, and always in one smooth line. Going really fast it never gets there: it slides off to burn just behind you.

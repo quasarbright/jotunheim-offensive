@@ -2,7 +2,8 @@
 import { V, clamp } from './math.js';
 
 // Where she looks to a 65,000th of a radian, the camera to 4 mm. The game plays the rounded one, so playing the numbers again goes exactly the same way.
-const TURN = 65536, SPOT = 256, TAPS = 'wasdWASD';
+export const TURN = 65536;
+const SPOT = 256, TAPS = 'wasdWASD';
 export const NUMBERS = 12, ASKS = ['x', 'y', 'vertical', 'stop', 'reel', 'jumpPressed', 'hooks', 'cutDrops', 'slash', 'slashTap', 'snap', 'rush', 'taps', 'look', 'eye']; // how many numbers a step takes, and everything they say
 export function steady(i) {
   const q = (x) => Math.round(x * SPOT), look = i.look, taps = (i.taps || []).slice(0, 12).reduce((n, t) => n * 9 + TAPS.indexOf(t) + 1, 0);

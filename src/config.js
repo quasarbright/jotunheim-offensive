@@ -235,6 +235,9 @@ export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, r
 // She and the laser giants take turns, so "hide or go fast" and "stand and hit it back" never come at once. `turn`: how long one kind waits before the other kind holds off for it.
 export const TURN = 4;
 export const HUNT = { start: 38, gain: 13, most: 100, turn: 2.6, more: 0.9, life: 9, back: { speed: 150, turn: 9 } };
+// Sending things back (src/parry.js). Her spell goes after whoever is within `off` degrees of her aim, up to `far` meters off. The beam goes straight, to a part within `off` degrees or `near` meters of her aim. `neck`: the neck counts as this much nearer to her aim than it is.
+// `reach`: how near his beam has to be (m), `late`: how long after the slash it still counts, `lasts`: how long the beam then goes on at least (s). `hits`: how near the spell has to get (m), `tires`: when it stops missing him (s), `gone`: when one with nobody to chase is over (s).
+export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, late: 0.12, lasts: 0.7, hits: 1.8, tires: 2.5, gone: 4 };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
 // A block of ice she can tap her way out of takes `STRUGGLE.ice` taps, fewer than a hand, because she's falling meanwhile. It melts by itself after `melts` seconds. `crash`: a hit that takes more speed than this (m/s) breaks it and costs `HEARTS.crash`.
 // In a giant's hand the ice comes first, and his clock runs at `held` of its speed meanwhile. `safe`: a moment after breaking out when nothing gets her.

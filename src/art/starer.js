@@ -37,11 +37,11 @@ export class Stare {
     const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false })); m.material.userData.shine = true; m.visible = false; scene.add(m); return m; };
     this.burst = [ball(1, 0x0a7dff, 0.55), ball(0.62, 0xc8f0ff, 0.95)]; this.time = 0;
   }
-  // aim: 0 to 1, how far the thin light has grown. fire: 0 to 1, how much of the beam there is.
-  update(dt, from, to, aim, fire) {
-    this.time += dt; const far = from.distanceTo(to), beat = 1 + 0.07 * Math.sin(this.time * 53) + 0.05 * Math.sin(this.time * 91), thin = aim > 0 && fire <= 0, w = fire > 0 ? 0.95 * smooth(fire) * beat : 0.035 + 0.13 * aim * aim;
+  // aim: 0 to 1, how far the thin light has grown. fire: 0 to 1, how much of the beam there is. `ball`: how big the light is where it lands. `wide`: how thick the beam is.
+  update(dt, from, to, aim, fire, ball = 1, wide = 1) {
+    this.time += dt; const far = from.distanceTo(to), beat = 1 + 0.07 * Math.sin(this.time * 53) + 0.05 * Math.sin(this.time * 91), thin = aim > 0 && fire <= 0, w = fire > 0 ? 0.95 * wide * smooth(fire) * beat : 0.035 + 0.13 * aim * aim;
     this.all.forEach((m, i) => { m.visible = thin ? i > 0 : fire > 0; m.position.copy(from); m.lookAt(to); const r = w * [1.75, 1, 0.36][i]; m.scale.set(r, r, far); }); this.mid.material.opacity = thin ? 0.25 + 0.6 * aim : 0.62; this.core.material.opacity = thin ? 0.12 + 0.8 * aim * aim : 1;
-    this.burst.forEach((m, i) => { m.visible = fire > 0; m.position.copy(to); m.rotation.set(this.time * 9, this.time * 7 + i, 0); m.scale.setScalar(Math.max(0.01, 3.1 * smooth(fire) * beat)); });
+    this.burst.forEach((m, i) => { m.visible = fire > 0; m.position.copy(to); m.rotation.set(this.time * 9, this.time * 7 + i, 0); m.scale.setScalar(Math.max(0.01, 3.1 * ball * smooth(fire) * beat)); });
   }
   dispose() { for (const m of [...this.all, ...this.burst]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
 }

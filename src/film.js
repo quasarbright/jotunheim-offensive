@@ -7,7 +7,7 @@ import { Player } from './player.js';
 import { Giant, solvePose } from './giant.js';
 import { Starer } from './starer.js';
 import { Witch } from './witch.js';
-import { asked } from './record.js';
+import { asked, TURN } from './record.js';
 import { Clock } from './clock.js';
 import { focusTime } from './focus.js';
 import { buildCity } from './city.js';
@@ -128,6 +128,10 @@ export const paceOf = ({ slowed, rate, ease, kept, aim }) => ({ slowed, rate, ea
 export const pacing = (g) => Object.assign(new Clock(), g.pace);
 // Plays the steps in `keys` with nobody watching. `each(events, n)` hears what happened in each.
 export function goOn(g, clock, keys, each = () => {}) { for (const n of keys) clock.advance(clock.step, 0, () => { g.tick(n.look ? n : asked(n)); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); each(events, n); }); }
+// Where the mouse had the view `u` of the way from a step (`look`, its yaw and pitch) to the next one, whose keys are `next`.
+export function aimed(look, next, u) { if (!next) return look; const turn = next[0] / TURN - look.yaw; return { yaw: look.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * u, pitch: look.pitch + (next[1] / TURN - look.pitch) * u }; }
+// That `u`, in real time: `since` the last step, against how long till the next one, with whatever holds the picture meanwhile.
+export const towards = (clock, since) => since / (since + clock.held + clock.step - clock.left);
 // Plays a pasted moment out again and films it, to watch what somebody copied.
 export function acted(city, { clip, keys }) {
   const g = playOn(city, clip, 0), film = new Film(city), clock = pacing(g), keep = (n, events) => film.keep(g, { events, yaw: n ? n[0] / 65536 : g.player.yaw || 0, pitch: n ? n[1] / 65536 : 0, clock: paceOf(clock) }, n);

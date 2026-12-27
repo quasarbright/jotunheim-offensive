@@ -66,3 +66,8 @@ test('The beam turns smoothly from one picture to the next, at any speed she fli
     assert.ok(n > 60, `${n}`); assert.ok(rough / n < 0.03, `at ${speed} m/s, ${rough} of ${n} pictures jump`);
   }
 });
+test('Shutting his own eyes to fire never makes him cry: only cut eyes do', async () => {
+  const { View } = await import('../src/render.js'), wept = (t) => { let n = 0; const view = { beat: 0, wounds: { gush: () => (n += 1, V()) }, snow: { stamp() {} } }, a = { world: (v) => v.clone(), face: V(0, 0, -1), eyeSpots: () => [{ at: V(), side: V(1, 0, 0) }, { at: V(), side: V(-1, 0, 0) }] }; for (let i = 0; i < 20; i++) View.prototype.weep.call(view, t, a, 0.02); return n; };
+  const t = { id: 1, blind: 1, injured: { L: 0, R: 0, knee: 0 }, cutLegs: {}, severed: {}, point: () => V() };
+  assert.equal(wept({ ...t, perched: true }), 0); assert.ok(wept(t) > 0);
+});
