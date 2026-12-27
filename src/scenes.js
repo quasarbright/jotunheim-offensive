@@ -39,15 +39,10 @@ function wallTurn(g) {
   const n = g.time - r.at; if (n > 0.8) r.to ||= p.pos.clone().addScaledVector(w.along, 16).setY(p.pos.y + 7).addScaledVector(w.out, -3); if (r.to && p.vel.dot(w.along) < -0.93 * p.speed) r.off = true;
   const way = r.off ? w.along.clone().negate() : w.along; return { y: 1, look: r.to && !r.off ? r.to.clone().sub(p.pos).normalize() : way.clone().addScaledVector(w.out, -0.15).normalize(), hooks: [!!r.to && !r.off], reel: !!r.to && !r.off };
 }
-// Facing the wall and running along it, then the other key: up, over and back, and once more.
-function wallBack(g) {
-  const w = bigWall(g), p = g.player, n = g.time; if (!g.run) { atBig(g, null, -12, 1.2, 9, 0); p.vel.copy(w.along).multiplyScalar(26).addScaledVector(w.out, -3); g.run = { at: 0, side: Math.sign(w.along.dot(V(w.out.z, 0, -w.out.x))) }; }
-  return { x: g.run.side * (n < 1.1 || n > 2.7 ? 1 : -1), y: 0, look: w.out.clone().negate() };
-}
-// Facing the wall, the keys take her any way over it: up, right, up, left, and slanting between.
+// Facing the wall, the keys take her any way over it: up, right, up again, and slanting between. Never back the way she came: that takes the hook.
 function wallAnyWay(g) {
   const w = bigWall(g), p = g.player; let r = g.run; if (!r || g.time - r.at > 4.4) { atBig(g, null, 0, 2, 3, 0); p.vel.copy(w.out).multiplyScalar(-12).setY(6); r = g.run = { at: g.time }; }
-  const n = g.time - r.at, [x, y] = n < 0.7 ? [0, 1] : n < 1.6 ? [1, 0] : n < 2.1 ? [0, 1] : n < 3.1 ? [-1, 0] : [-1, 1]; return { x, y, look: w.out.clone().negate() };
+  const n = g.time - r.at, [x, y] = n < 0.7 ? [0, 1] : n < 1.6 ? [1, 0] : n < 2.1 ? [0, 1] : n < 3.1 ? [1, 1] : [1, 0]; return { x, y, look: w.out.clone().negate() };
 }
 
 // One slice in each direction, over and over: a straight flight past a giant's neck, slash held on the way in and let go close by.
@@ -169,7 +164,6 @@ export const SCENES = [
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then leap up it, still holding W'], ['wallflip', 'Wall run straight up, then backflip away'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
   { id: 'wallturn', name: 'Wall run, swing round on the hook, and back the other way', time: 4.5, on: 'hero', cam: [3.14, 0.06, 10], view: 'game', states: [], events: ['wallrun', 'attach', 'wallswing', 'release'], set(g, c) { atBig(g, c, -20, 1.2, 6, 0.9); g.run = null; }, act(g) { return wallTurn(g); } },
-  { id: 'wallback', name: 'Wall run facing the wall, then right back: up and over in a tight arc', time: 4.2, on: 'hero', cam: [3.14, 0.06, 11], view: 'game', states: [], events: ['wallrun'], set(g, c) { atBig(g, c, -12, 1.2, 9, 0); g.run = null; }, act(g) { return wallBack(g); } },
-  { id: 'wallfree', name: 'Wall run any way: facing the wall, up and to both sides', time: 4.3, on: 'hero', cam: [3.14, 0.08, 14], view: 'game', states: [], events: ['wallrun'], set(g, c) { atBig(g, c, 0, 2, 3, 0); g.run = null; }, act(g) { return wallAnyWay(g); } },
+  { id: 'wallfree', name: 'Wall run any way: facing the wall, up, along and slanting', time: 4.3, on: 'hero', cam: [3.14, 0.08, 14], view: 'game', states: [], events: ['wallrun'], set(g, c) { atBig(g, c, 0, 2, 3, 0); g.run = null; }, act(g) { return wallAnyWay(g); } },
   ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js
 ];
