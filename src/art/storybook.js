@@ -6,7 +6,10 @@
 import { charts, pack, fits, sealed, surfaces, WIDTH } from './bake.js';
 import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
+<<<<<<< HEAD
 import { MIRROR } from './lake.js';
+=======
+>>>>>>> origin/master
 import { SUN, NEW, RICH } from './look.js';
 import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 

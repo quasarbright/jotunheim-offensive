@@ -50,10 +50,10 @@ export class Pieces {
 // The body's own slabs, once it has come apart: rigid pieces that fly, land and sink into the snow.
 const between = (p, a, b) => { const d = b.clone().sub(a), k = clamp01(p.clone().sub(a).dot(d) / Math.max(d.lengthSq(), 1e-6)); return p.distanceTo(a.clone().addScaledVector(d, k)); }; // how far a point is from the line a to b
 const FLASH = { full: 0.1, fade: 0.25 }; // seconds a piece of armor stays white after the hit that broke it, and takes to go black again
-// Plain white over a piece of armor, whatever the light. Like the piece itself it melts away right at the lens.
+// Plain white over a piece of armor, whatever the light. Up close it's only a pale sheen, so a hit from right beside it doesn't fill the screen, and like the piece itself it melts away right at the lens.
 const white = () => {
   const m = poly({ near: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), build = m.onBeforeCompile;
-  m.onBeforeCompile = (s) => { build(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(1.0);\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'white'; return m;
+  m.onBeforeCompile = (s) => { build(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(1.0); diffuseColor.a *= mix(0.15, 1.0, smoothstep(2.5, 9.0, length(vViewPosition)));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'white'; return m;
 };
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; this.first = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([V(), V(), V()]), white()); this.first.frustumCulled = false; scene.add(this.first); this.age = 0; } // the white is drawn once at the start, unseen, so the first armor to break doesn't make the game wait for it
