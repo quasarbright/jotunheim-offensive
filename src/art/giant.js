@@ -79,7 +79,7 @@ let early = null;
 export function ahead() { const i = [0, 1, 2].find((k) => !cache[k + LOOKS.length]); if (i === undefined) return; if (early?.i !== i) early = { i, j: solvePose(bindPose(BUILDS.kinds[i])) }; if (bodyReady(i, early.j, 3)) cache[i + LOOKS.length] = buildNorse(i); }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
-  if (GLASS) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: cubeEyes(look, new THREE.Color(0x080808)) }; }
+  if (GLASS) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { cubes: true, look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: cubeEyes(look, new THREE.Color(0x080808)) }; }
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mid = { pelvis: 0.5, chest: 0.5 }, [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips;
   // The light inside, seen wherever two slabs don't quite meet.
   const core = (cuts) => slab(cuts, { rough: 0.05, color: GLOW });
@@ -178,7 +178,7 @@ function slabs(m) {
   const out = new Map(), put = (key, bone, g, i, at) => { const o = out.get(key) || out.set(key, { bone, position: [], color: [], round: [] }).get(key); for (let k = i; k < i + 3; k++) for (const n of ['position', 'color', 'round']) { const a = g.attributes[n]; if (!a) continue; const v = [a.getX(k), a.getY(k), a.getZ(k)]; if (at && n === 'position') { inHead(V(...v)).add(at).toArray(v); } o[n].push(...v); } };
   const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, p = g.attributes.position;
   for (let i = 0; i < p.count; i += 3) { const sum = {}; for (let k = i; k < i + 3; k++) for (const [a, b] of [[si.getX(k), sw.getX(k)], [si.getY(k), sw.getY(k)]]) { const n = LUMP(BONES[a][0]); sum[n] = (sum[n] || 0) + b; } let bone = Object.entries(sum).sort((a, b) => b[1] - a[1])[0][0]; const x = p.getX(i) + p.getX(i + 1) + p.getX(i + 2); put(/^(chest|pelvis)$/.test(bone) ? bone + (x < 0) + (bone === 'chest' && p.getY(i) > m.bind.chest.y - 0.6) : bone, bone, g, i); }
-  for (const part of [m.jaw.low, m.jaw.up, ...(m.open ? [m.open.hair] : [])]) for (let i = 0; i < part.attributes.position.count; i += 3) put('head', 'head', part, i, m.bind.neck);
+  for (const part of [m.jaw.low, m.jaw.up, ...(m.open ? [m.open.hair] : []), ...(m.cubes ? [m.lids] : [])]) /* a loose cube head keeps two dark eyes */ for (let i = 0; i < part.attributes.position.count; i += 3) put('head', 'head', part, i, m.bind.neck);
   return [...out.values()].map((o) => { const geometry = new THREE.BufferGeometry(); for (const n of ['position', 'color']) geometry.setAttribute(n, new THREE.Float32BufferAttribute(o[n], 3)); geometry.computeVertexNormals(); geometry.computeBoundingSphere(); const s = geometry.boundingSphere; return { bone: o.bone, geometry, center: s.center.clone(), r: s.radius * 0.72 }; });
 }
 

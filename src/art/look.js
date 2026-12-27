@@ -75,7 +75,7 @@ export class Halos {
   dispose() { this.geometry.dispose(); this.points.material.dispose(); }
 }
 
-const plain = (glass) => glass ? 'vec3(0.17, 0.46, 0.64)' : 'vec3(0.074, 0.327, 0.61)'; // a weak spot with its light out
+const plain = (glass) => glass ? 'vec3(0.07, 0.235, 0.42)' : 'vec3(0.074, 0.327, 0.61)'; // a weak spot with its light out
 // Glass ice. Each flat facet mirrors the sky once, bends your look inward, and a little way in there are other broken facets, seen through the first, over a cold light at the heart.
 // The way inside is worked out in the giant's own rest pose, so what's in there stays put as he moves.
 const INSIDE = `
@@ -120,7 +120,7 @@ ${MELTS}`); s.fragmentShader = CRACKS + (glass ? INSIDE : '') + 'varying float v
     else { ${glass ? CLEAR : 'outgoingLight += diffuseColor.rgb * (edge * 0.55 + through * 0.9) * vec3(0.7, 1.0, 1.1) + glint * 0.35;'} outgoingLight = mix(outgoingLight, vec3(0.80, 0.86, 0.93) * (0.55 + 0.45 * dot(outgoingLight, vec3(0.33))), uFrost); }
     if (uHurt > 0.0 && vColor.b <= 6.0) { float by = 1.0 - smoothstep(0.35, 1.5, distance(vRest, uBite.xyz) / uBite.w); outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.5, 0.6, 0.65) + vec3(0.62, 0.1, 0.1), uHurt * by * 0.8); } // the ice round it catches the light
     if (uRime.w > 0.0) { float q = distance(vRest, uRime.xyz) + 0.9 * zig(dot(vRest, vec3(0.7, 0.4, 0.5))) + 0.5 * zig(dot(vRest, vec3(-0.9, 1.3, 0.6))); outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + vec3(0.13, 0.22, 0.36), 0.8 * (1.0 - smoothstep(uRime.w - 0.5, uRime.w, q))); }
-    float split = cracked(vRest), lit = min(uGlow, 1.0), flare = max(uGlow - 1.0, 0.0); outgoingLight *= mix(vec3(0.5, 0.56, 0.68), vec3(1.0), lit); outgoingLight = mix(outgoingLight, mix(vec3(0.24, 0.4, 0.6), vec3(0.62, 0.98, 1.0), lit) * mix(vec3(1.0), vec3(1.55, 0.56, 0.52), uHurt * (1.0 - smoothstep(2.0, 3.2, distance(vRest, uBite.xyz)))) + flare * vec3(0.16, 0.02, 0.02), split);
+    float split = cracked(vRest), lit = min(uGlow, 1.0), flare = max(uGlow - 1.0, 0.0); outgoingLight *= mix(${glass ? 'vec3(0.74, 0.80, 0.90)' : 'vec3(0.5, 0.56, 0.68)'}, vec3(1.0), lit); outgoingLight = mix(outgoingLight, mix(vec3(0.24, 0.4, 0.6), vec3(0.62, 0.98, 1.0), lit) * mix(vec3(1.0), vec3(1.55, 0.56, 0.52), uHurt * (1.0 - smoothstep(2.0, 3.2, distance(vRest, uBite.xyz)))) + flare * vec3(0.16, 0.02, 0.02), split);
     if (uZap.w != 0.0) { float zapK = abs(uZap.w), rage = step(uZap.w, 0.0); // struck by lightning: light from inside, spreading down from the neck. x: how far it has got, y: jumps about, z: how high the neck is
       float got = (1.0 - smoothstep(uZap.x - 2.5, uZap.x, distance(vRest, vec3(0.0, uZap.z, 0.0)))) * (1.0 - smoothstep(uZap.z - 0.1, uZap.z + 0.3, vRest.y)), front = exp(-max(uZap.x - distance(vRest, vec3(0.0, uZap.z, 0.0)), 0.0) * 0.22); vec3 zp = vRest + uZap.y; float thin = min(vein(zp, vec3(0.31, 0.90, -0.30), 0.5), vein(zp, vec3(-0.77, 0.22, 0.60), 0.45));
       outgoingLight = mix(outgoingLight, outgoingLight * mix(0.6, 0.42, rage) + mix(vec3(0.16, 0.55, 1.15), vec3(1.2, 0.1, 0.05), rage) * (0.55 + 0.6 * edge), (0.4 + 0.5 * front) * got * zapK); outgoingLight = mix(outgoingLight, mix(vec3(0.9, 1.05, 1.2), vec3(1.25, 0.92, 0.82), rage), got * zapK * (1.0 - smoothstep(0.02, 0.07, thin)) * (0.55 + 0.45 * front)); } // cracks round a chip are red too
