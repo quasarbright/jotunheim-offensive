@@ -2,26 +2,38 @@
 // as on a phone saving its battery, which holds every page to 30 frames a second however little there is to draw.
 import { lerp } from './math.js';
 
-// The aim is 60 frames a second. It goes by whole seconds, so a hitch when something breaks never changes the picture, and a screen that draws 120 times a second is held to the same aim.
-const AIM = 1 / 55, BLOCK = 1, SLOW = 4, OF = 5, HELPED = 0.93, AGAIN = 60, EASY = 45; // a second is slow if its frames last longer than this on average; steps down when SLOW of the last OF seconds were, or the first two after a step down; what's left of a frame's time if a step helped; seconds until it may try again after nothing helped (doubles each time); easy seconds before it tries a step back up
+// It aims for the frame rate picked in the settings, 60 unless you change it. It goes by whole seconds, so a hitch when something breaks never changes the picture, and a screen that draws 120 times a second is held to the same aim.
+const NEAR = 55 / 60, BLOCK = 1, SLOW = 4, OF = 5, HELPED = 0.93, AGAIN = 60, EASY = 45; // a second is slow if it had less than this much of the frames asked for; steps down when SLOW of the last OF seconds were, or the first two after a step down; what's left of a frame's time if a step helped; seconds until it may try again after nothing helped (doubles each time); easy seconds before it tries a step back up
 // Sharpness (pixels drawn per screen pixel), and how many frames each picture of the shadows lasts. With `glow` there's one more step: the glow goes off, once the picture is down to a pixel per screen pixel or so.
 // `glass` is off from the first step down, and always on a phone: the ice then has no broken facets inside, and keeps its reflections.
-export function levels(ratio, phone, glow = false) { return steps(ratio, phone, glow).map((l, i) => ({ ...l, glass: !phone && i === 0 })); }
+// `quality` is the best it may look: High is everything. Medium draws fewer pixels, with less smoothing of edges and no facets inside the ice. Low also leaves the glow out, and takes the shadows' picture every other frame.
+export const QUALITY = ['Low', 'Medium', 'High'], TARGETS = [30, 60, 75, 90, 100, 120, 144, 165, 240];
+export function levels(ratio, phone, glow = false, quality = 'High') {
+  const all = steps(ratio, phone, glow).map((l, i) => ({ ...l, glass: !phone && i === 0 })); if (quality === 'High') return all; const least = phone ? 1 : 0.7, low = quality === 'Low';
+  const first = { ratio: Math.max(least, ratio * (low ? 0.6 : 0.8)), shadows: low ? 2 : 1, glass: false, samples: low ? 0 : 2, ...(glow && { bloom: !low }) };
+  return [first, ...all.filter((l) => l.ratio < first.ratio - 0.01 || !low && l.bloom === false && l.ratio <= first.ratio).map((l) => ({ ...first, ratio: l.ratio, shadows: Math.max(l.shadows, first.shadows), ...(glow && { bloom: first.bloom && l.bloom }) }))];
+}
 function steps(ratio, phone, glow) {
   const list = [{ ratio, shadows: 1 }]; for (let r = ratio * 0.8; r > (phone ? 0.9 : 0.6); r *= 0.8) list.push({ ratio: Math.max(phone ? 1 : 0.7, r), shadows: phone && r < 1.4 ? 2 : 1 }); if (!glow) return list;
   const i = Math.max(1, list.findLastIndex((l) => l.ratio > 0.95)); return [...list.slice(0, i + 1).map((l) => ({ ...l, bloom: true })), ...list.slice(i).map((l) => ({ ...l, bloom: false }))];
 }
 export class Pace {
-  constructor(list) { this.list = list; this.at = 0; this.mean = 1 / 60; this.top = 0; this.easy = 0; this.rest = 0; this.wait = AGAIN; this.from = null; this.up = 0; this.skip = 0; this.need = SLOW; this.again(); }
+  constructor(list, { auto = true, target = 60 } = {}) { this.auto = auto; this.target = target; this.quick = Infinity; this.half = [0, 0]; this.list = list; this.at = 0; this.mean = 1 / 60; this.top = 0; this.easy = 0; this.rest = 0; this.wait = AGAIN; this.from = null; this.up = 0; this.skip = 0; this.need = SLOW; this.again(); }
   get now() { return this.list[this.at]; }
   again() { this.sum = 0; this.count = 0; this.last = []; }
   fresh() { this.top = 0; } // a new run may try again what was too much for the last one
   go(to) { this.need = to > this.at ? 2 : SLOW; this.at = to; this.again(); this.skip = 0.5; this.easy = 0; return true; } // the frames right after a change don't count
+  // From the settings. It starts from the best the list has.
+  set({ list = this.list, auto = this.auto, target = this.target }) { Object.assign(this, { list, auto, target, at: 0, top: 0, easy: 0, rest: 0, wait: AGAIN, from: null, up: 0, skip: 0.5, need: SLOW }); this.again(); }
+  // A target above 60 stops at what the screen can show, going by the quickest half second it has seen, menus too: drawing less can't make a 60 screen show 120. Up to 60 it never doubts the screen, because a machine that slow looks just like a slow screen.
+  get aim() { return Math.min(this.target, Math.max(60, 1 / this.quick)) * NEAR; }
+  see(dt) { this.half[0] += dt; if (++this.half[1] < 30) return; this.quick = Math.min(this.quick, this.half[0] / 30); this.half = [0, 0]; }
   // Takes how long the last frame lasted. True when `now` has changed.
   frame(dt) {
+    this.see(dt); if (!this.auto) return false;
     this.mean = lerp(this.mean, dt, 0.04); this.rest -= dt; if ((this.skip -= dt) > 0) return false;
     this.sum += dt; if (++this.count < 8 || this.sum < BLOCK) return false;
-    const block = this.sum / this.count, slow = block > AIM; this.sum = 0; this.count = 0; this.last = [...this.last, { block, slow }].slice(-OF); this.easy = slow ? Math.max(0, this.easy - 5) : this.easy + 1; if (this.up) this.up--; if (this.last.length === OF) this.need = SLOW;
+    const block = this.sum / this.count, slow = block > 1 / this.aim; this.sum = 0; this.count = 0; this.last = [...this.last, { block, slow }].slice(-OF); this.easy = slow ? Math.max(0, this.easy - 5) : this.easy + 1; if (this.up) this.up--; if (this.last.length === OF) this.need = SLOW;
     if (this.last.filter((b) => b.slow).length < this.need) { if (this.from && this.last.length === OF) this.from = null; // it keeps up now
       if (!this.from && this.at > this.top && this.easy >= EASY) { this.up = 10; return this.go(this.at - 1); } return false; }
     if (this.up) { this.up = 0; this.top = this.at + 1; return this.go(this.at + 1); } // it slowed down again: back, and it stays there for this run
