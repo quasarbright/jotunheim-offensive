@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
 import { Witch, hunt } from '../src/witch.js';
+import { SEATS } from '../src/starer.js';
 import { HEX, HUNT, SCORE, HEARTS, FREEZE } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
@@ -11,7 +12,7 @@ const OPEN = V(0, 60, 60); // over the roofs, with nothing in the way
 const met = (pos = OPEN, off = V(0, 0, -50)) => { const g = fresh(pos.clone()), t = g.addWitch(pos.clone().add(off)); t.here = 1; t.next('wait', 0.05); t.away = 99; return { g, t, p: g.player }; };
 // Holds her still in the air while `n` steps go by, or till `done`.
 const hold = ({ g, p }, at, n, done = () => false, more = {}) => { const log = []; for (let i = 0; i < n && !done(log); i++) { if (!p.frozen) { p.pos.copy(at); p.prevPos.copy(at); p.vel.set(0, 0, 0); } g.tick(input(p, more)); log.push(...g.events); g.events.length = 0; } return log; };
-const thrown = (m, at = OPEN) => { hold(m, at, 300, (l) => l.some((e) => e.type === 'throw')); assert.ok(m.t.spell, 'she never threw'); return m; };
+const thrown = (m, at = OPEN) => { hold(m, at, 300, (l) => l.some((e) => e.type === 'throw'), { look: dir(m.t.pos.clone().sub(at)) }); assert.ok(m.t.spell, 'she never threw'); return m; };
 const swing = (p, blue = true) => { p.primed = false; p.slash = 0.05; p.heavy = true; p.cutBlue = blue; };
 
 test('She gathers for a while where you can hear it, throws, and the spell costs you a heart', () => {
@@ -58,3 +59,9 @@ test('She comes only after some kills, and never counts as one of the giants in 
   const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.aloft).length; for (let i = 0; i < 400; i++) g.conjure(); assert.equal(up(), 0); g.kills = HEX.come.at(-1)[0]; for (let i = 0; i < 6000; i++) g.conjure(); assert.equal(up(), HEX.come.at(-1)[1]); g.giants.forEach((t) => assert.ok(t.perched));
 });
 test('The arrow goes to the spell that’s coming, nearest first', () => { const m = thrown(met()), { t } = m; const far = t.danger; assert.ok(far > 0); t.spell.far = 5; assert.ok(t.danger > far); t.parry(); assert.equal(t.danger, 0); });
+test('She only casts where you can see her, and comes to where you look when you never do', () => { const m = met(), { t } = m; t.next('wait', 0.05); const away = { look: V(0, 0, 1) }, log = hold(m, OPEN, 200, () => false, away); assert.ok(!log.some((e) => e.type === 'gather')); const more = hold(m, OPEN, 400, (l) => l.some((e) => e.type === 'gather'), away); assert.ok(more.some((e) => e.type === 'fade') && more.some((e) => e.type === 'gather')); assert.ok(t.pos.clone().sub(OPEN).normalize().dot(away.look) > HEX.view); });
+test('She and a laser giant never go for you at the same moment, and both get their turn', () => {
+  const m = met(), { g, t, p } = m, s = g.addStarer(SEATS.reduce((a, b) => (b.at.distanceTo(OPEN) < a.at.distanceTo(OPEN) ? b : a))); let both = 0, cast = 0, beams = 0; p.hearts = 3;
+  for (let i = 0; i < 4000; i++) { g.hearts = 3; t.away = 99; s.sees = () => true; const look = t.pos.clone().sub(OPEN).normalize(); for (const e of hold(m, OPEN, 1, () => false, { look })) { if (e.type === 'gather') cast++; if (e.type === 'beam') beams++; } if (t.casting && s.stage !== 'rest') both++; if (p.stun || p.frozen) { p.stun = null; p.frozen = null; } if (g.over) break; }
+  assert.equal(both, 0); assert.ok(cast >= 3 && beams >= 3, `${cast} spells, ${beams} beams`);
+});

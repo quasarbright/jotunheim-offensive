@@ -225,8 +225,11 @@ export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, r
 // The witch (src/witch.js), in the sky. In seconds: `fade` to spin in or out of sight, `first` before she starts, `gather` for the star of ice between her hands to grow, `throw` for the throw, `rest` after a spell is gone, `hop` between two slow teleports.
 // `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that.
-export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 4, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, pull: 9, hit: 1.4, parry: 6.5, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
+export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, pull: 9, hit: 1.4, parry: 6.5, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
 // How her spell hunts. It starts at a fair speed and never stops gaining, so nobody outruns it for long, and it turns harder the longer it lives. `back`: once it's sent back to her.
+// `view`: she only starts a spell when you're looking her way (the cosine of how far off), and after `lost` seconds of not being seen she turns up where you are looking.
+// She and the laser giants take turns, so "hide or go fast" and "stand and hit it back" never come at once. `turn`: how long one kind waits before the other kind holds off for it.
+export const TURN = 4;
 export const HUNT = { start: 38, gain: 13, most: 100, turn: 2.6, more: 0.9, life: 9, back: { speed: 150, turn: 9 } };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
 export const FREEZE = { stand: 0.9, most: 4, slide: 1.6, knock: 6 };

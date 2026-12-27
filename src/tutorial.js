@@ -104,7 +104,7 @@ export const STEPS = [
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the circle on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go when the circle on an eye turns red, before your axes glow. A full charge goes for the neck.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the skull’s circle turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'chip') t.tell('That wasn’t fully charged, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten, and one bite kills. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the skull’s circle turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'chip') t.tell('That wasn’t fully charged, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {

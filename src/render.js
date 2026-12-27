@@ -127,7 +127,7 @@ export class View {
   // Every laser giant's light. Where the beam lands, the snow and ice fly.
   stares(game, dt) {
     const all = this.lights ||= new Map(); for (const [t, s] of all) if (!game.giants.includes(t)) { s.dispose(); all.delete(t); }
-    for (const t of game.giants) { if (!t.perched || t.aloft) continue; let s = all.get(t); if (!s) all.set(t, s = new Stare(this.scene)); const art = this.giants.get(t), at = t.end, on = !t.dead && !!at && !!art; s.update(dt, on ? art.pupil : t.pos, on ? at : t.pos, on ? t.aim : 0, on ? t.fire : 0);
+    for (const t of game.giants) { if (!t.perched || t.aloft) continue; let s = all.get(t); if (!s) all.set(t, s = new Stare(this.scene)); const art = this.giants.get(t), at = t.end, on = !t.dead && !!at && !!art; s.update(dt, on ? art.pupil : t.pos, on ? at : t.pos, on ? t.aim * (1 - 0.75 * (t.slip || 0)) : 0, on ? t.fire : 0);
       if (on && t.fire > 0.5 && Math.random() < dt * 40 * (this.wounds.few ?? 1)) { const up = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5); this.wounds.chip(at.clone(), up.multiplyScalar(26), 0.25 + Math.random() * 0.3); this.puffs.add(at.clone(), up.clone().multiplyScalar(0.35), { size: 0.6, grow: 2.2, life: 0.9, color: 0xeaf6ff, alpha: 0.6, puff: true, drag: 1.5 }); } }
   }
   // Her magic: a burst of splinters where it breaks, the flash as it's sent back, and what's left of her.

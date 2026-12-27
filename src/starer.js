@@ -13,7 +13,7 @@ export class Starer extends Giant {
   // `at` is a spot on the wall's middle line, `yaw` the way he faces, into the town.
   constructor(city, at, yaw, rand = Math.random) {
     super(city, at, yaw, rand, false); this.perched = true; this.build = BUILDS.kinds[3]; this.pose = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; this.eye = { open: 0, power: 0 }; this.time = 0; this.head = [0, 0]; this.spin = [0, 0]; this.lean = 0; this.shut = 0;
-    this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false;
+    this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false; this.heldOff = false; this.slip = 0;
     this.pos.copy(at).addScaledVector(V(-Math.sin(yaw), 0, -Math.cos(yaw)), WALL_THICK / 2 - 2.1); this.pos.y = WALL_HEIGHT + 1.35 - 8.62; this.prevPos.copy(this.pos); this.refresh(); this.sit(1); this.sit(1); this.prevLocal = this.local;
   }
   // The third eye can only be cut while it's open, and then it's the end of him.
@@ -35,8 +35,8 @@ export class Starer extends Giant {
   // Rests, wakes, follows you with a thin light, holds dead still for a moment, burns, and shuts the eye again.
   next(stage) { this.stage = stage; this.left = STARE[stage]; }
   stare(p, dt) {
-    const see = !!p && this.sees(p); this.left -= dt;
-    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = null; if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
+    const see = !!p && this.sees(p); this.left -= dt; this.slip += ((p && p.speed >= STARE.dodge ? 1 : 0) - this.slip) * (1 - Math.exp(-dt * 9)); // while you're too fast for him his light goes faint, so you can tell
+    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = null; if (see && this.heldOff) this.left = 0.2; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
     if (see) { this.lost = 0; if (this.stage === 'wake' || this.stage === 'aim') this.target = this.target ? this.target.lerp(p.pos, 1 - Math.exp(-dt * STARE.follow)) : p.pos.clone(); } else this.lost += dt;
     if (this.stage === 'wake') { this.wake = clamp01(this.wake + dt / STARE.wake); if (this.left <= 0) { this.next('aim'); this.beats = 0; } }
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone

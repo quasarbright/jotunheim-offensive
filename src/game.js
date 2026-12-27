@@ -1,7 +1,7 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { freshRush, fillRush, runRush, leap, runLeaps } from './rush.js';
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX, TURN } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, SEATS } from './starer.js';
@@ -59,7 +59,7 @@ export class Game {
     this.time += TICK; if (input.look) this.look = input.look;
     runRush(this, input);
     if (!this.over) { p.tick(input); this.noteAir(); }
-    for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
+    this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
     if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkSpells(); this.checkGiantHits(); runLeaps(this); if (this.player.frozen) { if (this.player.frozen.broke) this.die('frozen', this.player.frozen.by); } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten); }
     this.trees.tick(this);
@@ -102,6 +102,11 @@ export class Game {
     const p = this.player.pos, up = this.giants.filter((t) => t.perched && !t.aloft && !t.dead), most = STARE.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up.length >= most || (this.gazeIn -= TICK) > 0) return; this.gazeIn = 1;
     const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, free = SEATS.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < STARE.apart) && !this.sees({ ...s.at, y: WALL_HEIGHT })); if (!free.length) return;
     this.addStarer(free[Math.floor(this.rand() * free.length)]); this.gazeIn = STARE.every;
+  }
+  // A laser giant and a witch never go for you at the same moment: one wants you gone or hidden, the other wants you to stand and swing.
+  takeTurns() {
+    const up = this.giants.filter((t) => t.perched && !t.dead), witches = up.filter((t) => t.aloft), eyes = up.filter((t) => !t.aloft), staring = eyes.some((t) => t.stage !== 'rest'), casting = witches.some((t) => t.casting);
+    for (const t of witches) t.heldOff = staring; for (const t of eyes) t.heldOff = casting || witches.some((w) => w.due > TURN);
   }
   addStarer(s) { const t = new Starer(this.city, s.at, s.yaw, this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.

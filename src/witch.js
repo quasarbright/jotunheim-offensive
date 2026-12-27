@@ -16,7 +16,7 @@ export function hunt(pos, vel, goal, age, dt, back = false, clear = null) {
 export class Witch extends Giant {
   constructor(city, at, yaw = 0, rand = Math.random) {
     super(city, at, yaw, rand, false); this.perched = this.aloft = true; // up where no giant walks, so she never counts as one of those in the streets
-    this.here = 0; this.time = 0; this.vel = V(); this.alert = 100; this.goal = null; this.away = HEX.hop; this.spell = null; this.returned = false; this.gather = 0; this.act = 'drift'; this.beat = 0; this.next('come', HEX.fade); this.shift();
+    this.here = 0; this.time = 0; this.vel = V(); this.alert = 100; this.goal = null; this.away = HEX.hop; this.spell = null; this.returned = false; this.unseen = this.due = 0; this.heldOff = false; this.gather = 0; this.act = 'drift'; this.beat = 0; this.next('come', HEX.fade); this.shift();
   }
   refresh() { if (this.joints) this.shift(); else super.refresh(); }
   // Every joint a rule could ask for is somewhere on her.
@@ -30,6 +30,7 @@ export class Witch extends Giant {
   get buried() { return this.here < 0.2; } // not there yet, or gone: nothing to hit or hook
   get eyeOpen() { return false; }
   get whole() { return true; }
+  get casting() { return !this.dead && (this.stage === 'gather' || this.stage === 'throw' || this.coming); }
   get coming() { return !this.dead && !!this.spell && !this.spell.back; }
   // The arrow on screen goes to the spell that's closest to her.
   get danger() { return this.coming ? 1 + 2 * clamp01(1 - this.spell.far / 90) : 0; }
@@ -57,7 +58,8 @@ export class Witch extends Giant {
     else if (this.stage === 'go') { this.here = clamp01(this.here - dt / HEX.fade); this.act = 'cross'; if (hooked) this.next('come', HEX.fade); /* held on to, she can't get away */ else if (this.here <= 0) this.hop(p); }
     else if (this.stage === 'wait') { this.act = this.spell?.back ? 'ward' : 'drift';
       if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) { this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); }
-      else if (this.left <= 0) { if (this.clear(p.pos)) { this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); } else this.left = 0.3; }
+      else if (this.left <= 0) { const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
+        if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); } else this.left = 0.3; }
     } else if (this.stage === 'gather') { this.act = this.left < HEX.throw ? 'draw' : 'hold'; if (!p) this.next('wait', HEX.rest); else if (this.left <= 0) { this.next('throw', HEX.throw); const at = this.held; this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.start), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() }); } }
     else if (this.stage === 'throw') { this.act = this.left > HEX.throw - 0.2 ? 'throw' : 'thrown'; this.gather = 0; if (this.left <= 0) this.next('wait', HEX.rest); }
   }
