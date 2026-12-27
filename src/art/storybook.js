@@ -251,14 +251,14 @@ function dome(mesh, hour) { const stops = hour.sky.map(([y, h]) => [y, new THREE
 
 // The glow. The picture is halved again and again with a wide filter, then added back up from the smallest, so light falls off smoothly over a third of the screen with no edge, no blocks
 // and nothing that flickers as you move. This is the method from Call of Duty: Advanced Warfare (Jorge Jimenez, SIGGRAPH 2014).
-const GLOW = { all: 0.5, own: 4.5, wide: 0.7, power: 1 }, FEW = 6; // how much very bright snow and sky add, how much lamps and spots do, how far it spreads, and how many halvings
+const GLOW = { all: 0.5, own: 4.5, wide: 0.7, power: 1 }, FEW = 5; // how much very bright snow and sky add, how much lamps and spots do, how far it spreads, and how many halvings
 class Glow {
   constructor() {
     this.eye = new THREE.Camera(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     const mat = (body, u) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { px: { value: new THREE.Vector2() }, t: { value: null }, ...Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 px; ${body}` });
     const half = (first) => mat(`${first ? `vec3 at(vec2 o) { vec4 c = texture2D(t, u + o * px); float l = dot(c.rgb, vec3(0.25, 0.5, 0.25)); if (!(l >= 0.0 && l < 100.0)) return vec3(0.0); return min(c.rgb, vec3(2.0)) * ${GLOW.all.toFixed(3)} * smoothstep(0.35, 1.2, l) + c.rgb / max(max(c.r, max(c.g, c.b)), 0.2) * ${GLOW.own.toFixed(3)} * clamp(1.0 - c.a, 0.0, 1.0); } // a lamp's glow goes by how much of the dot it fills, and by nothing else, so far lamps don't flicker as you move` : 'vec3 at(vec2 o) { return texture2D(t, u + o * px).rgb; }'}
-      void main() { vec3 a = at(vec2(-2.0, 2.0)), b = at(vec2(0.0, 2.0)), c = at(vec2(2.0, 2.0)), d = at(vec2(-2.0, 0.0)), e = at(vec2(0.0)), f = at(vec2(2.0, 0.0)), g = at(vec2(-2.0)), h = at(vec2(0.0, -2.0)), i = at(vec2(2.0, -2.0)), j = at(vec2(-1.0, 1.0)), k = at(vec2(1.0)), l = at(vec2(-1.0)), m = at(vec2(1.0, -1.0));
-        gl_FragColor = vec4((j + k + l + m) * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + e * 0.125, 1.0); }`, {});
+      ${first ? `void main() { vec3 sum = vec3(0.0); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += at((vec2(float(x), float(y)) - 1.5) * 2.4); gl_FragColor = vec4(sum / 16.0, 1.0); }` /* straight to a quarter of the size, as wide as two halvings. They were the two dearest passes, and nothing this soft needs them */ : `void main() { vec3 a = at(vec2(-2.0, 2.0)), b = at(vec2(0.0, 2.0)), c = at(vec2(2.0, 2.0)), d = at(vec2(-2.0, 0.0)), e = at(vec2(0.0)), f = at(vec2(2.0, 0.0)), g = at(vec2(-2.0)), h = at(vec2(0.0, -2.0)), i = at(vec2(2.0, -2.0)), j = at(vec2(-1.0, 1.0)), k = at(vec2(1.0)), l = at(vec2(-1.0)), m = at(vec2(1.0, -1.0));
+        gl_FragColor = vec4((j + k + l + m) * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + e * 0.125, 1.0); }`}`, {});
     this.first = half(true); this.half = half(false);
     const tent = 'vec3 tent(sampler2D s, vec2 p) { return (4.0 * texture2D(s, u).rgb + 2.0 * (texture2D(s, u + vec2(p.x, 0.0)).rgb + texture2D(s, u - vec2(p.x, 0.0)).rgb + texture2D(s, u + vec2(0.0, p.y)).rgb + texture2D(s, u - vec2(0.0, p.y)).rgb) + texture2D(s, u + p).rgb + texture2D(s, u - p).rgb + texture2D(s, u + vec2(p.x, -p.y)).rgb + texture2D(s, u + vec2(-p.x, p.y)).rgb) / 16.0; }';
     this.up = mat(`uniform sampler2D own; uniform float wide; ${tent} void main() { gl_FragColor = vec4(mix(texture2D(own, u).rgb, tent(t, px), wide), 1.0); }`, { own: null, wide: GLOW.wide });
@@ -268,7 +268,7 @@ class Glow {
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { g: null, rim: U.tRim.value, power: GLOW.power, sun: new THREE.Vector4(), beam: U.tBeam.value }); // half a step of even noise, so slow changes of color never show bands
   }
   size(r, w, h) { if (this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; const make = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
-    this.full = make(w, h, { depthBuffer: true, samples: r.getPixelRatio() > 1.5 ? 2 : 4 }); this.down = Array.from({ length: FEW }, (_, i) => make(w / 2 ** (i + 1), h / 2 ** (i + 1))); this.back = this.down.slice(0, -1).map((t) => make(t.width, t.height)); }
+    this.full = make(w, h, { depthBuffer: true, samples: r.getPixelRatio() > 1.5 ? 2 : 4 }); this.down = Array.from({ length: FEW }, (_, i) => make(w / 2 ** (i + 2), h / 2 ** (i + 2))); this.back = this.down.slice(0, -1).map((t) => make(t.width, t.height)); }
   free() { for (const t of [this.full, ...(this.down || []), ...(this.back || [])]) if (t) t.dispose(); }
   // Looking toward the sun, the whole picture warms and lifts softly from that side.
   toSun(camera) { const to = SUN.clone().transformDirection(camera.matrixWorldInverse), z = Math.max(0.35, -to.z), k = 0.5 / Math.tan(camera.fov * Math.PI / 360), a = camera.aspect; this.last.uniforms.sun.value.set(0.5 + to.x / z * k / a, 0.5 + to.y / z * k, a, clamp01(0.35 - to.z * 0.9)); }
@@ -276,7 +276,7 @@ class Glow {
   draw(r, scene, camera, bloom = true) {
     const s = r.getDrawingBufferSize(new THREE.Vector2()); this.size(r, s.x, s.y); const shadows = r.shadowMap.autoUpdate; r.setRenderTarget(this.full); r.render(scene, camera); r.shadowMap.autoUpdate = false;
     const m = this.last, off = !bloom; if (bloom) this.down.forEach((t, i) => this.pass(r, i ? this.half : this.first, i ? this.down[i - 1] : this.full, t));
-    let small = this.down.at(-1); if (bloom) for (let i = FEW - 2; i >= 0; i--) { this.up.uniforms.own.value = this.down[i].texture; this.pass(r, this.up, small, this.back[i]); small = this.back[i]; }
+    let small = this.down.at(-1); if (bloom) for (let i = FEW - 2; i >= 0; i--) { this.up.uniforms.own.value = this.down[i].texture; this.up.uniforms.wide.value = i ? GLOW.wide : GLOW.wide ** 2; /* the first one also stands in for the half size there used to be */ this.pass(r, this.up, small, this.back[i]); small = this.back[i]; }
     m.uniforms.power.value = off ? 0 : GLOW.power; m.uniforms.g.value = small.texture; m.uniforms.t.value = this.full.texture; m.uniforms.px.value.set(1 / small.width, 1 / small.height); this.toSun(camera); this.quad.material = m; r.setRenderTarget(null); r.render(this.quad, this.eye); r.shadowMap.autoUpdate = shadows;
   }
 }
