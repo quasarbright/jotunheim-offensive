@@ -4,6 +4,7 @@
 import { THREE, V } from '../math.js';
 import { RUNES } from '../runes.js';
 import { stone, sign } from './runes.js';
+import { star } from './witch.js';
 
 const flip = (p) => V(-p.x, p.y, p.z), color = (h) => new THREE.Color(h);
 // A pile of flat triangles, each with its own color. `mirror` puts in the other half as well.
@@ -63,7 +64,7 @@ function bear(hot, lit = false) {
 // --- taking the pictures ---------------------------------------------------------------------------
 export const ARC = Array.from({ length: 6 }, (_, i) => -66 + 26.4 * i); // where each rune stands over him, in degrees from the top (style.css)
 // Draws everything once. Gives canvases: `heart` (the jewel alone), `empty` (its setting), `runes` [{ dark, lit, part }], where `part` is the sign alone, and for the bear `cold`, `hot`,
-// `light` (what each rune throws on him), `eyes` (lit, with their glow), `aura` (the red glow behind him) and `shade` (a dark one, so he stands out from the snow).
+// `light` (what each rune throws on him), `eyes` (lit, with their glow), `aura` (the red glow behind him) and `shade` (a dark one, so he stands out from the snow). `spell` is a witch's star of ice.
 export function pictures(size = 2) {
   const canvas = document.createElement('canvas'), r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), sky = new THREE.HemisphereLight(0xc4d6ff, 0x39425e, 1.7), sun = new THREE.DirectionalLight(0xfff0dc, 2.6); r.setClearColor(0, 0); sun.position.set(-0.6, 0.9, 0.9); scene.add(sky, sun);
   // `half` is how much the picture shows from its middle to its edge, in the thing's own units.
@@ -75,6 +76,7 @@ export function pictures(size = 2) {
   const glow = (from, layers) => { const out = document.createElement('canvas'), q = out.getContext('2d'); out.width = out.height = D; for (const [color, wide] of layers) { q.shadowColor = color; q.shadowBlur = wide * size; q.drawImage(from, 0, 0); } return out; };
   all.shade = glow(all.cold, [['#0b1424', 5], ['#0b1424', 2.5]]); all.aura = glow(all.hot, [['#ff2a10', 34], ['#ff3b1f', 16], ['#ff5a30', 7]]);
   const awake = head(true, true); awake.children[0].material.colorWrite = false; const lit = take([awake], half, D); all.eyes = glow(lit, [['#ff8a1a', 22], ['#ff9a1e', 12], ['#ffc02e', 7], ['#ffc02e', 7], ['#ffe08a', 3]]);
+  { const s = star(); s.rotation.set(0.25, 0.35, 0.2); all.spell = glow(take([s], 1.3, D), [['#0b1a33', 9], ['#0b1a33', 5], ['#2fb4ff', 12]]); } // a witch's spell, for its warning
   sky.visible = sun.visible = false; all.light = ARC.map((a) => { const l = new THREE.PointLight(0x2fc4ff, 1300, 0, 2); l.position.set(96 * Math.sin(a * Math.PI / 180), 96 * Math.cos(a * Math.PI / 180), -4); return take([gray, l], half, D); });
   r.dispose(); r.forceContextLoss(); return all;
 }
