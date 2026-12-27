@@ -4,7 +4,7 @@
 import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
 import { GIANT, TICK, RANK } from '../config.js';
 import { PARTS, EAT, BUILDS, buildOf, gapes, restPose, solvePose } from '../giant.js';
-import { norseLook, norseGiant, norseJaw, norseEyes, bareEyes, norseHair } from './norse.js';
+import { norseLook, bodyReady, norseGiant, norseJaw, norseEyes, bareEyes, norseHair } from './norse.js';
 import { helmet } from './helmet.js';
 import { Skin, Body } from './body.js';
 import { armor } from './armor.js';
@@ -74,6 +74,9 @@ export function buildNorse(i) {
   const look = norseLook(i), j = solvePose(bindPose(BUILDS.kinds[i])), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead });
   return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, ...(i < LOOKS.length && { guard: helmet(look, look.seed, look.top), armor: armor(look.whole ? { ...look, arm: 0.56, fist: 0.53, leg: 0.64 } : look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) } }), jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
 }
+// The warriors take a while to carve, so it's done a few milliseconds a frame from the moment the page opens. One that's needed sooner is finished on the spot.
+let early = null;
+export function ahead() { const i = [0, 1, 2].find((k) => !cache[k + LOOKS.length]); if (i === undefined) return; if (early?.i !== i) early = { i, j: solvePose(bindPose(BUILDS.kinds[i])) }; if (bodyReady(i, early.j, 3)) cache[i + LOOKS.length] = buildNorse(i); }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
   if (GLASS) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: cubeEyes(look, new THREE.Color(0x080808)) }; }

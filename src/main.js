@@ -24,6 +24,7 @@ import { Clips, KINDS, kindOf, star, tail } from './clips.js';
 import { read, write } from './squeeze.js';
 import { SCENES } from './scenes.js';
 import { NEW, ASKED, RICH } from './art/look.js';
+import { ahead } from './art/giant.js';
 import { ABOUT } from './moves.js';
 import { MenuScene } from './menu-scene.js';
 import { EndScene } from './end-scene.js';
@@ -228,7 +229,7 @@ function frame(raw, now = Infinity) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
-  if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
+  ahead(); if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }

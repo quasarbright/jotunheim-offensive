@@ -39,10 +39,11 @@ vec3 fPlane(vec2 p, float size) {
 `;
 // On wood and stone. Changes the color, and gives in \`line\` how much of a worn corner is here.
 export const WORN = `
+uniform float uFine; // 0 on a machine that can't keep up: the corners stay clean, the grain stays
 vec3 worn(vec3 albedo, vec3 p, vec3 n, float full, out float line, out float fold) {
   float d = NONE_, inner = NONE_; for (int i = 0; i < 4; i++) { float r = vRim[i]; if (r < 100.0) d = min(d, r); else if (r < 900.0) inner = min(inner, r - 200.0); }
   vec2 at = vLay.xy + vLay.z * 61.0; float away = 1.0 - 0.85 * smoothstep(22.0, 48.0, distance(p, cameraPosition)), dot_ = max(length(fwidth(p)), 1e-4), near = 1.0 - smoothstep(0.05, 0.16, dot_); // dot_: how many meters a dot of the screen covers
-  float rag = fNoise(at * vec2(0.9, 2.0) + 7.0), chip = fNoise(at * vec2(4.0, 6.0)), w = 0.018 + 0.05 * rag * rag + 0.05 * smoothstep(0.60, 0.74, chip), some = smoothstep(0.46, 0.60, fNoise(at * vec2(0.35, 1.3) + 3.0)); // some corners are worn, most are clean
+  float rag = 0.5, chip = 0.0, some = 0.0, w = 0.03; if (uFine > 0.5) { rag = fNoise(at * vec2(0.9, 2.0) + 7.0); chip = fNoise(at * vec2(4.0, 6.0)); w = 0.018 + 0.05 * rag * rag + 0.05 * smoothstep(0.60, 0.74, chip); some = smoothstep(0.46, 0.60, fNoise(at * vec2(0.35, 1.3) + 3.0)); } // some corners are worn, most are clean
   line = (1.0 - smoothstep(w, w + max(dot_ * 1.2, 0.012), d)) * away * (0.12 + 0.88 * some); fold = exp(-max(inner, 0.0) * 3.0);
   bool snow = full > 0.62 && albedo.b > albedo.r * 0.97; if (snow) { ${SNOW ? '' : 'line = 0.0; fold = 0.0; '}return albedo; }
   float drift = fNoise(at * vec2(0.16, 0.5)), stroke = smoothstep(0.52, 0.52 + max(0.05, dot_ * 2.0), fNoise(at * vec2(0.3, 2.4)) * 0.75 + fNoise(at * vec2(1.1, 7.0) + 19.0) * 0.25);

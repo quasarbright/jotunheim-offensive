@@ -4,10 +4,9 @@ import { THREE, V, clamp01, lerp } from '../math.js';
 
 const C = (h) => new THREE.Color(h), smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
 // How far p is from a tapered rod, and from an egg, both cut to flat sides. A plate is a block with its edges taken off.
-const ROUND = [[0.62, 0], [-0.62, 72 / 2]].flatMap(([y, from]) => [0, 72, 144, 216, 288].map((a) => { const q = (a + from) * Math.PI / 180, c = Math.sqrt(1 - y * y); return V(Math.sin(q) * c, y, -Math.cos(q) * c); })).concat([V(0, 1, 0), V(0, -1, 0)]), SIDES = [0, 60, 120, 180, 240, 300].map((a) => [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)]);
-const most = (list) => { let m = -Infinity; for (const v of list) if (v > m) m = v; return m; };
-function rod(p, o) { const { a, ab, l, r1, r2, front: f, side: s } = o, x = p.x - a.x, y = p.y - a.y, z = p.z - a.z, raw = (x * ab.x + y * ab.y + z * ab.z) / l, t = clamp01(raw), u = x * f.x + y * f.y + z * f.z, v = x * s.x + y * s.y + z * s.z, wide = most(SIDES.map(([c, d]) => u * c + v * d)), end = (raw - t) * Math.sqrt(l), r = r1 + (r2 - r1) * t; return end ? Math.hypot(Math.max(wide, 0), end) - r : wide - r; }
-function egg(p, { c, n }) { const x = p.x - c.x, y = p.y - c.y, z = p.z - c.z; return most(n.map((d) => (x * d.x + y * d.y + z * d.z) * d.k - (d.far ?? 0.95 * d.k))); }
+const ROUND = [[0.62, 0], [-0.62, 72 / 2]].flatMap(([y, from]) => [0, 72, 144, 216, 288].map((a) => { const q = (a + from) * Math.PI / 180, c = Math.sqrt(1 - y * y); return V(Math.sin(q) * c, y, -Math.cos(q) * c); })).concat([V(0, 1, 0), V(0, -1, 0)]);
+function rod(p, o) { const { a, ab, l, r1, r2, front: f, side: s } = o, x = p.x - a.x, y = p.y - a.y, z = p.z - a.z, raw = (x * ab.x + y * ab.y + z * ab.z) / l, t = clamp01(raw), u = x * f.x + y * f.y + z * f.z, v = x * s.x + y * s.y + z * s.z, flat = Math.abs(u) * 0.5 + Math.abs(v) * 0.8660254, wide = Math.max(Math.abs(u), flat), end = (raw - t) * Math.sqrt(l), r = r1 + (r2 - r1) * t; return end ? Math.hypot(Math.max(wide, 0), end) - r : wide - r; }
+function egg(p, o) { const { c } = o, k = o.cut ||= Float64Array.from(o.n.flatMap((d) => [d.x * d.k, d.y * d.k, d.z * d.k, d.far ?? 0.95 * d.k])), x = p.x - c.x, y = p.y - c.y, z = p.z - c.z; let m = -Infinity; for (let i = 0; i < k.length; i += 4) { const e = x * k[i] + y * k[i + 1] + z * k[i + 2] - k[i + 3]; if (e > m) m = e; } return m; }
 
 // The shapes of one side and the middle. s: how softly it melts into what came before it.
 function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
@@ -38,17 +37,30 @@ function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
   return list;
 }
 
-const CELL = 0.17; // the size of the net the skin is caught in
-export function wholeBody(skin, j, tones, build) {
+const CELL = 0.26, BLOCK = 4, SOFT = Math.cos(0.42); // the size of the net the skin is caught in
+// Carving a body takes a fifth of a second or so, too long for one frame. `ready` does a few milliseconds of it at a time while nothing needs it yet; whoever needs one that isn't finished waits for it.
+const works = new Map(), work = (name, j, tones, build) => { if (!works.has(name)) works.set(name, { steps: carve(j, tones, build), made: null }); return works.get(name); };
+const step = (w) => { const s = w.steps.next(); if (s.done) w.made = s.value; return !!w.made; };
+export function ready(name, j, build, ms = 4) { const w = work(name, j, TONES, build), end = performance.now() + ms; while (!w.made && performance.now() < end) step(w); return !!w.made; }
+export function wholeBody(skin, j, tones, build, name) {
+  const w = work(name, j, tones, build), start = skin.pos.length; while (!w.made) step(w);
+  w.made.points.forEach(([p, bones, c, n], i) => { skin.point(p, bones, c); skin.smooth(start / 3 + i, n); }); return w.made;
+}
+function* carve(j, tones, build) {
   const list = shapes(j, build), floor = j.ankleR.y - 0.53, p = V(), box = [V(-6, floor - 0.3, -2.7), V(6, 13.6, 2.4)], [nx, ny, nz] = ['x', 'y', 'z'].map((k) => Math.ceil((box[1][k] - box[0][k]) / CELL) + 1), D = new Float32Array(nx * ny * nz), id = (x, y, z) => x + nx * (y + ny * z);
   for (const o of list) o.box = o.f === egg ? [o.c.clone().sub(o.r), o.c.clone().add(o.r)] : [o.a.clone().min(o.a.clone().add(o.ab)).subScalar(Math.max(o.r1, o.r2)), o.a.clone().max(o.a.clone().add(o.ab)).addScalar(Math.max(o.r1, o.r2))];
   const off = (o, q) => Math.max(o.box[0].x - q.x, q.x - o.box[1].x, o.box[0].y - q.y, q.y - o.box[1].y, o.box[0].z - q.z, q.z - o.box[1].z);
-  const field = (q) => { let d = 9; for (const o of list) { if (off(o, q) > 1.1) continue; const e = o.f(q, o), h = Math.max(o.s - Math.abs(d - e), 0) / o.s; d = Math.min(d, e) - h * h * o.s * 0.25; } const g = floor - q.y, h = Math.max(0.08 - Math.abs(d - g), 0) / 0.08; return Math.max(d, g) + h * h * 0.02; }; // cut flat under the feet
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) D[id(x, y, z)] = field(p.set(box[0].x + x * CELL, box[0].y + y * CELL, box[0].z + z * CELL));
+  const field = (q) => { let d = 9; for (const o of list) { const far = off(o, q); if (far > 1.1 || far >= d + o.s) continue; const e = o.f(q, o), h = Math.max(o.s - Math.abs(d - e), 0) / o.s; d = Math.min(d, e) - h * h * o.s * 0.25; } const g = floor - q.y, h = Math.max(0.08 - Math.abs(d - g), 0) / 0.08; return Math.max(d, g) + h * h * 0.02; }; // cut flat under the feet
+  // Most of the net is nowhere near the skin, so it's looked at a block at a time first.
+  let n_ = 0; const half = (BLOCK - 1) / 2, reach = half * CELL * 1.7321 + 0.15;
+  for (let Z = 0; Z < nz; Z += BLOCK) for (let Y = 0; Y < ny; Y += BLOCK) for (let X = 0; X < nx; X += BLOCK) {
+    if (++n_ % 40 === 0) yield;
+    const all = field(p.set(box[0].x + (X + half) * CELL, box[0].y + (Y + half) * CELL, box[0].z + (Z + half) * CELL)), away = Math.abs(all) > reach;
+    for (let z = Z; z < Math.min(nz, Z + BLOCK); z++) for (let y = Y; y < Math.min(ny, Y + BLOCK); y++) for (let x = X; x < Math.min(nx, X + BLOCK); x++) D[id(x, y, z)] = away ? all : field(p.set(box[0].x + x * CELL, box[0].y + y * CELL, box[0].z + z * CELL)); }
   // One point in every square of the net that the surface runs through, pulled onto it.
   const at = new Map(), pts = [], nrm = [], grad = (q) => { const e = 0.03, r = q.clone(), f = (k) => { r.copy(q); r[k] += e; const a = field(r); r[k] -= 2 * e; return a - field(r); }; return V(f('x'), f('y'), f('z')).normalize(); };
   for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
-    let n = 0, sx = 0, sy = 0, sz = 0; const v = [0, 1, 2, 3, 4, 5, 6, 7].map((c) => D[id(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))]); if (v.every((d) => d > 0) || v.every((d) => d <= 0)) continue;
+    let n = 0, sx = 0, sy = 0, sz = 0; const v = [0, 1, 2, 3, 4, 5, 6, 7].map((c) => D[id(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))]); if (v.every((d) => d > 0) || v.every((d) => d <= 0)) continue; if (++n_ % 60 === 0) yield;
     for (const [a, b] of EDGES) if (v[a] > 0 !== v[b] > 0) { const t = v[a] / (v[a] - v[b]); sx += lerp(a & 1, b & 1, t); sy += lerp(a >> 1 & 1, b >> 1 & 1, t); sz += lerp(a >> 2, b >> 2, t); n++; }
     const q = V(box[0].x + (x + sx / n) * CELL, box[0].y + (y + sy / n) * CELL, box[0].z + (z + sz / n) * CELL); // The surface crosses this square in a few places, each facing its own way. The point goes where those flats meet, so edges come out straight.
     const o = q.clone(), cross = []; for (const [a, b] of EDGES) if (v[a] > 0 !== v[b] > 0) { const t = v[a] / (v[a] - v[b]), c = V(box[0].x + (x + lerp(a & 1, b & 1, t)) * CELL, box[0].y + (y + lerp(a >> 1 & 1, b >> 1 & 1, t)) * CELL, box[0].z + (z + lerp(a >> 2, b >> 2, t)) * CELL); cross.push([c, grad(c)]); }
@@ -56,15 +68,17 @@ export function wholeBody(skin, j, tones, build) {
   }
   const tris = [], quad = (a, b, c, d) => { const [A, B, G, H] = [a, b, c, d].map((i) => at.get(i)); if ([A, B, G, H].includes(undefined)) return; // split the way that keeps to the edges
     const one = [[A, B, G], [A, G, H]], two = [[A, B, H], [B, G, H]], bend = (t) => t.reduce((sum, f) => { const m = pts[f[0]].clone().add(pts[f[1]]).add(pts[f[2]]).divideScalar(3); return sum + Math.abs(field(m)); }, 0); tris.push(...(bend(one) <= bend(two) ? one : two)); };
-  for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) { const d = D[id(x, y, z)] > 0; if (d !== D[id(x + 1, y, z)] > 0) quad(id(x, y - 1, z - 1), id(x, y, z - 1), id(x, y, z), id(x, y - 1, z)); if (d !== D[id(x, y + 1, z)] > 0) quad(id(x - 1, y, z - 1), id(x, y, z - 1), id(x, y, z), id(x - 1, y, z)); if (d !== D[id(x, y, z + 1)] > 0) quad(id(x - 1, y - 1, z), id(x, y - 1, z), id(x, y, z), id(x - 1, y, z)); }
+  for (let z = 1; z < nz - 1; z++, yield) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) { const d = D[id(x, y, z)] > 0; if (d !== D[id(x + 1, y, z)] > 0) quad(id(x, y - 1, z - 1), id(x, y, z - 1), id(x, y, z), id(x, y - 1, z)); if (d !== D[id(x, y + 1, z)] > 0) quad(id(x - 1, y, z - 1), id(x, y, z - 1), id(x, y, z), id(x - 1, y, z)); if (d !== D[id(x, y, z + 1)] > 0) quad(id(x - 1, y - 1, z), id(x, y - 1, z), id(x, y, z), id(x - 1, y, z)); }
   // Which bones a point follows: the shapes nearest to it.
-  const weigh = (q) => { const w = {}; let near = 9; const d = list.map((o) => (off(o, q) > 1.6 ? 9 : o.f(q, o))); d.forEach((e) => { near = Math.min(near, e); }); list.forEach((o, i) => { const k = Math.exp(-(d[i] - near) / 0.16); if (k > 0.02) for (const b in o.w) w[b] = (w[b] || 0) + k * o.w[b]; }); const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, [, x]) => a + x, 0); return Object.fromEntries(top.map(([b, x]) => [b, x / sum])); }, weights = pts.map(weigh);
+  const weigh = (q) => { const w = {}; let near = 9; const d = list.map((o) => (off(o, q) > 1.6 ? 9 : o.f(q, o))); d.forEach((e) => { near = Math.min(near, e); }); list.forEach((o, i) => { const k = Math.exp(-(d[i] - near) / 0.16); if (k > 0.02) for (const b in o.w) w[b] = (w[b] || 0) + k * o.w[b]; }); const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, [, x]) => a + x, 0); return Object.fromEntries(top.map(([b, x]) => [b, x / sum])); }, weights = []; for (const v of pts) { weights.push(weigh(v)); if (++n_ % 200 === 0) yield; }
   const throat = j.pelvis.clone().add(V(0, 4.7, 0.05)), q = V(), tone = (v, n, i) => { const high = smooth((v.y - 1) / 12), up = n.y * 0.5 + 0.5; return tones.deep.clone().lerp(tones.mid, smooth(high * 1.0 + up * 0.35 - 0.12)).lerp(tones.pale, 0.7 * smooth(high * 0.7 + up * 0.6 - 0.4)).lerp(tones.fold, dark[i]).lerp(tones.glow, 0.7 * Math.exp(-Math.max(0, v.distanceTo(throat) - 1.15) * 2.2)); };
-  const dark = pts.map((v, i) => 0.55 * smooth(1.6 - 1.6 * clamp01(field(q.copy(v).addScaledVector(nrm[i], 0.3)) / 0.3))), start = skin.pos.length; // the bottom of a groove is dark
+  yield; const dark = pts.map((v, i) => 0.55 * smooth(1.6 - 1.6 * clamp01(field(q.copy(v).addScaledVector(nrm[i], 0.3)) / 0.3))), out_ = []; // the bottom of a groove is dark
   const top = j.pelvis.y + 0.3, low = j.pelvis.y - 1.3; 
-  for (const t of tris) { const [a, b, c] = t; if (t.every((v) => pts[v].y < top && pts[v].y > low && Math.abs(pts[v].x) < 2.6)) continue; /* under the hide */ q.copy(pts[b]).sub(pts[a]).cross(pts[c].clone().sub(pts[a])); const back = q.dot(nrm[a]) + q.dot(nrm[b]) + q.dot(nrm[c]) < 0; const out = q.clone().normalize(); if (back) out.negate(); for (const v of back ? [a, c, b] : t) { skin.point(pts[v], weights[v], tone(pts[v], out, v)); } }
-  skin.soften(start, 0.42);
-  return { field, weigh, points: pts.length, faces: tris.length };
+  for (const t of tris) { const [a, b, c] = t; if (t.every((v) => pts[v].y < top && pts[v].y > low && Math.abs(pts[v].x) < 2.6)) continue; /* under the hide */ q.copy(pts[b]).sub(pts[a]).cross(pts[c].clone().sub(pts[a])); const back = q.dot(nrm[a]) + q.dot(nrm[b]) + q.dot(nrm[c]) < 0; const out = q.clone().normalize(); if (back) out.negate(); for (const v of back ? [a, c, b] : t) { out_.push([pts[v], weights[v], tone(pts[v], out, v)]); } }
+  // Rounded off, except where it bends by more than SOFT.
+  const flat = new Map(), sides = out_.length / 3, own = []; for (let i = 0; i < sides; i++) { const [A, B, G] = [0, 1, 2].map((k) => out_[i * 3 + k][0]), n = B.clone().sub(A).cross(G.clone().sub(A)), u = n.clone().normalize(); own.push(u); for (const v of [A, B, G]) { if (!flat.has(v)) flat.set(v, []); flat.get(v).push([n, u]); } if (++n_ % 200 === 0) yield; }
+  for (let i = 0; i < out_.length; i++) { const u = own[Math.floor(i / 3)], sum = V(); for (const [n, w] of flat.get(out_[i][0])) if (w.dot(u) > SOFT) sum.add(n); out_[i].push(sum.normalize()); if (++n_ % 300 === 0) yield; }
+  return { field, weigh, points: out_ };
 }
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 

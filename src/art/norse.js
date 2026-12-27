@@ -5,7 +5,7 @@ import { Skin } from './body.js';
 import { WIDE } from '../kinds.js';
 import { GUARD } from './helmet.js';
 import { GLASS } from './finish.js';
-import { wholeBody, wrap, TONES } from './whole.js';
+import { wholeBody, wrap, ready, TONES } from './whole.js';
 import { elderHead } from './elder.js';
 
 const C = (h) => new THREE.Color(h);
@@ -20,6 +20,7 @@ const KIND = [
 if (GLASS) Object.assign(KIND[1], { whole: true, arm: 0.68, wrist: 0.5, leg: 0.72, neck: 0.98, ice: [0x5a9fc6, 0x3b7daa, 0x8cc6de] }); // one body in one piece, to compare
 if (GLASS) { Object.assign(KIND[0], { whole: true, build: { gut: 0.55, thick: 1.1 }, arm: 0.82, wrist: 0.6, leg: 0.88, neck: 1.08, ice: [0x4f90c0, 0x35709f, 0x82b8d8] }); Object.assign(KIND[2], { whole: true, build: { hump: 0.5, thick: 1.28 }, arm: 0.96, wrist: 0.72, leg: 0.98, neck: 1.14, ice: [0x6fa6c2, 0x4a82a4, 0x9cc6d6] }); }
 let NORSE = KIND[0]; // the one being built
+export const bodyReady = (i, j, ms) => !KIND[i].whole || ready(KIND[i].name, j, KIND[i].build, ms); // carves a warrior's body a little at a time. True once it's done
 export const norseLook = (i) => { const N = NORSE = KIND[i]; [ICE, DEEP, PALE].forEach((c, k) => c.set(N.ice[k])); return { name: N.name, shoulder: WIDE[i].shoulder, neck: N.neck, head: N.head, arm: N.arm * 0.75, fist: N.wrist * 1.15, leg: N.leg * 0.8, seed: N.seed, top: N.top, whole: N.whole }; };
 
 const ringer = (rand, rough) => { const j = () => 1 + (rand() - 0.5) * 2 * rough; return (half, y, w, o = V(), k = 1) => { const h = half.map(([x, z]) => [x * j() * k, z * j() * k]), pts = [...h, ...h.slice(1, -1).reverse().map(([x, z]) => [-x * j(), z * j()])]; return { w, pts: pts.map(([x, z]) => V(x, y + (rand() - 0.5) * rough * 1.4, z).add(o)) }; }; };
@@ -71,7 +72,7 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   }
   if (N0.hide && !N0.whole) hide(skin, P, N0, rand);
   finish(skin, look, rng(N0.seed + 1), P(0, 4.62, 0.11), look.neck + 0.5);
-  if (N0.whole) { wrap(skin, j, wholeBody(skin, j, TONES, N0.build)); }
+  if (N0.whole) { wrap(skin, j, wholeBody(skin, j, TONES, N0.build, N0.name)); }
 }
 
 // Its face below the guard, half an outline at a few heights: [side, depth]. The jaw's top edge is the same line as the cheeks' lower edge, so a shut mouth leaves no seam.
