@@ -4,9 +4,10 @@ python3 tools/speed.py before=/path now=/path [--moments cut-run:0.5,multikill:1
 A copy can carry switches: 'plain=/path?wood=old&lake=old'. off=shadows leaves out drawing the shadow picture, off=glow the glow.
 Each time is the 25th, 50th and 75th percentile of milliseconds a frame."""
 import argparse, http.server, json, os, sys
-a = argparse.ArgumentParser(); a.add_argument('copies', nargs='+'); a.add_argument('--moments', default='cut-run:0.5,cut-run:2.6,multikill:1'); a.add_argument('--rounds', type=int, default=15); a.add_argument('--size', default='1440x810'); a.add_argument('--port', type=int, default=8140)
+a = argparse.ArgumentParser(); a.add_argument('copies', nargs='+'); a.add_argument('--moments', default='cut-run:0.5,cut-run:2.6,multikill:1'); a.add_argument('--fly', default='', help='scenes to really play, with seconds: cut-run:5'); a.add_argument('--rounds', type=int, default=15); a.add_argument('--size', default='1440x810'); a.add_argument('--port', type=int, default=8140)
 o = a.parse_args(); pairs = [c.split('=', 1) for c in o.copies]; roots = {k: v.split('?')[0] for k, v in pairs}
-plan = {'copies': list(roots), 'asks': [v.partition('?')[2] for _, v in pairs], 'moments': [[m.split(':')[0], float(m.split(':')[1])] for m in o.moments.split(',')], 'rounds': o.rounds, 'size': [int(n) for n in o.size.split('x')]}
+pairs_ = lambda t: [[m.split(':')[0], float(m.split(':')[1])] for m in t.split(',') if m]
+plan = {'fly': pairs_(o.fly), 'copies': list(roots), 'asks': [v.partition('?')[2] for _, v in pairs], 'moments': pairs_(o.moments), 'rounds': o.rounds, 'size': [int(n) for n in o.size.split('x')]}
 class Serve(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         first, _, rest = path.split('?')[0].lstrip('/').partition('/')
