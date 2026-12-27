@@ -41,16 +41,16 @@ vec3 fPlane(vec2 p, float size) {
 export const WORN = `
 uniform float uFine; // 0 on a machine that can't keep up: the corners stay clean, the grain stays
 vec3 worn(vec3 albedo, vec3 p, vec3 n, float full, out float line, out float fold) {
+  float dot_ = max(length(fwidth(p)), 1e-4); bool snow = full > 0.62 && albedo.b > albedo.r * 0.97; ${SNOW ? '' : 'if (snow) { line = 0.0; fold = 0.0; return albedo; }'}
   float d = NONE_, inner = NONE_; for (int i = 0; i < 4; i++) { float r = vRim[i]; if (r < 100.0) d = min(d, r); else if (r < 900.0) inner = min(inner, r - 200.0); }
-  vec2 at = vLay.xy + vLay.z * 61.0; float away = 1.0 - 0.85 * smoothstep(22.0, 48.0, distance(p, cameraPosition)), dot_ = max(length(fwidth(p)), 1e-4), near = 1.0 - smoothstep(0.05, 0.16, dot_); // dot_: how many meters a dot of the screen covers
-  float rag = 0.5, chip = 0.0, some = 0.0, w = 0.03; if (uFine > 0.5) { rag = fNoise(at * vec2(0.9, 2.0) + 7.0); chip = fNoise(at * vec2(4.0, 6.0)); w = 0.018 + 0.05 * rag * rag + 0.05 * smoothstep(0.60, 0.74, chip); some = smoothstep(0.46, 0.60, fNoise(at * vec2(0.35, 1.3) + 3.0)); } // some corners are worn, most are clean
-  line = (1.0 - smoothstep(w, w + max(dot_ * 1.2, 0.012), d)) * away * (0.12 + 0.88 * some); fold = exp(-max(inner, 0.0) * 3.0);
-  bool snow = full > 0.62 && albedo.b > albedo.r * 0.97; if (snow) { ${SNOW ? '' : 'line = 0.0; fold = 0.0; '}return albedo; }
+  vec2 at = vLay.xy + vLay.z * 61.0; float away = 1.0 - 0.85 * smoothstep(22.0, 48.0, distance(p, cameraPosition)), near = 1.0 - smoothstep(0.05, 0.16, dot_); // dot_: how many meters a dot of the screen covers
+  float rag = 0.5, chip = 0.0, some = 0.0, w = 0.03; if (uFine > 0.5 && d < 0.12 + max(dot_ * 1.2, 0.012)) { rag = fNoise(at * vec2(0.9, 2.0) + 7.0); chip = fNoise(at * vec2(4.0, 6.0)); w = 0.018 + 0.05 * rag * rag + 0.05 * smoothstep(0.60, 0.74, chip); some = smoothstep(0.46, 0.60, fNoise(at * vec2(0.35, 1.3) + 3.0)); } // some corners are worn, most are clean. Farther in there's no line to work out
+  line = (1.0 - smoothstep(w, w + max(dot_ * 1.2, 0.012), d)) * away * (0.12 + 0.88 * some); fold = exp(-max(inner, 0.0) * 3.0);${SNOW ? ' if (snow) return albedo;' : ''}
   float drift = fNoise(at * vec2(0.16, 0.5)), stroke = smoothstep(0.52, 0.52 + max(0.05, dot_ * 2.0), fNoise(at * vec2(0.3, 2.4)) * 0.75 + fNoise(at * vec2(1.1, 7.0) + 19.0) * 0.25);
   { float g = dot(albedo, vec3(0.3, 0.5, 0.2)), red = clamp((albedo.r - max(albedo.g, albedo.b) * 1.7) * 3.0, 0.0, 1.0); albedo = mix(albedo, vec3(g) * vec3(1.16, 0.98, 0.86), mix(0.34, 0.20, red)) * vec3(1.06, 1.10, 1.12); } // weathered: paler, and closer to each other
   albedo *= 1.0 + 0.20 * exp(-d * 2.6) - 0.07; // rounded a little toward its corners
   albedo *= 0.90 + 0.24 * drift; albedo = mix(albedo, albedo * vec3(0.90, 0.875, 0.93), stroke * (0.35 + 0.65 * near));
-  if (vLay.z > 1.0 && abs(n.y) < 0.55) { // frost: up from the snow, with a crisp edge
+  if (vLay.z > 1.0 && abs(n.y) < 0.55 && p.y < 1.5 + dot_) { // frost: up from the snow, with a crisp edge
     float along = dot(p.xz, vec2(-n.z, n.x)), foot = 0.45 + 0.7 * fJag(along * 0.42, 3.0) + 0.35 * fJag(along * 1.35, 9.0) - p.y;
     float k = smoothstep(-dot_, dot_, foot); albedo = mix(albedo, vec3(0.62, 0.72, 0.86) * (0.9 + 0.1 * drift), k * 0.8 * away); line *= 1.0 - 0.5 * k; }
   return albedo;
