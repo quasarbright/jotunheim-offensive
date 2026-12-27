@@ -243,7 +243,19 @@ export class Game {
   // A hit is settled at once, then breaks when the blades reach it, so the axes come first and the ice after.
   land(t, part, speed, off = null) {
     const p = this.player, s = this.swing; if (t) { s.landing = [t, part, speed, off]; s.hit = true; t.contact = 1; p.aimSlice(t.point(part)); if (part === 'neckSpot' && s.full && !this.settle(t)) this.emit('strike', { giant: t }); }
-    if (p.slash < SLASH.lands - 1e-6 || s.landed) return; s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing);
+    const h = s.landing[0], near = !h.aloft || h.dead || s.landed || this.lunge(h), by = h.aloft && near && this.player.speed > HEX.lunge; // on the witch the cut waits a moment for the blades to meet her
+    if (p.slash < SLASH.lands - 1e-6 && !by || s.landed || !near && p.slash < SLASH.lands + 0.12) return; s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing);
+  }
+  // A cut on the witch carries you in until the blades are on her, whatever way you fly past. Never backward, so it costs no speed. True once you're there, or by her.
+  lunge(t) {
+    const p = this.player, to = t.point('neckSpot', p.pos).sub(p.pos), gap = to.length() - HEX.arm, way = p.vel.lengthSq() > 1 ? dir(p.vel) : null, by = way ? to.dot(way) : 1; if (gap <= 0) return true;
+    const past = by < 0; if (past || p.speed > HEX.lunge) to.addScaledVector(way, -by); if (to.length() > 0.1) p.pos.addScaledVector(dir(to), Math.min(gap, Math.max(HEX.lunge, p.speed * 0.7) * TICK, Math.max(0, to.length() - 0.8))); return past;
+  }
+  // Hanging on a hook in her, you stop at arm's length instead of inside her. Coming past, you slide round her and keep your speed.
+  hang(t) {
+    const p = this.player; if (t.dead || p.attacking || p.hooks[0].giant !== t || p.hooks[0].state !== 'attached') return;
+    const out = p.pos.clone().sub(t.point('neckSpot', p.pos)), d = out.length(); if (d >= HEX.hold) return; const n = d > 0.05 ? out.divideScalar(d) : t.forward.clone(), into = p.vel.dot(n) - Math.max(0, t.vel.dot(n)), was = p.vel.length();
+    p.pos.addScaledVector(n, Math.min(HEX.hold - d, 0.4)); if (into < 0) { p.vel.addScaledVector(n, -into); const s = p.vel.length(); if (s > 6 && s > was * 0.4) p.vel.multiplyScalar(was / s); }
   }
   // Whether a swing that touched nothing went by a neck, which has a sound of its own. Nothing says why it missed. Mike: "no more any of those miss notices".
   missed(w) {
@@ -341,7 +353,7 @@ export class Game {
   checkSpells() {
     const p = this.player; for (const t of this.giants) {
       if (t.aloft && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
-      if (!t.aloft) continue; if (t.sentHome) { t.returned = 'home'; t.spell = null; this.killGiant(t, 0, 0); continue; } if (!t.coming || p.grabbed) continue;
+      if (!t.aloft) continue; this.hang(t); if (t.sentHome) { t.returned = 'home'; t.spell = null; this.killGiant(t, 0, 0); continue; } if (!t.coming || p.grabbed) continue;
       if (p.attacking && p.blue && (t.spell.far < HEX.parry || t.touches(p))) { if (this.swing) this.swing.hit = true; const point = t.spell.pos.clone(); p.aimSlice(point); t.parry(); p.earnRunes(); this.emit('parry', { giant: t, point }); p.startFocus('followup', Math.max(p.speed, FOCUS.to)); continue; }
       if (!t.touches(p) || p.frozen) continue; const point = t.spell.pos.clone(); t.spell = null; this.emit('spellhit', { giant: t, point });
       if (this.hearts > HEARTS.spell) { this.hurt(HEARTS.spell, t); continue; } this.hurt(HEARTS.spell, t); this.beaten = null; p.freeze(); p.frozen.by = t; this.emit('frozen', { giant: t, point: p.pos.clone() });
