@@ -3,6 +3,7 @@ import { THREE, V, UP, clamp01, dir, flat, lerp, rng } from './math.js';
 const smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
 import { Hook, HUB, Sparks } from './art/hook.js';
 import { buildTown } from './art/town.js';
+import { King, Shocks } from './art/king.js';
 import { GiantArt } from './art/giant.js';
 import { StarerArt, Stare, Blast } from './art/starer.js';
 import { HexArt, IceBlock } from './art/hex.js';
@@ -120,7 +121,7 @@ export class View {
   // Jumps to another moment of a run, for a replay: what's lying about is worked out from how the giants stand. Tracks in the snow stay. `holes` are the ones giants climbed out of, as [giant, seconds since].
   moment(game, holes = []) {
     this.sweep(); for (const [t, a] of this.giants) if (!game.giants.includes(t) || a.rank || a.bitten && !t.chipped) { a.dispose(); this.giants.delete(t); }
-    for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.update(t, 1, 0); if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
+    for (const t of game.giants) { if (t.king) continue; if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.update(t, 1, 0); if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
     for (const b of this.burrows) b.dispose(); this.burrows = holes.map(([t, age]) => Object.assign(new Burrow(this.scene, t), { giant: game.giants.find((q) => q.id === t.id) || t, age })).filter((b) => b.stays || b.dispose());
   }
   drawn(t) { return t.aloft ? Object.assign(new HexArt(this.scene), { eye: this.camera.position }) : t.perched ? new StarerArt(this.scene, t.id) : new GiantArt(this.scene, t.id, t.warrior); }
@@ -149,7 +150,7 @@ export class View {
   // What just happened, as things to see.
   react(e, game) {
     const rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), p = game.player;
-    const art = e.giant && this.giants.get(e.giant), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), streak = (a) => right.clone().multiplyScalar(-(p.slashSide || 1) * Math.cos(a)).add(V(0, Math.sin(a), 0)), tilt = p.slice.tilt, steep = Math.abs(tilt) > 1.2, sweep = streak(steep ? Math.sign(tilt) * 0.95 : tilt), cross = steep ? streak(Math.sign(tilt) * (Math.PI - 0.95)) : null, way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
+    const king = e.giant?.king && this.ymir?.of === e.giant ? this.ymir : null, art = e.giant && this.giants.get(e.giant), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), streak = (a) => right.clone().multiplyScalar(-(p.slashSide || 1) * Math.cos(a)).add(V(0, Math.sin(a), 0)), tilt = p.slice.tilt, steep = Math.abs(tilt) > 1.2, sweep = streak(steep ? Math.sign(tilt) * 0.95 : tilt), cross = steep ? streak(Math.sign(tilt) * (Math.PI - 0.95)) : null, way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
     if (e.type === 'strike') this.player.bite = true; if (this.spellwork(e, game, sweep, cross, way)) return;
     if (e.type === 'slash' && (p.super || raging(game))) this.storm.swing((i) => this.player.tips[i], (i) => { const s = this.player.group.position, out = this.player.tips[i].clone().sub(s); return s.clone().addScaledVector(out.clone().normalize(), out.length() + 1.3); }, raging(game) || p.cutRed);
     if (e.type === 'kill' && e.super && art) { this.storm.kill(art, e.giant, e.point.clone(), this.still, e.more, !!e.red); if (e.from) this.storm.jump(e.from.clone(), e.point.clone(), !!e.red); w.snow(e.giant.pos, 44, 4.5); if (!e.more) w.ring(e.giant.pos, 16, 0.6); if (!e.chained) this.storm.bolt(() => this.player.tips[1], () => art.cut.at, { life: 0.12, w: 0.03, bow: 0.4 }); }
@@ -166,6 +167,7 @@ export class View {
       else if (rank === 'iced') { w.cut(e.point, way, { k: 0.8, chips: 12, drops: 8, up: 1, speed: 24 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); } // nothing hangs round the neck, so you see it's cut clean: what's thrown goes along with you
       else { w.cut(e.point, way, { k: 1.3, chips: 36, drops: 80, up: 4, speed: 22 }); w.rush(e.point, p.vel, 50, { size: 0.4, spread: 12, steam: 10 }); w.bloom(e.point, 10, 1.8); }
     } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.giant.forward)), { k: 0.7, chips: 12, chunks: 4, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3, cross); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
+    } else if (e.type === 'plate' && e.giant) { this.plated(e); w.slice(e.point, sweep, 3, cross);
     } else if (e.type === 'call') { if (art) art.roar();
     } else if (e.type === 'ropegrab') { w.cut(e.point, UP, { k: 0.4, chips: 8, chunks: 0, drops: 0, up: 2, speed: 5 });
     } else if (e.type === 'roar') { if (art) art.roar(e.mood === 'idle');
@@ -177,7 +179,7 @@ export class View {
     } else if (e.type === 'sever') { w.cut(e.point, way, { k: 1, chips: 26, chunks: 1, drops: 34, speed: 12 }); if (art) { w.cutOff(art.cutOff('hand', e.side), e.point.clone().sub(e.giant.point('chest'))); art.crack(e.side === 'L' ? 3 : 4, 'wrist' + e.side, 2, 0.2); art.roar(true); }
     } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.giant.hand('L').distanceTo(e.point) < e.giant.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
     else if (e.type === 'dead' && e.how === 'blasted') { this.flare(e.point, 0.6); for (let i = 0; i < 34; i++) { const s = 0.09 + Math.random() * 0.16, v = V(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 9).addScaledVector(p.vel, 0.25); w.ice.add(e.point.clone().addScaledVector(v, 0.03), v, { size: V(s * (1 + Math.random()), s, s * 1.2), life: 2.4 + Math.random(), color: HER[i % HER.length], spin: 12 }); } }
-    else if (e.type === 'dead') { const by = game.over && game.over.by === 'eaten' && this.eater; const near = (a, b) => (a[0].joints.mouth.distanceTo(e.point) < b[0].joints.mouth.distanceTo(e.point) ? a : b); if (by) by.swallow(); else if (game.over && ['bitten', 'roped'].includes(game.over.by) && this.giants.size) this.bitten = { art: [...this.giants].reduce(near)[1], t: 0 }; else if (e.how === 'stomped') { const t = [...this.giants.keys()].find((x) => x.attack && x.attack.killed), at = e.point.clone().setY(0.2); if (t) this.stamped = { giant: t, side: t.attack.side, t: 0 }; w.snow(at, 60, 3); w.ring(at, 12, 0.7); w.ring(at, 7, 0.4); w.spray(at, 3.2); this.snow.stamp(at, at, 3.4); } else this.wounds.snow(e.point, 10, 1); }
+    else if (e.type === 'dead') { const by = game.over && game.over.by === 'eaten' && this.eater; const near = (a, b) => (a[0].joints.mouth.distanceTo(e.point) < b[0].joints.mouth.distanceTo(e.point) ? a : b); if (by) by.swallow(); else if (game.over && ['bitten', 'roped'].includes(game.over.by) && (this.giants.size || this.ymir?.of.king)) this.bitten = { art: [...this.giants, ...(this.ymir?.of.king ? [[this.ymir.of, this.ymir]] : [])].reduce(near)[1], t: 0 }; else if (e.how === 'stomped') { const t = [...this.giants.keys(), ...(this.ymir ? [this.ymir.of] : [])].find((x) => x.attack && x.attack.killed), at = e.point.clone().setY(0.2); if (t) this.stamped = { giant: t, side: t.attack.side, t: 0 }; w.snow(at, 60, 3); w.ring(at, 12, 0.7); w.ring(at, 7, 0.4); w.spray(at, 3.2); this.snow.stamp(at, at, 3.4); } else this.wounds.snow(e.point, 10, 1); }
     else if (e.type === 'stun') { const at = p.pos.clone().setY(0.4); w.snow(at, e.kind === 'stomp' ? 26 : 12, e.kind === 'stomp' ? 2 : 1.2); if (e.kind === 'stomp') { w.ring(at, 7, 0.45); this.snow.stamp(at, at, 2.6); } }
     else if (e.type === 'tug') { if (art) art.tug(); w.chip(p.pos.clone().add(V(0, 0.3, 0)), V((Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4), 0.1, { life: 0.6 }); }
     else if (e.type === 'step') { const t = e.giant; if (t.dead && art && (art.broken || art.rank === 'melted')) {} else if (e.heavy && t.dead && art) this.smash(art, t); else if (e.heavy) this.wisps.round(t.pos.clone().add(t.forward.multiplyScalar(3)), 9, 3, 0.22); else this.wisps.round(t.pos, 3, 1.4, 0.12); } else if (e.type === 'land' && e.hard) { // her whole weight comes down: a ring of snow rolls out, a spray goes up, and she leaves a crater
@@ -206,6 +208,11 @@ export class View {
       for (let i = 0; i < 24 * few; i++) { const a = Math.random() * 6.28, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); w.chip(at.clone().addScaledVector(out, 0.35), out.multiplyScalar(3 + Math.random() * 6).addScaledVector(n, 3 + Math.random() * 6).add(V(0, 1.5, 0)), 0.06 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.8 + Math.random() * 0.6 }); }
     }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treeshakes') this.timber.shakes(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
+    if (king) { // his hands and feet come off like anyone's
+      if (['knee', 'evade', 'roar', 'call', 'getup'].includes(e.type)) king.roar(); const off = (part, s, way2, up) => { if (king.whole(part, s)) w.cutOff(king.cutOff(part, s), way2, up); };
+      if (e.type === 'knee') { for (const s of ['L', 'R']) if (e.giant.footless[s]) off('foot', s, way.clone().setY(0).addScaledVector(e.giant.forward, -0.4), 7.5); } else if (e.type === 'evade') for (const s of ['L', 'R']) if (e.giant.injured[s] > 0) off('hand', s, e.point.clone().sub(e.giant.point('chest')));
+      if (e.type === 'shock') { w.snow(e.point, 70, 5); w.spray(e.point, 4); w.ring(e.point, 12, 0.5); this.snow.stamp(e.point, e.point, 4.5); }
+    }
     if (e.type === 'kill' && e.streak >= BURN.orange) this.fire.flash(this.still, e.streak);
     if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still); else if (e.type === 'walljump' && e.how === 'slam') this.kicks.burst(p, e.dir, this.still, false); // the big flip off a slam goes off like a burst, but no rune is spent
   }
@@ -213,7 +220,7 @@ export class View {
   // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
   hear(e) { if (this.player.raven.onSound) this.player.raven.onSound(e); }
   king(y, alpha, dt) {
-    if (this.ymir && this.ymir.of !== y) { this.ymir.art.dispose(); this.ymir = null; } if (!y) return; const k = this.ymir || (this.ymir = { of: y, art: new YmirArt(this.scene), fresh: y.fresh, seen: 0, down: {} });
+    if (this.ymir && this.ymir.of !== y) { (this.ymir.dispose ? this.ymir : this.ymir.art).dispose(); this.ymir = null; } if (!y) return; if (y.king) return this.fighting(y, alpha, dt); const k = this.ymir || (this.ymir = { of: y, art: new YmirArt(this.scene), fresh: y.fresh, seen: 0, down: {} });
     if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = k.hurt = 0; k.art.restore(); }
     if (y.bare) { for (const n in k.art.plates) if (n !== 'chest') k.art.plates[n].on = false; k.seen = y.broken.length; }
     for (; (k.hurt || 0) < (y.cracked || []).length; k.hurt = (k.hurt || 0) + 1) { const at = k.art.weaken(y.cracked[k.hurt || 0]); if (at) { this.wounds.cut(at, UP, { k: 0.8, chips: 26, chunks: 2, drops: 0, up: 3, speed: 12 }); this.wounds.bloom(at, 6, 1.2); this.hear({ type: 'plate', point: at }); } } // his armor was gone before you came
@@ -222,13 +229,26 @@ export class View {
     for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = this.footfall(k.prints ||= {}, s, heel, toe, this.camera.position, 1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
   }
 
+  // The same Ymir in the fight, by the rules (ymir.js).
+  fighting(t, alpha, dt) {
+    const k = this.ymir ||= new King(this.scene, t), w = this.wounds; k.update(alpha, dt);
+    if (k.roared < 1.2 && Math.random() < dt * 40) w.breath(t.point('mouth'), t.forward);
+    for (const s of ['L', 'R']) { const heel = t.point('heel' + s), toe = t.point('toe' + s), low = Math.min(heel.y, toe.y) < 1; if (!t.footless[s]) this.footfall(k.prints, s, heel, toe, this.camera.position, 1); if (low && k.down[s] === false && !t.footless[s]) { w.snow(toe, 20, 3); w.ring(toe, 7, 0.5); } k.down[s] = low; }
+    for (const s of ['L', 'R']) for (const [part, off, left] of [['hand', t.severed[s], t.injured[s]], ['foot', t.footless[s], t.injured.knee - GIANT.footGrows]]) { if (!off) continue; const { at, way } = k.stubAt(part, s); if (left < GIANT.buds) { if (Math.random() < dt * 60) { const v = rand().normalize(); this.puffs.add(at.clone().addScaledVector(v, 3.4), v.multiplyScalar(-6), { size: 0.2, grow: -0.05, life: 0.5, color: 0xd8f8ff, alpha: 1, drag: 0 }); } } else if (!t.dead) { const age = clamp01((t.heals[part === 'hand' ? 'hand' : 'knee'] - t.injured[part === 'hand' ? s : 'knee']) / 2.4); w.gush(t.id + part + s, at, dir(way.setY(Math.max(way.y, 0) + 0.5)), 10 * (1 - 0.6 * age), 1 - 0.4 * age, dt, 2); } }
+  }
+  // A hit on his armor, by the rules: the piece cracks further, or comes off him in chunks.
+  plated(e) {
+    const k = this.ymir, w = this.wounds; if (!k?.of?.king) return; const at = e.point; if (!e.broken) { k.art.weaken(e.part); w.cut(at, UP, { k: 0.8, chips: 26, chunks: 2, drops: 0, up: 3, speed: 12 }); w.bloom(at, 6, 1.2); return; }
+    k.roar(); k.art.crackOpen(e.part, (parts, mid) => { w.shatter(parts, mid, { out: 9, lift: 8, flash: true }); w.snow(mid, 24, 2.4); w.ring(mid, 9, 0.5); }); if (e.off) k.art.crackOpen('helm', (all, mid) => w.shatter(all, mid, { out: 9, lift: 8, spin: 3, flash: true }));
+  }
+
   // The dark round shadow of a foot about to come down on you, closing in and getting darker until it lands.
   shades(game) {
     const list = this.shade ||= []; let n = 0;
     for (const t of game.giants) {
       const a = t.attack; if (t.state !== 'attack' || !a || a.kind !== 'stomp' || t.dead || t.swingTime > 0.44) continue; const u = clamp01((t.t + 0.05) / Math.max(0.1, t.t + 0.62 - t.swingTime)), at = a.spot || t.out(a.aim);
       const m = list[n] ||= this.scene.add(new THREE.Mesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1a3c, transparent: true, depthWrite: false }))).children.at(-1); n++;
-      m.visible = true; m.position.set(at.x, DEEP + 0.06, at.z); m.scale.set(2.6 + 1.1 * u, 1, 3.2 + 1.3 * u); m.rotation.y = t.yaw; m.material.opacity = 0.12 + 0.68 * u * u; // it grows and darkens till it's the size of the foot
+      m.visible = true; m.position.set(at.x, DEEP + 0.06, at.z); m.scale.set((2.6 + 1.1 * u) * t.size, 1, (3.2 + 1.3 * u) * t.size); m.rotation.y = t.yaw; m.material.opacity = 0.12 + 0.68 * u * u; // it grows and darkens till it's the size of the foot
     }
     for (; n < list.length; n++) list[n].visible = false;
   }
@@ -262,7 +282,7 @@ export class View {
     this.wounds.onPop = (at, big, hard) => { if (!this.still) { chase.punch(2.5 * hard); chase.jolt(0.35 * hard); } if (this.player.raven.onSound && this.popped !== this.beat) { this.popped = this.beat; this.player.raven.onSound({ type: 'pop', point: at, big, hard }); } }; // each white piece going off
     if (this.boom && (this.boom.left -= dt) <= 0) { const { at } = this.boom; this.boom = null; if (!this.still) chase.punch(8); this.wounds.snow(at.clone().setY(0), 50, 6); this.wounds.ring(at.clone().setY(0), 34, 0.6); if (this.player.raven.onSound) this.player.raven.onSound({ type: 'pulverized', point: at }); } // his pieces start to go off
     const bit = this.bitten; if (bit) { bit.t += dt; if (!dead || bit.t > 0.6) this.bitten = null; else if (bit.t > 0.12 && !bit.in) { bit.in = true; bit.art.swallow(); } } const flatIn = this.stamped && dead ? this.stamped.t : -1; this.player.setVisible(!dead || game.over.how === 'beaten' || !!this.bitten && bit.t < 0.14 || flatIn >= 0 && flatIn < 0.05); const g = p.grabbed, eater = g && this.giants.get(g.giant); if (g) { this.eater = eater; const left = g.giant.eatAt - g.giant.t + (1 - alpha) * TICK; this.player.dropTo = eater && g.giant.state === 'eat' && left < EAT.drop ? { at: eater.throat.add(V(0, 0.2, 0)), k: clamp01(1 - (left - 0.04) / (EAT.drop - 0.04)) } : null; } else this.player.dropTo = this.bitten ? { at: bit.art.throat, k: clamp01(bit.t / 0.13), bite: true } : null; for (const [t, a] of this.giants) a.force = t.holding ? game.struggle || 0 : 0; this.player.eye = this.camera.quaternion; this.player.rush = game.rush; { let near = Infinity, way = null; for (const t of game.giants) { const d = t.dead ? Infinity : t.pos.distanceTo(p.pos); if (d < near) { near = d; way = t.pos.clone().sub(p.pos); } } if (way) { way.applyQuaternion(p.rot.clone().invert()); way = Math.atan2(-way.x, -way.z) - 0.42; } const rush = game.rush; Object.assign(this.player.raven.mood, { left: rush ? clamp01(rush.left) : 0, on: !!rush && rush.on, focus: !!game.player.focus, near, way }); } if (p.frozen) { const g = this.player.group; g.position.lerpVectors(p.prevPos, p.pos, alpha); (this.ice ||= new IceBlock(this.scene)).show(!dead, g.position, g.quaternion, p.frozen.t); this.player.chill(dt); } else { if (this.ice) this.ice.show(false); this.player.update(p, alpha, dt); }
-    for (const t of game.giants) { let a = this.giants.get(t); if (!a) { this.giants.set(t, a = this.drawn(t)); if (game.time > 1 && t.downAs !== 'snow' && !t.perched) this.wounds.snow(t.pos.clone().addScaledVector(t.forward, 4), 26, 2.8); } a.update(t, alpha, dt);
+    for (const t of game.giants) { if (t.king) continue; let a = this.giants.get(t); if (!a) { this.giants.set(t, a = this.drawn(t)); if (game.time > 1 && t.downAs !== 'snow' && !t.perched) this.wounds.snow(t.pos.clone().addScaledVector(t.forward, 4), 26, 2.8); } a.update(t, alpha, dt);
       if (t.aloft && t.dead) { a.broken = true; continue; }
       if ((t.perched && t.dead || a.rank === 'shattered' || a.rank === 'pulverized') && !a.broken && (t.deadFor > 0.22 || t.deadFor > 0.05 && this.reaches(t, chase.position, p.vel))) // before the camera gets to it, so the body never fades out and comes back as pieces
         { a.broken = true; const w = this.wounds, mid = t.point('chest'); const fuse = a.rank === 'pulverized' ? RANK.fuse : 0; if (fuse) this.boom = { left: fuse * 0.85, at: mid.clone() }; w.shatter(a.slabs().filter((s) => s.bone !== 'neck'), mid, { out: fuse ? 13 : 12, lift: fuse ? 7 : 9, push: p.vel, spin: fuse ? 9 : 5, fuse }); w.cut(t.point('chest').add(V(0, 2, 0)), UP, { k: 1.2, chips: 16, chunks: 3, drops: 8, up: 4, speed: 8 }); /* the neck goes to splinters: whole, it looks like a second head */ if (t.perched) this.flare(mid, 3); else { w.snow(t.pos, 30, 3.4); w.ring(t.pos, 24, 0.6); } for (const c of t.capsules()) w.cut(c.a, UP, { k: 1, chips: 2, drops: 6, up: 9, speed: 6 }); }
@@ -277,7 +297,7 @@ export class View {
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     this.stares(game, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
-    this.seen.update(this.scene, game.giants.some((t) => t.aloft) ? new Map([...this.giants].filter(([t]) => !t.aloft)) : this.giants, !dead && (!!this.slow || p.focus?.left > 0), dt, this.camera.position, game.world); if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
+    this.seen.update(this.scene, game.giants.some((t) => t.aloft) ? new Map([...this.giants].filter(([t]) => !t.aloft)) : this.giants, !dead && (!!this.slow || p.focus?.left > 0), dt, this.camera.position, game.world); if (!dead) this.plow(game, p); this.king(game.giants.find((t) => t.king) || (game.boss?.king ? null : game.boss), alpha, dt); (this.shocks ||= new Shocks(this.scene)).update(game.siege?.shocks || [], dt, (at, way) => this.puffs.add(at, way.clone().multiplyScalar(14).add(V(0, 2.5 + Math.random() * 3, 0)), { size: 0.2, grow: 0.9, life: 0.5, color: 0xffffff, alpha: 0.75, puff: true, drag: 2.4 }));
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
     this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke
@@ -361,7 +381,7 @@ export class View {
     // An axe head hanging in the snow only scratches it (the blade reaches a bit below the tip): a thin, shallow line beside your own track.
     this.player.tips.forEach((tip, i) => { const low = !dead && p.grounded && tip.y < p.pos.y - 1.025 + (up ? ROOF_DEEP : DEEP) + 0.1, was = this.scratch[i]; if (low) s.scratch(was && was.distanceTo(tip) < 3 ? was : tip, tip, up); this.scratch[i] = low ? tip.clone() : null; });
     if (!dead) this.shed(p); this.loose.update(this.dt, p.pos);
-    for (const t of game.giants) { const a = this.giants.get(t); if (a && (a.broken || a.melt > 0) || t.downAs === 'snow' && t.t < 3) continue;
+    for (const t of game.giants) { const a = this.giants.get(t); if (t.king) continue; if (a && (a.broken || a.melt > 0) || t.downAs === 'snow' && t.t < 3) continue;
       for (const k of ['L', 'R']) { this.footfall(a.prints ||= {}, k, t.point('heel' + k), t.point('toe' + k), p.pos); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7, 1, false, 1.3); } }
       if (t.dead && t.pose.fall > 0.6) for (const c of t.capsules()) if (Math.min(c.a.y, c.b.y) < c.r + 0.8) s.stamp(c.a, c.b, c.r * 1.7);
     }

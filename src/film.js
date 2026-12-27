@@ -7,6 +7,7 @@ import { Player } from './player.js';
 import { Giant, solvePose } from './giant.js';
 import { Starer } from './starer.js';
 import { Witch } from './witch.js';
+import { Ymir } from './ymir.js';
 import { asked } from './record.js';
 import { Clock } from './clock.js';
 import { focusTime } from './focus.js';
@@ -19,7 +20,7 @@ const LASTS = 1000; // steps the hole a giant climbs out of stays
 const [UNDEF, NULL, NO, YES, NUM, ZERO, INF, LOW, NAN, TEXT, VEC, QUAT, LIST, THING, SAME, PLACE, MAP, SET] = Array(K).keys();
 // What is never written: the town, what follows from the rest, and what's only passing through.
 const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal'], Trees: ['city', 'world', 'were'] };
-SKIP.Starer = SKIP.Witch = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+SKIP.Starer = SKIP.Witch = SKIP.Ymir = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Ymir }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
 
 // Everything in the town that never changes, in a fixed order, so a step can point at a wall or a street corner by number.
 const places = new WeakMap();
@@ -139,6 +140,7 @@ function blank(kind, city) {
   if (kind === 'Player') return new Player(city.world, city.playerSpawn, 0);
   if (kind === 'Starer') return new Starer(city, V(), 0, () => 0.5);
   if (kind === 'Witch') return new Witch(city, V(0, 30, 0), 0, () => 0.5);
+  if (kind === 'Ymir') return new Ymir(city, V(0, -99, 0), 0, () => 0.5);
   if (kind === 'Giant') return new Giant(city, V(0, -99, 0), 0, () => (made = (made + 0.37) % 1));
   if (kind === 'Trees') return Object.assign(Object.create(Trees.prototype), { city, world: city.world, cut: [], passed: null, were: new Map(), shook: new Map() }); return Object.create(KINDS[kind].prototype);
 }
