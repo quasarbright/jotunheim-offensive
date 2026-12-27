@@ -1,5 +1,6 @@
 // Which frames really reached the screen, next to what the game's own counter says, with a crowd that dies four at a time.
 //   node tools/shown.mjs <chrome> <game address> [seconds] [query]      (Node 22 or later; the address is a copy served with python3 -m http.server)
+// QUALITY=0, 1 or 2 holds it on Low, Medium or High, with Auto-Optimize off.
 // It opens its own Chrome with an empty profile, plays the scene for real, and reads Chrome's record of every frame: shown, or dropped.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -12,7 +13,7 @@ try {
   let page; for (let i = 0; i < 60 && !page; i++) { await wait(250); page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page'), () => null); }
   const link = (url) => new Promise((ok) => { const ws = new WebSocket(url), due = new Map(), heard = []; let n = 0; ws.onopen = () => ok({ heard, send: (method, params = {}) => new Promise((yes) => { due.set(++n, yes); ws.send(JSON.stringify({ id: n, method, params })); }) }); ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { due.get(m.id)(m.result ?? m); due.delete(m.id); } else heard.push(m); }; });
   const all = await link((await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json())).webSocketDebuggerUrl), tab = await link(page.webSocketDebuggerUrl), ask = async (f) => { const r = await tab.send('Runtime.evaluate', { expression: f, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-  await tab.send('Page.enable'); await tab.send('Page.navigate', { url: `${address}/index.html?drag&fps&scene=multikill&look=late${query}` }); for (let i = 0; i < 240; i++) { await wait(250); if (await ask('!!(window.jotun && document.getElementById("play"))').catch(() => false)) break; }
+  await tab.send('Page.enable'); if (process.env.QUALITY) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('jotunheim.quality', ${+process.env.QUALITY}); localStorage.setItem('jotunheim.auto', 0);` }); await tab.send('Page.navigate', { url: `${address}/index.html?drag&fps&scene=multikill&look=late${query}` }); for (let i = 0; i < 240; i++) { await wait(250); if (await ask('!!(window.jotun && document.getElementById("play"))').catch(() => false)) break; }
   await ask('jotun.view.look?.ready'); await wait(1500); await ask('document.getElementById("play").click()'); await wait(500);
   // A crowd of ten round her, topped up as they die. Four of the closest die together every two seconds.
   await ask(`(async () => { const { V } = await import('/' + location.pathname.split('/').slice(1, -1).concat('src/math.js').join('/')), g = jotun.game, ranks = ['shattered', 'melted', 'iced', 'pulverized']; let i = 0, k = 0; g.run = null; g.act = null;
