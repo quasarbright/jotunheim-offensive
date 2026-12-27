@@ -88,6 +88,11 @@ export function nearestToRay(o, d, a, b) {
 export class World {
   constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.giants = []; this.trunks = []; }
 
+  // The south gate gone, or whole again. `gate` is the stretch of wall it's in, and what's left of that on either side (city.js).
+  breach(open) {
+    const g = this.gate; if (!g || open === !!this.open) return; this.open = open; const swap = (list) => (open ? list.flatMap((c) => (c === g.whole ? g.broken : [c])) : list.filter((c) => c !== g.broken[1]).map((c) => (c === g.broken[0] ? g.whole : c)));
+    this.convexes = swap(this.convexes); if (this.whole) this.whole = swap(this.whole);
+  }
   // `past` says which solids to look straight past.
   raycast(o, d, max, mask = SOLID, past = null) {
     let best = null;

@@ -2,6 +2,7 @@
 // Where things stand is in layout.js. What they look like is up to art/town.js.
 import { V, dir } from './math.js';
 import { World, prism, hull } from './world.js';
+import { KING } from './config.js';
 import { RING, ENTRIES, CRAGS, SEAGATE, WALL_HEIGHT, WALL_THICK, POST, STAKES, INWARD, joint, bends, face, crags, layTown, streetNodes } from './layout.js';
 
 export { WALL_HEIGHT, WALL_THICK };
@@ -9,13 +10,13 @@ export { WALL_HEIGHT, WALL_THICK };
 export function buildCity(town = layTown()) {
   const { houses, extras, pines } = town;
   // The wall, one straight side at a time.
-  const wall = [], spawns = [];
+  const wall = [], spawns = []; let gate = null;
   RING.forEach(([ax, az], i) => {
     const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, T = WALL_THICK / 2;
-    const part = (from, to, o = {}, out = 0, d = WALL_THICK) => { const u = (from + to) / 2; wall.push(prism({ kind: 'wall', x: ax + dx * u + dz * out, z: az + dz * u - dx * out, yaw: Math.atan2(-dz, dx), w: to - from, d, y1: WALL_HEIGHT, tint: 0.5, ...o })); };
-    part(-3, l + 3);
+    const part = (from, to, o = {}, out = 0, d = WALL_THICK) => { const u = (from + to) / 2; return prism({ kind: 'wall', x: ax + dx * u + dz * out, z: az + dz * u - dx * out, yaw: Math.atan2(-dz, dx), w: to - from, d, y1: WALL_HEIGHT, tint: 0.5, ...o }); };
+    wall.push(part(-3, l + 3)); if (az === 210 && bz === 210) gate = { whole: wall.at(-1), broken: [part(-3, ax - KING.hole), part(ax + KING.hole, l + 3)] }; // the south side, and what's left of it when Ymir comes through the gate
     for (const [x, z] of ENTRIES) { const u = (x - ax) * dx + (z - az) * dz, off = (z - az) * dx - (x - ax) * dz; if (u >= 12 && u <= l && Math.abs(off) <= 24) spawns.push(Object.assign(V(ax + dx * u - dz * (T + 4), 0, az + dz * u + dx * (T + 4)), { yaw: Math.atan2(dz, -dx) })); } // clear of the wall, facing into town
-    for (const [side, u] of CRAGS) if (side === i && i === SEAGATE) { for (const k of [-1, 1]) part(u + k * 15.6 - 4.6, u + k * 15.6 + 4.6, { kind: 'crag', y1: WALL_HEIGHT + 9 }); part(u - 11, u + 11, { kind: 'crag', y1: WALL_HEIGHT + 1.6 }); }
+    for (const [side, u] of CRAGS) if (side === i && i === SEAGATE) { for (const k of [-1, 1]) wall.push(part(u + k * 15.6 - 4.6, u + k * 15.6 + 4.6, { kind: 'crag', y1: WALL_HEIGHT + 9 })); wall.push(part(u - 11, u + 11, { kind: 'crag', y1: WALL_HEIGHT + 1.6 })); }
   });
   // Rock that broke through, slice by slice, never past the wall's face on the town's side. The curve round the inside of each corner, and the thick round post outside it.
   const flush = (v) => { const { d, n } = face(v.x, v.z); return d > 0 ? v.clone().addScaledVector(n, -d) : v; };
@@ -40,7 +41,7 @@ export function buildCity(town = layTown()) {
   };
   // The little smoke holes on the roofs aren't solid, or they'd stop a slide over the ridge.
   const world = new World([...houses, ...extras.filter((c) => c.kind !== 'vent'), ...pines, ...wall, ...more], bounds);
-  world.eaves = [...houses, ...extras].filter((c) => c.kind === 'hall' || c.kind === 'store').map((c) => { const over = 0.9, u = c.w / 2 + 0.75, v = c.d / 2, y = c.y1 - c.roof / v * over, at = (x, y, z) => V(c.x + c.ax.x * x + c.az.x * z, y, c.z + c.ax.z * x + c.az.z * z); return hull([-u, u].flatMap((x) => [at(x, y, v + over), at(x, y, -v - over), at(x, c.y1 + c.roof, 0)]), { kind: 'eaves', w: c.w, d: c.d }); }); // each roof with its overhang, for the camera
+  world.gate = gate; world.eaves = [...houses, ...extras].filter((c) => c.kind === 'hall' || c.kind === 'store').map((c) => { const over = 0.9, u = c.w / 2 + 0.75, v = c.d / 2, y = c.y1 - c.roof / v * over, at = (x, y, z) => V(c.x + c.ax.x * x + c.az.x * z, y, c.z + c.ax.z * x + c.az.z * z); return hull([-u, u].flatMap((x) => [at(x, y, v + over), at(x, y, -v - over), at(x, c.y1 + c.roof, 0)]), { kind: 'eaves', w: c.w, d: c.d }); }); // each roof with its overhang, for the camera
   return { world, houses, extras, pines, wall, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), giantSpawns: spawns };
 }
 

@@ -116,6 +116,8 @@ export const HANDS = {
 
 // How near she must come to a part for a plain slash to cut it, and other reaches (m).
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
+// How close she has to get to cut this part of this giant. Ymir is thick, so on him it's measured from the side of the limb that faces her.
+export const reachOf = (t, part) => (t?.king ? KING.reach[/^helm/.test(part) ? 'helm' : /^fore/.test(part) ? 'fore' : /^calf/.test(part) ? 'calf' : part === 'eyes' ? 'eyes' : 'neckSpot'] : part === 'neckSpot' || part === 'guard' ? REACH.neckSpot : part === 'eyes' ? REACH.eyes : REACH.calf);
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
@@ -138,7 +140,7 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
   knock: { shake: 3, hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
+export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, swat: 1, shock: 0.7, safe: 1.5, longest: 3 };
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` as the blades go in. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
@@ -158,7 +160,7 @@ export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to
 export const RUSH = { name: 'Berserk', full: 11000, streak: 1.5, time: 20, leap: { most: 2, reach: 25, gap: 0.07 } };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
-export const SCORE = { tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
+export const SCORE = { king: 10000, tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
   base: 100, streak: 5, fire: 3, blaze: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points. From `fire` in a row she burns, and from `blaze` she burns blue and every slash is Supercharged. When the time runs out blue drops to `fire`, and that to nothing
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
@@ -192,7 +194,17 @@ export const CAMERA = {
 // How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
 export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
-export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, arm: 1, grab: 1, kill: 1 };
+export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, arm: 1, grab: 1, swat: 1, shock: 1, kill: 1 };
+// Ymir (ymir.js, siege.js). `kills`: he comes after this many. `quakes`: the ground shakes this many seconds into it, and the gate goes at `gate`. `helpers`: common giants about while he's here, so there's always something to kill for a heart.
+// `hits`: what each piece of armor takes, and `power` what each kind of slash is worth. `through`: one of Berserk's breaks the armor and takes the limb under it too. Mike: armor "maybe 2 charge shots, or 1 supercharge".
+// `heals`: how long a cut hand and a cut leg take on his slow clock (`pace`). `shock`: the ring of a stomp gets anyone on the ground, or on a wall lower than `wall`. His hand and a shock each cost a heart (`HEARTS`). His mouth and his foot kill.
+export const KING = {
+  kills: 25, quakes: [0.3, 2.6, 4.9], gate: 7, hole: 17, helpers: 3,
+  size: 2, pace: 0.8, walk: 1.7, heals: { hand: 16, knee: 16 },
+  hits: { arm: 2, leg: 2, helm: 2 }, power: { light: 0.5, charged: 1, super: 2, red: 3 },
+  reach: { neckSpot: 3.4, helm: 3.2, fore: 2.8, calf: 2.8, eyes: 2.6, hand: 2.6, back: 3.2, swipe: 3.8, mouth: 2.4, foot: 3, rope: 8.5 },
+  shock: { first: 4, every: 5, speed: 38, far: 36, thick: 1.5, ground: 5, wall: 11 },
+};
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants

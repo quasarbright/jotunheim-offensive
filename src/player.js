@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { followRunes } from './runes.js';
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { CHAIN, FOCUS, PERFECT, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE } from './config.js';
+import { CHAIN, FOCUS, PERFECT, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE, reachOf } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay, closestOnSegment } from './world.js';
 import { givenBack, hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -511,7 +511,7 @@ export class Player {
     for (let t = SLASH.look; t <= seconds + 1e-6; t += SLASH.look) { at.copy(this.vel).multiplyScalar(t); at.y -= drop * t * t; least = Math.min(least, closestOnSegment(to, was, at).distanceTo(to)); was.copy(at); }
     return least;
   }
-  neckAhead(giant, near = 1) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= REACH.neckSpot * this.reach * near; }
+  neckAhead(giant, near = 1) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= reachOf(giant, 'neckSpot') * this.reach * near; }
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.blue ? SLASH.biggest : SLASH.bigger) : 1; }
   // Whether the slash she's holding or swinging is Supercharged. A swing stays what it was when she let go, though its kill may charge her for the next.
   get blue() { return this.attacking ? this.cutBlue : this.super; }
@@ -528,7 +528,7 @@ export class Player {
   reachingHand() { return this.handComing()?.point || null; }
   handComing() {
     let best = null, near = 11;
-    for (const giant of this.world.giants) { const side = giant.reaching; if (!side) continue; const point = giant.hand(side), d = point.distanceTo(this.pos); if (d < near) { near = d; best = { giant, side, part: 'hand' + side, point }; } }
+    for (const giant of this.world.giants) { const side = giant.reaching; if (!side) continue; const point = giant.hand(side), d = point.distanceTo(this.pos) - (giant.king ? 5 : 0); if (d < near) { near = d; best = { giant, side, part: 'hand' + side, point }; } }
     return best;
   }
   // A tree close by, when no giant is near enough to be what you're after.
@@ -586,6 +586,12 @@ export class Player {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const giant of this.world.giants) {
       if (giant.dead || giant.aloft && giant.buried) continue;
+      if (giant.king) { // he's so big that where you look decides: his helmet or his neck first, then the arm or leg you're on your way to
+        for (const part of giant.spots) {
+          const p = giant.point(part, this.pos), to = p.clone().sub(this.pos), d = to.length(), top = part === 'neckSpot' || /^helm/.test(part); if (d >= SLASH.range || part === 'eyes' && (this.takesNecks || giant.in(this.pos).z > giant.local.eyes.z)) continue;
+          const c = { giant, part, dist: d, rank: d * (1 + 3 * (1 - dir(to).dot(this.input ? this.input.look : this.forward))) * (top ? 0.7 : 1), point: p, side: this.side.dot(to) < 0 ? -1 : 1 }; if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c;
+        } continue;
+      }
       const mine = held && held.giant === giant ? held.part : null, front = giant.downAs === 'back' || giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
@@ -610,9 +616,9 @@ export class Player {
     };
     const wall = !!straight && !straight.giant, most = wall ? SNAP.wallMost : SNAP.bodyMost, wide = wall ? SNAP.wall : SNAP.body; // a building in reach under the crosshair is probably what you want
     for (const giant of this.world.giants) {
-      if (giant.dead || giant.pos.distanceTo(eye) > range + 14) continue;
+      if (giant.dead || giant.pos.distanceTo(eye) > range + 14 * giant.size) continue;
       if (giant.perched && giant.eyeOpen) { const third = reach(giant, giant.point('eyes'), SNAP.neckMost, SNAP.neck, true); if (third && (!best || !best.neck || third.off < best.off)) { best = { ...third, neck: true }; continue; } } // the laser giant's open third eye
-      const neck = (giant.aloft || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
+      const neck = !(giant.king && giant.helmet) && (giant.aloft || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
       if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
       if (straight && straight.giant || best && best.neck) continue; // already on a giant
       for (const c of giant.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface

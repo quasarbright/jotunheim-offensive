@@ -9,6 +9,7 @@ export const PRONGS = `<g class="close">${turned(line(MARK.prong))}</g><g class=
 export const DRAWINGS = {
   skull: 'M-8-17H8L16-9V1L11 7V16H-11V7L-16 1V-9ZM-12-6L-3.5-3.2V3.4L-10 4L-12.2 0ZM12-6L3.5-3.2V3.4L10 4L12.2 0ZM0 4L2.8 8.8H-2.8ZM-4 16V11.8M4 16V11.8',
   eye: 'M-19 0L-8.5-9.5H8.5L19 0L8.5 9.5H-8.5ZM0-7L7 0L0 7L-7 0Z',
+  helm: 'M-19-14L-12-3H12L19-14L16 3L12 17H4V7L0 4L-4 7V17H-12L-16 3ZM-3-17H3V-7H-3Z',
   leg: 'M-9-17H5L4 4.5L16 10.5V17H-10.5L-8 4Z',
   spell: 'M0-18L4-7L15.6-9L8 0L15.6 9L4 7L0 18L-4 7L-15.6 9L-8 0L-15.6-9L-4-7Z',
   hand: 'M-11.7-9.8L-7.5-11L-6.5-2H-5.7V-16.3H-1.3V-2H-.3V-17H4.2V-2H5.2V-13.7H9.6V1.3L13-4.5L17.3-2.3L10.4 11.7L5.2 17H-5.9L-9.8 11Z',
@@ -16,7 +17,7 @@ export const DRAWINGS = {
 export const TARGET = `<g class="ring" transform="rotate(-90)">${['under', 'line', 'under fill', 'fill'].map((c) => `<circle class="${c}" pathLength="1"/>`).join('')}</g><g class="what"></g>`;
 // How big a circle is on something this far off, `f` being the pixels a meter fills at one meter.
 export const ringAt = (far, f, k = 1) => Math.min(MARK.ring[1], Math.max(MARK.ring[0], MARK.wide * f / Math.max(far, 0.1) / k));
-export const drawingOf = (part) => (part === 'neckSpot' ? 'skull' : part === 'eyes' ? 'eye' : part === 'spell' ? 'spell' : /^calf/.test(part) ? 'leg' : 'hand');
+export const drawingOf = (part) => (part === 'neckSpot' ? 'skull' : part === 'eyes' ? 'eye' : /^helm/.test(part) ? 'helm' : part === 'spell' ? 'spell' : /^calf/.test(part) ? 'leg' : 'hand');
 export const drawn = (name) => twice(DRAWINGS[name]);
 // Two circles never lie over each other: a later one moves off along the line between them.
 export function spread(spots, k = 1) {

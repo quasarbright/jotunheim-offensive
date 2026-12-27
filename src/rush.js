@@ -14,8 +14,8 @@ export function runRush(g, input) {
 
 // The lightning of a kill in Berserk goes on to the giants closest by, one after the other. One it kills doesn't pass it on.
 const neck = (t) => t.point('neckSpot', t.pos);
-export function leap(g, t) {
-  const at = neck(t).clone(), open = g.giants.filter((o) => o !== t && !o.dead && !o.buried && !g.leaps.some((l) => l.to === o) && neck(o).distanceTo(at) <= RUSH.leap.reach && !g.city.world.blocked(at, neck(o)));
+export function leap(g, t, from = neck(t)) { // never to Ymir: his armor is thicker than that
+  const at = from.clone(), open = g.giants.filter((o) => o !== t && !o.king && !o.dead && !o.buried && !g.leaps.some((l) => l.to === o) && neck(o).distanceTo(at) <= RUSH.leap.reach && !g.city.world.blocked(at, neck(o)));
   open.sort((a, b) => neck(a).distanceTo(at) - neck(b).distanceTo(at)).slice(0, RUSH.leap.most).forEach((to, i) => g.leaps.push({ to, from: at, at: g.time + RUSH.leap.gap * (i + 1) }));
 }
 export function runLeaps(g) {
