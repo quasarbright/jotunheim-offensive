@@ -16,7 +16,7 @@ import { diedAs } from './effects.js';
 import { focusTime } from './focus.js';
 import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
-import { Pace, levels } from './pace.js';
+import { Pace, Counter, levels } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
@@ -49,6 +49,7 @@ keysScreen(); startMenus();
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 let steps = new Clock();
 const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') || params.has('dev') ? document.createElement('output') : null; // ?dev and ?fps show how fast it's running
+const counter = new Counter();
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
 let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
@@ -232,6 +233,6 @@ function loop(now) {
   ahead(); if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (drawn === 2) document.body.classList.add('seen'); // the first picture is up, so the loading one fades out
-  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
+  if (fps && counter.frame(raw)) fps.textContent = `${counter.rate} frames a second, slowest ${counter.slowest} ms, sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

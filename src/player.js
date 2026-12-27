@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = this.safeUntil = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.saved = this.blaze = this.lent = false; this.perfectFor = { rage: PERFECT.rage }; this.frozen = null; this.hotBlue = this.cutBlue = this.cutRed = this.cutHeld = this.given = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.saved = this.blaze = this.lent = this.owed = false; this.perfectFor = { rage: PERFECT.rage }; this.frozen = null; this.hotBlue = this.cutBlue = this.cutRed = this.cutHeld = this.given = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -95,7 +95,7 @@ export class Player {
     const s = this.axisX > 0 ? this.side : this.axisX < 0 ? this.side.negate() : V();
     return dir(s.multiplyScalar(0.21 * (1 + AIR.steer * FEEL.control)).add(this.hookDirection()));
   }
-  emit(type, data = {}) { this.events.push({ type, ...data }); if (FOCUS.park.includes(type)) { this.slowed = 0; if (this.primed) this.lent = true; } else if (FOCUS.over.includes(type)) this.slowed = 0; } // the same moves that end the slow motion (src/focus.js)
+  emit(type, data = {}) { this.events.push({ type, ...data }); if (FOCUS.park.includes(type)) { this.slowed = 0; this.owed = false; if (this.primed) this.lent = true; } else if (FOCUS.over.includes(type)) { this.slowed = 0; this.owed = false; } } // the same moves that end the slow motion (src/focus.js)
   // Focus: `slowed` is how long the slow motion still lasts, in the game's own time. While it does, her slashes run on her own clock, at normal speed while the world is slow, and every one is charged.
   // Mike: "any attack moves should happen at normal speed for you, including charging". `saved` is a Focus for a charge attack that she hasn't used. It waits for her next one, however long that takes. A Supercharged kill gives it, and so does a Focus Jump.
   get own() { return this.slowed > 0 ? 1 / FOCUS.rate : 1; }
@@ -426,15 +426,15 @@ export class Player {
     const at = this.world.raycast(this.pos, d, 1.6, OBSTACLE), n = this.slammed || this.wall || this.wallRun ? this.wallNormal : at && at.normal; if (n && d.dot(n) < 0) d.addScaledVector(n, -d.dot(n));
     if (this.height < 2) d.y = Math.max(0, d.y); return d.length() > 0.2 ? dir(d) : n && Math.abs(n.y) < 0.5 ? V(0, 1, 0) : level.clone();
   }
-  // The way a big flip at `speed` takes her where you look: at whatever the crosshair is on, with a little for how far she falls on the way. Close to a giant's neck it goes for a pass
-  // beside that, on the side you're aiming, and not into the body.
+  // The way a big flip at `speed` takes her where you look: at whatever the crosshair is on. Close to a giant's neck it goes for a pass
+  // beside that, on the side you're aiming, and not into the body, with a little for how far she falls on the way.
   // Whether the crosshair is on a giant, or about on its neck. Then a Focus Jump goes for it, whatever key is held.
   get onGiant() { const { look, eye } = this.input, A = RUNWALL.slam.aimed, hit = this.world.raycast(eye, look, A.range, HOOKABLE); return !!hit?.giant && !hit.giant.dead || this.world.giants.some((g) => { if (g.dead) return false; const to = g.point('neckSpot', this.pos).sub(eye), along = to.dot(look); return along > 5 && along < A.range && to.addScaledVector(look, -along).length() < Math.min(A.most, along * A.wide); }); }
   aimAt(speed) {
     const { look, eye } = this.input, A = RUNWALL.slam.aimed, lead = (to) => { let up = 0; for (let i = 0; i < 4; i++) { const t = Math.max(0, (Math.hypot(to.x, to.y + up, to.z) - BURST.surge * BURST.time / 3) / speed - BURST.time); /* she doesn't fall while the surge lasts */ up = Math.min(GRAVITY / 2 * t * t, to.length()); } return dir(to.setY(to.y + up)); }; let best = null;
     for (const g of this.world.giants) { if (g.dead) continue; const neck = g.point('neckSpot', this.pos), to = neck.clone().sub(eye), along = to.dot(look), off = to.clone().addScaledVector(look, -along), far = off.length(); if (along < 5 || along > A.range || far > Math.min(A.most, along * A.wide) || best && far > best.far) continue; const hit = this.world.raycast(this.pos, dir(neck.clone().sub(this.pos)), neck.distanceTo(this.pos) - 1.5, HOOKABLE); if (!hit || hit.giant === g) best = { neck, off, far }; }
     if (best) { const to = best.neck.clone().sub(this.pos), r = rightOf(dir(flat(to))); return lead(to.addScaledVector(r, (best.off.dot(r) > 0 ? -1 : 1) * A.beside).setY(to.y + A.over)); }
-    const hit = this.world.raycast(eye, look, A.range, HOOKABLE), to = hit && hit.point.clone().sub(this.pos); return to && to.length() > BURST.aim && dir(to.clone()).dot(look) > 0.7 ? lead(to) : look.clone();
+    const hit = this.world.raycast(eye, look, A.range, HOOKABLE), to = hit && hit.point.clone().sub(this.pos); return to && to.length() > BURST.aim && dir(to.clone()).dot(look) > 0.7 ? dir(to) : look.clone(); // at anything else she leaves right at the crosshair. Aiming over it for the fall looked like missing it
   }
   // What's left of the surge, which is less if something stopped you.
   get ownSpeed() { const s = this.surge; return s ? this.vel.clone().addScaledVector(this.burst.d, -s).length() : this.speed; } // without the kick's extra shove, for the score
@@ -458,8 +458,8 @@ export class Player {
 
   // --- slash: hold to ready, release to cut ---------------------------------------------------
   checkSlash() {
-    const { input } = this, dt = this.dt * this.own; if (this.slowed > 0 && (this.slowed -= this.dt) < 1e-6) { this.slowed = 0; if (this.primed) this.saved = false; } // it ran out with its slash already on the way
-    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
+    const { input } = this, dt = this.dt * this.own; if (this.slowed > 0 && (this.slowed -= this.dt) < 1e-6) { this.slowed = 0; if (this.owed) this.saved = true; this.owed = false; } // Mike: "You should also get your focus charge even if you run out of slow-mo on the dash part"
+    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = (this.wall !== WALL.stop || this.slammed && this.focusing('jump')) && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = input.slash; this.slashFor = input.slash && !this.waitSlash ? (this.slashFor || 0) + dt : 0; if (!this.primed) { this.wound = 0; this.charged = this.lent = false; } // every cut earns its charge again
     this.supercharge(dt);
     if (this.slash >= 0) {
@@ -494,7 +494,7 @@ export class Player {
   // `again`: it leaves her a second Focus, for a charge attack. A game decides that by FOCUS.again.
   killed(t, n = 1, speed = this.speed, again = false) { if (again) this.saved = true; this.hotBlue = n >= CHAIN.blue; this.burstAt = -9; this.after.kill = true; this.after.by = null; this.startFocus('followup', speed); if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // Focus, one state for both moves: blue, slow motion and one strong move, for a time that grows with how fast she was going (FOCUS). `left` of `of` seconds, in the game's own time.
-  startFocus(how, speed) { const time = FOCUS.span(speed, how), of = FOCUS.lasts(time); this.focus = { how, speed, t: 0, left: of, of, until: this.time + of + FOCUS.grace }; this.slowed = of; this.emit('focus', { how, time, speed, ground: this.grounded }); }
+  startFocus(how, speed) { const time = FOCUS.span(speed, how), of = FOCUS.lasts(time); this.focus = { how, speed, t: 0, left: of, of, until: this.time + of + FOCUS.grace }; this.slowed = of; this.owed = how === 'jump'; this.emit('focus', { how, time, speed, ground: this.grounded }); }
   focusing(how) { return this.focus?.how === how && this.focus.left > 0; }
   tickFocus() {
     this.through = Math.max(0, this.through - this.dt); const f = this.focus, a = this.after; if (this.grounded || this.wallRun || this.wallSlide || this.slammed || this.perched) { a.kill = false; a.by = null; } else if (this.hooked) a.by = null; if (!a.by) a.from = null; else if (!a.from) { a.from = this.pos.clone(); a.way = dir(this.vel); } // the move that's carrying her, for the score. A hook takes over from any of them
@@ -768,7 +768,7 @@ export class Player {
     for (let i = 0; i < steps; i++) { const was = thrown && this.vel.clone(); this.pos.addScaledVector(this.vel, s); this.collide(); if (was) this.bounce(was); }
     this.hooks.forEach((h) => { if (h.state === 'attached') this.holdCable(h, true); });
     this.collide();
-    if (this.world.bounds) this.world.bounds(this.pos, this.vel);
+    if (this.world.bounds) { const was = this.outside || 0, out = this.outside = this.world.bounds(this.pos, this.vel, !this.grounded || this.outside > 0) || 0; if (out && !was) this.emit('gust', { point: this.pos.clone(), dir: dir(flat(this.vel)) }); }
   }
   // Stunned in the air she can't hold on to anything, so a wall throws her back. Mike: "you should bounce off of walls". It takes nothing from the stun's clock and adds nothing.
   bounce(was) {

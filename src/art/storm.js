@@ -30,7 +30,7 @@ export class Storm {
   // A giant killed by it. Two in one swing each get a great bolt of their own at the same instant: `more` is the second, and it starts as far along as the first one is.
   kill(art, giant, point, calm, more, red = false) {
     if (!more) this.paint(red);
-    this.drawn = false; const first = more && this.strikes[this.strikes.length - 1]; if (first) first.slim = 0.66; this.strikes.push({ slim: first ? 0.66 : 1, to: point.clone(), foot: giant.pos.clone().setY(0.6), age: first ? Math.min(first.age, 0.04) : 0, k: calm ? 0.5 : 1, calm, next: 0 });
+    this.drawn = false; const first = more && this.strikes[this.strikes.length - 1]; if (first) first.slim = 0.66; this.strikes.push({ slim: (first ? 0.66 : 1) * (art.slim || 1), to: point.clone(), foot: giant.pos.clone().setY(0.6), age: first ? Math.min(first.age, 0.04) : 0, k: calm ? 0.5 : 1, calm, next: 0 });
     const h = { art, giant, t: -0.03, k: calm ? 0.4 : 1, calm }; this.hits.push(h);
     const on = (bone, name) => () => art.on(bone, art.bind[name]), lines = [[on('neck', 'neck'), on('chest', 'chest'), 0.09]];
     for (const s of ['L', 'R']) lines.push([on('chest', 'chest'), on('upperArm' + s, 'shoulder' + s), 0.07], [on('upperArm' + s, 'shoulder' + s), on('upperArm' + s, 'elbow' + s), 0.06], [on('foreArm' + s, 'elbow' + s), on('foreArm' + s, 'wrist' + s), 0.05], [on('chest', 'chest'), on('thigh' + s, 'hip' + s), 0.08], [on('thigh' + s, 'hip' + s), on('shin' + s, 'knee' + s), 0.07], [on('shin' + s, 'knee' + s), on('shin' + s, 'ankle' + s), 0.06]);

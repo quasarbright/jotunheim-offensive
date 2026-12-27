@@ -62,7 +62,7 @@ test('Slash pressed at any moment of hooking, reeling in, landing and sliding ch
 });
 
 // Mike: "post double kill should supercharge briefly instead of regular charge".
-const after = (n, hooked = false) => { const g = air(), p = g.player; for (let i = 0; i < n; i++) { const t = g.addGiant(V(0, 0, -200), 0); if (i === n - 1 && hooked) hook(p, true); g.swing = { held: true }; g.killGiant(t, 30, 1); } return { g, p }; };
+const after = (n, hooked = false) => { const g = air(), p = g.player; for (let i = 0; i < n; i++) { const t = g.addGiant(V(0, 0, -200), 0); if (i === n - 1 && hooked) hook(p, true); g.swing = { full: true, held: true }; g.killGiant(t, 30, 1); } return { g, p }; };
 test('From the second kill in a row on, the charge a kill leaves her with is Supercharged, in its Focus or saved for later', () => {
   const one = after(1); run(one.g, 5); assert.ok(one.p.hot > 0 && !one.p.super);
   for (const n of [2, 3]) { const { g, p } = after(n), log = run(g, 5); assert.equal(log.filter((e) => e.type === 'supercharged').length, 1); assert.ok(p.super && p.superAt === 1); run(g, 25, () => ({ slash: true })); assert.ok(p.super && p.reach === SLASH.biggest); run(g, 3); assert.ok(p.attacking && p.blue && p.reach === SLASH.biggest); run(g, 60); assert.ok(!p.super && !p.hot); }

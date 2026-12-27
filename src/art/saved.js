@@ -11,17 +11,21 @@ function rounded(from) {
   g.setAttribute('round', new THREE.BufferAttribute(round, 3)); return g;
 }
 export class Saved {
-  constructor(blades) {
+  // `looks`: for each arm, the ways it can look, as lists of what's drawn then. The hook arm is an axe, blades swinging open, or a bare wooden arm while its blades are out on the rope.
+  constructor(looks) {
     this.k = 0; this.t = 9; this.age = 0; this.on = false;
-    this.parts = blades.map((b) => {
-      const g = rounded(b.geometry);
-      const shells = SHELLS.map(([out, a], i) => { const { m, wide } = outline(false), mesh = new THREE.Mesh(g, m); m.color.set(i === SHELLS.length - 1 ? 0xa8ecff : 0x35cfff); mesh.renderOrder = 2; b.add(mesh); return { mesh, m, wide, out, a }; }); return { shells };
-    });
+    this.parts = []; looks.forEach((ways, arm) => ways.forEach((meshes, way) => this.add(meshes, arm, way)));
   }
-  // `on`: she has one. `free`: which hands hold an axe right now.
-  update(dt, on, free) {
+  add(meshes, arm, way) {
+    for (const b of meshes) {
+      const g = rounded(b.geometry);
+      const shells = SHELLS.map(([out, a], i) => { const { m, wide } = outline(false), mesh = new THREE.Mesh(g, m); m.color.set(i === SHELLS.length - 1 ? 0xa8ecff : 0x35cfff); mesh.renderOrder = 2; b.add(mesh); return { mesh, m, wide, out, a }; }); this.parts.push({ shells, arm, way });
+    }
+  }
+  // `on`: she has one. `look`: how each arm looks right now, so the line is always round both. Mike: "it should always show both arms".
+  update(dt, on, look) {
     if (on !== this.on) { this.on = on; this.t = 0; } this.t += dt; this.age += dt; this.k = lerp(this.k, on ? 1 : 0, 1 - Math.exp(-(on ? 14 : 9) * dt));
     const pulse = (1 - clamp01(this.t / 0.4)) ** 2, swell = Math.sin(Math.PI * Math.sqrt(clamp01(this.t / 0.4))), breath = 0.9 + 0.1 * Math.sin(this.age * 2.4), wide = WIDE * (on ? breath + 0.9 * swell : 1 + 1.6 * (1 - pulse)), k = this.k;
-    this.parts.forEach(({ shells }, i) => { const shown = k > 0.01 && free[i]; for (const s of shells) { s.mesh.visible = shown; s.wide.value = wide * s.out; s.m.opacity = Math.min(1, k * s.a * (1 + 0.6 * pulse)); } });
+    this.parts.forEach(({ shells, arm, way }) => { const shown = k > 0.01 && look[arm] === way; for (const s of shells) { s.mesh.visible = shown; s.wide.value = wide * s.out; s.m.opacity = Math.min(1, k * s.a * (1 + 0.6 * pulse)); } });
   }
 }

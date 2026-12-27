@@ -30,3 +30,12 @@ export class Pace {
     if (!this.from) return false; const { at } = this.from; this.from = null; this.rest = this.wait; this.wait *= 2; return this.go(at); // drawing less doesn't help here
   }
 }
+// What ?dev and ?fps show: the frames really drawn, whatever `Pace` does with them. New numbers come twice a second so they can be read, with the slowest frame of the last few seconds, since a stutter hides in an average.
+export class Counter {
+  constructor(every = 0.5, back = 6) { Object.assign(this, { every, back, sum: 0, count: 0, worst: 0, slow: [], rate: 0, slowest: 0 }); }
+  // Takes how long the last frame lasted. True when there are new numbers: `rate` in frames a second, `slowest` in milliseconds.
+  frame(dt) {
+    if (!(dt > 0) || dt > 2) return false; this.sum += dt; this.count++; this.worst = Math.max(this.worst, dt); if (this.sum < this.every) return false; // longer than that, the page was hidden
+    this.rate = Math.round(this.count / this.sum); this.slow = [...this.slow, this.worst].slice(-this.back); this.slowest = Math.round(Math.max(...this.slow) * 1000); this.sum = this.count = this.worst = 0; return true;
+  }
+}

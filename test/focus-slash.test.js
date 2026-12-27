@@ -6,10 +6,10 @@ import { FOCUS, PERFECT, RUSH, SCORE, SLASH, TICK } from '../src/config.js';
 
 const secs = (s) => Math.round(s / TICK);
 const air = () => { const g = fresh(V(0, 300, 0)); g.player.vel.set(0, 0, -20); return g; };
-const kills = (g, n = 1) => { for (let i = 0; i < n; i++) { g.swing = { held: true }; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); } g.events.length = 0; };
-// Mike: "for any kill, you get the dash, but you only get the second slowmo if it was a supercharge kill".
-test('Any kill slows time for the dash, and only one she Supercharged herself leaves a second Focus for the slash', () => {
-  for (const [swing, kept] of [[null, false], [{ blue: false }, false], [{ blue: true, held: true }, true], [{ blue: true, perfect: true, held: true }, true], [{ blue: true, auto: true, held: false }, false]]) {
+const kills = (g, n = 1) => { for (let i = 0; i < n; i++) { g.swing = { full: true, held: true }; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); } g.events.length = 0; };
+// Mike: "for any kill, you get the dash", and on 12-27: "Let's try putting back any fully charged kill counts" (`FOCUS.again`).
+test('Any kill slows time for the dash, and any fully charged one leaves a second Focus for the slash', () => {
+  for (const [swing, kept] of [[null, false], [{ full: false }, false], [{ full: true }, true], [{ full: true, blue: true, held: true }, true], [{ full: true, blue: true, auto: true }, true]]) {
     const g = air(), p = g.player; g.swing = swing; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); assert.ok(p.slowed > 0 && p.focus, 'time slows'); assert.equal(p.saved, kept, JSON.stringify(swing)); run(g, 3); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focusSaved, kept);
     assert.equal(has(run(g, 40, (i) => ({ slash: i < 30 })), 'focuscut'), kept);
   }

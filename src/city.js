@@ -1,6 +1,7 @@
 // The town as solid shapes: longhouses, watch fires, ships, pines and the great wall, plus the streets giants walk.
 // Where things stand is in layout.js. What they look like is up to art/town.js.
 import { V, dir } from './math.js';
+import { EDGE, TICK } from './config.js';
 import { World, prism, hull } from './world.js';
 import { RING, ENTRIES, CRAGS, SEAGATE, WALL_HEIGHT, WALL_THICK, POST, STAKES, INWARD, joint, bends, face, crags, layTown, streetNodes } from './layout.js';
 
@@ -32,11 +33,16 @@ export function buildCity(town = layTown()) {
   // The world ends just past the wall’s edge. There is no ceiling.
   const edges = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); return { ax, az, nx: -(bz - az) / l, nz: (bx - ax) / l }; });
   const limit = -WALL_THICK / 2 + STAKES; // along the stakes on the wall's outer edge
-  const bounds = (pos, vel) => {
-    for (const { ax, az, nx, nz } of edges) {
+  // `wind`: she's in the air, so she can fly out past it, and a wind off the plain turns her round and brings her back over the wall. Mike: "you dash through him and then you hit the invisible wall".
+  // It pushes harder the farther out she is, like a spring, and holds her above the top of the wall meanwhile. Gives back how far out she is.
+  const bounds = (pos, vel, wind = false) => {
+    let out = 0; for (const { ax, az, nx, nz } of edges) {
       const d = nx * (pos.x - ax) + nz * (pos.z - az) - limit;
+      if (d < 0 && wind && (d < -EDGE.slip || vel.x * nx + vel.z * nz < -EDGE.from)) { out = Math.max(out, -d); const v = vel.x * nx + vel.z * nz, by = Math.min(EDGE.most, -d * EDGE.pull + EDGE.least) * (v > EDGE.home ? 0 : 1) * TICK; vel.x += nx * by; vel.z += nz * by; continue; }
       if (d < 0) { pos.x -= nx * d; pos.z -= nz * d; const v = vel.x * nx + vel.z * nz; if (v < 0) { vel.x -= nx * v; vel.z -= nz * v; } }
     }
+    if (out > 0) { const low = WALL_HEIGHT + EDGE.over - pos.y; if (low > 0) { const up = Math.min(9, low * 3); if (vel.y < up) vel.y = low > EDGE.over - 1 ? up : Math.min(up, vel.y + EDGE.lift * TICK); } }
+    return out;
   };
   // The little smoke holes on the roofs aren't solid, or they'd stop a slide over the ridge.
   const world = new World([...houses, ...extras.filter((c) => c.kind !== 'vent'), ...pines, ...wall, ...more], bounds);

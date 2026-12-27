@@ -7,7 +7,7 @@ import { V, fresh, run, has, FORWARD } from './help.js';
 
 // What a neck kill sets up, and the heels.
 const tap = (at) => (i) => (i === at || i === at + 4 ? ['w'] : i === at + 2 ? ['W'] : []);
-const killed = (vel = V(6, -9, -30)) => { const g = fresh(V(0, 45, 200)), t = g.addGiant(V(0, 0, -200), 0), p = g.player; p.vel.copy(vel); g.swing = { held: true }; g.killGiant(t, 30, 1); g.events.length = 0; return { g, p }; };
+const killed = (vel = V(6, -9, -30)) => { const g = fresh(V(0, 45, 200)), t = g.addGiant(V(0, 0, -200), 0), p = g.player; p.vel.copy(vel); g.swing = { full: true, held: true }; g.killGiant(t, 30, 1); g.events.length = 0; return { g, p }; };
 const LOOK = V(0.35, 0.25, -0.9).normalize(), across = (p, d) => p.vel.clone().addScaledVector(d, -p.vel.dot(d)).length();
 test('For a moment after a kill a forward burst takes all her speed to where you look, and none is lost', () => {
   const { g, p } = killed(), had = p.speed; run(g, 5, (i) => ({ look: LOOK, y: 1, taps: tap(0)(i) })); assert.ok(across(p, LOOK) < 1, `${across(p, LOOK)} across`); assert.ok(p.ownSpeed > had + BURST.out.level - 3, `${had} to ${p.ownSpeed}`);
