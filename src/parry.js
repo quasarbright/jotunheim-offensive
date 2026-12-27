@@ -39,11 +39,18 @@ function paid(game, t, point, way, more) { const p = game.player; if (game.swing
 export function checkBeams(game) {
   const p = game.player; if (parries(p)) game.parriedAt = game.time;
   for (const t of game.giants) {
-    if (t.back) { t.back.from = p.pos.clone(); if ((t.back.left -= TICK) <= 0) t.back = null; }
+    if (t.perched && !t.aloft && !t.dead) burnsOthers(game, t); if (t.back) { t.back.from = p.pos.clone(); if ((t.back.left -= TICK) <= 0) t.back = null; }
     if (!t.perched || t.aloft || t.dead || t.back || p.grabbed || p.frozen || !(game.time - (game.parriedAt ?? -9) < PARRY.late) || !meets(t, p)) continue;
     const { to, hit } = beamed(game), from = p.pos.clone(), way = dir(to.clone().sub(from)); t.burned = true; t.left = Math.max(t.left, PARRY.lasts); t.back = { from, to, left: t.left };
     paid(game, t, from.clone().addScaledVector(dir(t.source.sub(from)), 1), way, { beam: true }); game.emit('beamback', { giant: t, from, to: to.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, hit.part, way);
   }
+}
+// His beam burns whoever else stands in it too, each of them once a beam: the neck if it goes over that or his head, else the nearest limb. Mike: "his laser actually hurts other enemies".
+function burnsOthers(game, t) {
+  if (t.stage !== 'fire' || t.fire < 1 || !t.end) { if (t.stage !== 'fire') t.scorched = null; return; } const seen = t.scorched ||= new Set(), a = t.source, b = t.end, way = dir(b.clone().sub(a)), off = (at) => closestOnSegment(at, a, b).distanceTo(at);
+  for (const o of game.giants) { if (o === t || seen.has(o)) continue; let best = null;
+    for (const part of partsOf(o)) { const neck = part === 'neckSpot', by = Math.min(...(neck && !o.aloft ? [o.point(part, game.player.pos), o.point('mouth'), o.point('eyes')] : [o.point(part, game.player.pos)]).map(off)); if (part !== 'eyes' && by < (neck ? PARRY.others.neck : PARRY.others.limb) && (!best || neck || best.part !== 'neckSpot' && by < best.by)) best = { part, by }; }
+    if (best) { seen.add(o); game.emit('scorched', { giant: o, by: t, point: o.point(best.part, game.player.pos).clone() }); game.laserCut(o, best.part, way); } }
 }
 // Her spell, met at any moment of the slash.
 export function sendSpell(game, t) { const p = game.player, point = t.spell.pos.clone(), to = chased(game), way = to ? dir(to.point.clone().sub(point)) : eyeOf(p).look.clone(); t.parry(way, to && { giant: to.giant, part: to.part }); paid(game, t, point, way); }

@@ -113,27 +113,18 @@ function stepOver(p) {
 export function wallToJump(p) { const left = !p.grounded && p.leftWall && p.time - p.leftWall.at <= R.grace ? p.leftWall : null, w = p.wallRun || p.skim || left || (p.wallSlide ? { ...p.wallSlide, kind: 'up', slam: true } : null); return w && !(w.again && !awayFrom(p, w)) ? w : null; }
 // The edge above her, and where she'd come down on the roof behind it. Null when there's no roof there, or no room over it.
 function edgeOver(p, w) {
-  const into = w.n.clone().negate(), down = UP.clone().negate(), from = V(p.pos.x, p.pos.y - 0.4, p.pos.z), below = p.world.raycast(from.clone().setY(p.pos.y - 1.1), into, R.reach + 1, OBSTACLE), wall = below ? below.dist : R.gap, probe = (far) => { const o = p.pos.clone().addScaledVector(into, wall + far).setY(p.pos.y + R.mantle.up + 1), h = p.world.raycast(o, down, R.mantle.up + 2.6, OBSTACLE); return h && h.dist > 0.05 && h.normal.y > 0.5 ? h : null; };
-  const edge = probe(0.12), land = probe(R.mantle.in); if (!edge || !land || Math.abs(land.point.y - edge.point.y) > 2.2 || p.world.raycast(land.point.clone().addScaledVector(UP, 0.2), UP, 1.9, OBSTACLE)) return null;
+  const into = w.n.clone().negate(), down = UP.clone().negate(), from = V(p.pos.x, p.pos.y - 0.4, p.pos.z), below = p.world.raycast(from.clone().setY(p.pos.y - 1.1), into, R.reach + 1, OBSTACLE), wall = below ? below.dist : R.gap, probe = (far) => { const o = p.pos.clone().addScaledVector(into, wall + far).setY(p.pos.y + R.edge.up + 1), h = p.world.raycast(o, down, R.edge.up + 2.6, OBSTACLE); return h && h.dist > 0.05 && h.normal.y > 0.5 ? h : null; };
+  const edge = probe(0.12), land = probe(R.edge.in); if (!edge || !land || Math.abs(land.point.y - edge.point.y) > 2.2 || p.world.raycast(land.point.clone().addScaledVector(UP, 0.2), UP, 1.9, OBSTACLE)) return null;
   return { at: edge.point.clone(), to: land.point.clone().addScaledVector(UP, 1.03), roof: land.normal.clone() };
 }
-function mantle(p, w, near = Infinity) {
-  const want = wish(p); if (w.on || p.hooked || p.vel.y > R.mantle.over || want && want.dot(w.n) > R.away) return false; const e = edgeOver(p, w); if (!e || e.at.y - p.pos.y > near) return false;
-  used(p, w); p.wallRun = p.leftWall = p.early = null; p.burst = p.dash = p.flip = p.kick = null; p.vault = { ...e, flip: true, t: 0, time: R.mantle.time, n: w.n.clone(), from: p.pos.clone(), side: 1, turn: 0, was: 0 }; p.vault.at.addScaledVector(rightOf(w.n.clone().negate()), 0.18); p.emit('vault', { point: e.at.clone(), n: w.n.clone(), speed: p.speed, flip: true }); return true;
-}
-// Over the edge on one hand, along a curve round it.
-function tickMantle(p) {
-  const m = p.vault, u0 = m.t / m.time; m.t += TICK; const u = clamp(m.t / m.time, 0, 1), into = m.n.clone().negate(); p.launched = p.time; p.face(into, 20);
-  if (p.hooked || p.input.jumpPressed && u > R.mantle.off || u0 >= 1) { p.vault = null; p.launched = -9; const go = dir(into.clone().addScaledVector(m.roof, -into.dot(m.roof))); p.vel.copy(go).multiplyScalar(R.mantle.out); return false; }
-  // Till she lets go she swings round her hand like a gymnast round a bar, on one straight arm: out from the wall, up, and over the top upside down. `turn` is how far over she is.
-  const { off, arm, round: over } = R.mantle, rel = m.from.clone().sub(m.at), a0 = Math.atan2(rel.dot(m.n), -rel.y), r0 = Math.hypot(rel.dot(m.n), rel.y), round = (v) => { const a = lerp(a0, over, 1 - (1 - v) ** 1.35), r = lerp(r0, arm, smooth(v / 0.3)); return m.at.clone().addScaledVector(m.n, r * Math.sin(a)).setY(m.at.y - r * Math.cos(a)); };
-  let to; m.was = m.turn; if (u <= off) { const v = u / off; to = round(v); m.turn = lerp(0, over, 1 - (1 - v) ** 1.35); } else { const v = (u - off) / (1 - off), a = round(1), i = 1 - v, top = a.clone().lerp(m.to, 0.3).setY(Math.max(a.y, m.to.y) + 0.4); to = a.multiplyScalar(i * i).addScaledVector(top, 2 * i * v).addScaledVector(m.to, v * v); m.turn = lerp(over, Math.PI * 2, v); } // pushed off her hand, she comes round onto the roof
-  p.vel.copy(to.sub(p.pos).divideScalar(TICK));
-  if (u0 < R.mantle.off && u >= R.mantle.off) p.emit('vaultoff', { point: m.at.clone(), n: m.n.clone(), dir: into }); return true;
+// Out over the top of a climb, with all the speed she came up with. Nothing pulls her in over the roof but her own keys. Mike: "if you run up a wall, it should just be a front flip. And then if you want to go onto the roof, you could just do your own thing with the grapple hook."
+function overTop(p, w) {
+  const n = w.n.clone(); p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(n, -p.vel.dot(n) - R.clear);
+  leave(p, true); if (p.vel.y < R.over || rope(p) || p.primed || p.attacking) return; p.kick = null; p.launched = p.time; p.flip = { t: 0, time: R.flipTime, n: n.clone().negate(), front: true, roped: null }; p.punchy('wallflip', 'over', { point: p.pos.clone().addScaledVector(n, -R.gap).add(V(0, -0.9, 0)), n, speed: p.speed });
 }
 // One tick of it. Returns true while you're on the wall.
 export function tickWallRun(p) {
-  if (p.vault && p.vault.flip) return tickMantle(p); if (popOver(p) || p.vault) { tickPop(p); return false; }
+  if (popOver(p) || p.vault) { tickPop(p); return false; }
   const { input } = p; if (p.slack) p.slack = p.grounded || !rope(p) || p.slack - TICK < 1e-6 ? 0 : p.slack - TICK;
   if (p.whip && !p.slack && (p.grounded || p.wallRun || p.burst || !towed(p) || p.vel.dot(p.hookDirection()) > -0.2 * p.speed)) p.whip = null;
   if (p.grounded) { p.wallUsed = null; p.leftWall = null; } // a new hook landing also gives you the wall back, see moveHooks
@@ -190,9 +181,9 @@ export function tickWallRun(p) {
   if (!steep(hit) && w.corner > 0) { w.corner -= TICK; p.vel.copy(w.heading).multiplyScalar(w.speed).addScaledVector(w.n, -2).setY(p.vel.y); w.t += TICK; p.face(w.heading, 14); return true; } // on the way round it
   if (!steep(hit)) {
     if (w.kind === 'side' && !w.on && !brief(p, w) && turnCorner(p, w, want)) return true;
-    const over = p.vel.y > 0 && (w.kind === 'up' || w.way && w.way.y > 0.35 && edgeOver(p, w)); if (over && mantle(p, w)) return tickMantle(p);
-    if (over) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); } // over the top and onto the roof
-    leave(p, !!over); return false;
+    const over = p.vel.y > 0 && (w.kind === 'up' || w.way && w.way.y > 0.35 && edgeOver(p, w));
+    if (over && w.on) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); leave(p, true); } // past a knee or a belly, on up the rest of him
+    else if (over) overTop(p, w); else leave(p); return false;
   }
   if (w.kind === 'side' && !w.on) meetCorner(p, w);
   // Going up, letting go of the key or pulling back doesn't drop you at once, so there's time to press Space for a backflip.
@@ -259,7 +250,7 @@ function runOn(p, w, want, tow, ahead, n) {
     }
   }
   seat(p, w, r, n);
-  if (w.kind === 'up') { if (mantle(p, w, R.mantle.reach)) return tickMantle(p); if (p.vel.y < 0.5 && !onRope(p)) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; } }
+  if (w.kind === 'up' && p.vel.y < 0.5 && !onRope(p)) { leave(p); return false; }
   return null;
 }
 // Which way she's going now, for everything that draws it, sounds it or jumps off it.

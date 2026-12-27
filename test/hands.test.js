@@ -1,8 +1,8 @@
 // What the giants' drawn hands and armor do, checked on the model itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, run, input } from './help.js';
-import { THREE } from '../src/math.js';
+import { V, fresh, run, input, city } from './help.js';
+import { THREE, dir } from '../src/math.js';
 import { GiantArt } from '../src/art/giant.js';
 import { Slabs } from '../src/art/effects.js';
 import { Saved } from '../src/art/saved.js';
@@ -43,4 +43,21 @@ test('With a Focus saved, both of her arms are outlined on the ground, with the 
   const g = fresh(V(0, 20, 100)), scene = new THREE.Scene(), art = new PlayerArt(scene), p = g.player; p.saved = true; const seen = new Set();
   for (let i = 0; i < 160; i++) { g.tick(input(p, { hooks: [i > 30 && i < 90, false], look: V(0.5, 0.35, -1).normalize() })); p.saved = true; art.update(p, 1, 0.02, null); if (i < 12) continue; const arms = new Set(art.saved.parts.filter((q) => q.shells[0].mesh.visible).map((q) => q.arm)); assert.equal(arms.size, 2, `tick ${i}, ${p.hooks[0].state}`); seen.add(p.hooks[0].state); }
   assert.ok(seen.size > 1, [...seen].join());
+});
+test('On the ground right beside a wall, her arm and axe on that side stay out of it, standing still or running, and nothing pops', async () => {
+  const { plainWall } = await import('../src/wallrun.js'), w = plainWall(city), n = w.out; for (const side of [1, -1]) for (const go of [0, 1]) {
+    const al = w.along.clone().multiplyScalar(side), g = fresh(w.foot.clone().addScaledVector(n, 0.27).addScaledVector(al, -8).setY(1.03)), p = g.player, a = new PlayerArt(new THREE.Scene()); g.spawning = false; p.reset(p.pos.clone(), Math.atan2(-al.x, -al.z)); p.grounded = true; let low = 9, was = null, most = 0;
+    for (let i = 0; i < 85; i++) { g.tick(input(p, { look: dir(al.clone().addScaledVector(n, go ? -0.12 : 0)), y: go })); a.update(p, 1, 1 / 50); const at = a.group.position, off = at.clone().sub(p.pos).setY(0).length(); if (was !== null) most = Math.max(most, Math.abs(off - was)); was = off; if (i < 20) continue; for (const k of ['elbowL', 'elbowR', 'wristL', 'wristR', 'knuckleL', 'knuckleR']) low = Math.min(low, a.joints[k].clone().applyQuaternion(a.group.quaternion).add(at).sub(w.foot).dot(n)); }
+    assert.ok(low > 0.06, `${side} ${go}: ${low.toFixed(2)} from the wall`); assert.ok(most < 0.08, `${most}`);
+  }
+});
+// Mike sent a picture of somebody sprinting up a wall, "but with both of her arms back."
+test('Straight up a wall a boot on it stays put, never goes into it, one knee is up while the other leg is long, and both arms and axes trail behind her', async () => {
+  const { plainWall } = await import('../src/wallrun.js'), w = plainWall(city), out = w.out, g = fresh(w.foot.clone().addScaledVector(out, 3).setY(3)), p = g.player, a = new PlayerArt(new THREE.Scene()); g.spawning = false; p.vel.copy(out).multiplyScalar(-11).setY(6);
+  let was = null, still = 0, planted = 0, apart = 0, n = 0;
+  for (let i = 0; i < 52; i++) { g.tick(input(p, { look: dir(out.clone().negate().setY(0.35)), y: 1 })); for (let s = 1; s <= 4; s++) {
+    a.update(p, s / 4, 1 / 200); if (i < 24 || p.wallRun?.kind !== 'up') continue; const at = (k) => a.joints[k].clone().applyQuaternion(a.group.quaternion).add(a.group.position), off = (k) => at(k).sub(w.foot).dot(out), body = off('waist'), feet = ['ankleL', 'ankleR'].map(at); n++;
+    for (const k of ['toeL', 'toeR', 'ankleL', 'ankleR', 'kneeL', 'kneeR', 'headTop']) assert.ok(off(k) > 0.05, `${k} ${off(k).toFixed(2)}`); for (const k of ['wristL', 'wristR']) assert.ok(off(k) > body + 0.15, `${k} ${off(k).toFixed(2)}`); assert.ok(off('headTop') > body);
+    if (Math.abs(feet[0].y - feet[1].y) > 0.45) apart++; if (was) { const v = Math.min(...feet.map((f, k) => Math.abs(f.y - was[k].y) * 200)); if (v < 5) planted++; } was = feet; } }
+  assert.ok(n > 60 && apart > n * 0.6, `${apart} of ${n}`); assert.ok(planted > n * 0.1, `${planted} of ${n}`);
 });

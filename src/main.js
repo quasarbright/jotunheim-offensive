@@ -195,7 +195,6 @@ const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: 
 const calm = () => !!settings.calm;
 function happened(e, unheard = false) {
   const p = game.player; record(e); view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
-  if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }

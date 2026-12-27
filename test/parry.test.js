@@ -34,3 +34,11 @@ test('Her spell chases whoever is nearest to her aim, wherever he goes, and only
 test('Letting go on the red mark always meets the beam', () => {
   for (const early of [0.05, 0.12, 0.2]) { const { g, t, p } = burning(); t.stage = 'hold'; t.left = early; t.fire = 0; Object.assign(p, { primed: true, charged: true, super: true, superAt: 1, solo: true, wound: SLASH.super, heldSlash: true }); const m = g.spellMark().find((c) => c.giant === t); assert.ok(m && m.now, String(early)); const log = go(g, 40, dir(t.source.sub(AT)), (l) => has(l, 'parry') || has(l, 'burned')); assert.ok(has(log, 'parry'), `${early}: ${log.map((e) => e.type)}`); }
 });
+// Mike: "his laser actually hurts other enemies. So you could trick him into lasering people".
+test('His beam hurts whoever else stands in it, once a beam, like a charged slash, and the kill is hers', () => {
+  const met = (pick, setup = () => {}) => { const { g, t, p } = burning(), o = still(g.addGiant(V(3, 30, 30), 0)); o.helmet = false; o.armor = {}; setup(o); g.world.raycast = () => null; const at = pick(o), aim = () => { t.target = t.source.clone().lerp(at, 1.6); t.end = t.target.clone(); }; t.chase = aim; aim(); p.vel.set(0, 0, 0); const log = go(g, 20, V(0, 1, 0)); return { g, t, o, log }; };
+  const a = met((o) => o.point('eyes').clone()), k = a.log.find((e) => e.type === 'kill'); assert.ok(a.o.dead && k && !a.t.dead, a.log.map((e) => e.type).join()); assert.equal(k.bonuses.friendly, SCORE.friendly); assert.equal(a.g.kills, 1); assert.ok(a.g.score >= SCORE.friendly && k.rank !== 'returned');
+  const b = met((o) => o.point('calfR').clone()); assert.ok(!b.o.dead && b.log.filter((e) => e.type === 'knee').length === 1, b.log.map((e) => e.type).join());
+  const w = met((o) => o.point('eyes').clone(), (o) => { o.helmet = true; }); assert.ok(!w.o.dead && !w.o.helmet && w.log.filter((e) => e.type === 'helmet').length === 1, 'a helmet takes the first one');
+  const far = met((o) => o.point('eyes').clone().add(V(0, 9, 0))); assert.ok(!far.o.dead && !has(far.log, 'scorched'));
+});
