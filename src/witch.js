@@ -41,14 +41,13 @@ export class Witch extends Giant {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.t += dt; this.time += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     if (this.dead) { this.deadFor += dt; if (this.deadFor > 4) this.gone = true; return; }
     const p = player && !player.dead ? player : null, hooked = !!p && p.hooks.some((h) => h.state === 'attached' && h.giant === this);
-    if (this.spell) this.fly(p, dt); this.float(p, hooked, dt); this.cast(p, hooked, dt); this.shift();
+    if (this.spell) this.fly(p, dt); this.float(p, dt); this.cast(p, hooked, dt); this.shift();
   }
-  // She drifts, never fast, and turns to face you. With your hook in her she comes toward you as you come toward her. Mike: "pull each other together a little bit".
-  float(p, hooked, dt) {
+  // She drifts, never fast, and turns to face you. A hook in her changes nothing for her: it only takes you to her. Mike: "the witch doesn't go towards you when you pull".
+  float(p, dt) {
     if (p) { const v = p.pos.clone().sub(this.pos), off = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * 4)); }
-    const want = V(); if (hooked) { const to = p.pos.clone().sub(this.point('chest')); if (to.length() > 3) want.copy(dir(to)).multiplyScalar(HEX.pull); }
-    else { if (!this.goal || this.goal.distanceTo(this.pos) < 1) this.goal = this.pos.clone().add(V(this.rand() - 0.5, (this.rand() - 0.5) * 0.3, this.rand() - 0.5).multiplyScalar(18)); want.copy(dir(this.goal.clone().sub(this.pos))).multiplyScalar(HEX.drift); }
-    this.vel.lerp(want, 1 - Math.exp(-dt * (hooked ? 6 : 2.2))); const way = dir(this.vel), ahead = this.vel.length() > 0.2 && this.world.raycast(this.point('chest'), way, 4); if (ahead) { this.vel.addScaledVector(way, -this.vel.dot(way)); this.goal = null; if (!hooked) this.goal = this.pos.clone().addScaledVector(ahead.normal, 6); }
+    const want = V(); if (!this.goal || this.goal.distanceTo(this.pos) < 1) this.goal = this.pos.clone().add(V(this.rand() - 0.5, (this.rand() - 0.5) * 0.3, this.rand() - 0.5).multiplyScalar(18)); want.copy(dir(this.goal.clone().sub(this.pos))).multiplyScalar(HEX.drift);
+    this.vel.lerp(want, 1 - Math.exp(-dt * 2.2)); const way = dir(this.vel), ahead = this.vel.length() > 0.2 && this.world.raycast(this.point('chest'), way, 4); if (ahead) { this.vel.addScaledVector(way, -this.vel.dot(way)); this.goal = this.pos.clone().addScaledVector(ahead.normal, 6); }
     this.pos.addScaledVector(this.vel, dt);
   }
   // Comes, waits, gathers, throws, and now and then goes slowly out of sight and turns up somewhere else.

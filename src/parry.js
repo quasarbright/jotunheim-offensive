@@ -20,17 +20,19 @@ function spots(game, far) {
 }
 // Who the spell goes after: whoever is nearest to her aim, one in plain sight first.
 export function chased(game) { const p = game.player, near = spots(game, PARRY.spell.far).filter((s) => s.angle < PARRY.spell.off); return near.find((s) => !game.world.blocked(p.pos, s.point)) || near[0] || null; }
+// The beam goes through pines, and takes them down (trees.js).
+const pine = (c) => c.kind === 'pine', inTheWay = (game, a, b) => { const to = b.clone().sub(a), d = to.length(); return d > 1e-6 && !!game.world.raycast(a, to.divideScalar(d), d, OBSTACLE, pine); };
 // Where the beam goes, and whose part it meets there, with a little help for her aim.
 export function beamed(game) {
-  const p = game.player, { eye, look } = eyeOf(p), hit = spots(game, PARRY.beam.far).find((s) => (s.off < PARRY.beam.near || s.angle < PARRY.beam.off) && !game.world.blocked(p.pos, s.point)); if (hit) return { to: hit.point, hit };
-  const wall = game.world.raycast(eye, look, PARRY.beam.far), at = wall ? wall.point : eye.clone().addScaledVector(look, PARRY.beam.far), way = dir(at.clone().sub(p.pos)), stop = game.world.raycast(p.pos, way, PARRY.beam.far); return { to: stop ? stop.point : at, hit: null };
+  const p = game.player, { eye, look } = eyeOf(p), hit = spots(game, PARRY.beam.far).find((s) => (s.off < PARRY.beam.near || s.angle < PARRY.beam.off) && !inTheWay(game, p.pos, s.point)); if (hit) return { to: hit.point, hit };
+  const wall = game.world.raycast(eye, look, PARRY.beam.far, undefined, pine), at = wall ? wall.point : eye.clone().addScaledVector(look, PARRY.beam.far), way = dir(at.clone().sub(p.pos)), stop = game.world.raycast(p.pos, way, PARRY.beam.far, undefined, pine); return { to: stop ? stop.point : at, hit: null };
 }
 
 // Whether his beam is on her blades. Going fast it burns just behind her, and that's near enough to reach.
-const meets = (t, p) => t.stage === 'fire' && !t.burned && !!t.end && closestOnSegment(p.pos, t.source, t.end).distanceTo(p.pos) < PARRY.reach && t.clear(p.pos);
+const meets = (t, p) => t.stage === 'fire' && !t.burned && !!t.end && closestOnSegment(p.pos, t.source, t.end).distanceTo(p.pos) < PARRY.reach && t.clear(p.pos, true);
 // How long (s) till something can be sent back, or Infinity.
 export const beamDue = (t) => (t.dead || t.back || t.burned ? Infinity : t.stage === 'fire' ? 0 : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
-export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft ? t.coming : t.perched && t.clear(p.pos)) soon = Math.min(soon, t.aloft ? (t.spell.far < HEX.parry ? 0 : Witch.due(t.spell, p)) : beamDue(t)); return soon < SLASH.releaseTime * 0.85 ? soon : Infinity; }
+export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, t.aloft ? (t.spell.far < HEX.parry ? 0 : Witch.due(t.spell, p)) : beamDue(t)); return soon < SLASH.releaseTime * 0.85 ? soon : Infinity; }
 
 function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); game.emit('parry', { giant: t, point, way, ...more }); p.startFocus('followup', Math.max(p.speed, FOCUS.to)); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.

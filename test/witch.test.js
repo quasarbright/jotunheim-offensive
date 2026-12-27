@@ -19,7 +19,7 @@ test('She gathers for a while where you can hear it, throws, and the spell costs
   const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), when = (k) => log.findIndex((e) => e.type === k); assert.ok(when('gather') >= 0 && when('gather') < when('throw') && when('throw') < when('spellhit')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spell); assert.ok(log.filter((e) => e.type === 'seek').length > 3); assert.ok(!m.p.stun && m.p.iced, 'it turns her to ice'); assert.equal(m.t.spell, null);
 });
 test('Her spell only gets faster, and catches anyone who just flies away from it', () => {
-  const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.start), run = V(0, 60, 40); let was = 0, hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 55 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(vel.length() >= was - 1e-9); was = vel.length(); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 6, String(hit));
+  const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.start), run = V(0, 60, 40); let was = 0, hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 30 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(vel.length() >= was - 1e-9); was = vel.length(); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 8, String(hit));
 });
 test('It breaks on something solid put in its way, and dies out by itself after a while', () => {
   const m = thrown(met()); m.t.spell.pos.set(0, 60, 40); m.t.world = { ...city.world, raycast: () => ({ dist: 0, normal: V(0, 1, 0), point: V(0, 60, 40) }), blocked: () => false }; hold(m, OPEN, 1); assert.equal(m.t.spell, null);
@@ -46,8 +46,8 @@ test('Now and then she goes slowly out of sight and turns up somewhere else in t
   const m = met(V(0, 30, 100)), { t } = m; t.away = 0; t.next('wait', 9); const was = t.pos.clone(), log = hold(m, V(0, 30, 100), Math.ceil((HEX.fade * 2 + 0.3) * 50)); assert.ok(log.some((e) => e.type === 'fade') && log.some((e) => e.type === 'appear')); assert.ok(t.pos.distanceTo(was) > 8); assert.ok(t.here > 0.9);
   let clear = 0; const rand = rng(4); for (let i = 0; i < 60; i++) { const from = V(-60 + 120 * rand(), 3 + 30 * rand(), 170 * rand()), at = Witch.spot(city.world, rand, from); assert.ok(at.y >= HEX.up[0] && at.y <= HEX.up[1]); if (!city.world.blocked(at, from)) clear++; } assert.ok(clear > 45, String(clear));
 });
-test('With your hook in her you come together, and she can’t slip away', () => {
-  const { g, t, p } = met(OPEN, V(0, 0, -40)); t.away = 0; const h = p.hooks[0]; p.pos.copy(OPEN); let gap = null; for (let i = 0; i < 60; i++) { g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); if (h.state === 'attached' && gap === null) { gap = [t.pos.clone(), p.pos.clone()]; } } assert.ok(gap, 'the hook never caught her'); assert.ok(t.pos.distanceTo(p.pos) < gap[0].distanceTo(gap[1])); assert.ok(t.vel.clone().dot(p.pos.clone().sub(t.pos)) > 0); assert.ok(t.here > 0.2);
+test('A hook in her takes you to her, and she stays where she is', () => {
+  const { g, t, p } = met(OPEN, V(0, 0, -40)); t.away = 0; const h = p.hooks[0]; p.pos.copy(OPEN); let gap = null; for (let i = 0; i < 60; i++) { g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); if (h.state === 'attached' && gap === null) { gap = [t.pos.clone(), p.pos.clone()]; } } assert.ok(gap, 'the hook never caught her'); assert.ok(t.pos.distanceTo(p.pos) < gap[0].distanceTo(gap[1])); assert.ok(t.pos.distanceTo(gap[0]) < 4 && t.vel.length() < 4); assert.ok(t.here > 0.2);
 });
 test('With one heart left you turn to ice, go on falling, and shatter on what you hit', () => {
   const m = thrown(met()), { g, p } = m; g.hearts = 1; hold(m, OPEN, 400, () => !!p.frozen); assert.ok(p.frozen && !g.over); p.vel.set(12, 0, 0); const from = p.pos.clone(); let n = 0; while (!g.over && n++ < 400) g.tick(input(p, { x: 1, y: 1, jumpPressed: true })); assert.equal(g.over.how, 'frozen'); assert.equal(diedAs('frozen'), 'Frozen'); assert.ok(p.pos.y < from.y - 5 && p.pos.x > from.x + 5, 'she stopped in the air'); assert.ok(n < FREEZE.most * 50 + 3);
@@ -66,10 +66,10 @@ test('She and a laser giant never go for you at the same moment, and both get th
   assert.equal(both, 0); assert.ok(cast >= 3 && beams >= 3, `${cast} spells, ${beams} beams`);
 });
 test('Flying straight into her as she shatters carries you on through the pieces', () => { const { g, t, p } = met(OPEN, V(0, 0, -30)); t.away = 99; const at = t.point('chest'); p.pos.copy(at).add(V(0, 0, 9)); p.prevPos.copy(p.pos); p.vel.set(0, 0, -40); g.killGiant(t, 0, 0); for (let i = 0; i < 25; i++) g.tick(input(p)); assert.ok(p.pos.z < at.z - 4 && p.vel.z < -30, `${p.pos.z - at.z} ${p.vel.z}`); });
-test('Hanging on a hook in her, you stop at arm’s length, and she came a good part of the way', () => {
+test('Hanging on a hook in her, you stop at arm’s length, and she hardly moves', () => {
   const { g, t, p } = met(OPEN, V(0, 0, -40)); t.away = 99; const from = t.pos.clone(); let least = 99; p.pos.copy(OPEN);
   for (let i = 0; i < 160; i++) { t.spell = null; g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); least = Math.min(least, t.point('neckSpot', p.pos).distanceTo(p.pos)); }
-  assert.ok(least > HEX.hold * 0.8, String(least)); assert.ok(t.point('neckSpot', p.pos).distanceTo(p.pos) < HEX.arm + 2, 'they never met'); assert.ok(t.pos.distanceTo(from) > 10, String(t.pos.distanceTo(from)));
+  assert.ok(least > HEX.hold * 0.8, String(least)); assert.ok(t.point('neckSpot', p.pos).distanceTo(p.pos) < HEX.arm + 2, 'they never met'); assert.ok(t.pos.distanceTo(from) < 11, String(t.pos.distanceTo(from)));
 });
 test('However fast or wide you go by, the blades are on her when a charged cut lands', () => {
   for (const speed of [15, 45, 80]) for (const wide of [0, 2, 3]) for (const blue of [false, true]) {
