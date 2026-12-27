@@ -429,5 +429,5 @@ export class Game {
     if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
-  die(how, giant, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
+  die(how, giant, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, king: !!giant?.king, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
 }

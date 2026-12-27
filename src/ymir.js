@@ -20,7 +20,7 @@ const HORN = [V(0.8, 2.05, -0.3), V(1.7, 2.7, -0.2), V(2.3, 3.7, -0.15), V(2.6, 
 
 export class Ymir extends Giant {
   constructor(city, pos, yaw = 0, rand = Math.random) {
-    super(city, pos, yaw, rand, true); this.king = true; this.left = Object.fromEntries(['armL', 'armR', 'legL', 'legR', 'helmF', 'helmB'].map((n) => [n, KING.hits[n.slice(0, -1)]])); this.nicks = 0; this.alert = 100; this.clock.quake = KING.shock.first; this.walkTo = null; this.shook = null;
+    super(city, pos, yaw, rand, true); this.king = true; this.left = Object.fromEntries(['armL', 'armR', 'legL', 'legR', 'helmF', 'helmB'].map((n) => [n, KING.hits[n.slice(0, -1)]])); this.alert = 100; this.clock.quake = KING.shock.first; this.walkTo = null; this.shook = null;
   }
   get build() { return BUILD; }
   set build(v) { /* always his own */ }

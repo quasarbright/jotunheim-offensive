@@ -89,7 +89,7 @@ export class ChaseCamera {
   openTo(target, back, dist, nudge = true) {
     const r = ARM.ball - 0.01, touching = (d) => { const at = target.clone().addScaledVector(back, d), all = [];
       this.world.collideSphere(at, r, (n, deep, c) => { if (c && c.planes) all.push(c); });
-      if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - at.x, g.pos.z - at.z) < 14) for (const s of g.capsules()) if (at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + r) all.push(s);
+      if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - at.x, g.pos.z - at.z) < 14 * (g.size || 1)) for (const s of g.capsules()) if (at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + r) all.push(s);
       return all; };
     for (let n = 0; n < 6 && dist > ARM.least; n++) {
       const all = touching(dist); if (!all.length || nudge && this.nudged(target.clone().addScaledVector(back, dist))) break; let to = dist;
@@ -102,7 +102,7 @@ export class ChaseCamera {
   // That spot, moved out of whatever its edge is in, or null if it would have to go too far.
   nudged(at) {
     const p = at.clone(), r = ARM.ball - 0.01, out = () => { let n = 0; this.world.collideSphere(p, r, (v, deep) => { if (deep > 1e-4) { p.addScaledVector(v, deep + 0.002); n++; } });
-      if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 14) for (const s of g.capsules()) { const v = p.clone().sub(closestOnSegment(p, s.a, s.b)), l = v.length(); if (l < s.r + r - 1e-4 && l > 1e-4) { p.addScaledVector(v, (s.r + r - l + 0.002) / l); n++; } } return n; };
+      if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 14 * (g.size || 1)) for (const s of g.capsules()) { const v = p.clone().sub(closestOnSegment(p, s.a, s.b)), l = v.length(); if (l < s.r + r - 1e-4 && l > 1e-4) { p.addScaledVector(v, (s.r + r - l + 0.002) / l); n++; } } return n; };
     for (let i = 0; i < 4; i++) if (!out()) return p.distanceTo(at) <= ARM.nudge ? p : null; return null;
   }
   place(player, target, look, dist, lift = 0, pos = player.pos) {

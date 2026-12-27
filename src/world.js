@@ -106,7 +106,7 @@ export class World {
     if (mask & GIANT) for (const giant of this.giants) {
       if (giant.dead) continue; // it is falling to pieces: nothing to hook, and the camera flies through
       const to = giant.pos.clone().sub(o); to.y = 0;
-      const along = Math.max(0, to.dot(d)); if (along > max + 12) continue;
+      const along = Math.max(0, to.dot(d)); if (along > max + 12 * (giant.size || 1)) continue;
       for (const s of giant.capsules()) {
         const t = rayCapsule(o, d, best ? best.dist : max, s.a, s.b, s.r);
         if (t !== null) { const p = o.clone().addScaledVector(d, t); take(t, dir(p.clone().sub(closestOnSegment(p, s.a, s.b))), GIANT, { giant, bone: s.bone }); }
