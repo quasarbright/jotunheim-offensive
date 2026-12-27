@@ -64,7 +64,7 @@ export class Player {
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
-    this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
+    this.burst = this.dash = this.chop = null; this.burstAt = this.safeUntil = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.saved = this.blaze = this.lent = false; this.perfectFor = { rage: PERFECT.rage }; this.frozen = null; this.hotBlue = this.cutBlue = this.cutRed = this.cutHeld = this.given = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
@@ -125,7 +125,7 @@ export class Player {
       : (this.axisX * target < 0 ? 0 : clamp(this.axisX + target * 3 * dt, -1, 1));
 
     this.checkGround(); this.checkDrag(); this.checkStill(); this.checkJump(); this.checkLanding();
-    this.checkWall(); this.checkAir(); this.checkDoubleJump(); this.checkBurstKeys(); this.checkSlash(); this.tickFocus();
+    if (this.stun) this.wall = WALL.none; else this.checkWall(); this.checkAir(); this.checkDoubleJump(); this.checkBurstKeys(); this.checkSlash(); this.tickFocus();
     this.aimHooks(); this.controlHooks();
     this.turn();
 
@@ -410,7 +410,7 @@ export class Player {
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
     this.dash = { key, t: 0, focus: strong, d: d.clone(), rise: d.y, face: key === 'up' ? dir(flat(this.forward)) : look }; this.chop = null;
-    this.burstAt = this.time; if (!this.endless) this.tank -= BURST.cost;
+    this.burstAt = this.time; this.safeUntil = this.time + BURST.safe; if (!this.endless) this.tank -= BURST.cost;
     this.emit('burst', { key, dir: d.clone(), ground: low });
   }
   // A dash off the ground skims it for a moment and comes down into a slide or a run. Along a roof it follows the slope, and with the crosshair well up it takes off that way.
@@ -764,11 +764,16 @@ export class Player {
 
     // Cables only ever get shorter: they hold you at the closest you have been.
     this.hooks.forEach((h) => { if (h.state === 'attached') this.holdCable(h, false); });
-    const steps = Math.max(1, Math.ceil(this.speed * dt / 0.25)), s = dt / steps;
-    for (let i = 0; i < steps; i++) { this.pos.addScaledVector(this.vel, s); this.collide(); }
+    const steps = Math.max(1, Math.ceil(this.speed * dt / 0.25)), s = dt / steps, thrown = this.stun && !this.stun.down;
+    for (let i = 0; i < steps; i++) { const was = thrown && this.vel.clone(); this.pos.addScaledVector(this.vel, s); this.collide(); if (was) this.bounce(was); }
     this.hooks.forEach((h) => { if (h.state === 'attached') this.holdCable(h, true); });
     this.collide();
     if (this.world.bounds) this.world.bounds(this.pos, this.vel);
+  }
+  // Stunned in the air she can't hold on to anything, so a wall throws her back. Mike: "you should bounce off of walls". It takes nothing from the stun's clock and adds nothing.
+  bounce(was) {
+    const n = flat(this.vel.clone().sub(was)), hard = n.length(); if (hard < STUN.wall.from || Math.abs(this.vel.y - was.y) > hard) return;
+    this.vel.addScaledVector(n.divideScalar(hard), Math.max(STUN.wall.least, hard * STUN.wall.back)); this.emit('bounce', { point: this.pos.clone().addScaledVector(n, -0.4), dir: n.clone(), speed: hard });
   }
   holdCable(h, fix) {
     const out = this.pos.clone().sub(h.target), d = out.length(); if (d < 1e-3) return;
@@ -863,15 +868,18 @@ export class Player {
 
   // --- knocked down -------------------------------------------------------------------------
   // A kick or a wild arm throws you, a stomp flattens you. You lie there for a moment and can't do anything about it.
+  // The first moment of every dash, when nothing can hurt or grab her. Mike: "iframes on the dash. Pretty brief".
+  get safe() { return this.time < this.safeUntil && !this.dead; }
   get canStun() { return !this.stun && !this.grabbed && !this.evade && !this.dead && this.time >= this.stunSafe; }
   knock(kind, out) {
     this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
     this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
   }
+  // One clock for all of it, in the air and on the ground, so a long fall can end with her in control again before she lands. Mike: "a concept of total stun time". Only the blow that ends the run (`last`) holds her till she's down.
   tickStun(input) {
-    const s = this.stun; this.landing = null; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest) { s.down = true; this.emit('land', { fall: 24, hard: true }); this.emit('dazed', { time: s.time }); } } else s.t += TICK;
-    if (s.t >= s.time) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
+    const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); if (s.time - s.t > 0.3) this.emit('dazed', { time: s.time - s.t }); } }
+    if (s.t >= s.time && (s.down || !s.last)) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
     if (s.down) this.runSpeed *= 0.85; this.heldHooks = [...input.hooks];
     return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };
   }

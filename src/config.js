@@ -97,7 +97,7 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
 // `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is, since at 3 she could burst up forever and never come down, and at 4 a player who only dashes still scored more than one who mixes in the hook. None while she holds a slash. `cut` and `kill`: how many a hit gives. Mike: "let's make runes more expensive. 2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
 // `runes`: how many she has. The game as it is gives her all six, three on the back of her belt and three in front. The full game is to start with the three on the back. A full `tank` is all of them, and each costs `cost`.
-export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.2, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, hold: 0.45, show: 0.65 };
+export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.2, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65 }; // `safe`: nothing can hurt or grab her for this long after a dash starts, and she's drawn see-through for just as long (src/art/thin.js)
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
@@ -138,8 +138,8 @@ export const SLASH = {
 export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
   knock: { shake: 3, hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
-// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
+// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
+export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` as the blades go in. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
@@ -216,12 +216,12 @@ export const GIANT = {
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them
 };
 
-// The laser giant (src/starer.js), on top of the wall. In seconds: `first` before he first looks for you, `wake` while his own eyes shut and the third one opens, `aim` for the thin light to grow while it follows you, `hold` while it stands still, `fire` for the beam, `rest` between two. `hurt`: how long he rests after a cut.
-// `dodge`: at this speed (m/s) and over, the beam never gets you. It's where the picture starts to shake, see CAMERA.rumble. `sweep`: how fast the beam comes after you, `miss` how far from you it burns past, `width` how near is a hit.
+// The laser giant (src/starer.js), on top of the wall or on a roof. In seconds: `first` before he first looks for you, `wake` while his own eyes shut and the third one opens, `aim` for the thin light to grow while it follows you, `hold` while it stands still, `fire` for the beam, `rest` between two. `hurt`: how long he rests after a cut.
+// `dodge`: at this speed (m/s) and over, the beam never gets you. It was 48, where the picture starts to shake; Mike: "the laser should miss you when you're going a little bit slower" (2026-12-27). `hunt`, `swing`: how quickly it closes in on you, and swings round to your other side. `sweep`: how fast the beam comes after you, `miss` how far from you it burns past, `width` how near is a hit.
 // `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians).
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
-export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: CAMERA.rumble.from[0], sweep: 62, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35,
-  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70 };
+export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 62, hunt: 26, swing: 8, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35,
+  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70, roof: 0.5 }; // `roof`: how often he sits on a house instead of the wall
 
 // The witch (src/witch.js), in the sky. In seconds: `fade` to spin in or out of sight, `first` before she starts, `gather` for the star of ice between her hands to grow, `throw` for the throw, `rest` after a spell is gone, `hop` between two slow teleports.
 // `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, run, input, charge } from './help.js';
-import { SEATS, Starer } from '../src/starer.js';
+import { SEATS, Starer, roofSeats } from '../src/starer.js';
 import { STARE, SCORE, HEARTS, CAMERA } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { WALL_HEIGHT } from '../src/layout.js';
@@ -17,8 +17,8 @@ const eyeUp = (t) => { t.stage = 'aim'; t.left = 99; t.wake = 1; t.aim = 0.5; t.
 test('He sits on top of the wall, with his neck clear of it', () => { for (const s of SEATS) { const t = new Starer(city, s.at, s.yaw, () => 0.5); assert.ok(Math.abs(t.point('pelvis').y - WALL_HEIGHT) < 3, String(t.point('pelvis').y)); assert.ok(t.point('neckSpot').y > WALL_HEIGHT + 4); } });
 test('Standing in the open, she loses two hearts and is thrown', () => { const { g, hit, fired, log } = flown(V(11, 1.03, 130), V()); assert.ok(fired); assert.ok(hit); assert.equal(g.hearts, HEARTS.full - HEARTS.beam); assert.ok(log.some((e) => e.type === 'stun' && e.kind === 'beam')); });
 test('Flying at swinging speed, she is still hit', () => { assert.ok(flown(V(11, 25, 130), V(30, 0, 0)).hit); });
-test('He misses her when she goes so fast the picture shakes, across him or right at him', () => {
-  assert.equal(STARE.dodge, CAMERA.rumble.from[0]); for (const v of [V(STARE.dodge + 2, 0, 0), V(0, 0, STARE.dodge + 2), V(35, 5, 40)]) { const r = flown(V(11, 25, 130), v); assert.ok(r.fired); assert.ok(!r.hit, v.toArray().join()); }
+test('He misses her when she goes fast, from a little under where the picture shakes, across him or right at him', () => {
+  assert.ok(STARE.dodge < CAMERA.rumble.from[0] && STARE.dodge > 34); for (const v of [V(STARE.dodge + 2, 0, 0), V(0, 0, STARE.dodge + 2), V(35, 5, 40)]) { const r = flown(V(11, 25, 130), v); assert.ok(r.fired); assert.ok(!r.hit, v.toArray().join()); }
 });
 test('Behind something solid he can’t reach her, and he gives up', () => {
   const { g, t, p } = met(V(11, 1.03, 130)); let spot = null; for (let z = 60; z < 190 && !spot; z += 2) for (let x = -20; x < 40 && !spot; x += 2) { const at = V(x, 1.03, z); if (!t.clear(at)) spot = at; } assert.ok(spot);
@@ -44,3 +44,25 @@ test('He comes only after some kills, out of sight, one more at a time, and neve
   for (let i = 0; i < 8000; i++) { const n = up().length; g.seat(); if (up().length > n) assert.ok(!g.sees({ ...up().at(-1).pos, y: WALL_HEIGHT })); g.player.input && (g.player.input.look = V(Math.sin(i / 90), 0, Math.cos(i / 90))); } assert.ok(up().length >= 1 && up().length <= STARE.come.at(-1)[1], String(up().length)); for (const a of up()) for (const b of up()) if (a !== b) assert.ok(a.pos.distanceTo(b.pos) >= STARE.apart - 8);
 });
 test('A laser giant doesn’t count as one of the giants in the streets', () => { const many = (extra) => { const g = fresh(V(0, 1.03, 60)); if (extra) for (const s of SEATS.slice(0, 6)) g.addStarer(s).stare = () => {}; g.spawning = true; g.seat = () => {}; g.kills = 20; let n = 0; for (let i = 0; i < 1500; i++) { g.time = 60 + i / 50; g.spawn(); } return g.giants.filter((t) => !t.perched).length; }; assert.ok(many(true) > 0); assert.equal(many(true), many(false)); });
+
+test('He sits on roofs too: on the ridge, with his feet on the slope, his head clear of everything and the street in his sight', () => {
+  const seats = roofSeats(city); assert.ok(seats.length >= 20, `${seats.length} roofs`);
+  for (const s of seats) {
+    const t = new Starer(city, s.at, s.yaw, () => 0.5, s.slope), f = V(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)), over = (n) => { const q = t.point(n), d = q.clone().sub(s.at); return q.y - (s.at.y - s.slope * Math.abs(d.dot(f))); };
+    for (const n of ['pelvis', 'neckSpot', 'ankleL', 'ankleR', 'wristL', 'wristR']) assert.ok(over(n) > 0, `${n} is in the roof at ${s.at.x | 0}, ${s.at.z | 0}`); for (const n of ['ankleL', 'ankleR', 'wristL', 'wristR']) assert.ok(over(n) < 1.8, `${n} hangs over the roof by ${over(n)}`);
+    let hit = false; city.world.collideSphere(t.point('eyes'), 1.5, () => { hit = true; }); assert.ok(!hit, 'his head is in something');
+  }
+});
+test('He comes to a roof about as often as to the wall', () => { let roof = 0, all = 0; for (let k = 0; k < 40; k++) { const g = fresh(V(0, 1.03, 60)); g.kills = 6; g.gazeIn = 0; g.rand = (() => { let i = k * 7919 + 13; return () => { i = (i * 16807) % 2147483647; return i / 2147483647; }; })(); for (let i = 0; i < 80 && !g.giants.some((t) => t.perched); i++) { g.gazeIn = 0; g.seat(); } const t = g.giants.find((o) => o.perched); if (t) { all++; if (t.slope) roof++; } } assert.ok(all > 30 && roof > all * 0.25 && roof < all * 0.75, `${roof} of ${all}`); });
+
+// Mike: "The way that the laser moves is a little bit jittery".
+test('The beam turns smoothly from one picture to the next, at any speed she flies', () => {
+  for (const speed of [25, 38, 44, 55]) {
+    const { g, t, p } = met(V(11, 30, 120)); t.clear = () => true; let last = null, was = null, rough = 0, n = 0, left = 0;
+    for (let f = 0; f < 60 * 14; f++) {
+      left += 1 / 60; while (left >= 0.02) { left -= 0.02; const a = (g.time += 0.02) * 0.6 * speed / 35, v = speed + (speed > 35 && speed < 50 ? 4 * Math.sin(g.time * 5) : 0); p.pos.set(11 + 35 * Math.sin(a), 30 + 8 * Math.sin(a * 1.7), 120 + 35 * Math.cos(a * 0.9)); p.prevPos.copy(p.pos); p.vel.set(Math.cos(a), 0.3 * Math.cos(a * 1.7), -Math.sin(a * 0.9)).setLength(v); t.tick(p, []); t.events.length = 0; }
+      if (t.stage !== 'fire' || !t.end) { last = was = null; continue; } const d = t.endAt(left / 0.02).sub(t.source).normalize(); if (last) { const v = d.clone().sub(last).multiplyScalar(60); if (was) { n++; if (v.distanceTo(was) > 0.15) rough++; } was = v; } last = d;
+    }
+    assert.ok(n > 60, `${n}`); assert.ok(rough / n < 0.03, `at ${speed} m/s, ${rough} of ${n} pictures jump`);
+  }
+});

@@ -48,7 +48,7 @@ keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 let steps = new Clock();
-const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
+const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') || params.has('dev') ? document.createElement('output') : null; // ?dev and ?fps show how fast it's running
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
 let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
@@ -147,7 +147,7 @@ const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : key
 
 function finish() {
   clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', blasted: 'A Laser Giant|Blew You Up', frozen: 'A Witch|Froze You' }[game.over.how] || 'A Giant|Ate You'); settle();
-  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', blasted: `When the light on you grows, hide, or fly ${calm() ? `faster than ${STARE.dodge} m/s` : 'so fast the screen shakes'}.<br>Cut his third eye while it’s open.`, frozen: 'Her spell hunts you and only gets faster.<br>Hit it with a Supercharged slash and it kills her instead.', bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', blasted: `When the light on you grows, hide, or fly so fast that it goes faint.<br>Cut his third eye while it’s open.`, frozen: 'Her spell hunts you and only gets faster.<br>Hit it with a Supercharged slash and it kills her instead.', bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
@@ -201,13 +201,13 @@ function happened(e, unheard = false) {
   if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   focusTime(e, steps);
-  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
+  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !e.stunned && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
   if (e.type === 'parry' && !calm()) { steps.hold(RANK.hold.iced); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
-  if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
+  if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 // One screen frame: turn the view at once, then run the physics steps that have come due.
 function frame(raw, now = Infinity) {
@@ -232,6 +232,6 @@ function loop(now) {
   ahead(); if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (drawn === 2) document.body.classList.add('seen'); // the first picture is up, so the loading one fades out
-  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
+  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

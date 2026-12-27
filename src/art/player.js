@@ -12,6 +12,7 @@ import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { SIMPLE, simpleHero } from './simple.js';
 import { Raven } from './raven.js';
+import { Thin, Struck } from './thin.js';
 import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE } from './hook.js';
 import { STRANDS, STRAND_PARTS, Strands, hangs, along } from './strands.js';
 import { RuneBelt } from './runes.js';
@@ -418,6 +419,7 @@ export class PlayerArt {
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
     this.raven = new Raven(this);
     this.strands = new Strands(this.body); // the ends of her scarf, and her braid
+    this.thin = new Thin(this.group); this.struck = new Struck(this.thin.parts);
     this.lean = V(); this.tip = V(); this.tips = [V(), V()]; this.hands = [V(), V()]; this.apart = [V(), V()];
   }
 
@@ -458,8 +460,8 @@ export class PlayerArt {
     if (!p.landing) this.slam = 0; const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
       if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
       const f = this.fell; if (!st.down) f.turn = 7.85 * Math.min(1, st.air / f.up); else { if (!f.flat) f.from = f.turn % (Math.PI * 2); f.flat = Math.min(1, f.flat + dt / (st.kind === 'stomp' ? 0.07 : 0.14)); f.turn = lerp(f.from > Math.PI * 1.2 ? f.from - Math.PI * 2 : f.from, Math.PI / 2, smooth(f.flat)); rise = smooth((st.t - (st.time - 0.42)) / 0.4); }
-      felled = f.way * f.turn * (1 - rise); pos.y -= 0.6 * smooth(f.flat) * (1 - rise);
-    } else this.fell = null;
+      felled = f.way * f.turn * (1 - rise); f.low = 0.6 * smooth(f.flat) * (1 - rise); f.left = Math.atan2(Math.sin(felled), Math.cos(felled)); f.out = 0; pos.y -= f.low;
+    } else if (this.fell) { const f = this.fell, k = 1 - smooth((f.out += dt) / 0.2); felled = f.left * k; pos.y -= f.low * k; if (k <= 0 || p.grabbed) this.fell = null; } // in control again before she's upright, she comes round the short way
     rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + (this.round ? 0 : over) + felled, 0, lean.z, 'XYZ')));
     if (flipping >= 0) this.round = p.flip.ground ? V(p.flip.n.z, 0, -p.flip.n.x).applyQuaternion(rot.clone().invert()).normalize() : null; if (this.round && over) rot.multiply(new THREE.Quaternion().setFromAxisAngle(this.round, over)); // off the ground she goes over the way she's thrown: forward, back or to a side
     if (slung && p.flip.spin) this.twirl = TWIRL * (0.35 * whip + 0.65 * smooth(whip)) % 1; else if (this.twirl) { const left = this.twirl > 0.5 ? 1 - this.twirl : this.twirl, d = Math.min(left, dt * 6); this.twirl = left - d < 0.001 ? 0 : this.twirl + (this.twirl > 0.5 ? d : -d); } if (this.twirl) rot.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), this.twirl * Math.PI * 2)); // almost straight off, she spins round her own length instead, and cut short she comes round the short way
@@ -751,7 +753,7 @@ export class PlayerArt {
     this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy || this.rush?.on ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0, !!this.rush?.on, p.perfect > 0 && p.perfectFor?.rage !== false || p.attacking && !!p.cutRed); // the halo faces the camera
     const armed = [this.blades[0].visible, this.blades[1].visible && !this.fan.visible]; this.twinkle.update(p.dead || p.perfectFor?.rage === false ? 0 : p.perfect || 0, armed, rot.clone().invert().multiply(this.eye || rot));
     this.saved.update(dt, !!p.focusSaved && !this.rush?.on && !p.dead, armed); // a Focus kept for the next charge attack
-    this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye);
+    this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt }); const rush = this.rush || {}; this.rushed = rush.on ? (this.rushed || 0) + dt : 0; this.ghost.update({ focus: rush.on ? { left: (0.3 + 0.2 * rush.left) * clamp01(this.rushed / 0.35), of: 1, t: this.rushed } : p.focus, red: !!rush.on, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
