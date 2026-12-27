@@ -30,7 +30,7 @@ export class ChaseCamera {
     const at = flat(w.way).addScaledVector(w.n, -ROUND.in - Math.abs(w.way.y)), off = Math.atan2(-at.x, -at.z) - this.aimYaw, by = Math.atan2(Math.sin(off), Math.cos(off)) * ROUND.pull; this.aimYaw += by; this.yaw += by; o.was = this.aimYaw;
   }
   // Frozen, she falls and shatters whatever you were looking at, so the view comes down to where you can watch it.
-  watch(p) { if (!p.frozen) return; const by = (-0.3 - this.aimPitch) * 0.07; this.aimPitch += by; this.pitch += by; }
+  watch(p) { if (!p.frozen || p.iced) return; const by = (-0.3 - this.aimPitch) * 0.07; this.aimPitch += by; this.pitch += by; }
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
   // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
   burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }

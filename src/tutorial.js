@@ -141,7 +141,7 @@ export class Tutorial {
     };
   }
   enter(g) { g.player.tank = BURST.tank;
-    this.since = this.now = g.time; this.ending = null; this.jumped = false; this.lost = 0; this.note = null; g.grip = 0; g.player.favor = null;
+    this.since = this.now = g.time; this.ending = null; this.jumped = false; this.lost = 0; this.note = null; g.gentle = true; g.player.favor = null;
     g.dropAt = this.step.id === 'hand' ? 4.4 : 2.5; // long enough to tap your way out
     if (this.step.giant && this.giant.dead) this.addGiant(g); else if (this.step.awake) this.wake(); else if (this.step.id === 'legs') this.calm(g.player);
     if (this.step.giant && !g.player.grabbed && (this.giant.pos.distanceTo(g.player.pos) > LOST - 10 || !this.sees(g, this.giant.pos.x, this.giant.pos.z))) { this.bring(g); this.note = null; }
@@ -174,7 +174,7 @@ export class Tutorial {
     if (this.note && g.time > this.noteEnd) this.note = null;
     if (this.step.giant && this.ending === null) this.find(g);
     if (this.ending === null) this.step.tick(this, g, input, events);
-    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (this.giant.severed[s] !== 'held') this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
+    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (this.giant.severed[s] !== 'held') this.giant.injured[s] = 0; } // both hands stay good for another try, and breaking out stays easy
     if (this.ending === null || g.time < this.ending) return;
     if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; if (this.step.id === 'hand' && this.broke && !this.jumped) this.index++; this.enter(g); }
   }

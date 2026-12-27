@@ -447,7 +447,7 @@ export class PlayerArt {
   }
   spring(k, kind) { this.sprung = { t: 0, k: Math.min(1, k), kind, odd: this.leapFoot = !this.leapFoot }; } // she has just jumped off something, this hard
   // Frozen in the ice, the axes go dark: she holds still, and so does everything on her.
-  chill(dt) { const none = [false, false], q = this.group.quaternion; this.glow.update(dt, false, 0, none, q); this.saved.update(dt, false, none); this.twinkle.update(0, none, q); }
+  chill(dt) { this.struck.update(dt); const none = [false, false], q = this.group.quaternion; this.glow.update(dt, false, 0, none, q); this.saved.update(dt, false, none); this.twinkle.update(0, none, q); }
   update(her, alpha, dt) {
     const p = onFoot(her), pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
     // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.

@@ -16,7 +16,7 @@ const thrown = (m, at = OPEN) => { hold(m, at, 300, (l) => l.some((e) => e.type 
 const swing = (p, blue = true) => { p.primed = false; p.slash = 0.05; p.heavy = true; p.cutBlue = blue; };
 
 test('She gathers for a while where you can hear it, throws, and the spell costs you a heart', () => {
-  const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), when = (k) => log.findIndex((e) => e.type === k); assert.ok(when('gather') >= 0 && when('gather') < when('throw') && when('throw') < when('spellhit')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spell); assert.ok(log.filter((e) => e.type === 'seek').length > 3); assert.ok(!m.p.stun && !m.p.frozen); assert.equal(m.t.spell, null);
+  const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), when = (k) => log.findIndex((e) => e.type === k); assert.ok(when('gather') >= 0 && when('gather') < when('throw') && when('throw') < when('spellhit')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spell); assert.ok(log.filter((e) => e.type === 'seek').length > 3); assert.ok(!m.p.stun && m.p.iced, 'it turns her to ice'); assert.equal(m.t.spell, null);
 });
 test('Her spell only gets faster, and catches anyone who just flies away from it', () => {
   const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.start), run = V(0, 60, 40); let was = 0, hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 55 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(vel.length() >= was - 1e-9); was = vel.length(); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 6, String(hit));
@@ -68,7 +68,7 @@ test('She and a laser giant never go for you at the same moment, and both get th
 test('Flying straight into her as she shatters carries you on through the pieces', () => { const { g, t, p } = met(OPEN, V(0, 0, -30)); t.away = 99; const at = t.point('chest'); p.pos.copy(at).add(V(0, 0, 9)); p.prevPos.copy(p.pos); p.vel.set(0, 0, -40); g.killGiant(t, 0, 0); for (let i = 0; i < 25; i++) g.tick(input(p)); assert.ok(p.pos.z < at.z - 4 && p.vel.z < -30, `${p.pos.z - at.z} ${p.vel.z}`); });
 test('Hanging on a hook in her, you stop at arm’s length, and she came a good part of the way', () => {
   const { g, t, p } = met(OPEN, V(0, 0, -40)); t.away = 99; const from = t.pos.clone(); let least = 99; p.pos.copy(OPEN);
-  for (let i = 0; i < 160; i++) { g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); least = Math.min(least, t.point('neckSpot', p.pos).distanceTo(p.pos)); }
+  for (let i = 0; i < 160; i++) { t.spell = null; g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); least = Math.min(least, t.point('neckSpot', p.pos).distanceTo(p.pos)); }
   assert.ok(least > HEX.hold * 0.8, String(least)); assert.ok(t.point('neckSpot', p.pos).distanceTo(p.pos) < HEX.arm + 2, 'they never met'); assert.ok(t.pos.distanceTo(from) > 10, String(t.pos.distanceTo(from)));
 });
 test('However fast or wide you go by, the blades are on her when a charged cut lands', () => {

@@ -1,5 +1,5 @@
 // The witch in the game: her body (witch.js) following the rules (../witch.js), her spell in the air, and what's left of her when she breaks.
-import { THREE, V, clamp, clamp01 } from '../math.js';
+import { THREE, V, clamp, clamp01, rng } from '../math.js';
 import { WitchArt, Spell, WITCH } from './witch.js';
 import { HEX } from '../config.js';
 
@@ -34,14 +34,26 @@ export class HexArt extends WitchArt {
   dispose() { this.spell.dispose(); super.dispose(); }
 }
 
-// What she turns into when the spell takes her last heart: a rough block of clear ice round her, with a few more grown on it.
+// What her spell turns her into: a rough block of clear ice round her, with a few more grown on it. White cracks run through it as she fights her way out.
+const CRACKS = { lines: 24, steps: 7 };
+// Thin white cracks over the block, each running off its own way and getting thinner. Each is drawn whole, so they come one at a time.
+function crazing() {
+  const r = rng(11), P = [], on = (a, y) => { const w = Math.sqrt(Math.max(0, 1 - y * y)), sq = (v) => Math.sign(v) * Math.abs(v) ** 0.6; return V(sq(Math.cos(a) * w) * 0.72, y * 1.2, sq(Math.sin(a) * w) * 0.66); };
+  for (let i = 0; i < CRACKS.lines; i++) { let a = i * 2.4 + r() * 0.5, y = -0.75 + 1.5 * ((i * 0.618) % 1), way = r() * 6.283; for (let j = 0; j < CRACKS.steps; j++) {
+    const from = on(a, y), step = 0.1 + r() * 0.12; way += (r() - 0.5) * 1.9; a += Math.cos(way) * step; y = Math.max(-0.92, Math.min(0.92, y + Math.sin(way) * step)); const to = on(a, y), side = to.clone().sub(from).cross(from).normalize(), w = 0.024 * (1 - j / CRACKS.steps), n = 0.024 * (1 - (j + 1) / CRACKS.steps);
+    const A = from.clone().addScaledVector(side, w), B = from.clone().addScaledVector(side, -w), C = to.clone().addScaledVector(side, n), D = to.clone().addScaledVector(side, -n); for (const v of [A, B, C, B, D, C]) P.push(v.x, v.y, v.z); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.userData = { lines: CRACKS.lines, each: CRACKS.steps * 6 }; return g;
+}
 export class IceBlock {
   constructor(scene) {
     this.scene = scene; this.group = new THREE.Group(); this.group.visible = false; const m = (color, opacity, side) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side });
     const lump = (sx, sy, sz, seed) => { const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const v = V().fromBufferAttribute(P, i), k = 1 + 0.16 * Math.sin(v.x * 7 + seed) * Math.cos(v.y * 5 + v.z * 6 + seed); v.x = Math.sign(v.x) * Math.abs(v.x) ** 0.6; v.z = Math.sign(v.z) * Math.abs(v.z) ** 0.6; P.setXYZ(i, v.x * sx * k, v.y * sy * k, v.z * sz * k); } g.computeVertexNormals(); return g; };
     const skin = new THREE.MeshLambertMaterial({ color: 0x9fdcf6, emissive: 0x2f7fb4, transparent: true, opacity: 0.7, flatShading: true, depthWrite: false }); this.geos = [];
     const add = (g, mat, at = V(), turn = 0) => { const q = new THREE.Mesh(g, mat); q.position.copy(at); q.rotation.set(turn, turn * 2, turn); q.renderOrder = 6; this.geos.push(g); this.group.add(q); };
-    add(lump(0.66, 1.14, 0.6, 1), skin); add(lump(0.73, 1.22, 0.67, 1), m(0xd9f6ff, 0.3, THREE.BackSide)); add(lump(0.42, 0.5, 0.4, 3), skin, V(0.55, -0.85, 0.2), 0.3); add(lump(0.36, 0.42, 0.36, 5), skin, V(-0.55, -0.95, -0.15), 0.7); add(lump(0.3, 0.44, 0.3, 7), skin, V(-0.35, 0.95, 0.15), 0.4); scene.add(this.group);
+    const low = V(0, -0.07, 0); add(lump(0.66, 1.22, 0.6, 1), skin, low); add(lump(0.73, 1.3, 0.67, 1), m(0xd9f6ff, 0.3, THREE.BackSide), low); add(lump(0.42, 0.5, 0.4, 3), skin, V(0.55, -0.85, 0.2), 0.3); add(lump(0.36, 0.42, 0.36, 5), skin, V(-0.55, -0.95, -0.15), 0.7); add(lump(0.3, 0.44, 0.3, 7), skin, V(-0.35, 0.95, 0.15), 0.4); scene.add(this.group);
+    this.cracks = new THREE.Mesh(crazing(), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false })); this.cracks.renderOrder = 8; this.group.add(this.cracks);
   }
-  show(on, pos, rot, age) { this.group.visible = on; if (!on) return; this.group.position.copy(pos); this.group.quaternion.copy(rot); this.group.scale.setScalar(0.35 + 0.65 * smooth(age / 0.12)); }
+  // `k`: how far out of it she is, 0 to 1. `tap`: seconds since she last fought it.
+  show(on, pos, rot, age, k = 0, tap = 9) { this.group.visible = on; if (!on) return; this.group.position.copy(pos); this.group.quaternion.copy(rot); this.group.scale.setScalar(0.35 + 0.65 * smooth(age / 0.12));
+    const g = this.cracks.geometry; g.setDrawRange(0, Math.ceil(g.userData.lines * Math.min(1, k)) * g.userData.each); const jerk = Math.max(0, 1 - tap / 0.14); if (jerk) this.group.rotateZ(Math.sin(tap * 95) * 0.09 * jerk).rotateX(Math.cos(tap * 80) * 0.06 * jerk); }
 }
