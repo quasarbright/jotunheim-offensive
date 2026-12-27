@@ -19,8 +19,8 @@
 #touch .pad, #touch .grapple, #touch .jump, #touch .drop { transition: opacity .15s; } #touch.held :is(.pad, .grapple, .jump, .drop) { opacity: .3; }
 #touch.held .slice { animation: call .24s infinite alternate; } #touch.held .slice .rim { fill: var(--ember); fill-opacity: .9; } @keyframes call { to { transform: scale(1.08); } } body.calm #touch.held .slice { animation: none; }
 #touch.held.iced .slice .rim { fill: #8fd4f5; } #touch.held .slice.on { animation: none; transform: scale(.9); } #touch.held .slice.on .rim { fill: #fff1c9; }
-/* Berserk's button is the bear himself, a little bigger than the rest. */
-.touch #gauge { display: none; } #touch .drop.dial { right: 84px; bottom: -4px; width: 88px; height: 88px; } #touch .dial .press { font-size: 15px; bottom: 3%; } #touch .dial .secs { font-size: 18px; bottom: 3%; } #touch .drop.on { transform: scale(.92); }
+/* Berserk's button is the bear, on a plate like the rest, with his ears over its edge and what to do under his chin. */
+.touch #gauge { display: none; } #touch .dial canvas { inset: auto; left: -7px; top: -18px; width: 94px; height: 94px; } #touch .dial .press { font-size: 15px; bottom: 3px; line-height: 20px; } #touch .dial .secs { font-size: 18px; bottom: 3px; line-height: 20px; } #touch .drop.on { transform: scale(.92); }
 /* a tap with nothing in reach */
 
 .touch #hint { text-wrap: balance; } @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #hint { padding: 8px 20px; } }
