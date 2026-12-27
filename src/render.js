@@ -4,6 +4,7 @@ const smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
 import { Hook, HUB, Sparks } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { King, Shocks } from './art/king.js';
+import { Breach } from './art/breach.js';
 import { GiantArt } from './art/giant.js';
 import { StarerArt, Stare, Blast } from './art/starer.js';
 import { HexArt, IceBlock } from './art/hex.js';
@@ -298,7 +299,7 @@ export class View {
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     this.stares(game, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
     this.seen.update(this.scene, game.giants.some((t) => t.aloft) ? new Map([...this.giants].filter(([t]) => !t.aloft)) : this.giants, !dead && (!!this.slow || p.focus?.left > 0), dt, this.camera.position, game.world); if (!dead) this.plow(game, p); this.king(game.giants.find((t) => t.king) || (game.boss?.king ? null : game.boss), alpha, dt); (this.shocks ||= new Shocks(this.scene)).update(game.siege?.shocks || [], dt, (at, way) => this.puffs.add(at, way.clone().multiplyScalar(14).add(V(0, 2.5 + Math.random() * 3, 0)), { size: 0.2, grow: 0.9, life: 0.5, color: 0xffffff, alpha: 0.75, puff: true, drag: 2.4 }));
-    this.shades(game); this.timber.update(game, alpha, dt);
+    this.shades(game); (this.breach ||= new Breach(this.scene, this.town, this.wounds)).update(game, dt); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
     this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke
     if (!dead) this.scuff(p, dt); if (!dead && (p.wallSlide || p.wallRun && p.wallRun.braking)) this.carve(p, dt);

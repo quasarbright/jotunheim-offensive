@@ -33,7 +33,7 @@ function flames(spots) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }), spots.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), up = V(), s = V(); m.frustumCulled = false;
   const pose = (t) => { spots.forEach((o, i) => { const f = t * 7 + i * 2.4, w = o.s * (1 + 0.07 * Math.sin(f * 1.7)); q.setFromEuler(e.set(0.09 * Math.sin(f * 0.8), i + 0.25 * Math.sin(f * 0.5), 0.09 * Math.sin(f * 1.1))); m.setMatrixAt(i, M.compose(up.set(o.x, o.y, o.z), q, s.set(w, o.s * (1 + 0.16 * Math.sin(f) + 0.09 * Math.sin(f * 2.3)), w))); }); m.instanceMatrix.needsUpdate = true; };
-  pose(0); m.onBeforeRender = () => pose(fire.at ?? performance.now() / 1000); return m;
+  pose(0); m.name = 'flames'; m.userData.spots = spots; m.onBeforeRender = () => pose(fire.at ?? performance.now() / 1000); return m;
 }
 
 // Runes, each a list of strokes in a box from -1 to 1 across and 0 to 1 up.
