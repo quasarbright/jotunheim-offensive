@@ -42,7 +42,7 @@ export class Finale {
     const art = this.view.ymir && this.view.ymir.art; if (!art) return; const h = this.head, t = this.age, own = h.body.bones, at = this.mid.clone().addScaledVector(this.fly, t).add(V(0, -PULL / 2 * t * t, 0));
     const go = new THREE.Matrix4().makeTranslation(at).multiply(new THREE.Matrix4().makeRotationAxis(this.axis, SPIN * t)).multiply(new THREE.Matrix4().makeTranslation(this.mid.clone().negate())), stump = this.stump.clone().applyMatrix4(go);
     for (const n in own) if (this.start[n]) own[n].matrix.copy(this.start[n]).premultiply(go); else own[n].matrix.makeScale(0, 0, 0).setPosition(stump);
-    h.group.position.copy(art.group.position); h.group.rotation.copy(art.group.rotation); for (const n in h.plates) for (const k of ['ice', 'light', 'faint']) h.plates[n][k].visible = false; h.lids.visible = false;
+    h.group.position.copy(art.group.position); h.group.rotation.copy(art.group.rotation); for (const n in h.plates) for (const k of ['ice', 'light', 'faint', 'white']) if (h.plates[n][k]) h.plates[n][k].visible = false; h.lids.visible = false;
     const lit = clamp01(1 - t * 2.4); h.skin.userData.glow.value = lit; h.eyes.material.color.copy(this.eyes).multiplyScalar(0.15 + 0.85 * lit); art.beheaded();
   }
   // Round from behind you to in front, so you come at the camera with his head in the air behind you.
