@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Speed test</title>
+<!-- How long a frame takes to draw, for several copies of the game side by side, on a real graphics card.
+     python3 tools/speed.py before=/path/to/copy now=/path/to/another   then open the address it prints.
+     It opens each copy at the same moments, draws the same frames again and again, and takes turns so heat and other programs hit them all alike. -->
+<style>body{margin:0;font:14px system-ui;background:#10182c;color:#dde}iframe{border:0;display:block}pre{padding:12px}</style><pre id="said">Measuring. Leave this window in front.</pre><div id="box"></div>
+<script type="module">
+const { copies, asks, moments, rounds, size } = await (await fetch('/plan.json')).json(), said = document.getElementById('said'), out = [], [W, H] = size;
+const open = async (copy, scene, t) => { const f = document.createElement('iframe'); f.width = W; f.height = H; document.getElementById('box').append(f); f.src = `/${copy}/index.html?drag&scene=${scene}&look=late${asks[copies.indexOf(copy)] ? '&' + asks[copies.indexOf(copy)] : ''}`;
+  await new Promise((ok) => { const look = setInterval(() => { const w = f.contentWindow; if (!w.held && w.document) { w.held = true; const r = w.requestAnimationFrame.bind(w); w.requestAnimationFrame = (g) => (w.jotun ? 1 : r(g)); } if (w.jotun) { clearInterval(look); ok(); } }, 5); });
+  const w = f.contentWindow, { jotun } = w; await jotun.view.look?.ready; w.document.getElementById('play').click(); for (let i = 0; i < t * 60; i++) jotun.step(1 / 60); jotun.game.run = null; const g = jotun.view.renderer.getContext(), px = new Uint8Array(4);
+  return { f, time: (n) => { const a = performance.now(); for (let i = 0; i < n; i++) jotun.view.render(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return (performance.now() - a) / n; }, g, r: jotun.view.renderer }; };
+let card = '', dots = '';
+for (const [scene, t] of moments) { const all = []; for (const c of copies) all.push(await open(c, scene, t)); const { g, r } = all[0]; card = g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER); dots = `${g.drawingBufferWidth}x${g.drawingBufferHeight}`;
+  const n = Math.max(1, Math.min(30, Math.round(120 / (all[0].time(2), all[0].time(2))))); all.forEach((q) => q.time(2)); const T = copies.map(() => []); for (let i = 0; i < rounds; i++) { copies.forEach((_, k) => T[k].push(all[k].time(n))); await new Promise((ok) => setTimeout(ok, 10)); }
+  const line = { scene, t, frames: n * rounds, ms: Object.fromEntries(copies.map((c, k) => { const s = T[k].sort((a, b) => a - b); return [c, [s[Math.floor(s.length * 0.25)], s[Math.floor(s.length / 2)], s[Math.floor(s.length * 0.75)]].map((x) => +x.toFixed(2))]; })) }; out.push(line); said.textContent += '\n' + JSON.stringify(line); all.forEach((q) => { q.r.dispose(); q.f.remove(); }); }
+await fetch('/done', { method: 'POST', body: JSON.stringify({ card, dots, dpr: devicePixelRatio, lines: out }) }); said.textContent += `\n${card}, ${dots}\nDone.`;
+</script>
