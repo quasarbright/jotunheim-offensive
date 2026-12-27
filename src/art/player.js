@@ -630,7 +630,7 @@ export class PlayerArt {
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
-    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK * (p.own || 1) : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
+    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK * (p.swinging || 1) : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
     const hers = dt * (p.primed || cutting ? p.own || 1 : 1); // in Focus the world is slow and her slashes aren't
     if ((p.primed || cutting || held)) {
       const between = (n) => (!p.slice ? 0 : p.slice.was && p.slice.was[n] !== undefined ? lerp(p.slice.was[n], p.slice[n] || 0, alpha) : p.slice[n] || 0); // drawn between two steps, like everything else

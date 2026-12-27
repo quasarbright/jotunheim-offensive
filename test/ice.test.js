@@ -21,6 +21,12 @@ test('A hard crash in the ice breaks it and costs a heart, a soft landing doesnâ
   const hard = iced(2, V(0, 40, 140), V(0, -10, 0)), log = play(hard, 250, 0, (l) => has(l, 'icebreak')); assert.equal(log.find((e) => e.type === 'icebreak').how, 'crash'); assert.equal(hard.g.hearts, 2 - HEARTS.crash); assert.ok(!hard.g.over);
   const soft = iced(2, V(0, 5, 140), V(0, 0, -30)), low = play(soft, 100); assert.ok(!has(low, 'icebreak') && soft.p.iced); assert.equal(soft.g.hearts, 2); assert.ok(soft.p.speed > 5, 'she stopped dead');
 });
+// Mike: "it should matter the direction that you hit the surface in", "high velocity and almost normal to the surface", "Otherwise, you should kind of just slide".
+test('A fast crash breaks the ice only close to head-on: any flatter it slides along the wall, and so does a slow one', () => {
+  const at = (off, speed) => { const a = off * Math.PI / 180, m = iced(2, V(-12.4 + 10 * Math.cos(a), 17, 82 + 10 * Math.sin(a)), V(-speed * Math.cos(a), 13 * 10 / speed, -speed * Math.sin(a))), log = play(m, 40); return { broke: has(log, 'icebreak'), along: -m.p.vel.z, hearts: m.g.hearts }; };
+  for (const speed of [40, 60]) for (const off of [0, 8, FREEZE.headOn - 2, FREEZE.headOn + 2, 35, 60]) { const r = at(off, speed), breaks = off < FREEZE.headOn; assert.equal(r.broke, breaks, `${speed} m/s, ${off} degrees`); assert.equal(r.hearts, breaks ? 2 - HEARTS.crash : 2); if (!breaks) assert.ok(r.along > speed * Math.sin(off * Math.PI / 180) * 0.8, 'she slides on'); }
+  assert.ok(!at(0, FREEZE.crash - 4).broke);
+});
 test('Crashing on the last heart, she shatters', () => { const m = iced(1, V(0, 40, 140), V(0, -10, 0)); play(m, 250); assert.equal(m.g.over?.how, 'frozen'); assert.equal(m.g.over.by, 'crashed'); assert.equal(m.g.hearts, 0); });
 test('With one heart left after the spell, a fair number of taps gets her out of a fall off a roof', () => { const { g, p } = iced(1, V(0, 21, 140), V(0, 0, -25)); play({ g, p }, 200, 7, (l) => has(l, 'icebreak')); assert.ok(!g.over && !p.frozen); assert.equal(g.hearts, 1); assert.ok(STRUGGLE.ice(1) > STRUGGLE.ice(0)); });
 test('A giant can grab the ice: tap out of the ice first, then out of his hand', () => {

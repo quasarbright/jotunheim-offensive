@@ -110,7 +110,13 @@ const nudge = (by) => { if (playing) pause(true); wantTick = (wantTick ?? stage.
 const go = (by) => open(scenes[(scenes.indexOf(scene) + by + scenes.length) % scenes.length]);
 const faster = (by) => { speed = SPEEDS[clamp(SPEEDS.indexOf(speed) + by, 0, SPEEDS.length - 1)]; refresh(); };
 const pick = (name) => { if (name === 'Default' && scene.view === 'game') { chosen = null; name = 'Game'; } angle = name; chosen = name === 'Default' || scene.view === 'game' ? null : name; aim(); centerPicture(); refresh(); };
-function setSound() { if (!sound) { sound = new Sound(0.7); sound.start(); if (!playing) sound.pause(); } else { sound.hush(); sound.pause(); sound = null; } refresh(); }
+function setSound() { if (woke) return; if (!sound) { sound = new Sound(0.7); sound.start(); if (!playing) sound.pause(); } else { sound.hush(); sound.pause(); sound = null; } refresh(); }
+// Sound is on from the start. A browser keeps a page silent until the first click or key, so that starts it, and if it's the sound button or M it only does that. Mike: "in the gallery, have sound on by default".
+let woke = false;
+function wakeSound() {
+  setSound(); const live = () => sound && sound.ctx && sound.ctx.state === 'running', wake = (e) => { if (!e.isTrusted) return; const asked = e.type === 'keydown' ? e.key === 'm' : ui.sound.contains(e.target), was = live(); if (sound && !was && playing) { sound.start(); woke = asked; setTimeout(() => { woke = false; }, 400); } removeEventListener('pointerup', wake, true); removeEventListener('keydown', wake, true); };
+  addEventListener('pointerup', wake, true); addEventListener('keydown', wake, true);
+}
 function refresh() {
   for (const [name, b] of Object.entries(ui.angles)) b.setAttribute('aria-pressed', String(name === angle)); ui.angles.Default.disabled = scene.view === 'game'; ui.angles.Default.dataset.tooltip = scene.view === 'game' ? 'This scene is about what you see while playing' : 'This scene’s own angle (0)';
   ui.play.replaceChildren(icon(playing ? 'pause' : 'play', !playing)); ui.play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); ui.play.dataset.tooltip = playing ? 'Pause (Space)' : 'Play (Space)';
@@ -197,6 +203,6 @@ async function boot() {
   const back = document.querySelector(`#groups a[href$="scene=${CSS.escape(location.hash.slice(1))}"]`), find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes.find((s) => s.id === 'kill')); if (back) returned(back); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); playing = false; wait('The 3D view stopped working. Reload the page to carry on.'); });
   window.gym = { events: () => info.log.filter((e) => MARKS[e.type] && e.tick > 5).map((e) => e.tick * TICK), get stage() { return stage; }, get scene() { return scene; }, view, orbit, seek: (t) => seek(Math.round(t * 50)), open: (id) => open(scenes.find((s) => s.id === id)), pick, pause, draw: () => { draw(0, 1); dirty = false; }, scenes }; // for checks
-  wait(''); requestAnimationFrame(loop);
+  wakeSound(); wait(''); requestAnimationFrame(loop);
 }
 requestAnimationFrame(() => setTimeout(() => boot().catch((e) => { console.error(e); wait('The gallery couldn’t start. Reload the page to try again.'); }), 30));

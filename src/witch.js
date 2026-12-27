@@ -25,7 +25,7 @@ export class Witch extends Giant {
     this.shape = [{ bone: 'chest', a: at(LOW), b: at(TALL), r: THICK }];
   }
   // The spot on her nearest to you.
-  point(part, from) { if (part !== 'neckSpot') return super.point(part); const { a, b } = this.shape[0]; if (!from) return a.clone().lerp(b, 0.5); const q = closestOnSegment(from, a, b), out = from.clone().sub(q), d = out.length(); return d > 0.4 ? q.addScaledVector(out, 0.4 / d) : from.clone(); }
+  point(part, from) { if (part !== 'neckSpot' && part !== 'body') return super.point(part); const { a, b } = this.shape[0]; if (!from) return a.clone().lerp(b, 0.5); const q = closestOnSegment(from, a, b), out = from.clone().sub(q), d = out.length(); return d > 0.4 ? q.addScaledVector(out, 0.4 / d) : from.clone(); }
   capsules() { return this.buried || this.dead ? [] : this.shape; } // dead she's in pieces at once, so you fly on through them
   get buried() { return this.here < 0.2; } // not there yet, or gone: nothing to hit or hook
   get eyeOpen() { return false; }

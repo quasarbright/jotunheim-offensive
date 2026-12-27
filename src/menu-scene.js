@@ -16,7 +16,7 @@ const at = (a) => V(...a);
 export class MenuScene {
   constructor(city, shot = SHOT) {
     this.shot = shot; const game = this.game = new Game(city, { seed: 3, giants: false }), p = game.player;
-    let t; do { t = game.addGiant(V(shot.giant[0], 0, shot.giant[1]), shot.giant[2]); } while (t.id % 3 !== 1); // the one with the flat brow
+    let t; do { t = game.addGiant(V(shot.giant[0], 0, shot.giant[1]), shot.giant[2]); } while (t.kind !== 1); // the one with the flat brow
     game.giants = [t]; this.giant = t; t.roam = () => {};
     // Ready the axes for real, out over open ground, then hold that pose here.
     p.reset(V(0, 40, 100)); for (let i = 0; i < 16; i++) p.tick({ x: 0, y: 0, reel: false, reelPressed: false, hooks: [false], vertical: 0, taps: [], slash: i > 2, look: V(0, 0, -1), eye: p.pos.clone() });

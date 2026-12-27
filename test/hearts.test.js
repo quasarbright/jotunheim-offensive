@@ -1,7 +1,7 @@
 // Three hearts, what takes them and what gives them back, and which giants come.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, run } from './help.js';
+import { V, charge, fresh, run } from './help.js';
 import { SCENES } from '../src/scenes.js';
 import { readFileSync } from 'node:fs';
 import { diedAs } from '../src/effects.js';
@@ -28,11 +28,16 @@ test('Cutting the eyes of a giant on his back finishes him as Tortured, not as a
   const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 60), 0); t.downAs = 'back'; g.swing = { full: true }; g.passes = []; g.cut(t, 'eyes', 0, 20); const e = g.events.find((x) => x.type === 'kill'); assert.ok(e); assert.equal(e.rank, 'tortured'); assert.ok(!e.from && !e.chained); assert.equal(e.points, SCORE.tortured);
 });
 test('Every way to die has its own word, and being hauled in by a rope says so', () => {
-  assert.deepEqual(['eaten', 'stomped', 'beaten', 'frozen'].map(diedAs), ['Eaten', 'Stomped', 'Beaten', 'Frozen']); const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), ways = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8').matchAll(/die\('(\w+)', [\w.]+(?:, '(\w+)')?\)/g); let n = 0; for (const [, how, by] of ways) { n++; assert.match(main, new RegExp(`[{ ]${by || how}: ['\`]`), by || how); } assert.ok(n >= 5);
+  assert.deepEqual(['eaten', 'stomped', 'beaten', 'frozen'].map(diedAs), ['Eaten', 'Stomped', 'Beaten', 'Frozen']); const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), ways = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8').matchAll(/die\('(\w+)', [\w.]+(?:, '(\w+)')?\)/g); let n = 0; for (const [, how, by] of ways) { n++; if (by === 'crashed') continue; /* Mike had that tip taken out */ assert.match(main, new RegExp(`[{ ]${by || how}: ['\`]`), by || how); } assert.ok(n >= 5);
 });
 test('The Gallery’s timeline has a label for everything new a scene is about', () => {
   const gym = readFileSync(new URL('../src/gym.js', import.meta.url), 'utf8').match(/const MARKS = \{(.*)\}/)[1]; for (const s of SCENES) for (const e of s.events || []) if (['helmet', 'armor', 'hurt', 'healed', 'alerted', 'call', 'ropegrab', 'flat', 'propup', 'getup'].includes(e)) assert.match(gym, new RegExp(`[ ]${e}: '`), `${s.id}: ${e}`);
 });
 test('A giant can be killed, blinded or cut at any moment of its climb out of the snow', () => {
   for (const at of [0.9, 1.6, 2.4, 3.6]) for (const what of ['kill', 'eyes', 'knee', 'hand']) { const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 60), 0); t.climbOut(); run(g, Math.round(at * 50)); if (what === 'kill') g.killGiant(t, 30, 0); else if (what === 'eyes') t.hurtEyes(); else if (what === 'knee') t.hurtKnee('L'); else t.hurtHand('L'); run(g, 400); assert.ok(Number.isFinite(t.pose.pelvisY), `${what} at ${at}`); if (what !== 'kill') assert.notEqual(t.downAs, 'snow', `${what} at ${at}`); }
+});
+// Mike: "Let's have a thing called spawn camped for when you kill someone that is still crawling out of the ground".
+test('Killing one that is still climbing out of the ground pays Spawn Camped in place of Stealth, and it can be cut the whole way out', () => {
+  let n = 0; for (let wait = 0; wait < 260; wait += 20) { const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 85), 0); t.climbOut(); run(g, wait); if (!t.climbing) break; if (t.buried) continue; n++; const at = t.point('neckSpot'); g.player.reset(at.clone().add(V(0, 0.6, 0.6)).setY(Math.max(at.y + 0.6, 0.6))); charge(g.player); assert.ok(g.partsInReach(t).some((c) => c.part === 'neckSpot') || t.covers(g.player.pos), `${wait}: can't reach its neck`); g.killGiant(t, 10, null); const e = g.events.find((q) => q.type === 'kill'); assert.equal(e.bonuses.camped, SCORE.camped); assert.ok(!e.bonuses.stealth); }
+  assert.ok(n > 6, `${n}`); const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 85), 0); g.killGiant(t, 10, null); const e = g.events.find((q) => q.type === 'kill'); assert.ok(!e.bonuses.camped && e.bonuses.stealth);
 });

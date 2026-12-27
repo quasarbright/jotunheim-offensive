@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { city, input, V } from './help.js';
+import { city, fresh, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { Input } from '../src/input.js';
 import { Clock } from '../src/clock.js';
@@ -79,4 +79,7 @@ test('A copy of a record marks the same kill as the record, and copies from one 
   const kill = (step, points, speed) => ({ what: 'kill', step, points, speed }), marks = [kill(10, 900, 40), kill(20, 500, 62), { what: 'dead', step: 30 }], clip = { marks };
   for (const [k, value, step] of [['best', 900, 10], ['fast', 62, 20], ['streak', 2, null]]) { const of = `${k}-123`; assert.equal(kindOf({ of }), k); assert.equal(star(k, clip, value)?.step ?? null, step, k); }
   assert.deepEqual(['12-900', 'text-abc', undefined].map((of) => kindOf({ of })), ['best', 'best', 'best']); const at = (on) => ({ played: 5, on }); assert.deepEqual([at(1), at(3), at(2)].sort(newest).map((a) => a.on), [3, 2, 1]);
+});
+test('Which of the three a warrior is goes by the game’s own count, so one that comes during a clip is the same one in the replay', () => {
+  const kinds = () => { const g = fresh(V(0, 40, 0)); return [1, 2, 3, 4].map(() => g.addGiant(V(0, 0, -200), 0, true)).map((t) => [t.kind, t.build]); }, a = kinds(); kinds(); assert.deepEqual(kinds(), a); assert.equal(new Set(a.map(([k]) => k)).size, 3);
 });

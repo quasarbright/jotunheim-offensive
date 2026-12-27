@@ -65,8 +65,8 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.runes = null; this.endless = false; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = this.safeUntil = -9; this.tap = { key: null, at: -9 };
-    this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.saved = this.blaze = this.lent = this.owed = false; this.perfectFor = { rage: PERFECT.rage }; this.frozen = null; this.hotBlue = this.cutBlue = this.cutRed = this.cutHeld = this.given = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.goOn = this.lip = this.faced = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.slowed = this.perfect = 0; this.pace = 99; this.saved = this.blaze = this.lent = this.owed = false; this.perfectFor = { rage: PERFECT.rage }; this.frozen = null; this.hotBlue = this.cutBlue = this.cutRed = this.cutHeld = this.given = false; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -99,6 +99,8 @@ export class Player {
   // Focus: `slowed` is how long the slow motion still lasts, in the game's own time. While it does, her slashes run on her own clock, at normal speed while the world is slow, and every one is charged.
   // Mike: "any attack moves should happen at normal speed for you, including charging". `saved` is a Focus for a charge attack that she hasn't used. It waits for her next one, however long that takes. A Supercharged kill gives it, and so does a Focus Jump.
   get own() { return this.slowed > 0 ? 1 / FOCUS.rate : 1; }
+  // (Never Infinity: a saved clip can't hold one.) `pace` holds a swing in Focus back when what its circle was red on is still a moment away, so it's still going when she gets there.
+  get swinging() { return Math.min(this.own, this.pace); }
   get hot() { return this.slowed; }
   get focusSaved() { return this.saved && !this.slowed && !this.endless && !this.dead; }
   spendFocus() { this.saved = this.lent = false; if (!this.slowed && !this.endless) { this.slowed = FOCUS.lasts(FOCUS.attack); this.emit('focuscut'); } }
@@ -413,9 +415,9 @@ export class Player {
     this.burstAt = this.time; this.safeUntil = this.time + BURST.safe; if (!this.endless) this.tank -= BURST.cost;
     this.emit('burst', { key, dir: d.clone(), ground: low });
   }
-  // A dash off the ground skims it for a moment and comes down into a slide or a run. Along a roof it follows the slope, and with the crosshair well up it takes off that way.
+  // A dash off the ground skims it for a moment and comes down into a slide or a run. Along a roof it follows the slope, and with the crosshair a little up it takes off that way. Mike: "it brings me back down into the slide".
   offGround(d) {
-    const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID), n = h ? h.normal : V(0, 1, 0); if (d.y < BURST.off) { d.y = 0; d.normalize(); if (d.dot(n) < 0 || n.y < 0.99) d.addScaledVector(n, -d.dot(n)); } d.normalize();
+    const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID), n = h ? h.normal : V(0, 1, 0); if (d.y < BURST.off) { d.y = 0; d.normalize(); if (d.dot(n) < 0 || n.y < 0.99) d.addScaledVector(n, -d.dot(n)); } else if (d.dot(n) < 0) d.addScaledVector(n, -d.dot(n)); d.normalize();
     this.landing = this.jump = null; this.slideRise = 0; this.skimmed = this.time; this.grounded = this.sliding = false; this.launched = this.time; this.landDir = dir(flat(d)); this.vel.y = Math.max(0, this.vel.y);
   }
   // Forward turns the speed she has toward where you look, without losing any: by `turn` of the way, which is all of it. Mike: "allow all W dashes to just go right where you're aiming".
@@ -463,7 +465,7 @@ export class Player {
     this.heldSlash = input.slash; this.slashFor = input.slash && !this.waitSlash ? (this.slashFor || 0) + dt : 0; if (!this.primed) { this.wound = 0; this.charged = this.lent = false; } // every cut earns its charge again
     this.supercharge(dt);
     if (this.slash >= 0) {
-      this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; this.emit('slashed'); } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
+      this.slash += Math.min(dt, this.dt * this.pace); if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; this.emit('slashed'); } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
     // Every cut has a wind-up, and one that's nearly charged gets there. Let go early, or press and let go between two ticks, and it still finishes, then swings.
     if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && (this.wound < SLASH.windup - 1e-6 || this.wound >= SLASH.charge - SLASH.nearly - 1e-6 && !this.charged))) {
@@ -504,6 +506,8 @@ export class Player {
   }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
   // A full charge goes for the neck and leaves the eyes alone, unless the neck can't be hit from where she is. Mike: "unless you wouldn't hit the neck, you would only hit the eyes". Not in the lesson about the eyes.
+  // The swing she'd let go now, or the one going on, kills whatever it touches, anywhere on the body: the red moment of a Supercharge, and everything in Berserk. Mike: "should just kill anything in one hit", "this goes for the whole body".
+  get slays() { return this.attacking ? this.cutRed : this.primed && (this.endless || this.perfect > 0 && !!this.perfectFor.rage); }
   get takesNecks() { return this.deadly && !this.favor?.includes('eyes'); }
   // How close the way she's flying takes her to a giant's part in the next `seconds`, if nothing changes.
   nears(giant, part, seconds) {
@@ -537,7 +541,7 @@ export class Player {
     this.heavy = this.charged; this.cutBlue = this.super; this.perfectCut = this.perfect > 0; this.cutAuto = this.endless || this.blaze; this.cutHeld = this.super && !this.cutAuto && !this.given; /* she held it all the way herself */ this.cutRed = this.endless || this.perfectCut && this.perfectFor.rage; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
-    if (this.saved && this.charged) this.spendFocus(); this.lent = false; this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
+    if (this.saved && this.charged) this.spendFocus(); this.lent = false; this.slash = 0; this.pace = 99; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
   }
   // --- the slice: the one direction that the wind-up, the swing and what you see of the hit all share ---
@@ -675,9 +679,9 @@ export class Player {
       const dist = h.target.distanceTo(this.pos);
       if (h.state === 'flying') {
         h.length += step - this.vel.dot(dir(h.target.clone().sub(this.pos))) * this.dt; // the tip flies at its own speed, however fast you follow it
-        if (h.length >= dist) { h.state = 'attached'; this.reeled = 0; h.length = h.max = dist; h.current = dist; h.turn.copy(biteTurn(h.normal, h.target.clone().sub(this.pos))); if (h.giant) h.localTurn = h.giant.turnOf(h.bone).invert().multiply(h.turn); this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, giant: h.giant, kind: h.kind }); }
+        if (h.length >= dist) { h.state = 'attached'; h.least = 999; this.reeled = 0; h.length = h.max = dist; h.current = dist; h.turn.copy(biteTurn(h.normal, h.target.clone().sub(this.pos))); if (h.giant) h.localTurn = h.giant.turnOf(h.bone).invert().multiply(h.turn); this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, giant: h.giant, kind: h.kind }); }
       } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else {
-        h.length = dist; if (this.height < 1.3 && !h.giant && !h.moving && h.normal.y > FLAT_HOOK.up && dist < FLAT_HOOK.near) { this.slipped[i] = dir(this.vel.lengthSq() > 1 ? this.vel : this.forward); this.releaseHook(i); } // standing right over a hook in the ground, it would only tie you there
+        h.length = dist; h.least = Math.min(h.least ?? dist, dist); if (this.height < 1.3 && !h.giant && !h.moving && h.normal.y > FLAT_HOOK.up && dist < FLAT_HOOK.near) { this.slipped[i] = dir(this.vel.lengthSq() > 1 ? this.vel : this.forward); this.releaseHook(i); } // standing right over a hook in the ground, it would only tie you there
       }
     });
   }
@@ -901,7 +905,7 @@ export class Player {
   }
   tickFrozen(input) {
     const f = this.frozen, was = this.vel.clone(); f.t += TICK; this.dt = TICK; this.input = { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false }; this.grounded = false; this.integrate(); this.accel.set(0, 0, 0);
-    const down = this.world.raycast(this.pos, V(0, -1, 0), 1.06, SOLID), lost = Math.max(was.clone().sub(this.vel).add(V(0, -GRAVITY * TICK, 0)).length(), down ? -this.vel.y : 0), hit = lost > FREEZE.knock || f.sky && down; if (f.taps && lost > FREEZE.crash) f.crashed = was; if (down) { this.pos.y += 1.03 - down.dist; if (this.vel.y < 0) this.vel.y = 0; this.vel.multiplyScalar(1 - 0.9 * TICK); }
+    const down = this.world.raycast(this.pos, V(0, -1, 0), 1.06, SOLID), lost = Math.max(was.clone().sub(this.vel).add(V(0, -GRAVITY * TICK, 0)).length(), down ? -this.vel.y : 0), hit = lost > FREEZE.knock || f.sky && down; if (f.taps && lost > FREEZE.crash && lost > was.length() * Math.cos(THREE.MathUtils.degToRad(FREEZE.headOn))) f.crashed = was; if (down) { this.pos.y += 1.03 - down.dist; if (this.vel.y < 0) this.vel.y = 0; this.vel.multiplyScalar(1 - 0.9 * TICK); }
     this.grounded = !!down; this.next.copy(this.pos).addScaledVector(this.vel, TICK); this.lastVel.copy(this.vel); if (f.taps) return; if (hit || f.t > (f.sky ? FREEZE.most : f.still ? FREEZE.stand : FREEZE.slide)) { f.broke = true; f.hit = was; } // the pieces keep the speed she had
   }
 
