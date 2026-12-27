@@ -1,6 +1,6 @@
 // What the town looks like: a Viking town of longhouses, longships and watch fires under deep snow, inside a
 // ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
-import { GLASS } from './finish.js';
+import { LAKE } from './finish.js';
 import { lake } from './lake.js';
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, POST, RELIEF, INWARD, RING, SHORE, RINGSTONES, CRAGS, SEAGATE, offIce, joint, bends, face, crags } from '../layout.js';
@@ -352,7 +352,7 @@ export function buildTown(city) {
     const n = 13, ring = Array.from({ length: n }, (_, i) => { const t = -i / n * 6.283, k = r * pick(0.62, 1.12), u = Math.cos(t) * k * long, v = Math.sin(t) * k * 0.62; return V(x + u * 0.86 - v * 0.5, 0.04, z + u * 0.5 + v * 0.86); }), hub = V(x, 0.05, z); for (let i = 0; i < n; i++) if (inBay(ring[i].x, ring[i].z) && inBay(ring[(i + 1) % n].x, ring[(i + 1) % n].z)) ice.off([ring[i], ring[(i + 1) % n], hub], V(x, -9, z), BANK, i % 3 ? 1 : 0.98, true);
   }
   for (let i = 1; i < SHORE.length; i++) { const [a, b] = [SHORE[i - 1], SHORE[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 2.2), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; for (let k = 0; k < n; k++) { const e = (j, o, y) => V(a[0] + dx * l * j / n - dz * o * -1, y, a[1] + dz * l * j / n + dx * o * -1), w = (j) => 1.2 + 0.7 * Math.sin((i * 7 + j) * 1.7); ice.off([e(k, -0.5, 0.47), e(k + 1, -0.5, 0.47), e(k + 1, w(k + 1), 0.015), e(k, w(k), 0.015)], V(a[0], -9, a[1]), BANK, 1 - 0.04 * (k % 2), true); if (rand() < 0.3) shard(e(k + 0.5, 0.6, 0), pick(0.5, 1.3), pick(0.4, 1.2), rand() < 0.5 ? ROCK : ICE, 5); } }
-  mark(0); const harbor = ice.mesh(false); if (GLASS && NEW !== null) { harbor.geometry.setAttribute('lake', new THREE.Float32BufferAttribute(kinds, 2)); harbor.material = lake(); } group.add(harbor);
+  mark(0); const harbor = ice.mesh(false); if (LAKE && NEW !== null) { harbor.geometry.setAttribute('lake', new THREE.Float32BufferAttribute(kinds, 2)); harbor.material = lake(); } group.add(harbor);
 
   // Past the wall: a snowfield, pine woods and peaks.
   const land = new THREE.Shape(Array.from({ length: 40 }, (_, i) => new THREE.Vector2(Math.cos(i / 40 * 6.283) * 1000, Math.sin(i / 40 * 6.283) * 1000))); land.holes.push(new THREE.Path(RING.map((_, i) => { const v = joint(i, -T); return new THREE.Vector2(v.x, -v.z); })));

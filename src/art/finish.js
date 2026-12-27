@@ -7,7 +7,7 @@ const asked = (k) => (typeof location === 'undefined' ? null : new URLSearchPara
 // Wood and stone: on for everyone, ?wood=old turns it off. The snow's planes are only a test: ?snow=new.
 export const WOOD = asked('wood') !== 'old', SNOW = asked('snow') === 'new';
 // The giants' ice as glass, with the shapes that go with it: on for everyone. ?ice=old brings back the ice before it. ?ice=all also gives it to the laser giant, Ymir and the witch, to look at.
-export const GLASS = asked('ice') !== 'old', TRIAL = asked('ice') === 'all';
+export const GLASS = asked('ice') !== 'old', TRIAL = asked('ice') === 'all', LAKE = GLASS && asked('lake') !== 'old'; // ?lake=old: the harbor's plain ice
 
 const NONE = 1000, INNER = 200; // how a corner is told apart: under 100 is meters to a corner that sticks out, INNER and up is meters to one that folds in, NONE is no corner
 // For every face of the town: how far each spot is from up to four of its corners, and where it is along and across the face. `list` is the faces, from bake.js.
