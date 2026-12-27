@@ -1,5 +1,7 @@
 // What the town looks like: a Viking town of longhouses, longships and watch fires under deep snow, inside a
 // ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
+import { LAKE } from './finish.js';
+import { lake } from './lake.js';
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, POST, RELIEF, INWARD, RING, SHORE, RINGSTONES, CRAGS, SEAGATE, offIce, joint, bends, face, crags } from '../layout.js';
 import { poly, NEW } from './look.js';
@@ -331,11 +333,13 @@ export function buildTown(city) {
   // The bay: big plates of clear dark ice with pale cracks between them, snow blown across, and a bank all along the shore.
   const bay = [...SHORE, RING[10], RING[9]], ice = new Pile(), inBay = (x, z) => offIce(x, z) < 0 || (x > 145 && z > 72 && z < 162), sheet = new THREE.ShapeGeometry(new THREE.Shape(bay.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).toNonIndexed().attributes.position;
   for (let i = 0; i < sheet.count; i += 3) ice.face([0, 1, 2].map((k) => V(sheet.getX(i + k), 0.012, sheet.getZ(i + k))), UP, RIME, 1, true);
+  const kinds = [], mark = (kind) => { const from = kinds.length / 2; while (kinds.length < ice.pos.length / 3 * 2) { const i = kinds.length / 2, y = ice.pos[i * 3 + 1]; kinds.push(kind, kind === 2 ? [1, 1, -1, -1][(i - from) % 4] : kind ? 0 : y < 0.045 && y > 0.035 ? 0 : 1); } }; mark(1); // what each corner belongs to, for lake.js
   const G = 13, node = new Map(), knot = (i, j) => { const k = i + ',' + j; if (!node.has(k)) node.set(k, [50 + (i + (j % 2) * 0.5 + pick(-0.3, 0.3)) * G, 40 + (j + pick(-0.3, 0.3)) * G]); return node.get(k); };
   for (let i = 0; i < 11; i++) for (let j = 0; j < 11; j++) for (const t of j % 2 ? [[[i, j], [i + 1, j + 1], [i, j + 1]], [[i, j], [i + 1, j], [i + 1, j + 1]]] : [[[i, j], [i + 1, j], [i, j + 1]], [[i + 1, j], [i + 1, j + 1], [i, j + 1]]]) {
     const q = t.map((k) => knot(...k)); if (!q.every(([a, b]) => inBay(a, b))) continue; const [x, z] = q[0], deepness = 0.5 + 0.5 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.06); // big soft patches of darker and paler ice
     ice.auto(q.map(([a, b]) => V(a, 0.02, b)).reverse(), FROST.clone().lerp(DEEPICE, deepness), pick(0.975, 1.02), true);
   }
+  mark(1);
   const crack = (x, z, turn, long, wide, depth = 0) => { // a jagged line, thinner toward its end, throwing off smaller ones
     let left = null; for (let gone = 0; gone < long;) {
       const w = wide * (1 - gone / long) ** 0.7, side = V(-Math.sin(turn), 0, Math.cos(turn)), step = pick(2.5, 7), a = left || [V(x, 0.03, z).addScaledVector(side, w), V(x, 0.03, z).addScaledVector(side, -w)]; turn += pick(-0.75, 0.75); x += Math.cos(turn) * step; z += Math.sin(turn) * step; gone += step; if (!inBay(x, z)) return;
@@ -343,11 +347,12 @@ export function buildTown(city) {
     }
   };
   for (const [x, z, a, l, w] of [[163, 118, 3.0, 110, 0.8], [96, 56, 1.2, 80, 0.45], [70, 128, -0.3, 60, 0.35], [128, 160, -1.9, 55, 0.5], [112, 104, 0.4, 40, 0.3]]) crack(x, z, a, l, w);
+  mark(2);
   for (const [x, z, r, long] of [[92, 66, 6, 2], [120, 84, 8.5, 1.7], [75, 94, 4, 1.5], [104, 122, 6, 2.4], [128, 112, 3.6, 1.6], [92, 134, 5, 1.8], [118, 142, 4.5, 2.2], [140, 78, 4, 1.4], [150, 128, 5.5, 1.6], [114, 66, 2.6, 2], [86, 114, 2.4, 1.8]]) { // snow blown across it, all one way
     const n = 13, ring = Array.from({ length: n }, (_, i) => { const t = -i / n * 6.283, k = r * pick(0.62, 1.12), u = Math.cos(t) * k * long, v = Math.sin(t) * k * 0.62; return V(x + u * 0.86 - v * 0.5, 0.04, z + u * 0.5 + v * 0.86); }), hub = V(x, 0.05, z); for (let i = 0; i < n; i++) if (inBay(ring[i].x, ring[i].z) && inBay(ring[(i + 1) % n].x, ring[(i + 1) % n].z)) ice.off([ring[i], ring[(i + 1) % n], hub], V(x, -9, z), BANK, i % 3 ? 1 : 0.98, true);
   }
   for (let i = 1; i < SHORE.length; i++) { const [a, b] = [SHORE[i - 1], SHORE[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 2.2), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; for (let k = 0; k < n; k++) { const e = (j, o, y) => V(a[0] + dx * l * j / n - dz * o * -1, y, a[1] + dz * l * j / n + dx * o * -1), w = (j) => 1.2 + 0.7 * Math.sin((i * 7 + j) * 1.7); ice.off([e(k, -0.5, 0.47), e(k + 1, -0.5, 0.47), e(k + 1, w(k + 1), 0.015), e(k, w(k), 0.015)], V(a[0], -9, a[1]), BANK, 1 - 0.04 * (k % 2), true); if (rand() < 0.3) shard(e(k + 0.5, 0.6, 0), pick(0.5, 1.3), pick(0.4, 1.2), rand() < 0.5 ? ROCK : ICE, 5); } }
-  group.add(ice.mesh(false));
+  mark(0); const harbor = ice.mesh(false); if (LAKE && NEW !== null) { harbor.geometry.setAttribute('lake', new THREE.Float32BufferAttribute(kinds, 2)); harbor.material = lake(); } group.add(harbor);
 
   // Past the wall: a snowfield, pine woods and peaks.
   const land = new THREE.Shape(Array.from({ length: 40 }, (_, i) => new THREE.Vector2(Math.cos(i / 40 * 6.283) * 1000, Math.sin(i / 40 * 6.283) * 1000))); land.holes.push(new THREE.Path(RING.map((_, i) => { const v = joint(i, -T); return new THREE.Vector2(v.x, -v.z); })));

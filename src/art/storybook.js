@@ -6,6 +6,7 @@
 import { charts, pack, fits, sealed, surfaces, WIDTH } from './bake.js';
 import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
+import { MIRROR, topFirst } from './lake.js';
 import { SUN, NEW, RICH } from './look.js';
 import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 
@@ -245,7 +246,7 @@ export class Storybook {
   lay() {
     const { town, snow } = this.view, list = surfaces(town);
     const sets = list.map((o) => charts(o.geometry)), H = pack(sets); if (!fits(sealed(town, sets, H), SEAL)) { console.warn('The town has changed since its light was worked out, so the light is worked out live. Run tools/light.sh to catch up.'); return false; }
-    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); if (WOOD) corners(o.geometry, sets[i].list); o.geometry.computeBoundingBox(); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
+    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); if (WOOD) corners(o.geometry, sets[i].list); o.geometry.computeBoundingBox(); if (o.geometry.attributes.lake) topFirst(o.geometry); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
     for (const m of [snow.ground, snow.patch]) kinds.set(m.material, 1); for (const q of snow.roofs) { kinds.set(q.fine.material, 2); kinds.set(q.plain.material, 2); } return true;
   }
   // Fetches the four pictures of an hour. If one can't be had, the light stays the live kind.
@@ -265,7 +266,7 @@ export class Storybook {
   start(name = this.pick()) {
     if (!this.packs[name]) name = Object.keys(this.packs)[0] || name; const pack = this.packs[name]; ahead = !!pack; if (pack) for (const k in pack) U[k].value = pack[k];
     const h = { ...HOURS[this.hour = name], ...(ahead && AHEAD[name]) }, { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
-    this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
+    this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); MIRROR.low.value.set(h.sky[2][1]); MIRROR.high.value.set(h.sky[4][1]); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
   }
   // Lightning lights whatever faces the sky, snow and roofs, for as long as it strikes. `k` is 0 to 1.
   strike(k, red = false) { if (!k && !this.struck) return; this.struck = k; const h = HOURS[this.hour]; if (h) U.tUp.value.set(...h.up).multiplyScalar(1 + 0.8 * k).add((red ? V(0.14, 0.02, 0.01) : V(0.03, 0.05, 0.08)).multiplyScalar(k)); }
