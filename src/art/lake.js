@@ -1,0 +1,60 @@
+// The harbor's ice: clear, so you see a little way down into it. Cracks hang below the surface like sheets of glass, broken faces lie between them, and the sky and the wall mirror on top.
+// None of it is real geometry. The mesh stays as flat as it was, because the town's light is worked out for that shape (bake.js).
+import { THREE, rng } from '../math.js';
+import { RING, WALL_HEIGHT } from '../layout.js';
+import { SUN, RICH, poly } from './look.js';
+
+export const MIRROR = { low: { value: new THREE.Color(0xc3cbe0) }, high: { value: new THREE.Color(0x4470b8) } }; // the sky it mirrors, near the horizon and higher up. storybook.js sets them for the hour
+const TILE = 27, SIZE = 1024, CELLS = 8;
+// One repeating picture of broken ice, all long splinters. Red: how bright a crack is. Green: how pale a piece is. Blue: which way it leans. Alpha: the same cracks, wide and soft, for what hangs below them.
+let made = null;
+function pieces() {
+  if (made) return made; const rand = rng(77), n = CELLS, data = new Uint8Array(SIZE * SIZE * 4), knots = Array.from({ length: n * n }, () => [(rand() - 0.5) * 0.85, (rand() - 0.5) * 0.85]), knot = (i, j) => { const [x, y] = knots[(j + n) % n * n + (i + n) % n]; return [(i + x) * SIZE / n, (j + y) * SIZE / n]; };
+  const power = new Map(), strong = (a, b) => { const k = [a, b].map(([i, j]) => (j + n) % n * n + (i + n) % n).sort((x, y) => x - y).join(); if (!power.has(k)) power.set(k, rand() < 0.5 ? 0 : 0.35 + 0.65 * rand()); return power.get(k); }, wide = TILE / SIZE;
+  const tri = (ids) => {
+    const P = ids.map(([i, j]) => knot(i, j)), S = ids.map((q, k) => strong(q, ids[(k + 1) % 3])), shade = rand() * 255, turn = rand() * 255, [x0, x1] = [Math.min(...P.map((q) => q[0])), Math.max(...P.map((q) => q[0]))], [y0, y1] = [Math.min(...P.map((q) => q[1])), Math.max(...P.map((q) => q[1]))];
+    for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
+      let thin = 0, soft = 0, sign = 0, inside = true; for (let k = 0; k < 3; k++) { const [ax, ay] = P[k], [bx, by] = P[(k + 1) % 3], l = Math.hypot(bx - ax, by - ay), d = ((bx - ax) * (y + 0.5 - ay) - (by - ay) * (x + 0.5 - ax)) / l; if (sign && d * sign < 0) { inside = false; break; } sign ||= Math.sign(d); const e = Math.abs(d) * wide; thin = Math.max(thin, S[k] * (1 - e / (0.05 + 0.05 * S[k]))); soft = Math.max(soft, S[k] * (1 - e / 0.3)); }
+      if (!inside) continue; const at = ((y + SIZE) % SIZE * SIZE + (x + SIZE) % SIZE) * 4; data[at] = 255 * thin; data[at + 1] = shade; data[at + 2] = turn; data[at + 3] = 255 * soft;
+    }
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]; for (const t of rand() < 0.5 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) tri(t.map((k) => q[k])); }
+  const own = data.slice(), at = (x, y, k) => own[((y + SIZE) % SIZE * SIZE + (x + SIZE) % SIZE) * 4 + k]; for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) for (const k of [1, 2]) { const c = at(x, y, k); if (c !== at(x + 1, y, k) || c !== at(x - 1, y, k) || c !== at(x, y + 1, k) || c !== at(x, y - 1, k) || c !== at(x + 1, y + 1, k) || c !== at(x - 1, y - 1, k)) { let sum = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += at(x + i, y + j, k); data[(y * SIZE + x) * 4 + k] = sum / 9; } } // clean edges up close
+  made = new THREE.DataTexture(data, SIZE, SIZE); Object.assign(made, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return made;
+}
+const f = (x) => x.toFixed(4), WALLS = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l, inward = nx * -ax + nz * -az > 0 ? 1 : -1; return `vec3(${f(nx * inward)}, ${f(nz * inward)}, ${f(-(nx * ax + nz * az) * inward)})`; }); // which way each side of the wall faces, and how far it is from the middle
+
+// The `lake` attribute. x: 0 for snow lying on it, 1 for ice, 2 for a crack in the top of it. y: across a crack, from -1 to 1, or how far in from the edge of a patch of snow, 0 to 1.
+export function lake() {
+  const m = poly({ flat: false, rim: 0.12 }), before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r); Object.assign(s.uniforms, { uBroken: { value: pieces() }, uSunAt: { value: SUN }, uSkyLow: MIRROR.low, uSkyHigh: MIRROR.high, uDeep: RICH });
+    s.vertexShader = 'attribute vec2 lake; varying vec2 vLake; varying vec3 vOn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLake = lake; vOn = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = `varying vec2 vLake; varying vec3 vOn; uniform sampler2D uBroken; uniform vec3 uSunAt, uSkyLow, uSkyHigh; uniform float uDeep;
+const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+vec3 mirrored(vec3 at, vec3 way) { // what a look bouncing off the ice meets: the great wall, or the sky over it
+  float go = 1e4, side = 0.0; vec3 W[${WALLS.length}]; ${WALLS.map((w, i) => `W[${i}] = ${w};`).join(' ')}
+  for (int i = 0; i < ${WALLS.length}; i++) { float t = -dot(W[i].xy, way.xz); if (t > 1e-4) { t = (dot(W[i].xy, at.xz) + W[i].z) / t; if (t > 0.0 && t < go) { go = t; vec2 hit = at.xz + way.xz * t; side = dot(hit, vec2(-W[i].y, W[i].x)); } } }
+  float high = way.y * go, plank = 0.5 + 0.28 * sin(side * 0.43) + 0.22 * sin(side * 0.19 + 1.0); vec3 sky = mix(uSkyLow, uSkyHigh, smoothstep(0.05, 0.6, way.y));
+  vec3 wood = mix(vec3(0.055, 0.050, 0.095), vec3(0.17, 0.105, 0.115), plank) * (0.55 + 0.45 * smoothstep(0.0, 40.0, high)); wood = mix(uSkyLow * 0.62, wood, smoothstep(0.5, 3.5, high)); wood = mix(wood, mix(uSkyLow, uSkyHigh, 0.5) * 0.7, 0.65 * smoothstep(60.0, 260.0, go)); // snow lies along its foot
+  return mix(wood, sky, smoothstep(${f(WALL_HEIGHT - 3)} - go * 0.05, ${f(WALL_HEIGHT + 2)} + go * 0.05, high)); }
+` + s.fragmentShader.replace('#include <opaque_fragment>', `float snow_ = vLake.x > 0.5 ? 0.0 : smoothstep(0.03, 0.075, vLake.y - 0.12 * texture2D(uBroken, vOn.xz / 31.0, 3.0).g - 0.05 * texture2D(uBroken, vOn.zx / 11.0, 3.0).g); /* blown snow thins out in tongues */
+    if (snow_ < 0.999) { vec3 drift = outgoingLight;
+      vec3 look = normalize(vOn - cameraPosition); float day = clamp(dot(outgoingLight, vec3(0.34)) / max(dot(diffuseColor.rgb, vec3(0.34)), 0.01), 0.0, 1.3), down = max(-look.y, 0.0);
+      vec3 way = refract(look, vec3(0.0, 1.0, 0.0), 0.76); vec2 run = way.xz / max(-way.y, 0.3); float wide = 0.5 + 0.5 * sin(vOn.x * 0.045 + 1.0) * cos(vOn.z * 0.06);
+      vec3 ice_ = mix(vec3(0.034, 0.125, 0.315), vec3(0.075, 0.245, 0.480), wide) * (0.45 + 0.75 * day);
+      vec4 A = texture2D(uBroken, (vOn.xz + run * 0.7) / ${f(TILE)}), B = texture2D(uBroken, TURN * (vOn.xz + run * 1.7) / ${f(TILE * 0.83)});
+      ice_ *= 0.62 + 0.75 * A.g * A.g + 0.45 * B.g;
+      if (uDeep > 0.5) { float sheet_ = 0.0, top_ = texture2D(uBroken, vOn.xz / ${f(TILE)}).r; for (int i = 0; i < 7; i++) { float d = 0.06 + float(i) * 0.17; sheet_ = max(sheet_, texture2D(uBroken, (vOn.xz + run * d) / ${f(TILE)}).a * exp(-d * 2.0)); }
+        for (int i = 0; i < 4; i++) { float d = 0.5 + float(i) * 0.26; sheet_ = max(sheet_, 0.45 * texture2D(uBroken, TURN * (vOn.xz + run * d) / ${f(TILE * 0.83)}).a * exp(-(d - 0.5) * 1.2)); }
+        sheet_ *= sheet_; ice_ += (vec3(0.13, 0.33, 0.52) * sheet_ + vec3(0.26, 0.36, 0.40) * top_ * top_) * (0.35 + 0.65 * day); }
+      else ice_ += vec3(0.24, 0.52, 0.66) * texture2D(uBroken, vOn.xz / ${f(TILE)}).r * 0.7 * (0.35 + 0.65 * day);
+      vec3 lean = normalize(vec3((A.b - 0.5) * 0.36, 1.0, (A.g - 0.5) * 0.36)), leanB = normalize(vec3((B.b - 0.5) * 0.56, 1.0, (B.g - 0.5) * 0.56)); // broken faces inside, each catching the sky from its own side as you cross
+      ice_ += uSkyLow * (0.42 * smoothstep(0.90, 0.995, dot(reflect(look, lean), uSunAt)) + 0.16 * smoothstep(0.80, 0.98, dot(reflect(look, leanB), uSunAt))) * (0.3 + 0.7 * day);
+      vec3 back = reflect(look, vec3(0.0, 1.0, 0.0)); back.y = max(back.y, 0.004); float shine = 0.05 + 0.80 * pow(1.0 - down, 4.0);
+      ice_ = mix(ice_, mirrored(vOn, back), min(shine, 0.72)) + vec3(1.0, 0.86, 0.70) * smoothstep(0.9962, 0.9980, dot(back, uSunAt)) * (0.06 + 0.24 * A.g) * min(day, 1.0);
+      if (vLake.x > 1.5) { float line_ = 1.0 - smoothstep(0.16, 0.16 + max(fwidth(vLake.y), 0.05), abs(vLake.y)); ice_ = mix(ice_, outgoingLight * vec3(0.80, 0.95, 1.0), line_ * 0.8); }
+      outgoingLight = mix(ice_, drift, snow_); }
+    #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'lake'; return m;
+}

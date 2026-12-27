@@ -6,6 +6,7 @@
 import { charts, pack, fits, sealed, surfaces, WIDTH } from './bake.js';
 import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
+import { MIRROR } from './lake.js';
 import { SUN, NEW, RICH } from './look.js';
 import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 
@@ -265,7 +266,7 @@ export class Storybook {
   start(name = this.pick()) {
     if (!this.packs[name]) name = Object.keys(this.packs)[0] || name; const pack = this.packs[name]; ahead = !!pack; if (pack) for (const k in pack) U[k].value = pack[k];
     const h = { ...HOURS[this.hour = name], ...(ahead && AHEAD[name]) }, { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
-    this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
+    this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); MIRROR.low.value.set(h.sky[2][1]); MIRROR.high.value.set(h.sky[4][1]); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
   }
   // Lightning lights whatever faces the sky, snow and roofs, for as long as it strikes. `k` is 0 to 1.
   strike(k, red = false) { if (!k && !this.struck) return; this.struck = k; const h = HOURS[this.hour]; if (h) U.tUp.value.set(...h.up).multiplyScalar(1 + 0.8 * k).add((red ? V(0.14, 0.02, 0.01) : V(0.03, 0.05, 0.08)).multiplyScalar(k)); }
