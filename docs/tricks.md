@@ -11,7 +11,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
-- **Turn on the spot.** A burst wipes out speed against it and keeps the rest, so a backward burst stops a dive past a giant and sends you straight back at its neck.
+- **Turn on the spot.** A backward burst goes exactly away from the crosshair with all your speed, so a dive past a giant turns into a flight straight back at its neck. Look down and it throws you up.
 - **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
 - **Swing one-handed.** With one hook out you can still cut eyes, legs and hands on the way past, without losing the rope.
 - **Let go and cut at once.** Drop the hook as you release the slash. There's a 0.15 second grace, so the order doesn't matter.

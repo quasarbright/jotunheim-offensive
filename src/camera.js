@@ -12,6 +12,7 @@ const ROUND = { own: 0.35, time: 0.6, in: 0.15, pull: 0.16 }; // turning it more
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
 
+const NONE = [];
 export class ChaseCamera {
   constructor(world) { this.solid = world; this.world = Object.create(world); this.yaw = 0; this.pitch = 0; this.reset(V()); }
   reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1, over: V() }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = this.lastLook = null; this.position = pos.clone(); this.target = pos.clone(); }
@@ -41,7 +42,7 @@ export class ChaseCamera {
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
   tick(player, look = this.look) {
-    this.world.convexes = [...this.solid.convexes || [], ...this.solid.eaves || []]; // the roofs' edges are only in its way, not in hers
+    const { convexes = NONE, eaves = NONE } = this.solid; if (this.from !== convexes || this.eaves !== eaves) { this.from = convexes; this.eaves = eaves; this.world.convexes = [...convexes, ...eaves]; } // the roofs' edges are only in its way, not in hers
     this.round(player); this.watch(player); const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
     const pos = player.pos, dt = TICK, { right, base } = this.base(pos, look), was = this.was = this.now, now = this.now = { ...was };
     // In the air the camera hangs a little toward where you were over half a second ago, so gassing hard

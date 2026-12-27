@@ -2,8 +2,8 @@
 // The joints are the truth for hooks, collisions and cuts. The mesh is drawn from the same joints.
 // Local space: forward is -Z, right is +X, feet on y = 0.
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
-import { TICK, GIANT, SLASH, WATCH } from './config.js';
-import { closestOnSegment } from './world.js';
+import { TICK, GIANT, SLASH, WATCH, DECKS } from './config.js';
+import { obb, closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
 import { DOWN, RISE, TURNS, again, between, caught, needs, plan } from './art/falls.js';
@@ -126,6 +126,13 @@ export class Giant {
   out(v) { return V(v.x * this.cos + v.z * this.sin + this.pos.x, v.y + this.pos.y, -v.x * this.sin + v.z * this.cos + this.pos.z); }
   in(p) { const x = p.x - this.pos.x, z = p.z - this.pos.z; return V(x * this.cos - z * this.sin, p.y - this.pos.y, x * this.sin + z * this.cos); }
   capsules() { return this.shape; }
+  // What's flat enough on him to stand on, and his head as big as it looks: boxes on his bones. Down on the ground his legs and arms count too. Mike: "the helmet is kind of intangible. ... on any surface of a giant that is like the right level to be a floor, you should be able to stand on it".
+  decks() {
+    if (this.decked === this.t && this.boxes) return this.boxes; this.decked = this.t; const D = DECKS, out = [], add = (bone, min, max) => out.push(obb(this.boneFrame(bone), min, max, { giant: this, bone }));
+    const H = this.perched ? D.stare : D.head; add('head', V(-H.x, H.from, -H.z), V(H.x, this.helmet ? H.helmet[(this.kind || 0) % 3] : H.top, H.z)); for (const k of [-1, 1]) add('chest', V(k > 0 ? D.shoulder.in : -D.shoulder.out, 1, -D.shoulder.z), V(k > 0 ? D.shoulder.out : -D.shoulder.in, D.shoulder.top, D.shoulder.z)); add('chest', V(-D.trunk.x, 0, -D.trunk.z), V(D.trunk.x, D.trunk.top, D.trunk.z));
+    if (this.downAs) for (const s of ['L', 'R']) for (const [bone, r] of D.limbs) { const c = this.shape.find((q) => q.bone === bone + s); add(bone + s, V(-r, 0, -r), V(r, c.a.distanceTo(c.b), r)); }
+    return (this.boxes = out);
+  }
   // A copy, so nobody can move the giant's own joint. The neck can be cut all the way round, so with `from` you get the spot on it that faces there.
   point(part, from) {
     if (part === 'body' && from) { let best = null, least = Infinity; for (const c of this.shape) { const q = closestOnSegment(from, c.a, c.b), d = q.distanceTo(from) - c.r; if (d < least) { least = d; best = q.add(dir(from.clone().sub(q)).multiplyScalar(c.r)); } } return best || this.joints.neckSpot.clone(); } // the nearest of all of him

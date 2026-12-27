@@ -13,6 +13,8 @@ import { parries, inTime, due, beamDue, checkBeams, sendSpell, flySpell } from '
 
 export { REACH };
 // `flown` is the same with bursts allowed. `move` is what carried her into it: 'slide', 'wall', 'dash', 'jump', 'followup', or null for the hook. `front` is 0 from behind to 1 straight at his front, see headOn. `air` is seconds of pure airtime, see noteAir.
+// How a ball sits in a box: which way out is nearest, and how deep it is, or null.
+const inBox = (p, r, c) => { let best = -Infinity, n = null; for (const pl of c.planes) { const s = pl.n.dot(p) - pl.d; if (s > r) return null; if (s > best) { best = s; n = pl.n; } } return { n, deep: r - best }; };
 export function gradeKill({ speed, knee = false, move = null, far = 0, frenzy = false, air = 0, flown = 0, front = 0, charged = false, stunt = false, warrior = false, unseen = false, camped = false }) {
   const S = SCORE.speed, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), leg = knee ? SCORE.leg : 1, by = SCORE.move[move] || 0, leapt = stunt && move === 'slide' ? SCORE.stunt.points : 0, long = far >= SCORE.far.from ? Math.min(SCORE.far.most, SCORE.far.points * far) : 0, wild = frenzy ? SCORE.frenzy : 0, up = (s) => (s >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * s) : 0), alone = up(air), helped = up(flown) * SCORE.air.burst, pure = Math.max(alone, helped), blue = charged ? SCORE.super : 0, face = SCORE.front.most * front, strong = warrior ? SCORE.warrior : 0, sly = unseen && !camped ? SCORE.stealth : 0, early = camped ? SCORE.camped : 0, extra = by + leapt + strong + sly + early + long + wild + pure + blue + face;
   const worth = SCORE.base + fast, points = (worth + extra) * leg, bonuses = { ...(move && { [move]: by * leg }), stunt: leapt * leg, warrior: strong * leg, stealth: sly * leg, camped: early * leg, far: long * leg, super: blue * leg, front: face * leg, [alone >= helped ? 'air' : 'flown']: pure * leg, frenzy: wild * leg, speed: fast * leg };
@@ -65,6 +67,7 @@ export class Game {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
     runRush(this, input);
+    this.world.decks = this.giants.filter((t) => !t.dead && !t.aloft && !t.buried && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < 14).flatMap((t) => t.decks());
     if (!this.over) { p.tick(input); this.noteAir(); }
     this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
@@ -399,6 +402,9 @@ export class Game {
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
     const parts = t.dead ? t.capsules().filter((c) => !/head|jaw/i.test(c.bone)) : t.capsules(), step = p.prevPos.distanceTo(p.pos), jumps = Math.ceil(step / 0.6); // so fast she could step right over a body: she stops at the first place she'd touch it
     if (step > 1.2 && !riding) for (let i = 1; i < jumps; i++) { const at = p.prevPos.clone().lerp(p.pos, i / jumps); if (parts.some((c) => at.distanceTo(closestOnSegment(at, c.a, c.b)) < c.r + 0.38)) { p.pos.copy(at); break; } }
+    if (p.stand && p.stand.giant === t) return; // her feet are on him
+    const head = t.dead ? null : t.decks().find((c) => c.bone === 'head'), glance = (n) => { const into = p.vel.dot(n), speed = p.speed; if (into >= 0) return; p.vel.addScaledVector(n, -into); if (p.speed < speed * 0.4 && n.y < 0.7) p.vel.addScaledVector(UP.clone().projectOnPlane(n).normalize(), speed); if (n.y < 0.7 || p.primed || p.attacking) p.vel.setLength(speed * (t.bump <= 0 ? BUMP.keep : 1)); if (t.bump <= 0) { t.bump = 0.5; t.bumpKept = true; this.emit('bump', { giant: t, hard: false }); } };
+    if (head && !riding && !p.primed && !p.heldSlash && !p.attacking && p.after.by !== 'jump') { const HEAD = 0.38, at = p.prevPos.clone(), n = Math.max(1, Math.ceil(step / 0.5)); for (let i = 1; i <= n; i++) { at.lerpVectors(p.prevPos, p.pos, i / n); const push = inBox(at, HEAD, head); if (push) { p.pos.copy(at).addScaledVector(push.n, push.deep); glance(push.n); break; } } } // his head as big as it's drawn: she slides off round it. On her way in for a cut, or in a Focus Jump, only its middle is in her way, so no neck gets harder to reach
     for (const c of parts) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;
       if (d >= gap || d < 1e-4) continue;
