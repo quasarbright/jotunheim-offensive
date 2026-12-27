@@ -3,8 +3,15 @@ import { THREE, V } from '../math.js';
 
 // Collects flat triangles, each point tied to one or two bones.
 export class Skin {
-  constructor(bones) { this.names = bones; this.pos = []; this.col = []; this.si = []; this.sw = []; }
+  constructor(bones) { this.names = bones; this.pos = []; this.col = []; this.si = []; this.sw = []; this.ways = new Map(); }
   point(p, w, c) { this.pos.push(p.x, p.y, p.z); this.col.push(c.r, c.g, c.b); const e = Object.entries(w); for (let i = 0; i < 4; i++) { this.si.push(e[i] ? this.names.indexOf(e[i][0]) : 0); this.sw.push(e[i] ? e[i][1] : 0); } }
+  // Which way the skin faces at point i, where that isn't square to its face.
+  smooth(i, n) { this.ways.set(i, n); }
+  // Rounds off everything built since `from` (as pos.length was then), except where it bends by more than `most`.
+  soften(from, most) {
+    const P = this.pos, V3 = (i) => V(P[i], P[i + 1], P[i + 2]), at = new Map(), flat = []; for (let i = from; i < P.length; i += 9) { const a = V3(i), n = V3(i + 3).sub(a).cross(V3(i + 6).sub(a)); for (let k = 0; k < 3; k++) { const q = i + k * 3, key = [0, 1, 2].map((m) => Math.round(P[q + m] * 500)).join(); if (!at.has(key)) at.set(key, []); at.get(key).push(n); flat.push([q / 3, key, n]); } }
+    for (const [i, key, n] of flat) { const u = n.clone().normalize(), sum = V(); for (const m of at.get(key)) if (m.clone().normalize().dot(u) > Math.cos(most)) sum.add(m); this.smooth(i, sum.normalize()); }
+  }
   // `inside` is any point behind the face, so faces never need winding by hand.
   tri(a, b, c, wa, wb, wc, color, inside) {
     const n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.lengthSq() < 1e-14) return;
@@ -38,7 +45,7 @@ export class Skin {
     const N = g.attributes.normal; // averaged at shared corners, so the outline has no gaps
     for (let i = 0; i < n; i++) { const k = key(i); sum.set(k, (sum.get(k) || V()).add(V().fromBufferAttribute(N, i))); }
     for (let i = 0; i < n; i++) { const v = sum.get(key(i)).clone().normalize(); round.set([v.x, v.y, v.z], i * 3); }
-    g.setAttribute('round', new THREE.BufferAttribute(round, 3)); return g;
+    g.setAttribute('round', new THREE.BufferAttribute(round, 3)); for (const [i, v] of this.ways) N.setXYZ(i, v.x, v.y, v.z); return g;
   }
 }
 

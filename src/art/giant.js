@@ -4,10 +4,12 @@
 import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
 import { GIANT, TICK, RANK } from '../config.js';
 import { PARTS, EAT, BUILDS, buildOf, gapes, restPose, solvePose } from '../giant.js';
-import { norseLook, norseGiant, norseJaw, norseEyes, bareEyes, norseHair } from './norse.js';
+import { norseLook, bodyReady, norseGiant, norseJaw, norseEyes, bareEyes, norseHair } from './norse.js';
 import { helmet } from './helmet.js';
 import { Skin, Body } from './body.js';
 import { armor } from './armor.js';
+import { GLASS } from './finish.js';
+import { cubeBody, cubeEyes, cubeJaw } from './cubes.js';
 import { BITE, ice, cutIce, loose, spotColor, Halos, SPOTS } from './look.js';
 import { whiten } from './pulverized.js';
 
@@ -70,10 +72,14 @@ const cache = []; // the three giants and the three warriors, built once
 // The new look's giants (norse.js) on the same bones.
 export function buildNorse(i) {
   const look = norseLook(i), j = solvePose(bindPose(BUILDS.kinds[i])), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead });
-  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, ...(i < LOOKS.length && { guard: helmet(look, look.seed, look.top), armor: armor(look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) } }), jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
+  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, ...(i < LOOKS.length && { guard: helmet(look, look.seed, look.top), armor: armor(look.whole ? { ...look, arm: 0.56, fist: 0.53, leg: 0.64 } : look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor), lids: bareEyes(look, null, true) } }), jaw: norseJaw(look), eyes: norseEyes(look, spotColor), lids: norseEyes(look, null, true) };
 }
+// The warriors take a while to carve, so it's done a few milliseconds a frame from the moment the page opens. One that's needed sooner is finished on the spot.
+let early = null;
+export function ahead() { const i = [0, 1, 2].find((k) => !cache[k + LOOKS.length]); if (i === undefined) return; if (early?.i !== i) early = { i, j: solvePose(bindPose(BUILDS.kinds[i])) }; if (bodyReady(i, early.j, 3)) cache[i + LOOKS.length] = buildNorse(i); }
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
+  if (GLASS) { cubeBody({ skin, j, look, rand, spot, spotColor, inHead }); return { cubes: true, look, geometry: skin.geometry(), bind: j, at: { neckSpot: j.pelvis.clone().add(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.5).add(V(0, 0, look.leg + 0.15))])) }, jaw: cubeJaw(look, rand), eyes: cubeEyes(look, spotColor('eyes')), lids: cubeEyes(look, new THREE.Color(0x080808)) }; }
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mid = { pelvis: 0.5, chest: 0.5 }, [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips;
   // The light inside, seen wherever two slabs don't quite meet.
   const core = (cuts) => slab(cuts, { rough: 0.05, color: GLOW });
@@ -172,7 +178,7 @@ function slabs(m) {
   const out = new Map(), put = (key, bone, g, i, at) => { const o = out.get(key) || out.set(key, { bone, position: [], color: [], round: [] }).get(key); for (let k = i; k < i + 3; k++) for (const n of ['position', 'color', 'round']) { const a = g.attributes[n]; if (!a) continue; const v = [a.getX(k), a.getY(k), a.getZ(k)]; if (at && n === 'position') { inHead(V(...v)).add(at).toArray(v); } o[n].push(...v); } };
   const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, p = g.attributes.position;
   for (let i = 0; i < p.count; i += 3) { const sum = {}; for (let k = i; k < i + 3; k++) for (const [a, b] of [[si.getX(k), sw.getX(k)], [si.getY(k), sw.getY(k)]]) { const n = LUMP(BONES[a][0]); sum[n] = (sum[n] || 0) + b; } let bone = Object.entries(sum).sort((a, b) => b[1] - a[1])[0][0]; const x = p.getX(i) + p.getX(i + 1) + p.getX(i + 2); put(/^(chest|pelvis)$/.test(bone) ? bone + (x < 0) + (bone === 'chest' && p.getY(i) > m.bind.chest.y - 0.6) : bone, bone, g, i); }
-  for (const part of [m.jaw.low, m.jaw.up, ...(m.open ? [m.open.hair] : [])]) for (let i = 0; i < part.attributes.position.count; i += 3) put('head', 'head', part, i, m.bind.neck);
+  for (const part of [m.jaw.low, m.jaw.up, ...(m.open ? [m.open.hair] : []), ...(m.cubes ? [m.lids] : [])]) /* a loose cube head keeps two dark eyes */ for (let i = 0; i < part.attributes.position.count; i += 3) put('head', 'head', part, i, m.bind.neck);
   return [...out.values()].map((o) => { const geometry = new THREE.BufferGeometry(); for (const n of ['position', 'color']) geometry.setAttribute(n, new THREE.Float32BufferAttribute(o[n], 3)); geometry.computeVertexNormals(); geometry.computeBoundingSphere(); const s = geometry.boundingSphere; return { bone: o.bone, geometry, center: s.center.clone(), r: s.radius * 0.72 }; });
 }
 
@@ -187,7 +193,7 @@ const CUT = { lean: 0.45, up: -0.3, under: -1.05, sides: 16 }; // how steep, and
 function cutFace(r, from, at, wide) { // from: where its sides start, at: the height of the middle of the face
   const pos = [], col = [], n = CUT.sides, p = (i, k, y) => { const q = i / n * Math.PI * 2; return V(Math.cos(q) * r * k, y ?? at + Math.cos(q) * r * k * CUT.lean, Math.sin(q) * r * k); }, tri = (c, ...v) => v.forEach((q, i) => { const k = c[i] || c; pos.push(q.x, q.y, q.z); col.push(k.r, k.g, k.b); });
   // Solid ice all the way through: sides in broken facets like the rest of the body, a thin bright edge, then a flat face that gets paler toward the middle.
-  const mix = (a, b, k) => a.clone().lerp(b, k), side = [0.15, 0.6, 0.3, 0.85, 0], edge = 0.95, rim = mix(C.mid, C.pale, 0.55), heart = mix(C.pale, C.snow, 0.55);
+  const mix = (a, b, k) => a.clone().lerp(b, k), side = GLASS ? [0.6, 0.6, 0.6, 0.6, 0.6] : [0.15, 0.6, 0.3, 0.85, 0], edge = 0.95, rim = mix(C.mid, C.pale, 0.55), heart = mix(C.pale, C.snow, 0.55);
   for (let i = 0; i < n; i++) { const quad = (c, a, b, d, e) => { tri(c, a, b, d); tri(c, a, d, e); }; tri(mix(C.deep, C.mid, side[i % 5]), p(i, wide, from), p(i + 1, wide, from), p(i + 1, 1)); tri(mix(C.deep, C.mid, side[(i * 2 + 1) % 5]), p(i, wide, from), p(i + 1, 1), p(i, 1)); quad(C.snow, p(i, 1), p(i + 1, 1), p(i + 1, edge), p(i, edge)); tri([rim, rim, heart], p(i, edge), p(i + 1, edge), V(0, at, 0)); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
@@ -219,7 +225,7 @@ const bud = (left, now) => { const u = clamp01(1 - left / GIANT.buds); return u 
 export class GiantArt {
   constructor(scene, id = 0, warrior = false, made = null) { // made: a model of its own, for the ones that aren't one of the six
     const i = id % LOOKS.length, n = i + (warrior ? LOOKS.length : 0), m = made || cache[n] || (cache[n] = warrior ? buildNorse(i) : build(LOOKS[i])); this.scene = scene; this.model = m; // the warriors wear a helmet, the others are bare
-    this.material = ice(); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
+    this.material = ice(GLASS && !m.plain); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const on = (g) => { const q = new THREE.Mesh(g, this.material); q.castShadow = q.receiveShadow = true; this.skull.add(q); return q; }; this.skull = this.body.attach('head', new THREE.Group(), m.bind.neck.clone().add(inHead(V()))); this.skull.scale.set(FACE.big, FACE.big * FACE.tall, FACE.big); // the jaw and eyes are built small, like the head
     this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); if (m.jaw.line) { this.line = on(m.jaw.line); this.fangs = on(m.jaw.fangs); this.low.add(this.fangs); this.low.frustumCulled = this.hole.frustumCulled = false; } if (m.guard) { this.guard = on(m.guard.geometry); this.hair = on(m.open.hair); this.hair.visible = false; } this.armor = {}; for (const n in m.armor || {}) this.armor[n] = m.armor[n].map((p) => { const q = this.body.attach(p.bone, new THREE.Mesh(p.geometry, this.material), p.at); q.castShadow = q.receiveShadow = true; return q; }); this.eyes = on(m.eyes); this.lids = on(m.lids); this.clean = cutIce(this.material); this.stump = this.body.attach('neck', new THREE.Mesh(cutFace(m.look.neck * 1.12, -1.5, CUT.up, 1.12), this.clean), m.bind.neck); this.stump.visible = false; this.stubs = Object.fromEntries(['L', 'R'].map((s) => { const q = this.body.attach('foreArm' + s, new THREE.Mesh(stump(m.look.fist * 0.68), this.material), m.bind['elbow' + s].clone().lerp(m.bind['wrist' + s], 0.97)); q.quaternion.setFromUnitVectors(UP, dir(m.bind['wrist' + s].clone().sub(m.bind['elbow' + s]))); q.visible = false; return [s, q]; })); this.soles = Object.fromEntries(['L', 'R'].map((s) => { const kn = m.bind['knee' + s], an = m.bind['ankle' + s], q = this.body.attach('shin' + s, new THREE.Mesh(stump(m.look.leg * 0.7), this.material), kn.clone().lerp(an, 0.93)); q.quaternion.setFromUnitVectors(UP, dir(an.clone().sub(kn))); q.visible = false; return [s, q]; })); this.feet = { L: 1, R: 1 }; this.roared = 9; this.lift = 0; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map((n) => (this.guard && n === 'neckSpot' ? 0 : 1)); this.bared = 9; scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
   }

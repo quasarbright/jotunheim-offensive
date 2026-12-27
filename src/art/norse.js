@@ -4,6 +4,8 @@ import { THREE, V, dir, rng } from '../math.js';
 import { Skin } from './body.js';
 import { WIDE } from '../kinds.js';
 import { GUARD } from './helmet.js';
+import { GLASS } from './finish.js';
+import { wholeBody, wrap, ready, TONES } from './whole.js';
 import { elderHead } from './elder.js';
 
 const C = (h) => new THREE.Color(h);
@@ -15,8 +17,11 @@ const KIND = [
   { name: 'Old Boulder', seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, top: 'bare', ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
   { name: 'Starer', seed: 21, waist: [1.3, 0.8, 1.2], hip: [1.55, 1.0, 1.15], ribs: [1.7, 1.05, 1.75], chest: [1.95, 1.0, 2.05], arm: 0.66, wrist: 0.64, leg: 0.8, neck: 0.95, head: [0.94, 0.94, 1.7], hide: 2.6, top: 'elder', ice: [0x5c86ab, 0x3b5f86, 0x8fb0c9], hump: 1.3, rough: 0.07 },
 ];
+if (GLASS) Object.assign(KIND[1], { whole: true, arm: 0.68, wrist: 0.5, leg: 0.72, neck: 0.98, ice: [0x5a9fc6, 0x3b7daa, 0x8cc6de] }); // one body in one piece, to compare
+if (GLASS) { Object.assign(KIND[0], { whole: true, build: { gut: 0.55, thick: 1.1 }, arm: 0.82, wrist: 0.6, leg: 0.88, neck: 1.08, ice: [0x4f90c0, 0x35709f, 0x82b8d8] }); Object.assign(KIND[2], { whole: true, build: { hump: 0.5, thick: 1.28 }, arm: 0.96, wrist: 0.72, leg: 0.98, neck: 1.14, ice: [0x6fa6c2, 0x4a82a4, 0x9cc6d6] }); }
 let NORSE = KIND[0]; // the one being built
-export const norseLook = (i) => { const N = NORSE = KIND[i]; [ICE, DEEP, PALE].forEach((c, k) => c.set(N.ice[k])); return { name: N.name, shoulder: WIDE[i].shoulder, neck: N.neck, head: N.head, arm: N.arm * 0.75, fist: N.wrist * 1.15, leg: N.leg * 0.8, seed: N.seed, top: N.top }; };
+export const bodyReady = (i, j, ms) => !KIND[i].whole || ready(KIND[i].name, j, KIND[i].build, ms); // carves a warrior's body a little at a time. True once it's done
+export const norseLook = (i) => { const N = NORSE = KIND[i]; [ICE, DEEP, PALE].forEach((c, k) => c.set(N.ice[k])); return { name: N.name, shoulder: WIDE[i].shoulder, neck: N.neck, head: N.head, arm: N.arm * 0.75, fist: N.wrist * 1.15, leg: N.leg * 0.8, seed: N.seed, top: N.top, whole: N.whole }; };
 
 const ringer = (rand, rough) => { const j = () => 1 + (rand() - 0.5) * 2 * rough; return (half, y, w, o = V(), k = 1) => { const h = half.map(([x, z]) => [x * j() * k, z * j() * k]), pts = [...h, ...h.slice(1, -1).reverse().map(([x, z]) => [-x * j(), z * j()])]; return { w, pts: pts.map(([x, z]) => V(x, y + (rand() - 0.5) * rough * 1.4, z).add(o)) }; }; };
 // Half an outline from the middle of the front to the middle of the back. `cut` sinks the middle of the front, for a crease between muscles.
@@ -27,10 +32,10 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   const mean = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   // Trunk: hips, belly, ribs, chest and the slope of the shoulders, one skin. A groove runs down the middle of the chest.
   const T = [[-1.15, mean(N0.hip, [0.5, 0.5, 0.6], 0.55), 1, hips], [-0.3, N0.hip, 1, hips], [0.55, mean(N0.hip, N0.waist, 0.7), 1, mix(0.1)], [1.35, N0.waist, 0.98, mix(0.45)], [2.15, N0.ribs, 0.95, mix(0.85)], [2.55, mean(N0.ribs, N0.chest, 0.5).map((v, i) => (i === 1 ? v * 0.8 : v)), 0.9, chest], [2.95, N0.chest.map((v, i) => (i === 1 ? v * 1.12 : v)), 0.75, chest], [3.55, N0.chest.map((v, i) => (i === 1 ? v * 1.08 : v)), 0.76, chest], [4.0, N0.chest.map((v, i) => v * [0.84, 0.92, 0.88][i]), 0.95, chest], [4.28, [look.neck * 1.4, look.neck * 1.22, look.neck * 1.35 + N0.hump * 0.3], 1, chest]];
-  skin.loft(T.map(([y, s, cut, w]) => ring(body(s, cut), y, w, o)), (i) => (i < 2 ? DEEP : ICE));
+  if (!N0.whole) skin.loft(T.map(([y, s, cut, w]) => ring(body(s, cut), y, w, o)), (i) => (i < 2 ? DEEP : ICE));
   // The neck: short, thick, bare all the way round, and the ice of it glows.
-  const nw = { chest: 0.4, neck: 0.6 }, round = (y, r, w) => ({ w, pts: Array.from({ length: 8 }, (_, i) => { const q = (i + 0.5) / 8 * 6.283; return P(Math.cos(q) * look.neck * r, y, 0.08 + Math.sin(q) * look.neck * r); }) });
-  skin.loft([round(4.12, 1.08, chest), round(4.34, 1.1, nw), round(4.62, 1.07, nw), round(4.92, 1.06, nw), round(5.2, 1.1, { neck: 1 })], (i, k) => spotColor('neckSpot', [0.5, 0.95, 1, 0.75][i] * (k > 3 && k < 7 ? 0.92 : 1)));
+  const nw = { chest: 0.4, neck: 0.6 }, round = (y, r, w) => ({ w, pts: Array.from({ length: N0.whole ? 16 : 8 }, (_, i, n = N0.whole ? 16 : 8) => { const q = (i + 0.5) / n * 6.283; return P(Math.cos(q) * look.neck * r, y, 0.08 + Math.sin(q) * look.neck * r); }) });
+  const collar = skin.pos.length; skin.loft([round(4.12, 1.08, chest), round(4.34, 1.1, nw), round(4.62, 1.07, nw), round(4.92, 1.06, nw), round(5.2, 1.1, { neck: 1 })], (i, k) => spotColor('neckSpot', [0.5, 0.95, 1, 0.75][i] * (k > 3 && k < 7 && !N0.whole ? 0.92 : 1))); if (N0.whole) skin.soften(collar, 1.2);
 
   // Head, built small round the neck joint and then scaled up like the live one. A man's face: brow, sockets, cheekbones, a real nose and an upper lip.
   const N = j.neck, [fw, fd] = look.head, W = { head: 1 }, from = skin.pos.length, h = (x, y, z) => N.clone().add(V(x * fw, y, z * fd)), face = ringer(rand, 0), F = (rows, col) => skin.loft(rows.map(([y, half]) => face(half.map(([x, z]) => [x * fw, z * fd]), y, W, N)), col);
@@ -38,17 +43,19 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   (N0.top === 'elder' ? elderHead : bareHead)(skin, h, W, F, { ICE, PALE, SNOW, DARK, SHADE });
   for (let i = from; i < skin.pos.length; i += 3) SPIN(V().fromArray(skin.pos, i).sub(N)).add(N).toArray(skin.pos, i);
 
+  if (N0.whole) skin.soften(from, 0.8); // the face keeps its hard edges and loses its small ones
   // Limbs: rings of 8 round a line, each a little uneven. rows: [how far along, side, depth, weights].
   const limb = (a, b, rows, col, { n = 8, rough = N0.rough, face = V(0, 0, -1), off = null } = {}) => { const al = dir(b.clone().sub(a)), f = dir(face.clone().addScaledVector(al, -face.dot(al) + 1e-4)), s = al.clone().cross(f); skin.loft(rows.map(([t, x, z, w, df = 0]) => ({ w, pts: Array.from({ length: n }, (_, k) => { const q = (k + 0.5) / n * 6.283, r = 1 + (rand() - 0.5) * 2 * rough; return a.clone().lerp(b, t).addScaledVector(s, Math.cos(q) * x * r).addScaledVector(f, Math.sin(q) * z * r + df); }) })), col); };
+  const part = N0.whole ? () => {} : limb; // a body in one piece has these already
   // Where a hand or a leg can be cut the ice has split, and the light inside shows through: a long ragged gap that follows the limb.
   const EDGE = [[0, 0.02], [0.14, 0.5], [0.3, 0.42], [0.46, 1], [0.6, 0.72], [0.78, 0.8], [1, 0]];
   const split = (name, a, b, t0, t1, face, R, wide, w) => { const al = dir(b.clone().sub(a)), f = dir(face.clone().addScaledVector(al, -face.dot(al))), sd = al.clone().cross(f), at = (u, x, up) => { const t = t0 + (t1 - t0) * u, q = x * wide / R(t); return a.clone().lerp(b, t).addScaledVector(f, Math.cos(q) * (R(t) + up)).addScaledVector(sd, Math.sin(q) * (R(t) + up)); }, inside = a.clone().lerp(b, (t0 + t1) / 2).addScaledVector(f, -3);
     for (let i = 0; i < EDGE.length - 1; i++) for (const e of [-1, 1]) { const [u, x] = EDGE[i], [v, y] = EDGE[i + 1], j = e > 0 ? 0 : 0.05, m = [at(u, 0, 0.06), at(v, 0, 0.06), at(Math.min(1, v + j), e * y, 0.04), at(Math.min(1, u + j), e * x, 0.04)]; skin.patch(m, w, spotColor(name, 1), inside); skin.patch([m[3], m[2], at(Math.min(1, v + j), e * (y + 0.24), -0.25), at(Math.min(1, u + j), e * (x + 0.24), -0.25)], w, PALE, inside); } };
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, U = 'upperArm' + s, A = 'foreArm' + s, H = 'hand' + s, Th = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, J = (n) => j[n + s], sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), a = N0.arm, r = N0.wrist;
-    limb(P(k * look.neck * 0.75, 4.12, 0.15), P(k * (look.shoulder + a * 0.5), 3.4, 0.05), [[-0.05, 0.5, 0.85, { chest: 1 }], [0.4, 0.74, 1.08, { chest: 1 }], [0.75, 0.8, 1.05, { chest: 0.8, [U]: 0.2 }], [1, 0.45, 0.7, { chest: 0.6, [U]: 0.4 }]], () => ICE); // the slope from neck to shoulder
-    limb(sh, el, [[-0.34, a * 0.4, a * 0.45, { chest: 0.9, [U]: 0.1 }], [-0.1, a * 1.12, a * 1.2, { chest: 0.7, [U]: 0.3 }], [0.16, a * 1.4, a * 1.4, { chest: 0.25, [U]: 0.75 }], [0.42, a * 1.0, a * 1.08, { [U]: 1 }], [0.66, a * 1.0, a * 1.12, { [U]: 1 }], [0.9, a * 0.74, a * 0.82, { [U]: 0.8, [A]: 0.2 }], [1.08, a * 0.66, a * 0.7, { [U]: 0.4, [A]: 0.6 }]], () => ICE);
-    limb(el, wr, [[-0.12, a * 0.62, a * 0.66, { [U]: 0.45, [A]: 0.55 }], [0.12, a * 0.88, a * 0.9, { [A]: 1 }], [0.36, a * 1.0, a * 0.98, { [A]: 1 }], [0.6, (a + r) * 0.44, (a + r) * 0.44, { [A]: 1 }], [0.74, r * 0.86, r * 0.86, { [A]: 1 }], [0.88, r * 0.8, r * 0.82, { [A]: 1 }], [1.02, r * 0.76, r * 0.86, { [A]: 0.7, [H]: 0.3 }]], () => ICE); for (const e of [1, -1]) split('hand' + s, el, wr, 0.5, 1.0, V(e * k, 0, 0.35), (t) => (t < 0.62 ? (a + r) * 0.46 : r * 0.86) * 1.06 + 0.03, 0.52, { [A]: 1 });
+    part(P(k * look.neck * 0.75, 4.12, 0.15), P(k * (look.shoulder + a * 0.5), 3.4, 0.05), [[-0.05, 0.5, 0.85, { chest: 1 }], [0.4, 0.74, 1.08, { chest: 1 }], [0.75, 0.8, 1.05, { chest: 0.8, [U]: 0.2 }], [1, 0.45, 0.7, { chest: 0.6, [U]: 0.4 }]], () => ICE); // the slope from neck to shoulder
+    part(sh, el, [[-0.34, a * 0.4, a * 0.45, { chest: 0.9, [U]: 0.1 }], [-0.1, a * 1.12, a * 1.2, { chest: 0.7, [U]: 0.3 }], [0.16, a * 1.4, a * 1.4, { chest: 0.25, [U]: 0.75 }], [0.42, a * 1.0, a * 1.08, { [U]: 1 }], [0.66, a * 1.0, a * 1.12, { [U]: 1 }], [0.9, a * 0.74, a * 0.82, { [U]: 0.8, [A]: 0.2 }], [1.08, a * 0.66, a * 0.7, { [U]: 0.4, [A]: 0.6 }]], () => ICE);
+    part(el, wr, [[-0.12, a * 0.62, a * 0.66, { [U]: 0.45, [A]: 0.55 }], [0.12, a * 0.88, a * 0.9, { [A]: 1 }], [0.36, a * 1.0, a * 0.98, { [A]: 1 }], [0.6, (a + r) * 0.44, (a + r) * 0.44, { [A]: 1 }], [0.74, r * 0.86, r * 0.86, { [A]: 1 }], [0.88, r * 0.8, r * 0.82, { [A]: 1 }], [1.02, r * 0.76, r * 0.86, { [A]: 0.7, [H]: 0.3 }]], () => ICE); for (const e of [1, -1]) split('hand' + s, el, wr, 0.5, 1.0, V(e * k, 0, 0.35), (t) => (t < 0.62 ? (a + r) * 0.46 : r * 0.86) * 1.06 + 0.03, 0.52, { [A]: 1 });
     // Hand: a broad palm, three thick fingers and a thumb.
     const d = dir(j['fingers' + s].clone().sub(wr)), out = dir(d.clone().cross(V(0, 0, -1))); if (out.x * k < 0) out.negate(); const g = Math.max(1, r * 1.5), q = (x, y, z) => wr.clone().addScaledVector(d, x).addScaledVector(out, y).add(V(0, 0, -z)), wh = { [H]: 1 };
     limb(q(-0.1, 0, 0), q(0.95 * g, 0, 0), [[0, 0.32 * g, 0.46 * g, wh], [0.45, 0.38 * g, 0.6 * g, wh], [0.85, 0.34 * g, 0.62 * g, wh], [1, 0.24 * g, 0.54 * g, wh]], () => spotColor('hand' + s, 0.8), { rough: 0.05 });
@@ -57,14 +64,15 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
     digit(3, q(0.2 * g, -0.03, 0.36 * g), q(0.52 * g, -0.1, 0.74 * g), q(0.92 * g, -0.12, 0.94 * g), 0.21 * g); j['palm' + s] = { d, out, g };
     // Legs: thick thighs that meet, a knee, a full calf whose back glows, and a broad bare foot.
     const hip = J('hip'), kn = J('knee'), an = J('ankle'), l = N0.leg;
-    limb(hip, kn, [[-0.1, l * 0.9, l * 0.95, { pelvis: 0.7, [Th]: 0.3 }], [0.1, l * 1.04, l * 1.1, { pelvis: 0.3, [Th]: 0.7 }], [0.38, l * 1.04, l * 1.12, { [Th]: 1 }], [0.7, l * 0.86, l * 0.92, { [Th]: 1 }], [0.94, l * 0.76, l * 0.82, { [Th]: 0.8, [S]: 0.2 }], [1.05, l * 0.7, l * 0.76, { [Th]: 0.4, [S]: 0.6 }]], () => DEEP);
-    limb(kn, an, [[-0.1, l * 0.68, l * 0.8, { [Th]: 0.45, [S]: 0.55 }], [0.06, l * 0.78, l * 0.9, { [Th]: 0.1, [S]: 0.9 }], [0.26, l * 0.82, l * 0.9, { [S]: 1 }, -0.12], [0.44, l * 0.85, l * 0.92, { [S]: 1 }, -0.14], [0.62, l * 0.76, l * 0.82, { [S]: 1 }, -0.08], [0.8, l * 0.64, l * 0.68, { [S]: 1 }], [1.0, l * 0.62, l * 0.7, { [S]: 0.6, [X]: 0.4 }]], (i) => (i === 0 ? ICE : DEEP)); split('calf' + s, kn, an, 0.1, 0.92, V(0, 0, 1), (t) => l * 0.88 + 0.2 - (l * 0.27 + 0.16) * Math.max(0, (t - 0.55) / 0.45), 0.62, { [S]: 1 });
+    part(hip, kn, [[-0.1, l * 0.9, l * 0.95, { pelvis: 0.7, [Th]: 0.3 }], [0.1, l * 1.04, l * 1.1, { pelvis: 0.3, [Th]: 0.7 }], [0.38, l * 1.04, l * 1.12, { [Th]: 1 }], [0.7, l * 0.86, l * 0.92, { [Th]: 1 }], [0.94, l * 0.76, l * 0.82, { [Th]: 0.8, [S]: 0.2 }], [1.05, l * 0.7, l * 0.76, { [Th]: 0.4, [S]: 0.6 }]], () => DEEP);
+    part(kn, an, [[-0.1, l * 0.68, l * 0.8, { [Th]: 0.45, [S]: 0.55 }], [0.06, l * 0.78, l * 0.9, { [Th]: 0.1, [S]: 0.9 }], [0.26, l * 0.82, l * 0.9, { [S]: 1 }, -0.12], [0.44, l * 0.85, l * 0.92, { [S]: 1 }, -0.14], [0.62, l * 0.76, l * 0.82, { [S]: 1 }, -0.08], [0.8, l * 0.64, l * 0.68, { [S]: 1 }], [1.0, l * 0.62, l * 0.7, { [S]: 0.6, [X]: 0.4 }]], (i) => (i === 0 ? ICE : DEEP)); split('calf' + s, kn, an, 0.1, 0.92, V(0, 0, 1), (t) => l * 0.88 + 0.2 - (l * 0.27 + 0.16) * Math.max(0, (t - 0.55) / 0.45), 0.62, { [S]: 1 });
     const wf = { [X]: 1 }, foot = (z, w, t, x0 = 0) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.92, t * 0.55 - 0.53], [-w * 0.45, t - 0.53], [w * 0.4, t - 0.53], [w * 0.92, t * 0.5 - 0.53], [w, -0.53]].map(([x, y]) => an.clone().add(V((x + x0) * k, y, z))) });
-    skin.loft([foot(0.95, l * 0.46, 0.55), foot(0.45, l * 0.66, 1.05), foot(-0.3, l * 0.76, 1.15), foot(-1.1, l * 0.92, 0.72, 0.05)], () => ICE);
-    for (let i = 0; i < 4; i++) { const x = l * (-0.66 + i * 0.44) + 0.05, big = i === 0 ? 1.25 : 1, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.8, t - 0.53], [w * 0.8, t - 0.53], [w, -0.53]].map(([p, y]) => an.clone().add(V((p + x) * k, y, z))) }); skin.loft([c(-0.95, l * 0.22 * big, 0.62), c(-1.45 + i * 0.06, l * 0.22 * big, 0.55), c(-1.75 + i * 0.1, l * 0.13 * big, 0.26)], () => PALE); }
+    if (!N0.whole) skin.loft([foot(0.95, l * 0.46, 0.55), foot(0.45, l * 0.66, 1.05), foot(-0.3, l * 0.76, 1.15), foot(-1.1, l * 0.92, 0.72, 0.05)], () => ICE);
+    for (let i = 0; i < 4; i++) { const l = N0.whole ? 0.98 : N0.leg, x = l * (-0.66 + i * 0.44) + 0.05, big = i === 0 ? 1.25 : 1, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.8, t - 0.53], [w * 0.8, t - 0.53], [w, -0.53]].map(([p, y]) => an.clone().add(V((p + x) * k, y, z))) }); skin.loft([c(-0.95, l * 0.22 * big, 0.62), c(-1.45 + i * 0.06, l * 0.22 * big, 0.55), c(-1.75 + i * 0.1, l * 0.13 * big, 0.26)], () => PALE); }
   }
-  if (N0.hide) hide(skin, P, N0, rand);
+  if (N0.hide && !N0.whole) hide(skin, P, N0, rand);
   finish(skin, look, rng(N0.seed + 1), P(0, 4.62, 0.11), look.neck + 0.5);
+  if (N0.whole) { wrap(skin, j, wholeBody(skin, j, TONES, N0.build, N0.name)); }
 }
 
 // Its face below the guard, half an outline at a few heights: [side, depth]. The jaw's top edge is the same line as the cheeks' lower edge, so a shut mouth leaves no seam.
@@ -102,7 +110,7 @@ function hide(skin, P, K, rand) {
 // Faces differ a little like cut ice, the body darkens toward the feet, and snow lies on the shoulders and helmet but never near the neck.
 function finish(skin, look, rand, neck, clear) {
   const P = skin.pos, K = skin.col, a = V(), b = V(), c = V(), n = V(); for (let i = 0; i < P.length; i += 9) {
-    if (K[i + 2] > 1.5) continue; a.fromArray(P, i); b.fromArray(P, i + 3); c.fromArray(P, i + 6); n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); const y = (a.y + b.y + c.y) / 3, up = n.y > 0.66 && y > 12.2 && y < 14 && Math.abs(a.x + b.x + c.x) > 4.2 && a.z + b.z + c.z > -2.4 && [a, b, c].every((v) => v.distanceTo(neck) > clear), q = (rand() < 0.14 ? 1.16 : 0.87 + rand() * 0.2) * (0.84 + 0.16 * Math.min(1, y / 12)) * (1 + 0.24 * n.y);
+    if (K[i + 2] > 1.5) continue; a.fromArray(P, i); b.fromArray(P, i + 3); c.fromArray(P, i + 6); n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); const y = (a.y + b.y + c.y) / 3, up = n.y > 0.66 && y > 12.2 && y < 14 && Math.abs(a.x + b.x + c.x) > 4.2 && a.z + b.z + c.z > -2.4 && [a, b, c].every((v) => v.distanceTo(neck) > clear), q = (NORSE.whole ? 1 : rand() < 0.14 ? 1.16 : 0.87 + rand() * 0.2) * (0.84 + 0.16 * Math.min(1, y / 12)) * (1 + 0.24 * n.y);
     for (let m = 0; m < 9; m += 3) { if (up) { K[i + m] = SNOW.r; K[i + m + 1] = SNOW.g; K[i + m + 2] = SNOW.b; } else { K[i + m] *= q; K[i + m + 1] *= q; K[i + m + 2] *= q; } }
   }
 }
@@ -113,9 +121,9 @@ const SHADE = C(0x3d6d9c);
 export function norseJaw(look) {
   const [fw, fd] = look.head, w = { a: 1 }, face = ringer(rng(2), 0), low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), fangs = new Skin(['a']), back = [[0.6, 0.3], [0.3, 0.45], [0, 0.45]];
   const rows = [[-0.09, [[0, -0.86], [0.3, -0.84], [0.48, -0.58], [0.58, 0]]], [-0.02, [[0, -1.03], [0.35, -1.0], [0.58, -0.68], [0.7, 0]]], [0.15, [[0, -0.97], [0.34, -0.93], [0.66, -0.68], [0.78, -0.02]]], [0.28, [[0, -1.01], [0.32, -0.96], [0.68, -0.68], [0.8, -0.04]]], [0.37, LIP]];
-  low.loft(rows.map(([y, half]) => face([...half, ...back].map(([x, z]) => [x * fw, z * fd]), y, w)), (i) => (i === 0 ? DEEP : ICE));
+  low.loft(rows.map(([y, half]) => face([...half, ...back].map(([x, z]) => [x * fw, z * fd]), y, w)), (i) => (i === 0 ? DEEP : ICE)); if (NORSE.whole) low.soften(0, 0.8);
   const z = (x) => -(1.0 - Math.min(x, 0.3) * 0.15 - Math.max(0, x - 0.3) * 0.95), line = new Skin(['a']), put = (s, pts, col) => { for (const k of [-1, 1]) s.patch(pts.map(([x, y]) => V(k * x * fw, y, (z(x) - 0.016) * fd)), w, col, V(0, 0.3, 0)); };
-  put(line, [[0, 0.345], [0.19, 0.34], [0.31, 0.305], [0.3, 0.288], [0.18, 0.315], [0, 0.32]], DARK); put(low, [[0, 0.2], [0.14, 0.205], [0.1, 0.165], [0, 0.16]], SHADE); // the mouth, its corners set down, and the shadow under the lip
+  put(line, [[0, 0.345], [0.19, 0.34], [0.31, 0.305], [0.3, 0.288], [0.18, 0.315], [0, 0.32]], DARK); if (!NORSE.whole) put(low, [[0, 0.2], [0.14, 0.205], [0.1, 0.165], [0, 0.16]], SHADE); // the mouth, its corners set down, and the shadow under the lip
   // A jagged row of ice teeth along each lip, all the way round to the back of the jaw, tucked behind the lip while the mouth is shut.
   const path = [[0, -1.0], [0.32, -0.955], [0.68, -0.675], [0.75, -0.3]], along = (d) => { for (let i = 0; i < 3; i++) { const [a, b] = path[i], [c, e] = path[i + 1], l = Math.hypot(c - a, e - b); if (d <= l || i === 2) return { x: a + (c - a) * d / l, z: b + (e - b) * d / l, tx: (c - a) / l, tz: (e - b) / l }; d -= l; } };
   const teeth = (s, y, n, sign, sizes) => { for (const k of [-1, 1]) for (let i = 0; i < n; i++) { const wide = 1.14 / n, r = wide * 0.52, q = along((i + 0.5) * wide), len = sign * sizes[(i + (k > 0 ? 0 : 3)) % sizes.length], p = (a, deep, up) => V(k * (q.x + q.tx * a - q.tz * -deep * -1) * fw, y + up, (q.z + q.tz * a + q.tx * deep) * fd);

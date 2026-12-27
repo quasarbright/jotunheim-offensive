@@ -8,7 +8,7 @@ import { fire } from './art/town.js';
 export const SHOT = {
   // The last of her way through the neck, a step at a time: where she is, which way she faces, and how far up the slice is angled. She lets go on step `cut`.
   path: [[115.942, 12.507, 45.08, -0.384, 0.13], [116.384, 12.571, 44.117, -0.362, 0.15], [116.809, 12.647, 43.149, -0.332, 0.18], [117.234, 12.717, 42.176, -0.279, 0.18], [117.83, 12.87, 41.36, -0.218, 0.23], [118.47, 13.031, 40.568, -0.160, 0.27], [119.14, 13.198, 39.712, -0.110, 0.3], [119.809, 13.36, 38.857, -0.066, 0.32]], cut: 3, vel: [33.5, 8.1, -42.8], side: -1,
-  giant: [116.71, 40.88, 0.243], head: [117.7, 16.75, 41.75], tip: [0.7, -0.1, 0.4], // where the head has got to, and how far it has rolled, nodded and turned
+  giant: [116.71, 40.88, 0.243], head: [117.7, 16.75, 41.75], tip: [0.7, -0.1, 0], // where the head has got to, and how far it has rolled, nodded and turned
   eye: [120.134, 14.86, 35.683], to: [118.766, 14.44, 39.946], fov: 75, aside: 0.225, beat: 1,
 };
 const at = (a) => V(...a);
@@ -38,7 +38,8 @@ export class MenuScene {
     }
     fire.at = 0.4; this.apply(view.camera);
   }
-  // Stands in for the chase camera.
+  // Stands in for the chase camera. `still`: nothing melts away at the lens, because his shoulder comes close to it.
+  still = true;
   get position() { return at(this.shot.eye); }
   get look() { return at(this.shot.to).sub(at(this.shot.eye)).normalize(); }
   apply(c) {

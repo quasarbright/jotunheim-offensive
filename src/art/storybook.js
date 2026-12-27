@@ -6,7 +6,8 @@
 import { charts, pack, fits, sealed, surfaces, WIDTH } from './bake.js';
 import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
-import { SUN, NEW } from './look.js';
+import { SUN, NEW, RICH } from './look.js';
+import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 
 const HALF = 212, ASK = typeof location === 'undefined' ? null : new URLSearchParams(location.search), PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const WANTED = ASK !== null && ASK.get('light') !== 'today', AIR = [142, 16, 142]; // AIR: how many spots across, up and along the light in the air is known at, 3 m apart and 2 m up
@@ -22,9 +23,10 @@ export const HOURS = {
 // What's different with the light worked out ahead of time. The sun stands higher and along the street, so half of the street lies in it. tools/light-bake.cpp has the same sun.
 const AHEAD = { late: { at: [-0.36, 0.50, 0.80], sun: [1.38, 1.08, 0.78], glow: 0xffe2b4, sky: [[-0.1, 0xd2cbd2], [0.02, 0xdccfcd], [0.09, 0xb3bcd8], [0.24, 0x7196d2], [0.5, 0x4470b8], [1, 0x24488c]] }, dusk: {} };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uFine: RICH, uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
-const PARS = `
+const PARS = `${SNOW ? '#define SNOW_NEW' : ''}
+${WOOD ? FINISH_PARS : ''}
 uniform vec3 tSun, tLift, tFire, tSkin, tBlush, tRune, tToSun, tSunAt, tBeam; uniform float tInner; uniform vec4 uFeet[6]; varying vec3 vSpot;
 #ifdef MOVES
 uniform vec4 uBeside[4]; uniform float uReach[4]; uniform vec3 uFacing[4];
@@ -39,8 +41,9 @@ float beside(vec3 p, vec3 n) { float beam = 0.0; for (int i = 0; i < 4; i++) { v
 vec3 haze(vec3 p) { float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); return tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); }
 float sunny(vec3 albedo, vec3 direct, vec3 sunIn) { return smoothstep(0.3, 1.0, clamp(dot(direct, vec3(1.0)) / max(dot(albedo * sunIn, vec3(1.0)) * 0.3183, 1e-5), 0.0, 1.0)); }
 #ifdef BAKED
+${WOOD ? 'uniform vec3 tUp;' : ''}
 #if BAKED == 0
-uniform sampler2D uTown; varying vec2 vLit;
+uniform sampler2D uTown; varying vec2 vLit;${WOOD ? `\nvarying vec4 vRim; varying vec4 vLay;\n${WORN}` : ''}
 #elif BAKED == 1
 uniform sampler2D uGround;
 #elif BAKED == 2
@@ -64,6 +67,14 @@ vec3 baked(vec3 p, vec3 n) {
 }
 vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   if (!(dot(n, n) > 0.5)) n = vec3(0.0, 1.0, 0.0); // a sliver with no direction of its own
+  ${WOOD ? `
+  float line = 0.0, fold = 0.0;
+  #if BAKED == 0
+  albedo = worn(albedo, vSpot, n, dot(albedo, vec3(0.3, 0.5, 0.2)), line, fold);
+  #elif BAKED != 3 && defined(SNOW_NEW)
+  vec3 tri = fPlane(vSpot.xz, BAKED == 1 ? 7.5 : 5.0); vec3 flat_ = n; n = normalize(n + vec3(tri.x, 0.0, tri.y) * (BAKED == 1 ? 0.085 : 0.075));
+  { float far_ = 1.0 - smoothstep(8.0, 50.0, distance(vSpot, cameraPosition)); if (far_ > 0.0) { vec3 small = fPlane(vSpot.xz + 90.0, 3.1); n = normalize(n + vec3(small.x, 0.0, small.y) * 0.05 * far_); } }
+  #endif` : ''}
   vec3 p = vSpot, b = baked(p, n), light = b, glowing = vec3(0.0); float vis = sunny(albedo, direct, sunIn), lit = min(vis * 1.45, 1.0), full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   #if BAKED != 3
   { float foot = under(p, n); light *= 1.0 - 0.75 * foot * foot; }
@@ -81,8 +92,17 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #endif
   { float close = 1.0 - smoothstep(4.0, 7.0, distance(p, uFeet[0].xyz)); if (close > 0.0) light += tFire * 0.55 * beside(p, n) * close * (1.0 - 0.6 * lit); }
   #endif
-  vec3 warm = tSun * lit; warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                    // the edge of a shadow blushes
-  return haze(p) + body * (light + warm) + glowing + tLift * 1.1 * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown
+  bool wood_ = ${SNOW ? 'true' : '!(full > 0.3 && albedo.b > albedo.r)'};
+  vec3 warm = tSun * lit; ${WOOD ? `
+  #if BAKED == 0
+  { float dim = dot(light, vec3(0.33)); if (full > 0.3 && albedo.b > albedo.r) light *= ${SNOW ? 'vec3(0.86, 1.04, 1.10)' : '1.0'}; else light *= mix(vec3(0.92, 0.80, 1.16), vec3(1.32, 1.16, 0.98), smoothstep(0.0, 12.0, p.y)); // walls go from violet at the foot to warm at the top
+    if (wood_) light += (vec3(0.19, 0.105, 0.20) + tUp * 0.10) * (1.0 - smoothstep(0.0, 0.30, dim)) * (1.0 - 0.6 * lit); // the darkest places keep the color of what they're made of
+    body *= 1.0 - 0.3 * fold * vec3(1.0, 0.9, 0.7); body += (body * 0.8 + 0.035) * line; } // a worn corner is paler
+  #elif BAKED != 3 && defined(SNOW_NEW)
+  { float turn = dot(n.xz - flat_.xz, tToSun.xz); warm *= 1.0 + 0.9 * turn; light *= 1.0 + 0.5 * turn; light = mix(light, light * vec3(1.16, 1.05, 0.99), smoothstep(0.0, 0.2, turn)); light = mix(light, light * vec3(0.90, 0.95, 1.04), smoothstep(0.0, 0.2, -turn)); float hue = fNoise(p.xz * 0.035); light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.24) * mix(vec3(1.02, 1.13, 1.09), vec3(1.30, 1.10, 1.08), hue); } // shade drifts between blue and violet
+  #endif` : ''}
+  warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                    // the edge of a shadow blushes
+  return haze(p) + body * (light + warm) + glowing + tLift * ${WOOD ? '(BAKED == 0 && wood_ ? 0.0 : 1.1)' : '1.1'} * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown
 }
 #else
 uniform vec3 tUp, tSide, tAway, tWarm, tDeep, tLow; uniform float tWash; uniform sampler2D uLow, uWide, uFire, uHigh;
@@ -152,7 +172,7 @@ function paint(m) {
     s.fragmentShader = s.fragmentShader.replace('vec4(1.0, 1.0, 1.0, vA', 'vec4(tPuff, 0.5 * vA'); s.vertexShader = s.vertexShader.replace('min(look.x, far * 0.5)', 'min(look.x * 2.5 + 0.8, far * 0.5)'); });
   if (m.isMeshBasicMaterial && m.vertexColors && m.transparent && m.blending === THREE.NormalBlending) return change(m, 'puff', (s) => { s.uniforms.tPuff = U.tPuff; s.fragmentShader = 'uniform vec3 tPuff;\n' + s.fragmentShader.replace(END, 'outgoingLight *= tPuff;\n' + END); }); // puffs of snow, steam and ice, white as the hour lets them be
   if (!m.isMeshLambertMaterial) return;
-  const how = kinds.get(m) ?? 3; lit.set(m, ahead); change(m, () => (ahead ? how : 'live') + (m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves'), (s) => { Object.assign(s.uniforms, U); if (ahead) { s.fragmentShader = `#define BAKED ${how}\n` + s.fragmentShader; if (how === 0) s.vertexShader = 'attribute vec2 lit; varying vec2 vLit;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLit = lit;'); } if (m.userData.weak) s.fragmentShader = '#define ICE\n' + s.fragmentShader; if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
+  const how = kinds.get(m) ?? 3; lit.set(m, ahead); change(m, () => (ahead ? how : 'live') + (m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves'), (s) => { Object.assign(s.uniforms, U); if (ahead) { s.fragmentShader = `#define BAKED ${how}\n` + s.fragmentShader; if (how === 0) s.vertexShader = `attribute vec2 lit; varying vec2 vLit; ${WOOD ? 'attribute vec4 rim; attribute vec4 lay; varying vec4 vRim; varying vec4 vLay;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vLit = lit; ${WOOD ? 'vRim = rim; vLay = lay;' : ''}`); } if (m.userData.weak) s.fragmentShader = '#define ICE\n' + s.fragmentShader; if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
     s.vertexShader = 'varying vec3 vSpot;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vSpot = (modelMatrix * w).xyz; }');
     s.fragmentShader = s.fragmentShader.replace('void main() {', PARS + 'void main() {').replace('#include <shadowmap_pars_fragment>', SHADOWS).replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', 'vec3 outgoingLight = storybook(diffuseColor.rgb, reflectedLight.directDiffuse, directionalLights[0].color, inverseTransformDirection(normal, viewMatrix)) + totalEmissiveRadiance;'
@@ -225,7 +245,7 @@ export class Storybook {
   lay() {
     const { town, snow } = this.view, list = surfaces(town);
     const sets = list.map((o) => charts(o.geometry)), H = pack(sets); if (!fits(sealed(town, sets, H), SEAL)) { console.warn('The town has changed since its light was worked out, so the light is worked out live. Run tools/light.sh to catch up.'); return false; }
-    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); o.geometry.computeBoundingBox(); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
+    list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); if (WOOD) corners(o.geometry, sets[i].list); o.geometry.computeBoundingBox(); kinds.set(o.material, o.geometry.boundingBox.max.y < 1 ? 1 : 0); });
     for (const m of [snow.ground, snow.patch]) kinds.set(m.material, 1); for (const q of snow.roofs) { kinds.set(q.fine.material, 2); kinds.set(q.plain.material, 2); } return true;
   }
   // Fetches the four pictures of an hour. If one can't be had, the light stays the live kind.

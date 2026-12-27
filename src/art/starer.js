@@ -4,6 +4,7 @@ import { THREE, V, clamp01 } from '../math.js';
 import { GiantArt, buildNorse, inHead } from './giant.js';
 import { bareEyes } from './norse.js';
 import { spotColor } from './look.js';
+import { TRIAL } from './finish.js';
 import { Skin } from './body.js';
 import { ThirdEye, THIRD, whiskers, tail } from './elder.js';
 
@@ -14,7 +15,7 @@ function shutLids([fw, fd]) { const s = new Skin(['a']), w = { a: 1 }, at = (k, 
 
 export class StarerArt extends GiantArt {
   constructor(scene, id = 0) {
-    if (!made) { const m = buildNorse(3), look = m.look; made = { ...m, eyes: bareEyes(look, spotColor), lids: shutLids(look.head) }; }
+    if (!made) { const m = buildNorse(3), look = m.look; made = { ...m, plain: !TRIAL, eyes: bareEyes(look, spotColor), lids: shutLids(look.head) }; }
     super(scene, id, true, made); const head = made.look.head, on = (g, to) => { const m = new THREE.Mesh(g, this.material); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
     this.third = new ThirdEye(head, this.material); this.skull.add(this.third.group); on(whiskers(head), this.low);
     this.tails = [-1, 1].map((k) => { const t = tail(k), top = new THREE.Group(), low = new THREE.Group(); on(t.up, top); on(t.low, low); low.position.copy(t.knee); top.add(low); this.group.add(top); return { k, top, low }; });
