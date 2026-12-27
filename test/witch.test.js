@@ -66,3 +66,15 @@ test('She and a laser giant never go for you at the same moment, and both get th
   assert.equal(both, 0); assert.ok(cast >= 3 && beams >= 3, `${cast} spells, ${beams} beams`);
 });
 test('Flying straight into her as she shatters carries you on through the pieces', () => { const { g, t, p } = met(OPEN, V(0, 0, -30)); t.away = 99; const at = t.point('chest'); p.pos.copy(at).add(V(0, 0, 9)); p.prevPos.copy(p.pos); p.vel.set(0, 0, -40); g.killGiant(t, 0, 0); for (let i = 0; i < 25; i++) g.tick(input(p)); assert.ok(p.pos.z < at.z - 4 && p.vel.z < -30, `${p.pos.z - at.z} ${p.vel.z}`); });
+test('Hanging on a hook in her, you stop at arm’s length, and she came a good part of the way', () => {
+  const { g, t, p } = met(OPEN, V(0, 0, -40)); t.away = 99; const from = t.pos.clone(); let least = 99; p.pos.copy(OPEN);
+  for (let i = 0; i < 160; i++) { g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); least = Math.min(least, t.point('neckSpot', p.pos).distanceTo(p.pos)); }
+  assert.ok(least > HEX.hold * 0.8, String(least)); assert.ok(t.point('neckSpot', p.pos).distanceTo(p.pos) < HEX.arm + 2, 'they never met'); assert.ok(t.pos.distanceTo(from) > 10, String(t.pos.distanceTo(from)));
+});
+test('However fast or wide you go by, the blades are on her when a charged cut lands', () => {
+  for (const speed of [15, 45, 80]) for (const wide of [0, 2, 3]) for (const blue of [false, true]) {
+    const { g, t, p } = met(OPEN, V(0, 0, -20)); t.away = 99; t.here = 1; const reach = 2.5 * (blue ? 1.8 : 1.3); if (wide + 0.4 > reach) continue; p.pos.set(wide, 60 + 2, 60); p.vel.set(0, 0, -speed); let gap = null, swung = false;
+    for (let i = 0; i < 120 && gap === null; i++) { p.vel.set(0, 0, -speed); if (!swung && g.partsInReach(t).length) { swung = true; p.primed = false; p.charge = 9; p.slash = 0; p.heavy = true; p.cutBlue = blue; p.cutHeld = true; g.swing = null; } g.tick(input(p)); if (t.dead) gap = t.point('neckSpot', p.pos).distanceTo(p.pos); }
+    assert.ok(gap !== null, `missed at ${speed}, ${wide} wide`); assert.ok(gap < HEX.arm + 0.3 + speed * 0.01, `${gap.toFixed(1)} m off at ${speed}, ${wide} wide`);
+  }
+});

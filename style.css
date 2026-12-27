@@ -131,7 +131,13 @@ body.calm #grip kbd { animation: none; }
 #noGpu { position: fixed; right: 28px; bottom: 76px; box-sizing: border-box; width: min(360px, calc(100vw - 56px)); padding: 16px 20px 18px; background: #14263df2; box-shadow: 0 0 0 3px var(--rim); } #noGpu[hidden] { display: none; } #noGpu p { margin: 0 0 14px; font-size: 18px; line-height: 25px; font-weight: 700; -webkit-text-stroke: 0; }
 
 /* loading, and anything that stops the game from starting */
-[data-screen=loading] #menus, [data-screen=fail]:not(.lost) #menus { background: var(--navy) url(town.jpg) 72% center / cover; } .for-loading p, .for-fail p { margin: 22px 0 0 62px; font-size: 21px; font-weight: 700; } #failText { font-size: max(21px, 17.5px / var(--zoom, 1)); white-space: pre-line; } #menuBest { display: block; color: var(--accent); }
+/* The main menu's own view, as a picture (tools/menu-picture.cjs). It sits exactly where the menu will draw, like MenuScene.apply, and fades out once the real one is up. */
+#still { position: fixed; inset: 0; pointer-events: none; background: var(--navy) url(menu-late.jpg) no-repeat; --x: min(100vw - 48vh, 84.5vw - 23.2vh); --by: 100vh; background-size: auto 100%; background-position: calc(var(--x) - 2.05 * var(--by)) 0; transition: opacity .6s, visibility 0s .6s; }
+@supports (height: 1dvh) { #still { --x: min(100vw - 48dvh, 84.5vw - 23.2dvh); --by: 100dvh; } }
+[data-hour=dusk] #still { background-image: url(menu-dusk.jpg); } #still::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #14263d73, transparent 46%); }
+@media (max-aspect-ratio: 107/100) { #still { background-image: url(menu-late-tall.jpg); background-position: calc(50vw - .03 * var(--by) - .55 * var(--by)) 0; } [data-hour=dusk] #still { background-image: url(menu-dusk-tall.jpg); } }
+.seen #still { opacity: 0; visibility: hidden; } [data-screen=fail]:not(.lost) #still { opacity: 1; visibility: visible; transition: none; } [data-screen=play] #still, .lost #still { display: none; }
+.for-loading p, .for-fail p { margin: 22px 0 0 62px; font-size: 21px; font-weight: 700; } #failText { font-size: max(21px, 17.5px / var(--zoom, 1)); white-space: pre-line; } #menuBest { display: block; color: var(--accent); }
 .going { display: block; width: 180px; height: 8px; margin-top: 14px; background: var(--navy); overflow: hidden; box-shadow: 0 0 0 3px var(--rim); } .going::before { content: ''; display: block; width: 60px; height: 100%; background: #7fdcf5; animation: going 1.1s linear infinite; } @keyframes going { from { transform: translateX(-60px); } to { transform: translateX(180px); } } #reload { margin-top: 26px; }
 mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !important; color: #fff !important; background: #14263df2 !important; opacity: 1 !important; width: max-content !important; border-radius: 0 !important; } mike-footer a { color: #ffc27a !important; }
 
