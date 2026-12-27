@@ -25,5 +25,7 @@ export function turnDial(el, { left, on }, runes = []) {
   const is = on ? 'raging' : left >= 1 ? 'full' : '', full = left.toFixed(3), secs = on ? String(Math.ceil(left * RUSH.time)) : '', was = el.shown ||= {};
   if (was.is !== is) { was.is = is; el.classList.toggle('raging', is === 'raging'); el.classList.toggle('full', is === 'full'); el.classList.remove('soon'); }
   if (was.full !== full) { was.full = full; el.style.setProperty('--left', full); } if (was.secs !== secs) { was.secs = secs; el.lastElementChild.textContent = secs; }
-  const red = Math.round(redness(left, on) * 200) / 200, look = `${kept ? 1 : 0} ${red} ${runes.map((r) => Math.round(r * 12))}`; if (was.look !== look) { was.look = look; drawDial(el, { red, runes }); }
+  // The red blends in over a moment, starting at once. Full comes at once, with its own pop.
+  const goal = redness(left, on), now = performance.now(), dt = Math.min(0.1, (now - (was.at ?? now)) / 1000); was.at = now; was.red = left >= 1 || was.red === undefined || Math.abs(goal - was.red) < 0.004 ? goal : was.red + (goal - was.red) * (1 - Math.exp(-14 * dt));
+  const red = Math.round(was.red * 200) / 200, look = `${kept ? 1 : 0} ${red} ${runes.map((r) => Math.round(r * 12))}`; if (was.look !== look) { was.look = look; drawDial(el, { red, runes }); }
 }
