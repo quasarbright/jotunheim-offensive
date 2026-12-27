@@ -1,0 +1,16 @@
+/* the screen after Ymir falls: words on the left once the camera has pulled back (src/victory-scene.js) */
+[data-screen=won] .for-won { display: flex; }
+[data-screen=won] #menus::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, #14263db3, #14263d66 30%, transparent 52%); }
+.for-won, [data-screen=won] #menus::before { visibility: hidden; opacity: 0; transition: opacity .5s; } .told .for-won, .told[data-screen=won] #menus::before { visibility: visible; opacity: 1; } .calm .for-won { transition: none; }
+.for-won h2 { margin-left: 62px; }
+.for-won dl { display: flex; flex-wrap: wrap; gap: 14px 36px; max-width: 600px; margin: 34px 0 0 62px; font-weight: 700; } .for-won dl div { display: flex; flex-direction: column; }
+.for-won dt { font-size: 22px; } .for-won dd { margin: 0; line-height: 1.15; font-size: 46px; font-variant-numeric: tabular-nums; }
+.for-won dt, .for-won dd { white-space: nowrap; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; }
+.for-won .items { margin-top: 44px; } .for-won dl div[hidden] { display: none; }
+.for-won dl:has(#wonBestRow:not([hidden])) { display: grid; grid-template-columns: repeat(2, max-content); gap: 10px 56px; } /* four numbers: two by two */
+@media (max-aspect-ratio: 105/100) {
+  .for-won .items { position: fixed; bottom: 74px; margin: 0; }
+  .for-won dl { gap: 10px 30px; } .for-won dt { font-size: max(22px, 14px / var(--zoom, 1)); }
+  [data-screen=won] #menus::before { background: linear-gradient(#14263d99, transparent 32%, transparent 66%, #14263d99); }
+}
+@media (max-aspect-ratio: 105/100) and (max-height: 600px) { .for-won h2 { zoom: .7; margin-left: 88px; } .for-won dl { margin-top: 24px; } .for-won .items { zoom: .84; bottom: 74px; } }

@@ -317,9 +317,12 @@ export class Game {
 
   // Ymir's head is off. The run stops for the victory (finale.js) and can go on after it.
   win(t, speed) {
-    const p = this.player; this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak); this.streakLeft = SCORE.streak; this.score += SCORE.king; this.topSpeed = Math.max(this.topSpeed, Math.round(speed || 0)); this.hearts = HEARTS.full; p.earnRunes(BURST.kill); p.dropHooks();
-    this.siege.stage = 'won'; this.siege.shocks = []; this.boss = t; t.kill(); t.rank = 'fallen'; this.won = { time: this.time, points: SCORE.king }; this.emit('won', { giant: t, points: SCORE.king, point: t.point('neckSpot', p.pos), dir: dir(p.vel) });
+    const p = this.player; if (this.over || this.won) return; if (!t) { this.won = { time: this.time, points: 0 }; this.emit('won', {}); return; } /* straight to the victory, for the Gallery */ this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak); this.streakLeft = SCORE.streak; this.score += SCORE.king; this.topSpeed = Math.max(this.topSpeed, Math.round(speed || 0)); this.hearts = HEARTS.full; p.earnRunes(BURST.kill); p.dropHooks();
+    this.siege.stage = 'won'; this.siege.shocks = []; this.boss = t; t.kill(); t.rank = 'fallen'; this.won = { time: this.time, points: SCORE.king }; this.emit('won', { last: true, giant: t, points: SCORE.king, point: t.point('neckSpot', p.pos), dir: dir(p.vel) });
   }
+
+  // On with the run once you've had your victory: he's cleared away, and giants come again.
+  keepOn() { this.giants = this.giants.filter((t) => t !== this.boss); this.world.giants = this.giants; this.boss = null; }
 
   // --- being hit -------------------------------------------------------------------------------------
   checkGiantHits() {

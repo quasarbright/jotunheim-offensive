@@ -87,7 +87,7 @@ body.calm #grip kbd { animation: none; }
 @keyframes note { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* --- menus --------------------------------------------------------------------------------- */
-#menus { position: fixed; inset: 0; overflow: hidden auto; } [data-screen=play] #menus, [data-screen=clip] #menus { display: none; }
+#menus { position: fixed; inset: 0; overflow: hidden auto; } [data-screen=play] #menus, [data-screen=clip] #menus { display: none; } .last #hud, .last #touch { opacity: 0; transition: opacity .15s; } /* the last cut on Ymir */
 [data-screen=menu] #menus::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, #14263d73, transparent 46%); }
 [data-panel] #menus, [data-screen=pause] #menus, [data-screen=taught] #menus { background: #0f1d33a0; }
 .screen { display: none; position: absolute; left: 64px; top: 44px; flex-direction: column; align-items: flex-start; }

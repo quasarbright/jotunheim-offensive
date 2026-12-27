@@ -22,6 +22,8 @@ import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
 import { Clips, KINDS, kindOf, star, tail } from './clips.js';
 import { read, write } from './squeeze.js';
+import { VictoryScene } from './victory-scene.js';
+import { Finale } from './finale.js';
 import { SCENES } from './scenes.js';
 import { NEW, ASKED } from './art/look.js';
 import { ABOUT } from './moves.js';
@@ -40,7 +42,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('jotunheim.' + 
 if (scene) {
   const back = `gallery.html#${scene.id}`, name = { ...scene, ...ABOUT[scene.id] }.name; document.body.classList.add('staged');
   document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gallery, with you at the controls.'); });
-  $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = 'Gallery'; for (const b of [$('menu1'), $('menu2'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
+  $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = $('menu3').textContent = 'Gallery'; for (const b of [$('menu1'), $('menu2'), $('menu3'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
 }
 if (ASKED) for (const b of document.querySelectorAll('[data-page^="gallery.html"]')) b.dataset.page = b.dataset.page.replace('gallery.html', `gallery.html?look=${ASKED}`); // the gym in the same look
 keysScreen(); startMenus();
@@ -50,14 +52,14 @@ let steps = new Clock();
 const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
-let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
+let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, victory, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
 const show = (name) => { if (name !== 'play' && hold) hold.cancel(); screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
 function boot() {
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.player.raven.onSound = (e) => sound.play(e, game.player); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); view.onSmash = (e) => { sound.play(e, game.player); chase.jolt(e.whole ? 1 : 0.45); }; hud = new Hud(!scene); input.drag = params.has('drag'); film = new Film(city); board = clipsScreen({ watch: watchKept, saved: watchSaved, drop: (id) => clips.drop(id), paste: watchText, keep: keepKept, has: (of) => clips.has(of) }); clips = new Clips(film, { changed: () => board(clips, { best: store.get('topkill', 0), fast: store.get('topspeed', 0), streak: store.get('topstreak', 0) }) }); board({ kept: {}, saved: [] }); replay = new Replay({ view, hud, sound, city, happened, use: (...to) => { const was = [game, chase, steps]; [game, chase, steps] = to; return was; } }); touch = new Touch(input, () => pause());
+  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); victory = new VictoryScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.player.raven.onSound = (e) => sound.play(e, game.player); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); view.onSmash = (e) => { sound.play(e, game.player); chase.jolt(e.whole ? 1 : 0.45); }; hud = new Hud(!scene); input.drag = params.has('drag'); film = new Film(city); board = clipsScreen({ watch: watchKept, saved: watchSaved, drop: (id) => clips.drop(id), paste: watchText, keep: keepKept, has: (of) => clips.has(of) }); clips = new Clips(film, { changed: () => board(clips, { best: store.get('topkill', 0), fast: store.get('topspeed', 0), streak: store.get('topstreak', 0) }) }); board({ kept: {}, saved: [] }); replay = new Replay({ view, hud, sound, city, happened, use: (...to) => { const was = [game, chase, steps]; [game, chase, steps] = to; return was; } }); touch = new Touch(input, () => pause());
   // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
@@ -75,19 +77,19 @@ function boot() {
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize();
   $('noGpu').hidden = !view.software || !!store.get('noGpuSeen', 0); $('noGpuOk').onclick = () => { store.set('noGpuSeen', 1); $('noGpu').hidden = true; };
-  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; $('clip1').onclick = $('clip2').onclick = clipThat; $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; $('clip1').onclick = $('clip2').onclick = clipThat; $('taughtMenu').onclick = toMenu; $('keepGoing').onclick = keepGoing; if (!scene) $('menu1').onclick = $('menu2').onclick = $('menu3').onclick = toMenu;
   $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   for (const t of ['keydown', 'mousedown']) addEventListener(t, (e) => { if (input.loose && screen === 'play' && e.code !== 'Escape' && !e.repeat && !hold.waiting) { sound.start(); hold.take(); } });
   let had = false; document.addEventListener('pointerlockchange', () => { const lost = had && !document.pointerLockElement; had = !!document.pointerLockElement; if (had) input.loose = false; if (lost && screen === 'play' && !input.drag) pause(); }); // a slow browser can also say it changed when it never held the mouse
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   // Thumbs and clicks were still busy when the run ended, so they don't choose anything for a moment, and thumbs not until they've been still.
-  let rested = 0, lifted = 0; const busy = () => ['over', 'taught'].includes(screen) && (performance.now() - overAt < 1100 || touch.on && rested < 500);
+  let rested = 0, lifted = 0; const busy = () => ['over', 'won', 'taught'].includes(screen) && (performance.now() - overAt < 1100 || touch.on && rested < 500);
   addEventListener('pointerdown', () => { rested = performance.now() - lifted; }, true); for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { lifted = performance.now(); }, true);
   for (const type of ['mousemove', 'mousedown', 'mouseup', 'click']) addEventListener(type, (e) => { if (e.isTrusted && (touch.on || type === 'click') && busy()) { e.preventDefault(); e.stopPropagation(); } }, true);
   $('reload').onclick = () => location.reload();
   // Space is also the jump key, so for a moment after dying it doesn't press the buttons.
-  addEventListener('keydown', (e) => { if (['over', 'taught'].includes(screen) && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
+  addEventListener('keydown', (e) => { if (['over', 'won', 'taught'].includes(screen) && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if (screen === 'play' || !stale.has(e.code)) return; e.preventDefault(); e.stopPropagation(); if (type === 'keyup') stale.delete(e.code); }, true);
   addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; if (screen === 'play') { if (!document.pointerLockElement) pause(); } else if (screen === 'pause' && performance.now() - pausedAt > 250) resume(); });
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
@@ -115,7 +117,7 @@ function feelPanel() {
 function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (view.look) view.look.bloom = pace.now.bloom !== false; if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
-  clips.tick(about, true); clips.reset(); film.reset();   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
+  clips.tick(about, true); clips.reset(); film.reset();   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); victory.leave(); wrap(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
 }
 // Every way into the game, new or resumed, comes through here. Esc doesn't count as asking for the mouse, so after it the browser says no till the next click or any other key.
 // The game goes on at once all the same (`loose`): the mouse turns her as it is, and that next press holds it. Mike: "esc and click to resume differ".
@@ -128,12 +130,22 @@ async function capture(then, now = false) { // `now`: nobody has clicked here ye
 const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.72 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
+function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); sound.stopSong(); touch.start(); end.leave(); victory.leave(); wrap(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.72 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
 function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
-function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); clips.tick(about, true, true); $('clip1').hidden = film.steps < STEPS; input.clear(); input.loose = false; game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
+let finale = null; // the slow motion and the white between the last cut on Ymir and the victory scene
+function wrap() { if (finale) finale.leave(); finale = null; document.body.classList.remove('last'); }
+// Ymir is down (`game.win()`), and the white is about to lift: the song plays, and the words and buttons come in once the camera has pulled back.
+function won() {
+  input.clear(); game.player.primed = false; game.player.dropHooks(); const best = bestBefore; keepBest(); settle(); const fresh = best > 0 && game.score > best; $('wonName').textContent = fresh ? 'New best score' : 'Score'; $('wonBestRow').hidden = fresh || !best; $('wonBest').textContent = best.toLocaleString('en-US');
+  for (const [id, v] of [['wonScore', game.score.toLocaleString('en-US')], ['wonKills', game.kills], ['wonTime', clock(game.won.time)]]) $(id).textContent = v;
+  document.body.classList.remove('told'); document.querySelector('.for-won').inert = true; if (finale) finale.open(); victory.enter(view); sound.play({ type: 'victory' }, game.player); show('won'); if (document.pointerLockElement) document.exitPointerLock();
+}
+function told() { document.body.classList.add('told'); document.querySelector('.for-won').inert = false; stale = new Set(input.held); settle(); /* you may still be tapping */ const go = $('keepGoing'); if (!go.closest('.screen').contains(document.activeElement)) go.focus({ preventScroll: true }); }
+function keepGoing() { capture(() => { sound.hush(true); sound.quietSong(); victory.leave(); wrap(); steps.reset(); game.keepOn(); chase.reset(game.player.pos, chase.yaw, chase.pitch); show('play'); }); }
+function pause() { if (screen !== 'play' || finale) return; pausedAt = performance.now(); keepBest(); clips.tick(about, true, true); $('clip1').hidden = film.steps < STEPS; input.clear(); input.loose = false; game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 // The best single kill, the fastest one and the most in a row ever, kept the moment they happen. The very first of each is only kept, nothing says it's a record.
 function record(e) {
@@ -192,7 +204,9 @@ function watch(clip, name, text, by = null, more = {}) { if (screen !== 'menu') 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
 function happened(e, unheard = false) {
-  const p = game.player; record(e); view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
+  const p = game.player; if (finale) return; // the last cut is all you see and hear
+  record(e); if (e.type === 'won' && game.boss) { finale = new Finale(game, view, calm()); steps.reset(); document.body.classList.add('last'); }
+  view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
   if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? (['tortured', 'unfocused'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
@@ -211,20 +225,21 @@ function happened(e, unheard = false) {
 }
 // One screen frame: turn the view at once, then run the physics steps that have come due.
 function frame(raw, now = Infinity) {
-  const dt = Math.min(LONGEST, raw);
+  const real = Math.min(LONGEST, raw), dt = finale && screen === 'play' ? finale.step(real) : real;
   const p = game.player, k = settings.sens * 0.005 * Math.PI / 180;
   if (screen === 'play') {
     steps.advance(dt, now, (at) => {
       let i = quiet;
-      if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK, game); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
+      if (finale) i = { ...quiet, look: chase.look, eye: chase.eye || p.pos.clone() }; else if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK, game); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
       const { numbers, input: asked } = steady(i); i = asked; // what a copied clip can say again exactly
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); const events = game.events.splice(0); for (const e of events) happened(e);
       film.keep(game, { events, yaw: chase.aimYaw, pitch: chase.aimPitch, clock: paceOf(steps) }, numbers); clips.tick(about);
     });
-    if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = steps.focus; view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.remains > 0; hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
-    if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
-  } else if (screen === 'over') end.frame(view, dt, calm());
+    if (screen === 'play' && !finale) { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = steps.focus; view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.remains > 0; hud.update(game, view, dt); sound.update(p, !!game.over || !!finale); sound.time(steps); if (finale) finale.frame();
+    if (lesson && lesson.finished) taught(); else if (game.won && !game.won.seen && (!finale || finale.done)) { game.won.seen = true; won(); } else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
+  } else if (screen === 'won') { victory.frame(view, dt, calm()); if (finale) { finale.time += dt; finale.fade(); if (finale.gone) wrap(); } if (victory.back >= 1 && !document.body.classList.contains('told')) told(); }
+  else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view); else if (screen === 'clip') replay.frame(dt);
 }
 function loop(now) {

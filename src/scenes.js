@@ -4,7 +4,9 @@ import { plainWall } from './wallrun.js';
 import { RING, INWARD } from './layout.js';
 import { V, dir, clamp01 } from './math.js';
 import { MOVES } from './moves.js';
-import { SLASH, TICK, RUSH } from './config.js';
+import { KING, SLASH, TICK, RUSH } from './config.js';
+import { Ymir } from './ymir.js';
+import { startSiege } from './siege.js';
 import { YmirShow, MOMENTS, BREAKING, UNHELMED } from './art/ymirpose.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.giants.length = 0; g.boss = null; g.player.reset(pos, look); if (chase) chase.reset(g.player.pos, look, pitch); };
 const giant = (g, x, z, yaw = 0, alert = 0) => { const t = g.addGiant(V(x, 0, z), yaw); t.alert = alert; return t; };
@@ -92,6 +94,13 @@ function burstDrill(g, k) {
   const on = at === 45, tap = k !== 'up', w = k; if (k === 'down') k = 'w'; return { x: 0, y: 0, ...(w === 'down' && { look: V(0, -0.94, -0.34) }), vertical: !tap && on ? 1 : 0, taps: tap ? (at === 39 || on ? [k] : at === 42 ? [k.toUpperCase()] : []) : [] };
 }
 
+const king = (g, z, yaw = 0) => { const t = new Ymir(g.city, V(0, 0, z), yaw, g.rand); g.giants.push(t); t.refresh(); return t; };
+// The end of the fight as it plays: he's worn down, on one knee, his helmet gone, and she flies past the back of his neck.
+const LAST = { by: V(-2.5, 0.3, 2.4), vel: V(2, 1, -27), lead: 1 };
+function lastRun(g, c, fresh) {
+  const p = g.player; if (fresh) { spot(g, c, V(0, 14, 29)); const t = king(g, 40); for (const n in t.left) t.wear(n, 9); t.hurtKnee('L'); t.hurtHand('L'); t.hurtHand('R'); for (let i = 0; i < 150; i++) t.tick(null, [t]); t.events.length = 0; g.score = 18450; g.kills = 26; g.time = 1121; g.last = { at: g.time, end: t.point('neckSpot').clone().add(LAST.by) }; p.reset(g.last.end.clone().addScaledVector(LAST.vel, -LAST.lead)); if (c) c.reset(p.pos, 0, 0); return {}; }
+  const n = g.time - g.last.at; if (g.won) return { look: V(0, 0, -1) }; if (n < LAST.lead) { p.pos.copy(g.last.end).addScaledVector(LAST.vel, n - LAST.lead); p.vel.copy(LAST.vel); } else g.win(g.giants[0], 27); return { look: V(0, 0, -1), slash: n > 0.4 && n < LAST.lead - 0.1 };
+}
 export const SCENES = [
   { id: 'unaware', name: 'Behind a giant that hasn’t noticed you', states: ['idle'], set(g, c) { spot(g, c, V(0, 14, 135), 0, 0); g.player.vel.set(0, 4, -20); giant(g, 0, 95); } },
   { id: 'feel', name: 'Try the reel and air control', feel: true, states: [], set(g, c) { c?.reset(g.player.pos, 0, -0.16); g.spawnIn = 1; } },
@@ -158,6 +167,13 @@ export const SCENES = [
   ...[['rune-hit', 'Runes: a light cut brings one back', 'side', 0.3, 'chip'], ['rune-kill', 'Runes: a kill brings two back', 'side', 0.56, 'kill']].map(([id, name, way, hold, e]) => ({ id, name, states: [], events: ['rune', e], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE[way][3]); g.run = null; }, act(g) { const k = sliceRun(g, way, hold); if (g.time - g.run.at < 0.05) g.player.tank = 0; return k; } })),
   ...[['heels-neck', 'Both heels, then the neck from behind', false], ['heel-neck', 'The second heel, then the neck from behind', true]].map(([id, name, second]) => ({ id, name, states: ['fall', 'kneel'], events: ['knee', 'drop', 'attach', 'kill'], set(g, c) { spot(g, c, V(0, 2.2, 38), 0, -0.1); g.run = null; heelsAndNeck(g, second); if (c) c.reset(g.player.pos, 0, -0.1); }, act(g) { return heelsAndNeck(g, second); } })),
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); if (p.pos.z < -60) p.pos.set(0, 60, 150); return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
+  // The fight with Ymir, by its real rules.
+  { id: 'ymir-gate', name: 'Ymir breaks through the south gate', states: [], events: ['quake', 'gate'], set(g, c) { spot(g, c, V(0, 1.03, 92), Math.PI, 0.14); startSiege(g); }, act(g) { g.hearts = 3; return { look: V(0, 0.14, 1) }; } },
+  { id: 'ymir-stomp', name: 'Ymir stomps, and a wave of snow runs out along the ground', states: [], events: ['shock'], set(g, c) { spot(g, c, V(3, 1.03, 66), Math.PI, 0.3); king(g, 100).clock.quake = 0.6; }, act(g) { g.hearts = 3; return { look: V(0, 0.3, 1) }; } },
+  { id: 'ymir-plates', name: 'Ymir’s armor by the rules: it cracks, it breaks, and then the whole helmet', states: [], events: ['plate'], set(g, c) { spot(g, c, V(9, 26, 74), Math.PI, 0); king(g, 100).still = true; g.hits = [['foreL', 0.8], ['foreL', 1.8], ['helmF', 2.8], ['helmF', 3.8], ['helmB', 4.8], ['helmB', 5.8]]; }, act(g) { const p = g.player, t = g.giants[0]; p.pos.set(9, 26, 74); p.vel.set(0, 0, 0); p.stunSafe = 9; g.hearts = 3; if (g.hits[0] && g.time > g.hits[0][1]) { const [part] = g.hits.shift(); p.heavy = true; p.cutBlue = p.cutRed = false; g.plate(t, part.replace('fore', 'arm'), t.point(part, p.pos)); } return { look: V(-9, -4, 26) }; } },
+  { id: 'ymir-fight', name: 'Fight Ymir, from the first quake', states: [], set(g, c) { spot(g, c, V(-22, 21, 60), Math.PI, 0); g.giants.length = 0; g.kills = KING.kills; g.spawning = true; } },
+  { id: 'lastcut', name: 'The last cut on Ymir, then the white, then the win', states: [], events: ['won'], set(g, c) { lastRun(g, c, true); }, act(g) { return lastRun(g); } },
+  { id: 'victory', name: 'The win: standing on Ymir’s head', states: [], set(g) { g.score = 18450; g.kills = 26; }, act(g) { if (!g.won) { g.win(); g.won.time = 1122; } } },
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
