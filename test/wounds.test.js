@@ -92,3 +92,8 @@ test('It opens its mouth when you fly at its face, not when you fly past, and it
   const go = (x, vel) => { const g = fresh(V(x, 14.2, 30)), t = g.addGiant(V(0, 0, 70), 0), p = g.player; t.alert = 100; t.roam = () => {}; let open = 0, turn = 0; for (let i = 0; i < 60; i++) { p.vel.copy(vel); const was = t.pose.headYaw; run(g, 1, () => ({ look: V(0, 0, 1) })); open = Math.max(open, t.pose.jaw); turn = Math.max(turn, Math.abs(t.pose.headYaw - was) / TICK); } return { open, turn }; };
   assert.ok(go(0, V(0, 0.3, 22)).open > 0.85); const past = go(12, V(0, 0.3, 30)); assert.ok(past.open < 0.1, `${past.open}`); assert.ok(past.turn <= WATCH.turn + 0.01); assert.ok(go(0, V(0, 0.3, -22)).open < 0.1);
 });
+// Mike: a giant ate them with its head facing forward, "it would be better if he was facing me".
+test('A giant bites only who its face is turned to', () => {
+  const near = (deg, turned = 0) => { const g = fresh(V(0, 14, -60)), t = g.addGiant(V(0, 0, 0), 0), p = g.player; g.giants.splice(0, g.giants.length, t); t.alert = 100; t.clock.bite = 0; t.pose.twist = 0; t.pose.headYaw = turned; const a = deg * Math.PI / 180, top = t.joints.headTop; p.pos.set(top.x - Math.sin(a) * 2.6, t.point('mouth').y, top.z - Math.cos(a) * 2.6); p.vel.set(0, 0, 0); return t.tryBite(p); };
+  assert.ok(near(0)); assert.ok(near(35)); assert.ok(!near(58), 'with its face forward it got her at its cheek'); assert.ok(near(58, 0.9), 'turned to her it can');
+});

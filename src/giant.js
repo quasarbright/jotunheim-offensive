@@ -22,7 +22,7 @@ export const gapes = (jaw) => jaw * (1 + 0.42 * jaw * jaw);
 // The build of a giant: its bones, and its arms. The new look's three (kinds.js) are wider and stand slouched, and everything that's `out` of `PLAIN` is 0.
 const PLAIN = { BODY, ARM, out: 0, up: 0 };
 export const BUILDS = { wide: NEW !== null, kinds: WIDE.map((w) => { const body = { ...BODY, shoulder: w.shoulder, shoulderDrop: 0.4, splay: { L: 0.5, R: 0.2 } }; return { BODY: body, ARM: { ...ARM, shoulder: V(w.shoulder, body.spine - 0.4, 0), solid: [[V(0, 2.75, 0), V(w.chest, 1.8, 1.3)], [V(0, 0.7, 0), V(w.belly, 1.8, 1.15)]], flare: w.flare }, out: w.out, up: w.up }; }) };
-export const buildOf = (id, warrior) => (warrior ? BUILDS.kinds[id % 3] : PLAIN);
+export const buildOf = (kind, warrior) => (warrior ? BUILDS.kinds[kind % 3] : PLAIN);
 export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
   ['pelvis', 'pelvis', 'waist', 1.0], ['chest', 'waist', 'chest', 1.2], ['neck', 'chest', 'neck', 0.55], ['head', 'neck', 'headTop', 0.72],
@@ -103,10 +103,10 @@ const near = (a, b, t) => a.lerp(b, t);
 let nextId = 1;
 
 export class Giant {
-  constructor(city, pos, yaw = 0, rand = Math.random, warrior = false) {
-    this.id = nextId++; this.city = city; this.world = city.world; this.rand = rand;
+  constructor(city, pos, yaw = 0, rand = Math.random, warrior = false, kind = nextId) {
+    this.id = nextId++; this.kind = kind % 3; /* which of the three he is: from the game's own count, so a replayed clip gets the same ones */ this.city = city; this.world = city.world; this.rand = rand;
     this.pos = pos.clone(); this.yaw = yaw; this.prevPos = pos.clone(); this.prevYaw = yaw;
-    this.warrior = warrior; this.helmet = warrior; this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(this.id, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
+    this.warrior = warrior; this.helmet = warrior; this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(kind, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
     this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
@@ -128,6 +128,7 @@ export class Giant {
   capsules() { return this.shape; }
   // A copy, so nobody can move the giant's own joint. The neck can be cut all the way round, so with `from` you get the spot on it that faces there.
   point(part, from) {
+    if (part === 'body' && from) { let best = null, least = Infinity; for (const c of this.shape) { const q = closestOnSegment(from, c.a, c.b), d = q.distanceTo(from) - c.r; if (d < least) { least = d; best = q.add(dir(from.clone().sub(q)).multiplyScalar(c.r)); } } return best || this.joints.neckSpot.clone(); } // the nearest of all of him
     if (part !== 'neckSpot' || !from) return this.joints[part] && this.joints[part].clone();
     const { neckSpot, neck } = this.joints, mid = neckSpot.clone().lerp(neck, 0.6).setY(neckSpot.y), out = V(from.x - mid.x, 0, from.z - mid.z), r = Math.max(0.5, Math.hypot(neckSpot.x - mid.x, neckSpot.z - mid.z)); return mid.addScaledVector(dir(out), r);
   }
@@ -155,7 +156,7 @@ export class Giant {
     else if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
   }
   emit(type, data = {}) { this.events.push({ type, giant: this, ...data }); }
-  go(state) { this.state = state; this.t = 0; }
+  go(state) { this.state = state; this.t = 0; this.kneed = false; }
 
   // --- brain --------------------------------------------------------------------------------
   tick(player, others, dt = TICK) {
@@ -306,9 +307,11 @@ export class Giant {
   }
   // Whether its head can turn to you. With a chipped neck only what's straight ahead of its body is.
   canFace(p) { return !this.chipped || Math.abs(this.facing(p)) < GIANT.stiff; }
+  // Whether its face is toward you, not only its chest: how far it has turned its head counts. Flat on its back it has a rule of its own. Mike: one ate them with its head facing forward, "it would be better if he was facing me".
+  faces(p) { if (this.downAs === 'back') return true; const to = V(p.x - this.joints.headTop.x, 0, p.z - this.joints.headTop.z); return to.length() < GIANT.gaze.near || to.angleTo(this.faceWay) < GIANT.gaze.wide; }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
-    this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos)) return false;
+    this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos) || !this.faces(player.pos)) return false;
     const low = this.aggro || this.point('neckSpot', player.pos).distanceTo(player.pos) < GIANT.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
     if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
       if (low > GIANT.biteWindup) { this.saving = true; return false; }
@@ -521,6 +524,8 @@ export class Giant {
     this.downAs = 'snow'; this.at = 0; this.goneDown = { ...plan('snow'), landed: 0 }; this.goneDown.from = caught({ ...this.goneDown.rise[0] }); this.go('rise');
     for (const n of Object.keys(this.goneDown.from)) if (n !== 't') { const v = this.goneDown.from[n]; if (v.isVector3) this.pose[n].copy(v); else this.pose[n] = v; } this.pose.flat = true; this.local = this.prevLocal = solvePose(this.pose); this.refresh(); this.emit('burrow', { point: this.pos.clone(), dig: 0 });
   }
+  // Still on its way out of the snow it came from.
+  get climbing() { return this.downAs === 'snow'; }
   get buried() { return this.downAs === 'snow' && this.t < RISE.out; }
   // `side` is L, R, or both at once. One leg puts it on a knee. Both, or the other leg while it's on that knee, sit it down with its neck open from behind.
   hurtKnee(side) {
@@ -622,6 +627,7 @@ export class Giant {
     if (this.gaping && this.state !== 'attack') p.jaw = lerp(jaw, q.jaw, k(0.24)); else if (this.state !== 'attack' && jaw > q.jaw) p.jaw = lerp(jaw, q.jaw, k(0.13));
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
+    if (this.state === 'fall' && !this.dead && !this.kneed && this.local['knee' + this.kneeSide]?.y < 1.25) { this.kneed = true; this.emit('drop', { points: [this.out(this.local['knee' + this.kneeSide]).setY(this.pos.y)], k: 1, fall: true }); } // the knee under him hits the ground
   }
   // Both heels cut (art/falls.js): the whole body follows a set way down, holds there on its hands, and follows one back up.
   lieDown(p, q, player, k, dt) {
@@ -646,7 +652,7 @@ export class Giant {
     for (const n in f) if (f[n].isVector3) p[n].copy(f[n]); else p[n] = f[n];
     p.headYaw = lerp(p.headYaw, yaw, k(0.12)); p.flat = true; p.fall = this.dead ? clamp01((this.t - 0.25) / 1.6) ** 2 : 0;
     q.handL.copy(f.handL); q.handR.copy(f.handR); q.curl = p.curl; const L = p.handL.clone(), R = p.handR.clone(); this.moveArms(p, q, handRate, dt); if (p.gripL) p.handL.copy(L); if (p.gripR) p.handR.copy(R); this.local = solvePose(p);
-    if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard }); }
+    if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard, fall: this.state === 'fall' && hard >= 1 }); } // `fall`: his whole weight comes down, for the thud
   }
   // How a wide, heavy body stands and walks: weight on its right leg, the left one forward and out, knees bent, a hunch, one shoulder lower. It keeps very still: a slow breath, and a head that turns slowly to follow you.
   slouch(q, go, ph) {

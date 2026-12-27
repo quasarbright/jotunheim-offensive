@@ -37,10 +37,10 @@ export class ThirdEye {
   }
   // o: 0 shut, 1 wide. power: how hard it shines, 0 to 1 and past it as it fires. The pupil thins to nothing as it charges.
   open(o, power) {
-    const P = this.lids.geometry.attributes.position, K = this.lids.geometry.attributes.color, tone = [C(0x567fa3), C(0x4a7196), C(0x6f97b6), C(0x223c5c)]; let n = 0; const tri = (a, b, c, col) => { for (const v of [a, b, c]) { P.setXYZ(n, v.x, v.y, v.z); K.setXYZ(n++, col.r, col.g, col.b); } };
+    const P = this.lids.geometry.attributes.position, K = this.lids.geometry.attributes.color, F = this.lids.geometry.attributes.normal, tone = [C(0x567fa3), C(0x4a7196), C(0x6f97b6), C(0x223c5c)]; let n = 0; const tri = (a, b, c, col) => { const f = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); for (const v of [a, b, c]) { F.setXYZ(n, f.x, f.y, f.z); P.setXYZ(n, v.x, v.y, v.z); K.setXYZ(n++, col.r, col.g, col.b); } };
     for (const up of [1, -1]) { const edge = (x) => { const a = almond(x), shut = -0.3 * a, wide = up > 0 ? (0.6 - 0.12 * Math.abs(x)) * a : -0.86 * a; return lerp(shut, wide, o); }, spot = (i, r) => { const x = (i / this.cols * 2 - 1) * 1.02, u = r / (this.rows - 1), a = almond(x / 1.02) * 1.06 * up, y = r === this.rows ? edge(x) : a + (edge(x) - a) * Math.min(1, u), fold = r === this.rows ? -0.09 : 0.035 + (up > 0 ? 0.03 : 0.02) * Math.sin(Math.min(1, u) * Math.PI) + 0.03 * (r === 1 ? 1 : 0) * o; return this.at(x, y, fold); };
       for (let i = 0; i < this.cols; i++) for (let r = 0; r < this.rows; r++) { const a = spot(i, r), b = spot(i + 1, r), c = spot(i + 1, r + 1), d = spot(i, r + 1), col = tone[r].clone().multiplyScalar(0.93 + 0.12 * ((i * 7 + r * 3) % 3) / 2); if (up > 0) { tri(a, c, b, col); tri(a, d, c, col); } else { tri(a, b, c, col); tri(a, c, d, col); } } }
-    P.needsUpdate = K.needsUpdate = true; this.ball.visible = this.pupil.visible = o > 0.02; const k = 0.75 + 0.55 * clamp01(power), hot = clamp01(power - 1); this.ball.material.color.setRGB(k + hot * 1.2, k + hot * 1.2, Math.max(0.45, k) + hot * 1.2); this.pupil.scale.x = Math.max(0.02, 1 - 0.75 * clamp01(power)); this.pupil.visible &&= power < 1;
+    P.needsUpdate = K.needsUpdate = F.needsUpdate = true; this.ball.visible = this.pupil.visible = o > 0.02; const k = 0.75 + 0.55 * clamp01(power), hot = clamp01(power - 1); this.ball.material.color.setRGB(k + hot * 1.2, k + hot * 1.2, Math.max(0.45, k) + hot * 1.2); this.pupil.scale.x = Math.max(0.02, 1 - 0.75 * clamp01(power)); this.pupil.visible &&= power < 1;
   }
 }
 

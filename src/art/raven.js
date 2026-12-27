@@ -81,9 +81,9 @@ export class Raven {
     this.mesh = new THREE.SkinnedMesh(shared.bird, this.skin); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; /* drawn after the blue ghost round her, or it washes over him */ this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); this.root.add(this.mesh);
     this.eyes = [-1, 1].map((k) => { const m = new THREE.Mesh(shared.eye, bead()); m.position.set(k * 0.066, 0.07, -0.052); m.scale.set(0.012, 0.019, 0.019); const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ userData: { shine: true }, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.set(k * 0.088, 0.07, -0.056); m.renderOrder = 4; halo.renderOrder = 5; const socket = new THREE.Mesh(shared.eye, new THREE.MeshBasicMaterial({ color: 0x050508 })); socket.position.set(k * 0.063, 0.07, -0.052); socket.scale.set(0.01, 0.03, 0.03); socket.renderOrder = 3; /* black round the eye, so it still stands out when all of him is red or blue */ this.bones.head.add(m, halo, socket); return { m, halo, on: 0, color: k < 0 ? RED : BLUE }; });
     this.motes = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(sliver(), new THREE.MeshBasicMaterial({ userData: { shine: true }, color: 0xff4a2a, side: THREE.DoubleSide, fog: false })); m.visible = false; art.group.add(m); return { m, t: 1, from: V(), side: V(), spin: 0 }; });
-    this.t = 0; this.left = null; this.run = 0; this.red = false; this.lean = V(); this.sway = V(); this.open = 0; this.spread = 0; this.duck = 0; this.flap = 0; this.look = { yaw: 0, tilt: 0, nod: 0, to: [0, 0, 0], wait: 1 }; this.rand = rng(11); this.fresh = true; this.give = 0; this.mood = { left: 0, on: false, focus: false, near: Infinity, way: null }; this.onSound = null; this.calm = 20;
+    this.t = 0; this.left = null; this.run = 0; this.red = false; this.lean = V(); this.sway = V(); this.spread = 0; this.duck = 0; this.look = { yaw: 0, tilt: 0, nod: 0, to: [0, 0, 0], wait: 1 }; this.rand = rng(11); this.fresh = true; this.give = 0; this.mood = { left: 0, on: false, focus: false, near: Infinity, way: null }; this.onSound = null; this.calm = 20;
   }
-  reset() { this.fresh = true; this.left = null; this.red = false; this.calm = 20; this.open = this.startle = this.give = this.duck = 0; this.lean.set(0, 0, 0); this.sway.set(0, 0, 0); for (const s of this.motes) s.t = 1; }
+  reset() { this.fresh = true; this.left = null; this.red = false; this.calm = 20; this.startle = this.give = this.duck = 0; this.lean.set(0, 0, 0); this.sway.set(0, 0, 0); for (const s of this.motes) s.t = 1; }
   // `mood`: how full the gauge is, whether it's running, how far the nearest giant is and which way.
   update(p, rot, dt, eye) {
     const { bones: hers, bind } = this.art.body, m = this.mood, step = Math.min(dt, 0.1), rand = this.rand; this.t += dt; const toward = (k) => 1 - Math.exp(-k * step);
@@ -97,12 +97,11 @@ export class Raven {
     const push = step > 0 ? p.vel.clone().sub(this.was).divideScalar(step) : V(), turning = step > 0 ? tip.angleTo(this.wasTip) / step : 0; this.was.copy(p.vel); this.wasTip.copy(tip); const back = q.clone().premultiply(rot).invert(), shove = push.clone().applyQuaternion(back).clampLength(0, 160);
     this.sway.addScaledVector(shove, -0.0065 * Math.min(1, step * 60)); this.sway.addScaledVector(this.lean, -170 * step).multiplyScalar(Math.exp(-13 * step)); this.lean.addScaledVector(this.sway, step * 8).clampLength(0, 0.6); // a stiff spring
     const speed = p.vel.length(), wind = smooth((speed - 7) / 16), still = 1 - smooth(speed / 3), over = smooth((turning - 3.5) / 4), falling = p.grounded ? 0 : smooth((-p.vel.y - 9) / 14) * 0.25, jolt = smooth((shove.length() - 45) / 90);
-    this.startle = Math.max((this.startle || 0) - step * 2.6, jolt, over); const giving = m.on ? 1 : 0; if (m.on && !this.wasOn && step > 0) { this.startle = 1.5; this.croak = 0.5; } this.wasOn = m.on; /* Berserk starts with his wings thrown wide */ this.give = lerp(this.give, giving, toward(9));
-    const want = Math.max(this.startle * 0.95, falling, this.give * 0.42, this.stretch(step, still), lift * 0.3); this.open = lerp(this.open, want, toward(want > this.open ? 20 : 8)); this.duck = lerp(this.duck, wind * (1 - 0.8 * this.startle), toward(9)); this.flap += step * lerp(9, 30, this.startle);
+    this.startle = Math.max((this.startle || 0) - step * 2.6, jolt, over); const giving = m.on ? 1 : 0; if (m.on && !this.wasOn && step > 0) { this.startle = 1.5; this.croak = 0.5; } this.wasOn = m.on; /* he croaks as Berserk starts */ this.give = lerp(this.give, giving, toward(9));
+    this.duck = lerp(this.duck, wind * (1 - 0.8 * this.startle), toward(9)); // his wings stay folded, always. Mike: "I think we shouldn't have the bird flap his wings ever."
     this.root.matrix.compose(at, q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3 * (1 - wind) + 0.12, 0))), V(1, 1, 1).multiplyScalar(RAVEN.size));
     // His body over his feet: upright at rest, flat and low in the wind.
-    if (this.startle > 0.35 && Math.floor(this.flap / (2 * Math.PI)) !== this.flaps && this.onSound) this.onSound({ type: 'flap', k: this.startle }); this.flaps = Math.floor(this.flap / (2 * Math.PI));
-    const beat = Math.sin(this.flap) * this.startle, breath = Math.sin(this.t * 2.4) * 0.006 * still, B = this.bones, pitch = lerp(0.36, -0.12, this.duck) + 0.2 * this.startle + clamp(this.lean.z, -0.4, 0.4) + 0.12 * this.give, roll = clamp(-this.lean.x, -0.5, 0.5), low = 0.075 * this.duck + clamp(-this.lean.y * 0.12, -0.03, 0.07) - 0.02 * this.startle + beat * 0.012;
+    const breath = Math.sin(this.t * 2.4) * 0.006 * still, B = this.bones, pitch = lerp(0.36, -0.12, this.duck) + 0.2 * this.startle + clamp(this.lean.z, -0.4, 0.4) + 0.12 * this.give, roll = clamp(-this.lean.x, -0.5, 0.5), low = 0.075 * this.duck + clamp(-this.lean.y * 0.12, -0.03, 0.07) - 0.02 * this.startle;
     const body = new THREE.Matrix4().compose(BODY_AT.clone().add(V(-roll * 0.12, breath - low, 0.02 * this.duck)), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll, 'YXZ')), V(1, 1 + breath, 1)); B.body.matrix.copy(body); B.feet.matrix.identity();
     this.art.strands.keep = { at: BODY_AT.clone().add(V(0, 0.06, -0.02)).applyMatrix4(this.root.matrix), r: 0.115 }; // her braid and scarf go round him
     { const a = V(0, 0.33, 0).applyMatrix4(this.root.matrix).applyQuaternion(rot).add(this.art.group.position); BIRD.value.set(a.x, a.y, a.z, this.art.group.visible ? 0.2 : 0); }
@@ -112,11 +111,9 @@ export class Raven {
     // The tail closes to a wedge, and fans out to steer when he's thrown about.
     this.spread = lerp(this.spread, Math.max(this.startle, 0.5 * this.give), toward(10)); const pose = (bone, root, way, out, long) => { const y = way.clone().normalize(), z = out.clone().addScaledVector(y, -out.dot(y)).normalize(), x = y.clone().cross(z); B[bone].matrix.makeBasis(x, y.multiplyScalar(long), z).setPosition(root).premultiply(body); };
     for (let i = 0; i < TAIL; i++) { const a = (i - 2) * lerp(0.07, 0.3, this.spread), s = Math.abs(i - 2); pose('tail' + i, V((i - 2) * 0.014, -0.1 + s * -0.004, 0.17), V(Math.sin(a), -0.5 - 0.12 * this.duck + 0.3 * this.startle + 0.03 * Math.sin(this.t * 21) * this.duck, Math.cos(a)), up, 0.36 - s * 0.022); }
-    this.wings(pose, beat);
+    this.wings(pose);
     this.fillUp(p, dt, eye, m, neck);
   }
-  // Now and then, when nothing's going on, he stretches his wings a little and shakes them down.
-  stretch(dt, still) { this.rest = still > 0.5 ? (this.rest || 0) + dt : 0; const t = this.rest % 9 - 6.5; return this.rest && t > 0 && t < 0.9 ? 0.22 * Math.sin(t / 0.9 * Math.PI) + 0.05 * Math.sin(t * 50) * Math.sin(t / 0.9 * Math.PI) : 0; }
   // A bird's head doesn't drift. It snaps to a new place and stays there.
   gaze(dt, wind, m, still) {
     const L = this.look, r = this.rand; L.wait -= dt;
@@ -125,17 +122,14 @@ export class Raven {
     if (this.red && m.way && this.startle < 0.4 && this.give < 0.4 && (L.fresh || L.wait > 0 && !L.on && L.pick < 0.55)) { L.on = true; L.fresh = false; L.to = [clamp(m.way, -0.5, 1.25), 0.06, 0]; } // most looks are at the giant
     const k = 1 - Math.exp(-26 * dt); L.yaw = lerp(L.yaw, L.to[0], k); L.tilt = lerp(L.tilt, L.to[1], k); L.nod = lerp(L.nod, L.to[2], k);
   }
-  // Folded, the wings lie along his back with their tips crossed over the tail. Open, the arm reaches out and the feathers fan.
-  wings(pose, beat) {
-    const lag = Math.sin(this.flap - 0.9) * this.startle;
-    for (const [n, q] of SIDES.entries()) { // the one beside her head opens less, and higher
-      const o = smooth(this.open) * (n ? 0.72 : 1), k = n ? 1 : -1, P = (x, y, z) => V(x * k, y, z), sweep = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), k * ((n ? 0.65 : 0.1) + (n ? 0.4 : 0.6) * beat) * o), tipped = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), k * 0.45 * lag * o), S = P(SHOULDER.x, SHOULDER.y, SHOULDER.z), turn = (v, far) => { const a = v.sub(S).applyQuaternion(sweep); if (far) a.applyQuaternion(tipped); return a.add(S); };
-      const elbow = turn(P(lerp(0.135, 0.27, o), lerp(-0.03, 0.12, o), lerp(0.045, 0.03, o))), wrist = turn(P(lerp(0.13, 0.46, o), lerp(0.03, 0.22, o), lerp(-0.095, -0.09, o)), true), hand = turn(P(lerp(0.128, 0.6, o), lerp(-0.045, 0.24, o), lerp(0.045, -0.03, o)), true), out = P(1, 0.35, 0).lerp(P(-0.15, 1, 0), o).normalize().applyQuaternion(sweep);
+  // The wings lie along his back with their tips crossed over the tail, and the ends of the long feathers tremble in the wind.
+  wings(pose) {
+    for (const [n, q] of SIDES.entries()) {
+      const k = n ? 1 : -1, P = (x, y, z) => V(x * k, y, z), S = P(SHOULDER.x, SHOULDER.y, SHOULDER.z), elbow = P(0.135, -0.03, 0.045), wrist = P(0.13, 0.03, -0.095), hand = P(0.128, -0.045, 0.045), out = P(1, 0.35, 0).normalize();
       for (const [b, a, c] of [['up', S, elbow], ['fore', elbow, wrist], ['hand', wrist, hand]]) pose(b + q, a, c.clone().sub(a), out, c.distanceTo(a));
       for (let i = 0; i < N; i++) {
-        const inner = i < INNER, u = inner ? (i + 0.4) / INNER : (i - INNER + 0.5) / (N - INNER), root = inner ? elbow.clone().lerp(wrist, u) : wrist.clone().lerp(hand, u), a = inner ? 0.05 + 0.12 * u : 0.3 + 1.05 * u;
-        const shut = P(-0.13 - 0.02 * i, -0.52 - (inner ? 0.05 * (INNER - i) : 0), 1), wide = P(Math.sin(a), inner ? -0.1 : 0.06, Math.cos(a)).applyQuaternion(sweep); if (!inner) wide.applyQuaternion(tipped);
-        root.addScaledVector(out, 0.006 * (N - i) * (1 - o) - 0.004 * i * o); pose(q + i, root, shut.normalize().lerp(wide, o), out, inner ? lerp(0.27, 0.27, o) : lerp(0.3 + 0.022 * (i - INNER), 0.4 - 0.022 * Math.abs(i - 7), o));
+        const inner = i < INNER, u = inner ? (i + 0.4) / INNER : (i - INNER + 0.5) / (N - INNER), root = (inner ? elbow.clone().lerp(wrist, u) : wrist.clone().lerp(hand, u)).addScaledVector(out, 0.006 * (N - i));
+        pose(q + i, root, P(-0.13 - 0.02 * i, -0.52 - (inner ? 0.05 * (INNER - i) : 0) + (inner ? 0 : 0.03 * this.duck * Math.sin(this.t * 19 + i * 1.3 + n)), 1), out, inner ? 0.27 : 0.3 + 0.022 * (i - INNER));
       }
     }
   }

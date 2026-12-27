@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { city, input, V } from './help.js';
+import { city, fresh, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { Input } from '../src/input.js';
 import { Clock } from '../src/clock.js';
 import { focusTime } from '../src/focus.js';
-import { Film, Projector, acted, goOn, paceOf, pacing, playOn, STEPS, KEEP, LONGEST } from '../src/film.js';
-import { ASKS, asked, steady, stands, unpack } from '../src/record.js';
+import { Film, Projector, acted, aimed, goOn, paceOf, pacing, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
+import { ASKS, TURN, asked, steady, stands, unpack } from '../src/record.js';
 import { open, press, read, write } from '../src/squeeze.js';
 import { Clips, kindOf, newest, star } from '../src/clips.js';
 import { buildCity } from '../src/city.js';
@@ -79,4 +79,13 @@ test('A copy of a record marks the same kill as the record, and copies from one 
   const kill = (step, points, speed) => ({ what: 'kill', step, points, speed }), marks = [kill(10, 900, 40), kill(20, 500, 62), { what: 'dead', step: 30 }], clip = { marks };
   for (const [k, value, step] of [['best', 900, 10], ['fast', 62, 20], ['streak', 2, null]]) { const of = `${k}-123`; assert.equal(kindOf({ of }), k); assert.equal(star(k, clip, value)?.step ?? null, step, k); }
   assert.deepEqual(['12-900', 'text-abc', undefined].map((of) => kindOf({ of })), ['best', 'best', 'best']); const at = (on) => ({ played: 5, on }); assert.deepEqual([at(1), at(3), at(2)].sort(newest).map((a) => a.on), [3, 2, 1]);
+});
+test('Which of the three a warrior is goes by the game’s own count, so one that comes during a clip is the same one in the replay', () => {
+  const kinds = () => { const g = fresh(V(0, 40, 0)); return [1, 2, 3, 4].map(() => g.addGiant(V(0, 0, -200), 0, true)).map((t) => [t.kind, t.build]); }, a = kinds(); kinds(); assert.deepEqual(kinds(), a); assert.equal(new Set(a.map(([k]) => k)).size, 3);
+});
+test('A replay turns the view just as it turned when you played, in slow motion and while a hit holds the picture too', () => {
+  const mouse = (t) => 1.4 * Math.sin(2.1 * t) + 0.5 * Math.sin(7 * t), happens = (clock, i) => { if (i === 20) clock.hold(0.12); if (i === 45) clock.slow(0.9, 0.3, 0.2); if (i === 60) clock.hold(0.2, true); };
+  const live = new Clock(), keys = [], yaws = []; let i = 0; for (let t = 0; t < 3; t += 1 / 144) live.advance(1 / 144, t, (at) => { keys.push([mouse(at) * TURN, 0]); yaws.push(mouse(at)); happens(live, i++); }); // what each step was told
+  const clock = new Clock(); let j = -1, since = 0, worst = 0, late = 0; for (let t = 0; t < 2.6; t += 1 / 60) { let on = false; since += 1 / 60; clock.advance(1 / 60, t, () => { j++; on = true; happens(clock, j); }); if (on) since = clock.left; if (j < 0) continue; const off = Math.abs(aimed({ yaw: yaws[j], pitch: 0 }, keys[j + 1], towards(clock, since)).yaw - mouse(t)); worst = Math.max(worst, off); late = Math.max(late, Math.abs(yaws[j] - mouse(t))); }
+  assert.ok(worst < 0.13, `${worst} radians off`); assert.ok(late > 0.3, 'this would have passed before');
 });

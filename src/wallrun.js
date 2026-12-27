@@ -36,7 +36,7 @@ function touch(p) {
   const go = s > 1 ? dir(v) : want, o = V(p.pos.x, p.pos.y - 0.4, p.pos.z);
   for (const d of [go, rightOf(go), rightOf(go).negate(), dir(go.clone().add(rightOf(go))), dir(go.clone().sub(rightOf(go)))]) {
     const hit = p.world.raycast(o, d, R.reach + Math.max(0, d.dot(v)) * TICK * 2, WALLS); if (!steep(hit)) continue;
-    const n = dir(flat(hit.normal)); if (pulledOff(p, n) && (p.wallUsed && p.wallUsed.n.dot(n) > 0.9 || v.dot(n) > -R.start)) continue; const near = p.world.raycast(o, n.clone().negate(), R.reach + 2, WALLS); if (!steep(near)) continue;
+    const n = dir(flat(hit.normal)); if (p.faced && p.time - p.faced.at < R.kick.faced.off && p.faced.n.dot(n) > 0.9 && !(want && want.dot(n) < -0.1)) continue; if (pulledOff(p, n) && (p.wallUsed && p.wallUsed.n.dot(n) > 0.9 || v.dot(n) > -R.start)) continue; const near = p.world.raycast(o, n.clone().negate(), R.reach + 2, WALLS); if (!steep(near)) continue;
     if (near.giant && (p.primed || p.attacking || HEAD.test(near.bone) || p.wallUsed && p.wallUsed.giant === near.giant && p.time - p.wallUsed.at < R.body.again)) continue; // going for a cut, you fly on past
     if ((towed(p) || near.giant) && near.dist > R.touch + Math.max(0, -v.dot(n)) * TICK + (near.giant ? Math.abs(near.normal.y) : 0)) continue; // on a cable you have to really touch it, so flying close past a wall never grabs you. A leg that leans meets your head or feet first, before your middle is near it
     const slides = !near.giant && !towed(p) && near.dist < R.slide.touch && v.dot(n) < 1; // right against it, no key is needed
@@ -113,27 +113,18 @@ function stepOver(p) {
 export function wallToJump(p) { const left = !p.grounded && p.leftWall && p.time - p.leftWall.at <= R.grace ? p.leftWall : null, w = p.wallRun || p.skim || left || (p.wallSlide ? { ...p.wallSlide, kind: 'up', slam: true } : null); return w && !(w.again && !awayFrom(p, w)) ? w : null; }
 // The edge above her, and where she'd come down on the roof behind it. Null when there's no roof there, or no room over it.
 function edgeOver(p, w) {
-  const into = w.n.clone().negate(), down = UP.clone().negate(), from = V(p.pos.x, p.pos.y - 0.4, p.pos.z), below = p.world.raycast(from.clone().setY(p.pos.y - 1.1), into, R.reach + 1, OBSTACLE), wall = below ? below.dist : R.gap, probe = (far) => { const o = p.pos.clone().addScaledVector(into, wall + far).setY(p.pos.y + R.mantle.up + 1), h = p.world.raycast(o, down, R.mantle.up + 2.6, OBSTACLE); return h && h.dist > 0.05 && h.normal.y > 0.5 ? h : null; };
-  const edge = probe(0.12), land = probe(R.mantle.in); if (!edge || !land || Math.abs(land.point.y - edge.point.y) > 2.2 || p.world.raycast(land.point.clone().addScaledVector(UP, 0.2), UP, 1.9, OBSTACLE)) return null;
+  const into = w.n.clone().negate(), down = UP.clone().negate(), from = V(p.pos.x, p.pos.y - 0.4, p.pos.z), below = p.world.raycast(from.clone().setY(p.pos.y - 1.1), into, R.reach + 1, OBSTACLE), wall = below ? below.dist : R.gap, probe = (far) => { const o = p.pos.clone().addScaledVector(into, wall + far).setY(p.pos.y + R.edge.up + 1), h = p.world.raycast(o, down, R.edge.up + 2.6, OBSTACLE); return h && h.dist > 0.05 && h.normal.y > 0.5 ? h : null; };
+  const edge = probe(0.12), land = probe(R.edge.in); if (!edge || !land || Math.abs(land.point.y - edge.point.y) > 2.2 || p.world.raycast(land.point.clone().addScaledVector(UP, 0.2), UP, 1.9, OBSTACLE)) return null;
   return { at: edge.point.clone(), to: land.point.clone().addScaledVector(UP, 1.03), roof: land.normal.clone() };
 }
-function mantle(p, w, near = Infinity) {
-  const want = wish(p); if (w.on || p.hooked || p.vel.y > R.mantle.over || want && want.dot(w.n) > R.away) return false; const e = edgeOver(p, w); if (!e || e.at.y - p.pos.y > near) return false;
-  used(p, w); p.wallRun = p.leftWall = p.early = null; p.burst = p.dash = p.flip = p.kick = null; p.vault = { ...e, flip: true, t: 0, time: R.mantle.time, n: w.n.clone(), from: p.pos.clone(), side: 1, turn: 0, was: 0 }; p.vault.at.addScaledVector(rightOf(w.n.clone().negate()), 0.18); p.emit('vault', { point: e.at.clone(), n: w.n.clone(), speed: p.speed, flip: true }); return true;
-}
-// Over the edge on one hand, along a curve round it.
-function tickMantle(p) {
-  const m = p.vault, u0 = m.t / m.time; m.t += TICK; const u = clamp(m.t / m.time, 0, 1), into = m.n.clone().negate(); p.launched = p.time; p.face(into, 20);
-  if (p.hooked || p.input.jumpPressed && u > R.mantle.off || u0 >= 1) { p.vault = null; p.launched = -9; const go = dir(into.clone().addScaledVector(m.roof, -into.dot(m.roof))); p.vel.copy(go).multiplyScalar(R.mantle.out); return false; }
-  // Till she lets go she swings round her hand like a gymnast round a bar, on one straight arm: out from the wall, up, and over the top upside down. `turn` is how far over she is.
-  const { off, arm, round: over } = R.mantle, rel = m.from.clone().sub(m.at), a0 = Math.atan2(rel.dot(m.n), -rel.y), r0 = Math.hypot(rel.dot(m.n), rel.y), round = (v) => { const a = lerp(a0, over, 1 - (1 - v) ** 1.35), r = lerp(r0, arm, smooth(v / 0.3)); return m.at.clone().addScaledVector(m.n, r * Math.sin(a)).setY(m.at.y - r * Math.cos(a)); };
-  let to; m.was = m.turn; if (u <= off) { const v = u / off; to = round(v); m.turn = lerp(0, over, 1 - (1 - v) ** 1.35); } else { const v = (u - off) / (1 - off), a = round(1), i = 1 - v, top = a.clone().lerp(m.to, 0.3).setY(Math.max(a.y, m.to.y) + 0.4); to = a.multiplyScalar(i * i).addScaledVector(top, 2 * i * v).addScaledVector(m.to, v * v); m.turn = lerp(over, Math.PI * 2, v); } // pushed off her hand, she comes round onto the roof
-  p.vel.copy(to.sub(p.pos).divideScalar(TICK));
-  if (u0 < R.mantle.off && u >= R.mantle.off) p.emit('vaultoff', { point: m.at.clone(), n: m.n.clone(), dir: into }); return true;
+// Out over the top of a climb, with all the speed she came up with. Nothing pulls her in over the roof but her own keys. Mike: "if you run up a wall, it should just be a front flip. And then if you want to go onto the roof, you could just do your own thing with the grapple hook."
+function overTop(p, w) {
+  const n = w.n.clone(); p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(n, -p.vel.dot(n) - R.clear);
+  leave(p, true); if (p.vel.y < R.over || rope(p) || p.primed || p.attacking) return; p.kick = null; p.launched = p.time; p.flip = { t: 0, time: R.flipTime, n: n.clone().negate(), front: true, roped: null }; p.punchy('wallflip', 'over', { point: p.pos.clone().addScaledVector(n, -R.gap).add(V(0, -0.9, 0)), n, speed: p.speed });
 }
 // One tick of it. Returns true while you're on the wall.
 export function tickWallRun(p) {
-  if (p.vault && p.vault.flip) return tickMantle(p); if (popOver(p) || p.vault) { tickPop(p); return false; }
+  if (popOver(p) || p.vault) { tickPop(p); return false; }
   const { input } = p; if (p.slack) p.slack = p.grounded || !rope(p) || p.slack - TICK < 1e-6 ? 0 : p.slack - TICK;
   if (p.whip && !p.slack && (p.grounded || p.wallRun || p.burst || !towed(p) || p.vel.dot(p.hookDirection()) > -0.2 * p.speed)) p.whip = null;
   if (p.grounded) { p.wallUsed = null; p.leftWall = null; } // a new hook landing also gives you the wall back, see moveHooks
@@ -190,9 +181,9 @@ export function tickWallRun(p) {
   if (!steep(hit) && w.corner > 0) { w.corner -= TICK; p.vel.copy(w.heading).multiplyScalar(w.speed).addScaledVector(w.n, -2).setY(p.vel.y); w.t += TICK; p.face(w.heading, 14); return true; } // on the way round it
   if (!steep(hit)) {
     if (w.kind === 'side' && !w.on && !brief(p, w) && turnCorner(p, w, want)) return true;
-    const over = p.vel.y > 0 && (w.kind === 'up' || w.way && w.way.y > 0.35 && edgeOver(p, w)); if (over && mantle(p, w)) return tickMantle(p);
-    if (over) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); } // over the top and onto the roof
-    leave(p, !!over); return false;
+    const over = p.vel.y > 0 && (w.kind === 'up' || w.way && w.way.y > 0.35 && edgeOver(p, w));
+    if (over && w.on) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); leave(p, true); } // past a knee or a belly, on up the rest of him
+    else if (over) overTop(p, w); else leave(p); return false;
   }
   if (w.kind === 'side' && !w.on) meetCorner(p, w);
   // Going up, letting go of the key or pulling back doesn't drop you at once, so there's time to press Space for a backflip.
@@ -212,41 +203,31 @@ const slope = (p) => { const a = Math.asin(clamp(p.input.look.y, -1, 1)), B = R.
 const between = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Facing the wall, the keys are ways over it: up, to either side, or between. Looking along it, forward goes along, and up or down as far as she looks up or down.
 function facing(p, w, n) { const at = -dir(flat(p.input.look)).dot(n), held = w.facing || w.kind === 'up', on = at > (held ? R.face.off : R.face.on); w.facing = on && (held || w.t > R.face.wait); return w.facing; }
-// Where the hook wants her to go: at it, or rather just past it, so that she can swing round it. A hook about level with her only pulls along.
-function towed2(p, w, r) {
-  const d = p.hooks[0].target.clone().sub(p.pos), a = d.dot(r), l = Math.hypot(a, d.y), to = Math.atan2(d.y, a), along = Math.abs(Math.atan2(d.y, Math.abs(a))); if (along < R.bend.level || l < 0.5) return null;
-  const now = Math.atan2(p.vel.y, p.vel.dot(r)), side = Math.sign(between(to - now)) || 1, by = Math.asin(Math.min(1, swingSize(p.speed) / l)); return Math.abs(between(to - now)) < by && w.kind === 'side' ? now : to - side * by * (w.kind === 'up' ? 0 : 1);
+// Hooked and reeling, the rope does to her on a wall exactly what it does in the air (player.js: `roped`), and what's left of that along the wall is her way. Her legs only add to it: up to the speed of a run, the way she steers, and never against the rope.
+// Mike: "hook should have the same physics during wallrun. it's just that wallrun adds velocity". On a giant's body she still runs by `R.tow`.
+export const onRope = (p) => !!p.wallRun && !p.wallRun.on && towed(p);
+function runRoped(p, w, want, r, n, tow) {
+  p.vel.addScaledVector(n, -p.vel.dot(n)); const face = facing(p, w, n), v = Math.hypot(p.vel.dot(r), p.vel.y), turn = Math.atan2(p.vel.y, p.vel.dot(r)), side = want ? want.dot(r) : 0, before = w.turn ?? turn;
+  const to = !want ? null : face ? (want.dot(n) <= R.away || p.input.y >= 0 ? Math.atan2(Math.max(0, p.input.y), p.input.x) : null) : Math.abs(side) > R.face.along ? (side > 0 ? slope(p) : Math.PI - slope(p)) : w.kind === 'up' ? Math.PI / 2 : null;
+  if (to !== null) { const d = r.clone().multiplyScalar(Math.cos(to)).setY(Math.sin(to)), most = Math.max(R.least, w.more), more = clamp((most - p.vel.dot(d)) / 4, 0, 1) * clamp01(1 + 4 * d.dot(tow)); p.vel.addScaledVector(d, R.gain * more * TICK); }
+  // Turned round by the rope, not by her feet: the camera comes round with her, and she leans into it.
+  const by = between(turn - before), quick = v > R.start && Math.abs(by) > R.round.turns * TICK; w.turn = turn; if (quick) { if (!w.swing) { w.swing = { side: Math.sign(by), done: 0 }; p.emit('wallswing'); } w.swing.done += Math.abs(by); w.swing.calm = 0; } else if (w.swing && (w.swing.calm += TICK) > 0.15) w.swing = null;
+  const along = p.vel.dot(r); if (Math.abs(along) > R.start) { w.first ??= Math.sign(along); w.turned = Math.sign(along) !== w.first; } // run back the other way by the rope: the camera comes round
+  if (along * side < 0) w.hauled = true; // the rope's doing, so keys still held the old way don't brake her once it's let go
+  Object.assign(w, { bent: true, k: 1, back: 0, braking: false, gone: 0, keys: '', free: w.swing ? R.round.free : w.free || 0 }); if (v >= w.more) w.more = 0;
 }
-const swingSize = (v) => clamp(v / R.round.rate, ...R.round.size);
-// Room on the wall for half a turn: the biggest circle that fits, up to the one the rope would make, or 0.
-function roomToSwing(p, w, r, turn, side, size) {
-  const back = w.n.clone().negate(), on = (a, y) => steep(p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z).addScaledVector(r, a).addScaledVector(UP, y).addScaledVector(w.n, 0.6), back, 2, OBSTACLE));
-  for (let q = size; q >= R.round.least; q *= 0.8) { const c = turn + side * Math.PI / 2; let fits = true; for (let i = 1; i <= 4 && fits; i++) { const t = c - side * (Math.PI - i * Math.PI / 4), a = q * (Math.cos(c) + Math.cos(t)), y = q * (Math.sin(c) + Math.sin(t)); fits = p.pos.y + y > R.minHeight - 0.2 && on(a, y); } if (fits) return q; }
-  return 0;
-}
-// Once she has run past her hook the rope swings her round it over the wall, with all her speed: up, over and back the other way, for as long as she holds it.
-function swingRound(p, w, r, tow, ahead) {
-  if (!tow || w.on) { if (w.swing) { w.swing = null; w.hauled = true; w.free = Math.max(w.free || 0, R.round.free); } return false; }
-  const v = Math.hypot(p.vel.dot(r), p.vel.y), turn = Math.atan2(p.vel.y, p.vel.dot(r));
-  if (!w.swing) {
-    const d = p.hooks[0].target.clone().sub(p.pos), a = d.dot(r), off = Math.cos(turn) * d.y - Math.sin(turn) * a; if (Math.hypot(a, d.y) > R.round.near || w.kind === 'up' && ahead > 0 || a * Math.cos(turn) + d.y * Math.sin(turn) > 0.02 * v || Math.abs(off) < R.round.off || v < R.start || w.noSwing) return false;
-    const side = Math.sign(off), size = roomToSwing(p, w, r, turn, side, Math.max(Math.abs(off), swingSize(v))); if (!size) { w.noSwing = true; return false; } w.swing = { side, size, v, done: 0 }; p.emit('wallswing');
-  }
-  w.gone = 0; const by = v / w.swing.size * TICK, to = turn + w.swing.side * by, s = v < R.towTop ? Math.min(R.towTop, v + R.tow * 0.5 * TICK) : v; w.swing.done += by; p.vel.copy(r).multiplyScalar(s * Math.cos(to)).setY(s * Math.sin(to)); return true;
-}
-// Stopped by a hook behind her, she goes back the way it pulls, legs running, whatever key is held.
-function haulBack(p, w, r) { const to = p.hookDirection().dot(r) > 0 ? 1 : -1; Object.assign(w, { hauled: true, back: 0, more: 0, next: null, from: null }); p.vel.copy(r).multiplyScalar(to * R.stop * 1.1).setY(p.vel.y); }
 // One tick of it, with all her speed kept where the wall bends: null to go on, or what tickWallRun should return.
 function runOn(p, w, want, tow, ahead, n) {
-  const r = rightOf(n).negate(), flatly = p.vel.dot(r), along = Math.abs(flatly) > 0.9 * p.speedXZ ? Math.sign(flatly) * p.speedXZ : flatly, v = Math.hypot(along, p.vel.y), turn = Math.atan2(p.vel.y, along), keys = `${p.input.x},${p.input.y}`, pull = ahead * R.tow * w.taut; if (ahead > 0.1) w.noSwing = false;
+  const r = rightOf(n).negate(), flatly = p.vel.dot(r), along = Math.abs(flatly) > 0.9 * p.speedXZ ? Math.sign(flatly) * p.speedXZ : flatly, v = Math.hypot(along, p.vel.y), turn = Math.atan2(p.vel.y, along), keys = `${p.input.x},${p.input.y}`, pull = ahead * R.tow * w.taut; 
   const set = (a, s) => p.vel.copy(r).multiplyScalar(s * Math.cos(a)).setY(s * Math.sin(a));
-  if (swingRound(p, w, r, tow, ahead)) w.bent = true;
+  if (onRope(p)) runRoped(p, w, want, r, n, tow);
   else {
+    w.swing = null; w.turned = false; w.turn = w.first = undefined;
     // She never turns round on the spot: pressing back brakes her, and only from a near stop can she go the other way.
     const side = want ? want.dot(r) : 0, way = Math.sign(along) || 1, face = facing(p, w, n), back = w.kind === 'side' && !!want && side * way < -0.5 && (!face || !tow && !w.on && p.input.y <= 0); if (Math.abs(along) > 0.3 * v) w.gone = way; if (!back) { w.keys = keys; w.back = 0; if (!(w.free > 0)) w.hauled = false; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
     w.braking = back && !w.hauled && w.back >= R.brake.look; if (w.braking) w.more = 0; if (v >= w.more) w.more = 0; if (back && tow && !w.hauled) { leave(p); return false; }
     // Where she steers: `aim` as an angle, or null when she just runs on in an arc.
-    let aim = null; const up = w.kind === 'up', pulledUp = tow && ahead > 0 && !w.on ? towed2(p, w, r) : null;
+    let aim = null; const up = w.kind === 'up';
     if (want && !w.braking && !w.hauled) {
       if (face) { if (want.dot(n) <= R.away || p.input.y >= 0) aim = Math.atan2(Math.max(0, p.input.y), p.input.x); }
       else if (p.input.y > 0 && Math.abs(side) > R.face.along) { const a = w.on ? 0 : slope(p); if (a || w.bent || up) aim = side > 0 ? a : Math.PI - a; }
@@ -254,7 +235,6 @@ function runOn(p, w, want, tow, ahead, n) {
     } else if (up && want && !w.on && w.hauled) aim = turn;
     // Up is as far round as the keys take her. Only a rope swings her on to the other way. Mike: "without using a grapple".
     if (aim !== null && !w.on && Math.cos(aim) * (w.gone || 0) < -0.01) aim = up || Math.sin(aim) > 0.01 ? Math.PI / 2 : null;
-    if (pulledUp !== null) aim = aim === null || p.input.y <= 0 || !slope(p) && !w.facing ? pulledUp : pulledUp + clamp(between(aim - pulledUp), -0.6, 0.6);
     if (aim !== null && !up && !w.facing && Math.abs(between(aim - turn)) > 2) aim = null; // not round on the spot
     if (aim !== null && !w.bent && !up && !w.facing) { const now = Math.asin(clamp(p.vel.y / Math.max(1, v), -1, 1)), asks = Math.asin(Math.sin(aim)); if (asks > 0 ? now > asks : now < asks) aim = null; } // already steeper than she asks for
     if (aim !== null && (!up || want || tow)) {
@@ -265,12 +245,12 @@ function runOn(p, w, want, tow, ahead, n) {
     } else if (up) { w.bent = false; p.vel.setY(p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK); }
     else {
       const h = Math.abs(along), s = w.braking ? h - R.brake.slow * TICK : w.more ? Math.min(w.more, h + R.gain * TICK) : h * perFrame(h > R.least ? R.drag : 1, TICK) + (h < R.towTop || pull < 0 ? pull * TICK : 0), y = p.vel.y, behind = tow && ahead < 0;
-      if (s < R.stop && pull < 0 && !w.on && !w.braking) { haulBack(p, w, r); return seat(p, w, r, n), true; } if (s < R.stop) { leave(p); return false; }
+      if (s < R.stop) { leave(p); return false; }
       p.vel.copy(r).multiplyScalar(way * s).setY(behind ? y + tow.y * R.tow * w.taut * TICK : y > 0 ? y - GRAVITY * R.rise * TICK : y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK); w.bent = false; w.k = 1;
     }
   }
   seat(p, w, r, n);
-  if (w.kind === 'up') { if (mantle(p, w, R.mantle.reach)) return tickMantle(p); if (p.vel.y < 0.5 && !w.swing) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; } }
+  if (w.kind === 'up' && p.vel.y < 0.5 && !onRope(p)) { leave(p); return false; }
   return null;
 }
 // Which way she's going now, for everything that draws it, sounds it or jumps off it.
@@ -370,7 +350,7 @@ function brief(p, w) { const want = wish(p); return w.kind === 'side' && !!w.fro
 function leave(p, over = false) {
   const w = p.wallRun; used(p, w); if (brief(p, w)) p.goOn = { way: w.from, t: 0 };
   fling(p, w); // a hook stays in as long as its button is held, also one she has run past: its rope swings her round
-  if (rope(p) && !(w.peel > 0)) slacken(p, over ? w.n.clone().negate() : w.n);
+  if (rope(p) && !(w.peel > 0) && !onRope(p)) slacken(p, over ? w.n.clone().negate() : w.n);
   p.wallRun = null; if (!over) p.leftWall = { ...w, at: p.time }; p.emit('wallend'); }
 // Hanging still at the end of a cable, a jump goes off the wall the same way.
 export function pushOff(p) { const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(flat(p.forward)), 1.5, WALLS); if (steep(hit)) jumpOff(p, { kind: 'up', n: dir(flat(hit.normal)), still: true }); }
@@ -382,11 +362,18 @@ function bigFlip(p, w) { p.heat();
   const A = R.slam.aimed, plain = !p.input.x && !p.input.y && !p.onGiant, d = plain ? dir(w.n.clone().setY(Math.tan(A.plain))) : dir(w.n.clone().multiplyScalar(R.slamOut).setY(R.slamUp)); if (!plain && p.input.look.dot(w.n) > A.from) { d.copy(p.aimAt(givenBack(w.slammed))); if (p.height < 2) d.y = Math.max(0, d.y); d.addScaledVector(w.n, Math.max(0, A.out - d.dot(w.n))).normalize(); w.way = dir(flat(d)); } w.spin = d.dot(w.n) > R.slam.spin; p.vel.copy(d).multiplyScalar(givenBack(w.slammed) + BURST.surge); p.burst = { key: 'flip', d, t: 0, surge: BURST.surge };
 }
 // Off a side run: a strong kick along and away, nearly a burst. Off a climb, still holding a key into the wall, it's a big leap further up it and a little way out, and she drifts back in with enough speed to run up it again. With no key held it's a backflip, and aiming or steering away makes that a long one. From hanging still it's only a hop unless you steer away.
+// With W held the jump goes where she faces, up to `most` away from the wall, with the speed it has anyway, and the key away from the wall takes it `more` further out. Never flatter to the wall than the plain one, so she always clears it. Facing back the way she came it fades to the plain one.
+// Mike: "it just jumps in the direction that you're facing. If you're only holding W", and with the other key "maybe it also jumps you to the right a little bit more".
+function faceJump(p, w) {
+  const F = R.kick.faced, look = dir(flat(p.input.look)), turn = Math.atan2(look.dot(w.n), look.dot(w.heading)), was = Math.atan2(p.vel.dot(w.n), p.vel.dot(w.heading)), v = Math.hypot(p.vel.x, p.vel.z); if (!(p.input.y > 0) || turn < -Math.PI / 2) return;
+  const out = p.input.x * rightOf(w.heading).dot(w.n) > 0.1 ? F.more : 0, to = Math.max(was, Math.min(turn, F.most)) + out, a = lerp(to, was, clamp((turn - F.back[0]) / (F.back[1] - F.back[0]), 0, 1));
+  p.vel.copy(w.heading).multiplyScalar(v * Math.cos(a)).addScaledVector(w.n, v * Math.sin(a)); p.faced = { n: w.n.clone(), at: p.time };
+}
 function jumpOff(p, w) { p.jumpUsed = true; // early in a slam it's always the big flip, whatever key is held
   const away = w.slam || awayFrom(p, w), flips = w.slam ? w.slammed || awayFrom(p, w) || !wish(p) : away || !w.still && !wish(p); if (p.wallRun) used(p, w); if (rope(p)) slacken(p, w.n); p.wallRun = p.leftWall = p.wallSlide = null;
   if (w.kind === 'side') { // a shove most of the way along it and partly off it, more off it the further you look that way
     const rise = Math.max(p.vel.y, 0), s = Math.max(p.speedXZ, R.start), look = dir(flat(p.input.look)), out = clamp(look.dot(w.n), R.kick.out[0], R.kick.out[1]), most = Math.max(s, R.topJump);
-    p.vel.copy(w.heading).multiplyScalar(s + R.kick.speed * Math.sqrt(1 - out * out)).addScaledVector(w.n, R.kick.speed * out); if (p.speedXZ > most && s < most) { const off = p.vel.dot(w.n); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - off ** 2)).addScaledVector(w.n, off); } p.vel.setY(rise + R.up);
+    p.vel.copy(w.heading).multiplyScalar(s + R.kick.speed * Math.sqrt(1 - out * out)).addScaledVector(w.n, R.kick.speed * out); if (p.speedXZ > most && s < most) { const off = p.vel.dot(w.n); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - off ** 2)).addScaledVector(w.n, off); } faceJump(p, w); p.vel.setY(rise + R.up);
     p.kick = { t: 0, time: 0.45, side: w.side }; } else if (flips) { p.vel.copy(w.n).multiplyScalar(away ? R.flipOut : R.flipNear).setY(away ? R.flipUp : Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.flipUp)); if (w.slammed) bigFlip(p, w); p.flip = { t: 0, time: w.slammed ? 0.75 : R.flipTime, n: w.way || w.n.clone(), slam: !!w.slammed, spin: !!w.spin }; } else if (!w.still) { p.vel.copy(w.n).multiplyScalar(R.leapOut).setY(Math.max(p.vel.y, Math.min(p.vel.y + R.leapMore, R.leapTop), R.leap)); if (p.wallUsed) p.wallUsed.up = false; p.kick = { t: 0, time: 0.45, side: 0 }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.hopUp)); p.kick = { t: 0, time: 0.45, side: 0 }; }
   p.leapt = w.kind === 'side' || flips ? null : { n: w.n.clone(), at: p.time, slammed: w.slammed }; for (const move of [p.flip, p.kick, p.leapt]) if (move) move.roped = rope(p); fling(p, w); const kind = w.kind === 'side' ? 'side' : flips ? 'flip' : 'hop';
   p.punchy('walljump', kind === 'flip' && w.slammed ? 'slam' : kind === 'hop' && !w.still ? 'leap' : kind, { kind, n: w.n.clone() }); if (p.after.by !== 'jump' && !w.giant && !w.on?.giant) p.carry('wall');

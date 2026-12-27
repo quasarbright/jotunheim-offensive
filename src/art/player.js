@@ -28,6 +28,8 @@ export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', '
   ...['L', 'R'].flatMap((s) => [['collar' + s, 'collar' + s, 'shoulder' + s], ['upperArm' + s, 'shoulder' + s, 'elbow' + s], ['foreArm' + s, 'elbow' + s, 'wrist' + s], ['hand' + s, 'wrist' + s, 'knuckle' + s], ['thigh' + s, 'hip' + s, 'knee' + s], ['shin' + s, 'knee' + s, 'ankle' + s], ['foot' + s, 'ankle' + s, 'toe' + s]]), ...STRAND_PARTS];
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 const spin = (v, x, y = 0, z = 0) => v.clone().applyEuler(new THREE.Euler(x, y, z, 'YXZ'));
+// Running straight up a wall. Where a boot comes down and leaves it, from her middle; when the back leg starts through and when its boot is up again, in steps; how far it's off the wall behind her; how far she holds herself out, and leans back.
+const CLIMB = { top: -0.3, low: -0.9, swing: 0.92, ready: 1.5, off: 0.16, out: 0.24, lean: 0.12 };
 export const rest = () => ({ sole: 0, tuck: 0, y: -0.025, pitch: 0.04, twist: 0.16, roll: 0, head: 0, look: 0, cock: 0, hips: 0.3, handL: V(-0.34, -0.07, 0.03), handR: V(0.35, -0.07, -0.02), footL: V(-0.13, -1, 0.1), footR: V(0.17, -1, -0.09), toe: 0, bladeL: V(-0.42, -0.36, -0.83), bladeR: V(0.5, -0.36, -0.79), edgeL: V(0, -1, 0), edgeR: V(0, -1, 0), elbowL: V(), elbowR: V() });
 
 // Arms are solved against the chest they hang from, in its own space: hips at 0, front is -Z.
@@ -301,6 +303,7 @@ const HELD = {
   up: { handR: V(0.4, -0.02, 0.34), bladeR: V(0.72, -0.1, 0.7), handL: V(-0.4, -0.01, 0.33), bladeL: V(-0.72, -0.08, 0.7), elbowR: V(0.2, 0.2, 0.95), elbowL: V(-0.2, 0.2, 0.95), low: true }, // measured from the hips: however far she crouches, the hands stay low
 };
 // Both knees down, side by side, with the shins flat behind them.
+const BESIDE = 0.45; // how far her middle stays from a wall beside her, as drawn. Her body stops at 0.25
 const kneel = (q) => { q.footL.set(-0.2, -1.03, 0.19); q.footR.set(0.2, -1.03, 0.19); };
 const swooping = (tilt, x) => smooth((Math.abs(tilt) - 0.3) / 0.45) * (1 - x); // the slants, between level and the X
 // Where the arms and axes are at one moment of a cut. `tilt` is the way the blades travel (0 sideways, a quarter turn up
@@ -420,7 +423,7 @@ export class PlayerArt {
     this.raven = new Raven(this);
     this.strands = new Strands(this.body); // the ends of her scarf, and her braid
     this.thin = new Thin(this.group); this.struck = new Struck(this.thin.parts);
-    this.lean = V(); this.tip = V(); this.tips = [V(), V()]; this.hands = [V(), V()]; this.apart = [V(), V()];
+    this.lean = V(); this.aside = V(); this.tip = V(); this.tips = [V(), V()]; this.hands = [V(), V()]; this.apart = [V(), V()];
   }
 
   steepen(tilt, dt, cutting) {
@@ -451,11 +454,13 @@ export class PlayerArt {
   update(her, alpha, dt) {
     const p = onFoot(her), pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
     // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
+    // On the ground close beside a wall she keeps a little off it, so her shoulder, arm and axe on that side stay out of the wood. Mike: "you're walking right alongside a wall, your arm just kind of clips into the wall."
+    { const off = this.aside, want = V(), fwd = V(0, 0, -1).applyQuaternion(rot).setY(0); if (p.world && p.grounded && !p.grabbed && !p.wallRun && !p.sliding && fwd.lengthSq() > 0.01) { fwd.normalize(); const right = V(-fwd.z, 0, fwd.x); for (const [x, z] of [[1, 0], [-1, 0], [0.7, 0.7], [-0.7, 0.7], [0.8, -0.6], [-0.8, -0.6]]) for (const y of [-0.3, 0.35]) { const way = right.clone().multiplyScalar(x).addScaledVector(fwd, z).normalize(), hit = p.world.raycast(pos.clone().setY(pos.y + y), way, BESIDE, OBSTACLE); if (!hit || Math.abs(hit.normal.y) > 0.3) continue; const n = V(hit.normal.x, 0, hit.normal.z).normalize(), near = -way.dot(n) * hit.dist, more = BESIDE - near - want.dot(n); if (more > 0) want.addScaledVector(n, more); } } off.lerp(want, 1 - Math.exp(-14 * dt)); if (off.lengthSq() > 1e-6) pos.add(off); }
     const onWall = p.wallRun || p.skim, wall = p.wall || (p.skim ? 1 : 0), wr = !p.grabbed && !p.grounded && onWall, run_ = this.onWall(p, wr, rot, dt), side = run_.side, climb = run_.climb, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
     const sliding = !p.grabbed && !!p.wallSlide; this.across = lerp(this.across || 0, sliding ? sideways(p.wallSlide) : 0, 1 - Math.exp(-12 * dt)); if (!sliding) this.near = 0; else if (Math.abs(this.across) > 0.1 || !this.near) this.near = this.across > 0.02 ? -1 : this.across < -0.02 ? 1 : -1; // which way she slides along it, and which side of her is on the wall: 1 is her right
-    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, (side * (1 - climb) - (sliding ? this.across : 0)) * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
+    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, (side * (1 - climb) - (sliding ? this.across : 0)) * 0.46, ease); lean.x = lerp(lean.x, climb * CLIMB.lean, ease); 
     // The backflip whips round and is upright again before it's over, so she opens out of it ready. Cut short, she snaps the rest of the way round, or back if she'd barely begun.
-    const spun = clamp01(flipping / 0.84), turned = this.turned || 0; const slung = flipping >= 0 && p.flip.slam, line = slung && p.flip.ground ? LAND.jump.straight : 0.2, whip = slung ? clamp01((p.flip.t + (alpha - 1) * TICK - line) / 0.45) : 0; if (slung && this.turned !== undefined && p.flip.t <= 2 * TICK) this.tipped = p.flip.ground ? 0.02 : 0.25; /* off a slam she starts flat out from the wall, or upright off the ground, lines up with the way she flies, holds it, and only then whips over */ if (slung) this.tipped = lerp(this.tipped ?? 0.25, clamp(Math.atan2(flat(p.vel).dot(p.flip.n), Math.max(0.1, p.vel.y)) / (Math.PI * 2), p.flip.ground ? 0.04 : 0.1, 0.25), whip > 0 && !p.flip.spin ? 0 : 1 - Math.exp(-14 * dt)); this.turned = slung && p.flip.spin ? this.tipped * (1 - smooth((whip - 0.7) / 0.3)) : slung ? lerp(this.tipped, 1, 0.3 * whip + 0.7 * smooth(whip)) : flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; const over = p.vault && p.vault.flip ? -lerp(p.vault.was, p.vault.turn, alpha) : this.turned * Math.PI * 2;
+    const spun = clamp01(flipping / 0.84), turned = this.turned || 0; const slung = flipping >= 0 && p.flip.slam, line = slung && p.flip.ground ? LAND.jump.straight : 0.2, whip = slung ? clamp01((p.flip.t + (alpha - 1) * TICK - line) / 0.45) : 0; if (slung && this.turned !== undefined && p.flip.t <= 2 * TICK) this.tipped = p.flip.ground ? 0.02 : 0.25; /* off a slam she starts flat out from the wall, or upright off the ground, lines up with the way she flies, holds it, and only then whips over */ if (slung) this.tipped = lerp(this.tipped ?? 0.25, clamp(Math.atan2(flat(p.vel).dot(p.flip.n), Math.max(0.1, p.vel.y)) / (Math.PI * 2), p.flip.ground ? 0.04 : 0.1, 0.25), whip > 0 && !p.flip.spin ? 0 : 1 - Math.exp(-14 * dt)); this.turned = slung && p.flip.spin ? this.tipped * (1 - smooth((whip - 0.7) / 0.3)) : slung ? lerp(this.tipped, 1, 0.3 * whip + 0.7 * smooth(whip)) : flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; if (flipping >= 0) this.front = !!p.flip.front; const over = this.turned * Math.PI * (this.front ? -2 : 2); // `front`: over the top of a wall she goes forward, head first
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
     if (!p.landing) this.slam = 0; const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
       if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
@@ -501,7 +506,7 @@ export class PlayerArt {
         this.wasHung = !!hung; }
       this.hang.slerp(to, 1 - Math.exp(-(slicing ? 20 : !hung && this.spun > 0.05 ? 9 : 14 * this.spun + lerp(11, 24, smooth((this.hang.angleTo(to) - 0.8) / 1.2))) * dt)); this.ahead = this.hang.clone().slerp(to, smooth((this.hang.angleTo(to) - 0.7) / 0.7)); } /* halfway through a big turn the arms already go where they'll end up, or a hand would wait at the hip with the rope across her */
     // Going up, the hips hang out from the wall. Jumping off a side run, the body stays by the wall for a moment, coiled, before it goes.
-    this.out = lerp(this.out || 0, climb * 0.15, ease); const spring = kick >= 0 ? p.kick.t : flipping >= 0 && p.flip.n && Math.abs(p.flip.n.y) < 0.6 ? p.flip.t : -1, coil = spring >= 0 && !wall ? Math.max(0, 1 - spring / 0.11) ** 2 * Math.min(spring, 0.05) * 9 : 0; if (p.wallNormal) pos.addScaledVector(p.wallNormal, this.out - coil - 0.1 * (this.close = lerp(this.close || 0, sliding ? 1 - 0.5 * Math.abs(this.across) : 0, ease))); // sliding down it, close enough for her boots, knee and blade to touch
+    this.out = lerp(this.out || 0, climb * CLIMB.out, ease); const spring = kick >= 0 ? p.kick.t : flipping >= 0 && p.flip.n && Math.abs(p.flip.n.y) < 0.6 && !p.flip.front ? p.flip.t : -1, coil = spring >= 0 && !wall ? Math.max(0, 1 - spring / 0.11) ** 2 * Math.min(spring, 0.05) * 9 : 0; if (p.wallNormal) pos.addScaledVector(p.wallNormal, this.out - coil - 0.1 * (this.close = lerp(this.close || 0, sliding ? 1 - 0.5 * Math.abs(this.across) : 0, ease))); // sliding down it, close enough for her boots, knee and blade to touch
     this.held = p.grabbed ? lerp(this.held || 0, chop ? 0 : 0.2, 1 - Math.exp(-(chop ? 16 : 9) * dt)) : 0; pos.y += this.held; // in the fist: head and shoulders out of the top, boots out of the bottom
     const down = this.dropTo ? this.dropTo.k : 0; if (down) { pos.lerp(this.dropTo.at, down * down); if (!this.dropTo.bite) pos.y += Math.sin(down * Math.PI) * 0.5; } this.group.scale.setScalar(1 - 0.4 * clamp01((down - 0.8) / 0.2)); // and in you go
     if (p.grabbed && !this.caught) this.caught = { off: (this.last || pos).clone().sub(pos), t: 0 }; else if (!p.grabbed) this.caught = null; if (this.caught && (this.caught.t += dt) < 0.24 && this.caught.off.length() < 6) pos.addScaledVector(this.caught.off, 1 - smooth(this.caught.t / 0.24)); this.last = pos.clone(); // swept into the hand, not put there
@@ -522,11 +527,17 @@ export class PlayerArt {
       q['hand' + near].copy(wallAt(side * 0.41, 0.45 + 0.03 * w, 0.24)); q['blade' + near].copy(wallDir(-side * 0.38, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
       q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
     };
-    // Straight up a wall: high steps, and the arms pumping.
+    // Straight up a wall: a sprint, one knee driven high and the other leg long under her, chest open, chin up, both arms trailing. Mike sent a picture of the pose: "but with both of her arms back."
+    // A boot on the wall stays where it's put: it goes down past her as fast as she goes up. That's over in a blink, so in between she holds the long stride, off the wall.
     const upWall = (u) => {
-      const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
-      u.footL = step(-1); u.footR = step(1); for (const n of ['footL', 'footR']) u[n].set(u[n].x * 0.88, u[n].y - 0.16, u[n].z * 0.9); u.sole = 1; u.y = 0.05 * Math.abs(w); u.pitch = 0.4; u.twist = 0.18 * w; u.hips = 0.4; u.head = 0.36;
-      for (const [n, k] of [['L', -1], ['R', 1]]) { const a = k * w; u['hand' + n].set(k * 0.36, 0.02 + 0.2 * a, 0.2 - 0.24 * a); u['blade' + n].set(k * 0.34, -0.62 + 0.3 * a, 0.72); } // the arms pump against the legs, and the axes point back, out of the wall
+      const w = Math.sin(this.phase), { top, low, swing, ready, off } = CLIMB, on = clamp((top - low) * pace(wr, p.speed) / Math.max(1, p.speed), 0.16, 0.7), z = -0.35 - this.out;
+      const step = (k) => { const a = (((this.phase / Math.PI - 0.5 + (k > 0 ? 1 : 0)) % 2) + 2) % 2; let y, lift; // steps since this boot came down
+        if (a < on) { y = lerp(top, low, a / on); lift = 0; }
+        else if (a < swing) { const v = (a - on) / (swing - on); y = low - 0.05 * Math.sin(v * Math.PI); lift = off * smooth(Math.min(1, v * 1.6)); } // pushed off: the leg stays long behind the stride
+        else { const v = clamp01((a - swing) / (ready - swing)), e = smooth(v); y = lerp(low, top + 0.05, e) - 0.05 * smooth((a - ready) / (2 - ready)); lift = off * (1 - e) + 0.3 * Math.sin(v * Math.PI) + 0.07 * e * (1 - smooth((a - 1.86) / 0.14)); } // the knee comes through and up, and the boot waits by the wall for its turn
+        return wallAt(k * 0.13, y, z + lift); };
+      u.footL = step(-1); u.footR = step(1); u.sole = 0.75; u.y = 0.03 + 0.045 * Math.cos(this.phase * 2 + 0.6); u.pitch = -0.02; u.twist = 0.2 * w; u.hips = 0.9; u.head = -0.6; u.look = -0.1 * w;
+      for (const [n, k] of [['L', -1], ['R', 1]]) { const a = k * w; u['hand' + n].set(k * 0.4, 0.14 + 0.05 * a, 0.46 + 0.1 * a); u['blade' + n].set(k * 0.3, -0.5 + 0.15 * a, 0.82); u['elbow' + n].set(k * 0.35, 0, 1); }
     };
     // Braking along a wall: both boots jammed against it out ahead of her, knees bent, hips low, leaning back over them, with the near axe dragging behind.
     const skid = (q, side, k) => {
@@ -551,10 +562,6 @@ export class PlayerArt {
         q.footL.set(-0.3, lerp(-0.94, -1, rise), lerp(0.02, -0.2, rise)); q.footR.set(0.24, lerp(-0.68, -1, rise), lerp(-0.2, 0.24, rise)); q.toe = 0.6 * (1 - rise);
         q.handL.set(lerp(-0.62, -0.4, rise), lerp(0.34 + 0.03 * daze, -0.1, rise), lerp(0.06, -0.2, rise)); q.handR.set(lerp(0.64, 0.4, rise), lerp(0.12, -0.1, rise), lerp(0.06, -0.1, rise)); q.bladeL.set(-0.8, lerp(0.6, -0.2, rise), lerp(0.02, -0.7, rise)); q.bladeR.set(0.9, lerp(-0.4, -0.3, rise), lerp(0.02, -0.7, rise));
       }
-    } else if (p.vault && p.vault.flip) { // round her planted hand on one straight arm, her body and legs in one long line, open in a V at the top. Off the hand she folds up, and comes down on her knees for the slide
-      const u = clamp01((p.vault.t + (alpha - 1) * TICK) / p.vault.time), off = 0.66, long = smooth(u / 0.16), fold = smooth((u - off) / 0.16), down = smooth((u - 0.8) / 0.2), wide = smooth((u - 0.2) / 0.25) * (1 - fold); feet = 44; fast = 48; rate = 38; q.sole = 0; q.twist = 0; q.y = -0.45 * down; q.toe = 0.9 * (1 - down); q.tuck = down; q.pitch = lerp(lerp(0.05, 0.6, fold), -0.3, down); q.head = lerp(-0.35 * long, -0.25, fold);
-      q.handR.set(0.2, lerp(0.95, -0.35, fold), lerp(-0.12, 0.1, fold)); q.bladeR.set(0.5, 0.3, 0.8); q.handL.set(-0.66, lerp(0.3, 0.25, fold), 0.05); q.bladeL.set(-0.75, 0.45, 0.45);
-      q.footL.set(-0.12 - 0.3 * wide, lerp(-0.94 + 0.08 * wide, -0.42, fold), lerp(0.06, -0.22, fold)); q.footR.set(0.12 + 0.3 * wide, lerp(-0.94 + 0.08 * wide, -0.36, fold), lerp(0.02, -0.3, fold)); q.footL.lerp(V(-0.2, -1.03, 0.19), down); q.footR.lerp(V(0.2, -1.03, 0.19), down); // her shins meet the snow first, already folded for the slide
     } else if (p.vault) { // over an edge without breaking stride: one hand planted on it, her weight on that straight arm, and both legs swung past on the other side
       const u = clamp01((p.vault.t + (alpha - 1) * TICK) / p.vault.time), k = p.vault.side < 0 ? -1 : 1, s = k > 0 ? 'R' : 'L', f = k > 0 ? 'L' : 'R', up = smooth(u / 0.35), off = smooth((u - 0.62) / 0.38), over = up * (1 - off); feet = 34; fast = 40; rate = 30; q.sole = 0;
       q.pitch = lerp(0.35, 0.62, over) - 0.3 * off; q.roll = -k * 0.78 * over; q.twist = k * lerp(0.05, 0.32, over); q.head = -0.12 * over; q.hips = 0.4; q.toe = 0.5; q.y = 0;
@@ -562,7 +569,7 @@ export class PlayerArt {
       q['hand' + f].set(-k * lerp(0.42, 0.66, over), lerp(0.05, 0.4, over), lerp(-0.2, -0.3, over)); q['blade' + f].set(-k * 0.7, 0.5, 0.35);
       q['foot' + s].set(-k * lerp(-0.12, 0.42, over), lerp(-0.86, -0.44, over) - 0.2 * off, lerp(0.35, -0.12, up) - 0.2 * off); q['foot' + f].set(-k * lerp(0.12, 0.7, over), lerp(-0.62, -0.26, over) - 0.4 * off, lerp(0.05, -0.38, up) + 0.6 * off);
     } else if (wr) { // on a wall, any way at all: along it, her feet plant on it and the near hand drags behind with its axe. The steeper she goes, the more it's the climb, and both are at the same step
-      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side); if (climb > 0) { const u = rest(); upWall(u); mix(q, u, climb); }
+      this.climbing = climb > 0.5 ? (this.climbing || 0) + dt : 0; feet = lerp(30, lerp(60, 200, smooth(this.climbing / 0.25)), climb); this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side); if (climb > 0) { const u = rest(); upWall(u); mix(q, u, climb); }
       const dug = this.braked = wr.braking && climb < 0.5 ? Math.min(1, (this.braked || 0) + dt / 0.12) : Math.max(0, (this.braked || 0) - dt / 0.15); if (dug > 0) skid(q, side, smooth(dug)); // pressing back: she digs in
     } else if (flipping >= 0 && p.flip.slam && p.flip.spin) { // straight off: the same long line, then the arms snap in to her chest and she spins on it, and opens out as it ends
       const s = p.flip.t + (alpha - 1) * TICK - (line - 0.2), open = smooth((s - 0.58) / 0.14), tight = smooth((s - 0.17) / 0.08) * (1 - open), long = 1 - open; feet = 60; fast = 48; rate = 48; q.twist = 0; q.y = 0; q.pitch = lerp(-0.1, -0.06, long); q.head = lerp(0.3, -0.05, long); q.toe = lerp(0.6, 1, long);
@@ -572,9 +579,10 @@ export class PlayerArt {
       const s = p.flip.t + (alpha - 1) * TICK - (line - 0.2), tuck = smooth((s - 0.19) / 0.09) * (1 - smooth((s - 0.55) / 0.12)), long = 1 - smooth((s - 0.19) / 0.09); feet = 60; fast = 48; rate = 48; q.twist = 0; q.y = 0; q.pitch = lerp(lerp(-0.1, -0.16, long), 1.05, tuck); q.head = lerp(lerp(0.3, -0.05, long), -0.1, tuck); q.toe = lerp(0.6, 1, long);
       q.footL.set(-0.1, lerp(-1.02, -0.3, tuck), lerp(lerp(-0.12, 0.06, long), -0.32, tuck)); q.footR.set(0.1, lerp(lerp(-0.92, -1.04, long), -0.33, tuck), lerp(lerp(0.2, 0.02, long), -0.28, tuck));
       arms([lerp(lerp(0.56, 0.4, long), 0.36, tuck), lerp(lerp(0.4, -0.3, long), -0.02, tuck), lerp(lerp(-0.15, 0.26, long), -0.24, tuck)], [lerp(0.85, 0.35, long), lerp(lerp(0.3, -0.75, long), -0.25, tuck), lerp(0.1, 0.6, long)]);
-    } else if (flipping >= 0) { // a backflip: she snaps into a tight tuck right off the wall, whips over, and kicks open at the end
+    } else if (flipping >= 0) { // a backflip, or a front flip off the top of a wall: she snaps into a tight tuck right off the wall, whips over, and kicks open at the end
       feet = 46; fast = 44; rate = 40; const tuck = smooth((flipping - 0.1) / 0.14) * (1 - smooth((flipping - 0.62) / 0.16)); q.twist = 0; q.pitch = lerp(-0.2, 1, tuck); q.head = lerp(0.5, -0.1, tuck); q.toe = 0.7;
       q.footL.set(-0.12, lerp(-0.96, -0.32, tuck), lerp(-0.14, -0.3, tuck)); q.footR.set(0.13, lerp(-0.92, -0.35, tuck), lerp(0.2, -0.27, tuck)); arms([lerp(0.5, 0.36, tuck), lerp(0.5, -0.02, tuck), lerp(-0.2, -0.24, tuck)], [0.85, lerp(0.3, -0.25, tuck), lerp(-0.4, 0.45, tuck)]);
+      if (p.flip.front) { const open = smooth((flipping - 0.55) / 0.2); arms([lerp(0.42, 0.24, tuck), lerp(lerp(0.14, 0.2, open), -0.2, tuck), lerp(lerp(0.4, 0.12, open), -0.36, tuck)], [lerp(0.35, 0.22, tuck), lerp(-0.45, -0.75, tuck), lerp(lerp(0.8, 0.5, open), 0.55, tuck)]); } // off the run: her arms start back where they trailed, wrap in round her shins, and open low at the end
     } else if (kick >= 0 && wall === 0) { // off a side run: coiled for two frames, then the wall-side leg drives out dead straight in one snap, the other knee comes up, the arms fly open, and she holds the line before she loosens
       const s = p.kick.side > 0 ? 'R' : 'L', o = s === 'R' ? 'L' : 'R', k = p.kick.side > 0 ? 1 : -1, go = clamp01((kick - 0.07) / 0.12), out = go * go * (3 - 2 * go), done = clamp01((kick - 0.7) / 0.3); feet = lerp(48, 16, done); fast = lerp(38, 11, done); rate = lerp(34, 14, done);
       q.y = -0.12 * (1 - out); q.twist = -k * lerp(-0.1, 0.35, out); q.roll = k * lerp(-0.12, 0.42, out) * (1 - done); q.pitch = lerp(0.6, 0.12, out); q.toe = 0.9 * out; q.head = 0.05;
@@ -630,7 +638,7 @@ export class PlayerArt {
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
-    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK * (p.own || 1) : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
+    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK * (p.swinging || 1) : this.swing; this.cutting = cutting; if (!cutting) this.bite = false;
     const hers = dt * (p.primed || cutting ? p.own || 1 : 1); // in Focus the world is slow and her slashes aren't
     if ((p.primed || cutting || held)) {
       const between = (n) => (!p.slice ? 0 : p.slice.was && p.slice.was[n] !== undefined ? lerp(p.slice.was[n], p.slice[n] || 0, alpha) : p.slice[n] || 0); // drawn between two steps, like everything else
@@ -699,7 +707,7 @@ export class PlayerArt {
     }
     // An arm on a rope points along it, whatever the rest of her is doing.
     if (p.vault && p.vault.at) { // the planted hand stays on the edge while she goes past it, as far as her arm reaches
-      const u = p.vault.t / p.vault.time, k = p.vault.side < 0 ? -1 : 1, on = clamp01(u / 0.08) * (1 - smooth((u - (p.vault.flip ? 0.64 : 0.62)) / (p.vault.flip ? 0.08 : 0.2))), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), to = p.vault.at.clone().add(V(0, 0.06, 0)).sub(this.group.position).applyQuaternion(this.group.quaternion.clone().invert()), root = V(k * B.shoulder, B.spine, -0.03).applyQuaternion(turn).add(V(0, B.pelvis + o.y, 0)), arm = to.sub(root).clampLength(0, ARM), at = root.add(arm); o[k > 0 ? 'handR' : 'handL'].lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), on);
+      const u = p.vault.t / p.vault.time, k = p.vault.side < 0 ? -1 : 1, on = clamp01(u / 0.08) * (1 - smooth((u - 0.62) / 0.2)), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), to = p.vault.at.clone().add(V(0, 0.06, 0)).sub(this.group.position).applyQuaternion(this.group.quaternion.clone().invert()), root = V(k * B.shoulder, B.spine, -0.03).applyQuaternion(turn).add(V(0, B.pelvis + o.y, 0)), arm = to.sub(root).clampLength(0, ARM), at = root.add(arm); o[k > 0 ? 'handR' : 'handL'].lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), on);
     }
     if (sliding && p.world) { // her boots press on the wall she slides down, and never go through it, however she's turned
       const n = V(p.wallSlide.n.x, 0, p.wallSlide.n.z).normalize(), at = this.group.position, hit = p.world.raycast(at, n.clone().negate(), 1.6); if (hit) { const own = n.clone().applyQuaternion(this.group.quaternion.clone().invert()); for (const f of ['footL', 'footR']) o[f].addScaledVector(own, Math.max(0, 0.09 - hit.dist - o[f].dot(own) - 0.08 * own.y)); }

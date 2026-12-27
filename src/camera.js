@@ -12,6 +12,7 @@ const ROUND = { own: 0.35, time: 0.6, in: 0.15, pull: 0.16 }; // turning it more
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
 
+const NONE = [];
 export class ChaseCamera {
   constructor(world) { this.solid = world; this.world = Object.create(world); this.yaw = 0; this.pitch = 0; this.reset(V()); }
   reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1, over: V() }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = this.lastLook = null; this.position = pos.clone(); this.target = pos.clone(); }
@@ -25,7 +26,7 @@ export class ChaseCamera {
   pointing(yaw, pitch) { const c = Math.cos(pitch); return V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c); }
   // Swung round on her hook along a wall, she'd come running back at the camera. So it comes round with her, by way of facing the wall, and stops as soon as you turn it yourself.
   round(p) {
-    const w = p.wallRun, r = this.turnsBack; if (w && w.swing && !this.calm) { if (!r || r.w !== w) this.turnsBack = { w, on: true, by: 0, was: this.aimYaw }; } else if (r) r.on = false; const o = this.turnsBack; if (!o) return;
+    const w = p.wallRun, r = this.turnsBack; if (w && (w.swing || w.turned) && !this.calm) { if (!r || r.w !== w) this.turnsBack = { w, on: true, by: 0, was: this.aimYaw }; else { r.on = true; r.left = undefined; } } else if (r) r.on = false; const o = this.turnsBack; if (!o) return;
     const own = this.aimYaw - o.was; o.by += Math.abs(own); if (!w || w !== o.w || !w.way || !o.on && (o.left = (o.left ?? ROUND.time) - TICK) < 0) { this.turnsBack = null; return; } o.was = this.aimYaw; if (o.by > ROUND.own) return;
     const at = flat(w.way).addScaledVector(w.n, -ROUND.in - Math.abs(w.way.y)), off = Math.atan2(-at.x, -at.z) - this.aimYaw, by = Math.atan2(Math.sin(off), Math.cos(off)) * ROUND.pull; this.aimYaw += by; this.yaw += by; o.was = this.aimYaw;
   }
@@ -41,7 +42,7 @@ export class ChaseCamera {
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
   tick(player, look = this.look) {
-    this.world.convexes = [...this.solid.convexes || [], ...this.solid.eaves || []]; // the roofs' edges are only in its way, not in hers
+    const { convexes = NONE, eaves = NONE } = this.solid; if (this.from !== convexes || this.eaves !== eaves) { this.from = convexes; this.eaves = eaves; this.world.convexes = [...convexes, ...eaves]; } // the roofs' edges are only in its way, not in hers
     this.round(player); this.watch(player); const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
     const pos = player.pos, dt = TICK, { right, base } = this.base(pos, look), was = this.was = this.now, now = this.now = { ...was };
     // In the air the camera hangs a little toward where you were over half a second ago, so gassing hard

@@ -64,11 +64,10 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { #list header button { display: inline-flex !important; } }
 
 /* A hint about dragging would sit on the game's own words. Once you're eaten there's nothing to tap for. */
-.gym.over #grip, .gym #burst em, .gym #grip p { display: none; } .gym.ingame #tell { bottom: 310px; }
+.gym.over #grip, .gym #grip p { display: none; } .gym.ingame #tell { bottom: 310px; }
 .gym #look { display: none; }
 .gym #own { background: var(--glass); } .gym #own:hover { background: #33506f; }
 .gym #grip div { bottom: 252px; }
-@media (hover: none) { .gym #burst em { display: none; } }
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { .gym.ingame #own { display: none; } } /* the game's words land there */
 @media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { .gym #cutword { top: 106px; } } /* below the angles */
 @media (max-width: 359px) { #run .bar button { min-width: 36px; } #run #go { width: 44px; } .gym #open { font-size: 14px; padding: 0 8px; } }
@@ -82,7 +81,7 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 }
 
 /* The dial and its runes are smaller here, over the timeline, with the words on both sides of them as in play. */
-.gym #hud { --mid: 210px; } .gym #burst { zoom: .62; bottom: calc(166px / .62); } .gym #burst > span { display: none; } .gym #cutword { padding: 0 8px; }
+.gym #hud { --mid: 210px; } .gym #burst { zoom: .62; bottom: calc(166px / .62); } .gym #cutword { padding: 0 8px; }
 @media (max-height: 700px) { .gym #burst { zoom: .46; bottom: calc(160px / .46); } .gym.ingame #tell { bottom: 262px; } }
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { .gym #cutword#cutword { display: flex; height: auto; bottom: 306px; } .gym #cutword#cutword > .under { text-align: center; } .gym #cutword#cutword > .bonuses { justify-content: center; } }
 @media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { .gym #hud { --mid: 24px; } }

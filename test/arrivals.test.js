@@ -18,8 +18,8 @@ test('Giants arrive faster and more can be alive the longer you last', () => {
   for (let t = 10; t <= 720; t += 10) { const now = arrivals(t); assert.ok(now.wait < last.wait && now.alive >= last.alive && now.few >= last.few); last = now; }
   assert.deepEqual([last.wait, last.alive, last.few], [4, 10, 3]); assert.equal(arrivals(5000).wait, 4);
 });
-test('Every so often there is a breather when nobody arrives', () => {
-  const { log } = watch(5, 3, turning, (g, i) => { if (i % 400 === 0 && g.giants.length) g.giants[0].gone = true; });
+test('Every so often there is a breather when nobody arrives, as long as someone is left', () => {
+  const { log } = watch(5, 3, turning, (g, i) => { if (i % 400 === 0 && g.giants.length > 1) g.giants[0].gone = true; });
   assert.ok(log.length > 12); assert.ok(arrivals(95).breather && !arrivals(80).breather && !arrivals(120).breather); for (const e of log) assert.ok(!arrivals(e.time).breather, `arrived at ${e.time}`);
 });
 test('There are never more giants alive than the limit for that moment', () => {
@@ -37,6 +37,9 @@ test('A run starts with two giants already in town, well apart', () => {
 test('With too few left to fight, the next giant comes within seconds', () => {
   const { log } = watch(1, 2, turning, (g, i) => { if (i === 100) for (const t of g.giants) t.gone = true; });
   assert.ok(log[SPAWN.start].time < 2 + SPAWN.soon + 1);
+});
+test('With nobody left at all the next one comes at once, even in a breather', () => {
+  for (const at of [5, SPAWN.rest.from + 2]) { const g = new Game(city, { seed: 5 }), p = g.player; g.seat = g.conjure = () => {}; g.tick(input(p)); g.time = at; g.kills = g.killsSeen = 1; g.spawnIn = 15; for (const t of g.giants) t.gone = true; g.tick(input(p)); assert.equal(arrivals(at).breather, at > 90); for (let i = 0; i < 3; i++) g.tick(input(p)); assert.equal(g.giants.filter((t) => !t.dead).length, 1, `at ${at}`); }
 });
 test('Until your first kill or 75 seconds, only the nearest giant comes for you', () => {
   watch(1.4, 4, turning, (g) => { if (g.time < 0.1) return; const live = g.giants.filter((t) => !t.dead), near = live.reduce((a, t) => (Math.hypot(t.pos.x - g.player.pos.x, t.pos.z - g.player.pos.z) < Math.hypot(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z) ? t : a)); const after = live.filter((t) => t.lure).length; if (g.time < SPAWN.alone - 0.1) assert.ok(after <= 1 && live.length <= 2); else if (g.time > SPAWN.alone + 0.1) assert.equal(after, live.length); void near; });

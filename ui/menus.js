@@ -18,7 +18,7 @@ function item(b) {
   const text = b.textContent.trim(), cap = 48; b.setAttribute('aria-label', text); b.innerHTML = `${carve(text, cap)}${carve(text, cap, 'ember')}`; b.children[0].classList.add('ice'); b.children[1].classList.add('ember');
   const w = parseFloat(b.children[0].getAttribute('width')); b.style.width = `${w + 62 + 116}px`; hang(b, 62 + w + 102, 0.29);
 }
-const rows = () => $$('.settings label, .key:not(.fixed)').forEach((r) => { if (!r.querySelector('.rope')) hang(r, -10, 0.125, !narrow && r.dataset.side === 'right'); });
+const rows = () => $$('.settings label, .settings .pick, .key:not(.fixed)').forEach((r) => { if (!r.querySelector('.rope')) hang(r, -10, 0.125, !narrow && r.dataset.side === 'right'); });
 // A slider's track is a splinter of ice that fills up.
 function track(input) {
   if (!input.closest('.track')) { const t = document.createElement('span'); t.className = 'track'; input.replaceWith(t); t.append(document.createElement('i'), input); }
@@ -27,7 +27,7 @@ function track(input) {
 const tracks = () => { $$('.settings input[type=range]').forEach(track); rows(); };
 
 const current = () => $$('.screen').find(shown), choices = (s) => $$('button, input', s).filter((e) => shown(e) && !e.disabled);
-const ROW = '.item, .settings label, .key:not(.fixed), .plain';
+const ROW = '.item, .settings label, .settings .pick, .key:not(.fixed), .plain:not(.picks .plain)';
 let moving = false; // by your own mouse or keys, not a screen that just opened
 function pick(e) { const s = e.closest('.screen'), row = e.closest(ROW); if (moving && s && row && !row.classList.contains('on')) tell('move'); if (s && row) for (const b of $$(ROW, s)) b.classList.toggle('on', b === row); }
 // Says what you did, for the sounds: 'move' onto another item, or 'choose' one.
@@ -65,7 +65,7 @@ export function startMenus() {
   let over = null, last = null;
   document.addEventListener('mousemove', (e) => {
     const spot = `${e.clientX},${e.clientY}`; if (last === spot) return; last = spot; const r = e.target.closest(ROW); if (r === over) return; over = r;
-    const b = r && (r.matches('button') ? r : r.querySelector('input, button')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
+    const b = r && (r.matches('button') ? r : r.querySelector('input, [aria-checked=true], button:not([aria-checked])')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
   });
   document.addEventListener('mousedown', (e) => { if (body.dataset.screen !== 'play' && !e.target.closest('button, input, label, a')) e.preventDefault(); }); // a click on nothing keeps your place
   document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) setTimeout(() => { location.href = b.dataset.page; }, 160); /* long enough to hear the choice */ else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
@@ -79,8 +79,9 @@ export function startMenus() {
       const y = here.offsetTop, side = (k) => k.dataset.side || 'left', to = $$('.key:not(.fixed)').filter((k) => shown(k) && side(k) !== side(here)).sort((a, b) => Math.abs(a.offsetTop - y) - Math.abs(b.offsetTop - y))[0]; e.preventDefault(); to.focus({ preventScroll: true }); return;
     }
     if (/^Arrow(Left|Right)$/.test(e.code) && here.closest('.clip-row')) { const all = $$('button', here.closest('.clip-row')), to = all[all.indexOf(here) + (e.code === 'ArrowRight' ? 1 : -1)]; e.preventDefault(); if (to) to.focus({ preventScroll: true }); return; }
+    if (/^Arrow(Left|Right)$/.test(e.code) && here.closest('.picks')) { const all = $$('button', here.closest('.picks')), to = all[all.indexOf(here) + (e.code === 'ArrowRight' ? 1 : -1)]; e.preventDefault(); if (to) { to.focus({ preventScroll: true }); to.click(); } return; }
     const by = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (!by) return;
-    const s = current(); if (!s) return; const all = choices(s).filter((b) => b === here || !b.matches('.bin')), at = all.indexOf(here), now = s.querySelector('.on'); if (!all.length) return;
+    const s = current(); if (!s) return; const all = choices(s).filter((b) => b === here || !b.matches('.bin, .picks [aria-checked=false]')), at = all.indexOf(here), now = s.querySelector('.on'); if (!all.length) return;
     e.preventDefault(); body.classList.add('keyboard'); (at < 0 ? all.find((b) => now && now.contains(b)) || all[0] : all[(at + by + all.length) % all.length]).focus({ preventScroll: true });
   }, true);
   new MutationObserver(() => { over = null; first(); if (body.dataset.panel && !['menu', 'pause'].includes(body.dataset.screen)) delete body.dataset.panel; fit(); }).observe(body, { attributes: true, attributeFilter: ['data-screen', 'data-panel'] });

@@ -41,17 +41,17 @@ export const RUNWALL = {
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
   brake: { slow: 35, look: 0.5 }, // running along a wall and pressing back the way she came, she loses this much speed a second (m/s) until she only slides. Turning just the camera round, with the same keys held, does nothing for the first `look` seconds
   slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 1.1, aimed: { plain: 0.33, from: 0.15, out: 0.12, range: 90, most: 3, wide: 0.09, beside: 1.3, over: 0.8 }, gap: 0.6, hardest: 45, most: 90, spin: 0.94 }, // `aimed`: with no key held the big one goes straight off the wall, `plain` radians up. With one, looking off the wall by more than `from`, the big one goes where the crosshair is, at least `out` of it off the wall, and within `most` m or `wide` (radians) of a neck up to `range` m away it passes `beside` that and a little `over` it. The rest: hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back all the speed she came in with, up to `most`, and a burst's surge on top. Within 20 degrees of straight off the wall or the ground (a cosine over `spin`) she spins round her own length instead of flipping. Slower than a burst, there's no big one
-  mantle: { over: 20, reach: 0.85, time: 0.6, off: 0.66, arm: 1.02, round: 3.5, out: 21, up: 1.3, in: 1.9 }, // at the top of a climb: rising faster than `over` you just fly up off it. Slower, or stalling within `up` of the edge, she takes hold of it, `reach` over her middle, and front flips over her hand onto the roof, `in` meters along it. She swings round it on a straight arm, `arm` from her middle, and it lets go at `off` of the way, `round` radians over, and she slides on at `out`
+  edge: { up: 1.3, in: 1.9 }, over: 7, clear: 1.5, // the edge of a roof over a slanting run: how far over her it can be, and how far in the roof goes on. At the top of a climb she flies on up off it, and rising at `over` or more she goes into a front flip, moving in at `clear`, just enough not to catch on the edge
   bend: { none: 0.17, more: 1.4, most: 1.22, turn: 3, along: 0.7, beside: 0.55, level: 0.3, wait: 0.1 }, // along a wall, looking up or down by more than `none` (10 degrees) bends her path that way, by `more` of the rest and at most `most` (70 degrees), turning `turn` radians a second. So does a hook that's reeling, once it's more than `level` (17 degrees) above or below her. A climb turns into a run along the wall when she looks at least `along` of the way along it and no higher than `level` for `wait` seconds, or a reeling hook is at least `beside` of the way along it
   face: { on: 0.94, off: 0.75, wait: 0.25, along: 0.34, slow: 0.25, ease: 0.8, climb: 0.87, level: 0.8 }, // facing the wall (the cosine of how far off it she looks, to start and to stop, after `wait` seconds), the keys take her any way over it. Straight up she's `slow` slower than along it, and that comes and goes by `ease` a second. `climb` and `level`: how steep (sine) counts as a climb.
-  round: { rate: 5.5, size: [3.5, 8], least: 2.2, off: 1.5, near: 20, free: 0.35 }, // past a hook at least `off` m to the side of her way and no further than `near`, the rope swings her round over the wall: about `rate` radians a second, on a circle of `size` m or as wide as the rope makes it, never under `least`. Let go, she runs on that way, and for `free` seconds no key changes it
+  round: { turns: 1.5, free: 0.35 }, // on a wall the rope swings her round as it does in the air. Turning faster than `turns` (rad/s) counts as a swing, for how she leans and for the camera. Let go, and for `free` seconds no key changes her way
   slide: { wait: 0.2, climb: 70, touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this. Held toward the wall for `wait` seconds, she speeds up it by `climb` (m/s each second) until it's a run
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   next: { step: 1.2, gap: 1, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
   graze: { most: 1.1, ends: 3, soon: 0.25, straight: 0.94, short: 0.4, held: 0.9 }, // a trunk, a post or the end of a wall that a step aside of at most `most` m clears, and that's over within `ends` m or `soon` seconds, is no wall to run on: she passes it, going the way she was. Hit within 20 degrees of straight on it still counts. A run cut off sooner than `short` with the keys still pointing the way she came also ends that way
   above: 0.35, lip: { ahead: 0.2, most: 10, speed: 20, dive: 14 }, // a hook this far above her (the sine of the angle) pulls her up a wall she reaches, key or no key, and out round anything that sticks out of it by up to `most` m
   early: 0.12, // Space this long before you touch a wall still jumps off it
-  kick: { speed: 13, out: [0.75, 0.88] }, // a jump off a side run: a burst gives 16. `out` is how much of it goes away from the wall, more the further you look away
+  kick: { speed: 13, out: [0.75, 0.88], faced: { off: 1, most: Math.PI / 4, more: 0.21, back: [Math.PI / 2, Math.PI * 0.75] } }, // a jump off a side run: a burst gives 16. `out` is how much of it goes away from the wall, more the further you look away. `faced`: with W held it goes where you face, up to `most` from the wall (radians), and `more` with the key away from the wall as well. For `off` seconds after it she only catches that wall again if she steers into it
   straight: 3, // head-on enough to run up from level flight: this much more into the wall than along it, about 18 degrees off
   steep: 1.2, // the same when a hook hauls you in, or you're too slow to run along it. Or you run up when you hit it more head-on than this, along it otherwise
   keep: 0.97, fall: 0.6, drag: 0.99946, least: 25, boost: 4, fades: [20, 34], gain: 30, pop: 2.5, rise: 0.6, sink: 0.3, even: 3.5, // along: nearly all of your speed kept (`drag`, about 4% gone a second, none below `least`), falling speed partly too (`fall`), and you're brought up to at least `least`, or `boost` more than you had, less of it the faster you are (none past the second of `fades`), `gain` m/s each second. You keep the speed you came up with, against `rise` of gravity, then sink with `sink` of it, and falling speed eases off at `even`
@@ -69,12 +69,12 @@ export const RUNWALL = {
   touch: 0.4, towLift: 0.8, towClimb: 36, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
   stick: 0.28, // how long you stay on a wall you're climbing or sliding down after you let go of the key or pull back
   grace: 0.3, up: 8, hopUp: 11, hopOut: 3, leap: 18, leapMore: 7, leapTop: 26, leapOut: 9, flipOut: 14, flipNear: 11, flipUp: 8.5, slamOut: 16, slamUp: 15, flipTime: 0.5,
-  pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
+  pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 4.2] }, // steps: meters each, and the fewest and most a second
 };
 export const KNEE = { start: 19, end: 11.5, steer: 85, drag: 0.0165, brake: 5, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, `drag` is what the snow takes (0.0275 until 2026-12-26), holding back brakes, holding on along it goes a little further
 
 // Every jump but the plain one off the ground is a punchy jump: all its speed on the first step, the camera left behind and opened up, a shake, a blast off whatever she jumped from. This is how hard each one is, with the wall jump as 1.
-export const PUNCH = { side: 1, flip: 1, slam: 1.3, leap: 0.85, hop: 0.85, slide: 0.75 };
+export const PUNCH = { side: 1, flip: 1, slam: 1.3, leap: 0.85, hop: 0.85, slide: 0.75, over: 0.8 };
 // A jump out of a knee slide, on the ground or a roof: `up` more than a plain jump (m/s), and this much more speed the way she's going, less of it from the first of `fades` and none past the second. It comes back `again` seconds after the last one, so sliding and jumping over and over doesn't beat the hooks.
 export const SLIDEJUMP = { speed: 10, up: 1.5, fades: [22, 40], again: [1, 3.5] };
 
@@ -97,7 +97,7 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
 // `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is, since at 3 she could burst up forever and never come down, and at 4 a player who only dashes still scored more than one who mixes in the hook. None while she holds a slash. `cut` and `kill`: how many a hit gives. Mike: "let's make runes more expensive. 2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
 // `runes`: how many she has. The game as it is gives her all six, three on the back of her belt and three in front. The full game is to start with the three on the back. A full `tank` is all of them, and each costs `cost`.
-export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.2, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65 }; // `safe`: nothing can hurt or grab her for this long after a dash starts, and she's drawn see-through for just as long (src/art/thin.js)
+export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.045, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65 }; // `off`: how far up a dash from the ground has to point (its rise, about 2.5 degrees) to leave it instead of skimming into a slide. `safe`: nothing can hurt or grab her for this long after a dash starts, and she's drawn see-through for just as long (src/art/thin.js)
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
@@ -116,7 +116,7 @@ export const HANDS = {
 };
 
 // How near she must come to a part for a plain slash to cut it, and other reaches (m).
-export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
+export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
@@ -124,6 +124,7 @@ export const SLASH = {
   taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
   nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
+  meets: 0.06,             // in Focus a swing let go on a red circle lasts this much longer (s) than she takes to get there
   sees: [0.1, 0.8],        // a full charge marks another giant this long (s) before it's in reach: red with the first, white with the second
   evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
   slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
@@ -137,7 +138,7 @@ export const SLASH = {
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
 export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
-  knock: { shake: 3, hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
+  knock: { shake: 3, hit: 7, fall: 5, push: 0.45 }, burn: { from: 0.5, wide: 0.3 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
 
@@ -168,9 +169,10 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   move: { slide: 400, wall: 400, dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash, a Focus Jump or a Focus Follow-Up. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
+  friendly: 600, // for getting the laser giant to burn another enemy. Mike: "you could trick him into lasering people"
   hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
   gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
-  warrior: 300, stealth: 200, // for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
+  warrior: 300, stealth: 200, camped: 200, // `camped`: still climbing out of the ground, in place of stealth. Mike: "spawn camped". The others are for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
   frenzy: 300, // for killing it while it's blinded and thrashing about
@@ -203,6 +205,7 @@ export const GIANT = {
   handHeals: 15, kneeHeals: 5, footGrows: 1.1, buds: 1.8, backBite: 3.6, // buds: how long before a hand or foot is back you can see it growing. backBite: flat on its back with no hands or feet, how near its face it can still bite you
  
   eatTime: 5.417 * 0.85,
+  gaze: { wide: 0.87, near: 0.6 }, // it only bites who its face is turned to: within `wide` (50 degrees) of straight ahead of it, or right at its face, `near` m from the middle of its head
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
@@ -218,25 +221,30 @@ export const GIANT = {
 
 // The laser giant (src/starer.js), on top of the wall or on a roof. In seconds: `first` before he first looks for you, `wake` while his own eyes shut and the third one opens, `aim` for the thin light to grow while it follows you, `hold` while it stands still, `fire` for the beam, `rest` between two. `hurt`: how long he rests after a cut.
 // `dodge`: at this speed (m/s) and over, the beam never gets you. It was 48, where the picture starts to shake; Mike: "the laser should miss you when you're going a little bit slower" (2026-12-27). `hunt`, `swing`: how quickly it closes in on you, and swings round to your other side. `sweep`: how fast the beam comes after you, `miss` how far from you it burns past, `width` how near is a hit.
-// `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians).
+// `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians). `eye`: how far his eye turns in his head, 30 degrees, and `turn` how fast his head comes round (radians a second).
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
-export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 62, hunt: 26, swing: 8, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35,
-  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70, roof: 0.5 }; // `roof`: how often he sits on a house instead of the wall
+export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 62, hunt: 26, swing: 8, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, eye: 0.52, turn: 1.4,
+  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70, roof: 0.5,
+  tip: { to: 1.32, pull: 5, thud: 0.8, up: 1.7 } }; // `roof`: how often he sits on a house instead of the wall. `tip`: over on his side with a hand gone: how far (rad), how hard he's pulled over, the thud, and how long (s) he takes to sit up again
 
 // The witch (src/witch.js), in the sky. In seconds: `fade` to spin in or out of sight, `first` before she starts, `gather` for the star of ice between her hands to grow, `throw` for the throw, `rest` after a spell is gone, `hop` between two slow teleports.
 // `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that.
-// `pull`: how fast (m/s) she comes to you on your hook. `hold`: how far from her body you hang on it. `arm`: how close a cut on her carries you in, at `lunge` m/s.
-export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, pull: 22, arm: 1.7, hold: 2.2, lunge: 36, hit: 1.4, parry: 6.5, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
+// `hold`: how far from her body you hang on it. `arm`: how close a cut on her carries you in, at `lunge` m/s.
+export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, arm: 1.7, hold: 2.2, lunge: 36, hit: 1.4, parry: 6.5, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
 // How her spell hunts. It starts at a fair speed and never stops gaining, so nobody outruns it for long, and it turns harder the longer it lives. `back`: once it's sent back to her.
 // `view`: she only starts a spell when you're looking her way (the cosine of how far off), and after `lost` seconds of not being seen she turns up where you are looking.
 // She and the laser giants take turns, so "hide or go fast" and "stand and hit it back" never come at once. `turn`: how long one kind waits before the other kind holds off for it.
 export const TURN = 4;
-export const HUNT = { start: 38, gain: 13, most: 100, turn: 2.6, more: 0.9, life: 9, back: { speed: 150, turn: 9 } };
+export const HUNT = { start: 20, gain: 7.5, most: 70, turn: 2.6, more: 0.9, life: 9, back: { speed: 320, turn: 26 } };
+// Sending things back (src/parry.js). Her spell goes after whoever is within `off` degrees of her aim, up to `far` meters off. The beam goes straight, to a part within `off` degrees or `near` meters of her aim. `neck`: the neck counts as this much nearer to her aim than it is.
+// `reach`: how near his beam has to be (m), `late`: how long after the slash it still counts, `lasts`: how long the beam then goes on at least (s). `hits`: how near the spell has to get (m), `tires`: when it stops missing him (s), `gone`: when one with nobody to chase is over (s).
+export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, late: 0.12, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 2 }, tires: 2.5, gone: 4 };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
 // A block of ice she can tap her way out of takes `STRUGGLE.ice` taps, fewer than a hand, because she's falling meanwhile. It melts by itself after `melts` seconds. `crash`: a hit that takes more speed than this (m/s) breaks it and costs `HEARTS.crash`.
 // In a giant's hand the ice comes first, and his clock runs at `held` of its speed meanwhile. `safe`: a moment after breaking out when nothing gets her.
-export const FREEZE = { stand: 0.9, most: 4, slide: 0.8, knock: 6, melts: 5, crash: 24, held: 0, safe: 0.5 };
+// `crash`, `headOn`: in the ice she breaks on a surface she hits faster than this straight into it (m/s), and within this many degrees of head-on, which is the same line as between a slam and a wall run. Any flatter and the ice slides along it. Mike: "high velocity and almost normal to the surface".
+export const FREEZE = { stand: 0.9, most: 4, slide: 0.8, knock: 6, melts: 5, crash: 24, headOn: 18,  held: 0, safe: 0.5 };
 
 // Past the outer edge of the big wall: over `from` m/s she flies on out, and the wind brings her back, `pull` (1/s2) times how far out she is and at least `least` (m/s2), up to `home` m/s.
 export const EDGE = { from: 9, slip: 0.4, pull: 5.5, least: 14, most: 220, home: 34, over: 4, lift: 280 };

@@ -23,11 +23,19 @@ export const HOURS = {
 };
 // What's different with the light worked out ahead of time. The sun stands higher and along the street, so half of the street lies in it. tools/light-bake.cpp has the same sun.
 const AHEAD = { late: { at: [-0.36, 0.50, 0.80], sun: [1.38, 1.08, 0.78], glow: 0xffe2b4, sky: [[-0.1, 0xd2cbd2], [0.02, 0xdccfcd], [0.09, 0xb3bcd8], [0.24, 0x7196d2], [0.5, 0x4470b8], [1, 0x24488c]] }, dusk: {} };
+// A test, ?light=haze: a lower sun that comes across the street, so it falls on the snow in patches between long shadows; shade that drifts from blue to violet; and air that glows, more toward the sun, so far things fade into the sky. Giants fade much less than the town does.
+// The light worked out ahead of time is the same one, so only the live sun and its shadows have moved.
+const HAZY = ASK?.get('light') === 'haze', MIST = { uMist: { value: new THREE.Color() }, uDawn: { value: new THREE.Color() }, uAloft: { value: new THREE.Color() }, uThick: { value: new THREE.Vector2(30, 260) } }; // uThick: where it starts, and how far on it's two thirds there
+if (HAZY) {
+  AHEAD.late = { at: [-0.40, 0.49, 0.77], sun: [2.05, 1.62, 1.28], beam: [0, 0, 0], rim: [0.72, 0.78, 0.94], mist: 0xccc9ea, glow: 0xf1e7f0, thick: [50, 230], cloud: [0.92, 0.88, 1.0], sky: [[-0.1, 0xc3cbe6], [0.05, 0xcfd3ec], [0.18, 0xb3c3ea], [0.36, 0x84a8e2], [0.62, 0x4f7fca], [1, 0x2c58a0]] };
+  AHEAD.dusk = { at: [-0.40, 0.44, 0.80], sun: [2.2, 1.30, 0.94], beam: [0, 0, 0], rim: [0.62, 0.66, 0.90], mist: 0x837fc4, glow: 0xf0a9b4, thick: [45, 220], cloud: [0.70, 0.56, 0.84], sky: [[-0.1, 0x9c84b8], [0.05, 0xbb92be], [0.17, 0x9484c6], [0.33, 0x5f70bc], [0.58, 0x324c9c], [1, 0x192a6c]] };
+}
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
 const U = { uFine: RICH, uDice: { value: WOOD ? dice() : null }, uFarSun: { value: null }, uFarAt: { value: new THREE.Matrix4() }, uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `${SNOW ? '#define SNOW_NEW' : ''}
 ${WOOD ? FINISH_PARS : ''}
+${HAZY ? 'uniform vec3 uMist, uDawn, uAloft; uniform vec2 uThick; float slow(vec2 p) { return 0.5 + 0.25 * sin(p.x * 0.071 + 1.7 * sin(p.y * 0.043)) + 0.25 * sin(p.y * 0.059 + 1.3 * sin(p.x * 0.037) + 2.0); }' : ''}
 uniform vec3 tSun, tLift, tFire, tSkin, tBlush, tRune, tToSun, tSunAt, tBeam; uniform float tInner; uniform vec4 uFeet[6]; varying vec3 vSpot;
 #ifdef MOVES
 uniform vec4 uBeside[4]; uniform float uReach[4]; uniform vec3 uFacing[4];
@@ -102,6 +110,11 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #elif BAKED != 3 && defined(SNOW_NEW)
   { float turn = dot(n.xz - flat_.xz, tToSun.xz); warm *= 1.0 + 0.9 * turn; light *= 1.0 + 0.5 * turn; light = mix(light, light * vec3(1.16, 1.05, 0.99), smoothstep(0.0, 0.2, turn)); light = mix(light, light * vec3(0.90, 0.95, 1.04), smoothstep(0.0, 0.2, -turn)); float hue = fNoise(p.xz * 0.035); light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.24) * mix(vec3(1.02, 1.13, 1.09), vec3(1.30, 1.10, 1.08), hue); } // shade drifts between blue and violet
   #endif` : ''}
+${HAZY ? `
+  #ifndef MOVES
+  { float shade_ = 1.0 - lit, cold = 1.0 - smoothstep(0.0, 0.25, light.r - light.b * 0.55); light *= mix(vec3(1.0), mix(vec3(0.94, 1.12, 1.16), vec3(1.32, 1.0, 1.18), slow(p.xz)), shade_ * cold); // the shade drifts from clear blue to violet, but not where a fire lights it
+    light *= 1.0 - 0.12 * lit; }
+  #endif` : ''}
   warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                    // the edge of a shadow blushes
   return haze(p) + body * (light + warm) + glowing + tLift * ${WOOD ? '(BAKED == 0 && wood_ ? 0.0 : 1.1)' : '1.1'} * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown
 }
@@ -170,6 +183,13 @@ float sunHere(sampler2D map, vec2 size, float bias, vec4 at, vec3 p, vec3 n) {
 `;
 const SHADOWS = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', SOFT + '\nfloat getShadow('), LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \], directionalLightShadow\.shadowMapSize, directionalLightShadow\.shadowIntensity, directionalLightShadow\.shadowBias, directionalLightShadow\.shadowRadius, vDirectionalShadowCoord\[ i \] \)/, '( dot( normal, directLight.direction ) <= 0.0 ) ? 1.0 : sunHere( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ], vSpot, inverseTransformDirection( normal, viewMatrix ) )');
 
+// The glowing air: thicker the farther you look and lower down, brighter toward the sun. Giants and everything else that moves keep nearly all of themselves.
+const MISTY = `{ vec3 way_ = vSpot - cameraPosition; float far_ = length(way_); way_ /= far_; float thick_ = (1.0 - exp(-max(far_ - uThick.x, 0.0) / uThick.y)) * mix(exp(-max(vSpot.y - 16.0, 0.0) / 60.0), 1.0, smoothstep(120.0, 320.0, far_)), gaze_ = max(dot(way_, tSunAt), 0.0);
+  #ifdef MOVES
+  thick_ *= 0.15;
+  #endif
+  if (!(dot(gl_FragColor.rgb, vec3(1.0)) >= 0.0)) gl_FragColor.rgb = uMist; // a broken dot would be a black speck in the pale air
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(mix(uMist, uAloft, smoothstep(0.02, 0.32, way_.y)), uDawn, 0.85 * gaze_ * gaze_ * gaze_), 0.82 * thick_); } // the color of the sky behind it at that height`;
 // Puts the light into a material the game already made. The picture's alpha says what glows: 0 on fires, lit windows and weak spots, 1 on everything else.
 const kinds = new WeakMap(); // which light picture each material reads: 0 the town's faces, 1 the ground, 2 snow on roofs, 3 the air around things that move
 const done = new WeakSet(), lit = new WeakMap(), still = new WeakSet(); // `still` is what the town and the snow are made of. Everything else moves, and lamps light it from their own side
@@ -187,9 +207,9 @@ function paint(m) {
     s.fragmentShader = s.fragmentShader.replace('vec4(1.0, 1.0, 1.0, vA', 'vec4(tPuff, 0.5 * vA'); s.vertexShader = s.vertexShader.replace('min(look.x, far * 0.5)', 'min(look.x * 2.5 + 0.8, far * 0.5)'); });
   if (m.isMeshBasicMaterial && m.vertexColors && m.transparent && m.blending === THREE.NormalBlending) return change(m, 'puff', (s) => { s.uniforms.tPuff = U.tPuff; s.fragmentShader = 'uniform vec3 tPuff;\n' + s.fragmentShader.replace(END, 'outgoingLight *= tPuff;\n' + END); }); // puffs of snow, steam and ice, white as the hour lets them be
   if (!m.isMeshLambertMaterial) return;
-  const how = kinds.get(m) ?? 3; lit.set(m, ahead); change(m, () => (ahead ? how : 'live') + (m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves'), (s) => { Object.assign(s.uniforms, U); if (ahead) { s.fragmentShader = `#define BAKED ${how}\n` + s.fragmentShader; if (how === 0) s.vertexShader = `attribute vec2 lit; varying vec2 vLit; ${WOOD ? 'attribute vec4 rim; attribute vec4 lay; varying vec4 vRim; varying vec4 vLay;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vLit = lit; ${WOOD ? 'vRim = rim; vLay = lay;' : ''}`); } if (m.userData.weak) s.fragmentShader = '#define ICE\n' + s.fragmentShader; if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
+  const how = kinds.get(m) ?? 3; lit.set(m, ahead); change(m, () => (ahead ? how : 'live') + (m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves'), (s) => { Object.assign(s.uniforms, U, MIST); if (ahead) { s.fragmentShader = `#define BAKED ${how}\n` + s.fragmentShader; if (how === 0) s.vertexShader = `attribute vec2 lit; varying vec2 vLit; ${WOOD ? 'attribute vec4 rim; attribute vec4 lay; varying vec4 vRim; varying vec4 vLay;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vLit = lit; ${WOOD ? 'vRim = rim; vLay = lay;' : ''}`); } if (m.userData.weak) s.fragmentShader = '#define ICE\n' + s.fragmentShader; if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
     s.vertexShader = 'varying vec3 vSpot;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vSpot = (modelMatrix * w).xyz; }');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', PARS + REACH + 'void main() {').replace('#include <shadowmap_pars_fragment>', SHADOWS).replace('#include <lights_fragment_begin>', LIGHTS)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', PARS + REACH + 'void main() {').replace('#include <shadowmap_pars_fragment>', SHADOWS).replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <fog_fragment>', HAZY ? MISTY : '#include <fog_fragment>')
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', 'vec3 outgoingLight = storybook(diffuseColor.rgb, reflectedLight.directDiffuse, directionalLights[0].color, inverseTransformDirection(normal, viewMatrix)) + totalEmissiveRadiance;'
         + (m.userData.weak ? '\n { float thin = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 1.5); outgoingLight += tInner * vec3(0.006, 0.042, 0.090) * (0.6 + 1.3 * thin); }' : m.vertexColors ? '\n if (vColor.b > 2.0 && vColor.r < 1.0) outgoingLight = tRune;' : ''));
     if (m.userData.tally) s.fragmentShader = s.fragmentShader.replace(END, END + '\n if (texture2D(map, vMapUv).a < 0.5) discard; gl_FragColor.a = 1.0 - 0.45 * smoothstep(0.4, 0.8, totalEmissiveRadiance.b);'); // the words on the death screen's stone
@@ -247,8 +267,8 @@ class Glow {
          vec2 far = (u - sun.xy) * vec2(sun.z, 1.0); c += beam * 0.12 * sun.w * exp(-dot(far, far) * 1.1) * (1.0 - 0.6 * clamp(c, 0.0, 1.0)); float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), rim, smoothstep(0.35, 0.95, e)); gl_FragColor = sRGBTransferOETF(vec4(c, 1.0)); { vec3 s = clamp(gl_FragColor.rgb, 0.0, 1.0); gl_FragColor.rgb = mix(s, s * s * (3.0 - 2.0 * s), 0.28); } // a little more depth between light and shade
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { g: null, rim: U.tRim.value, power: GLOW.power, sun: new THREE.Vector4(), beam: U.tBeam.value }); // half a step of even noise, so slow changes of color never show bands
   }
-  size(r, w, h) { if (this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; const make = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
-    this.full = make(w, h, { depthBuffer: true, samples: r.getPixelRatio() > 1.5 ? 2 : 4 }); this.down = Array.from({ length: FEW }, (_, i) => make(w / 2 ** (i + 2), h / 2 ** (i + 2))); this.back = this.down.slice(0, -1).map((t) => make(t.width, t.height)); }
+  size(r, w, h) { const smooth = this.samples ?? (r.getPixelRatio() > 1.5 ? 2 : 4); if (this.w === w && this.h === h && this.smooth === smooth) return; this.free(); this.w = w; this.h = h; this.smooth = smooth; const make = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
+    this.full = make(w, h, { depthBuffer: true, samples: smooth }); this.down = Array.from({ length: FEW }, (_, i) => make(w / 2 ** (i + 2), h / 2 ** (i + 2))); this.back = this.down.slice(0, -1).map((t) => make(t.width, t.height)); }
   free() { for (const t of [this.full, ...(this.down || []), ...(this.back || [])]) if (t) t.dispose(); }
   // Looking toward the sun, the whole picture warms and lifts softly from that side.
   toSun(camera) { const to = SUN.clone().transformDirection(camera.matrixWorldInverse), z = Math.max(0.35, -to.z), k = 0.5 / Math.tan(camera.fov * Math.PI / 360), a = camera.aspect; this.last.uniforms.sun.value.set(0.5 + to.x / z * k / a, 0.5 + to.y / z * k, a, clamp01(0.35 - to.z * 0.9)); }
@@ -288,7 +308,7 @@ export class Storybook {
   start(name = this.pick()) {
     if (!this.packs[name]) name = Object.keys(this.packs)[0] || name; const pack = this.packs[name]; ahead = !!pack; if (pack) for (const k in pack) U[k].value = pack[k];
     const h = { ...HOURS[this.hour = name], ...(ahead && AHEAD[name]) }, { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
-    this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); MIRROR.low.value.set(h.sky[2][1]); MIRROR.high.value.set(h.sky[4][1]); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true; this.moved = true;
+    this.sky[0].geometry.setAttribute('color', this.domes[name + ahead] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.mist ?? h.haze); if (h.mist) { MIST.uMist.value.set(h.mist); MIST.uDawn.value.set(h.glow); MIST.uAloft.value.set(h.sky[3][1]); MIST.uThick.value.set(...h.thick); scene.fog.near = 40; scene.fog.far = 760; } MIRROR.low.value.set(h.sky[2][1]); MIRROR.high.value.set(h.sky[4][1]); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true; this.moved = true;
   }
   // Takes the picture of the whole town's shadows again. Call it when part of the town goes, like a gate knocked down.
   townChanged() { this.moved = true; }
