@@ -17,7 +17,7 @@ import { diedAs } from './effects.js';
 import { focusTime } from './focus.js';
 import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
-import { Pace, Counter, Card, levels } from './pace.js';
+import { Pace, Counter, Card, levels, QUALITY, TARGETS } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
 import { Replay } from './replay.js';
@@ -49,10 +49,9 @@ keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 let steps = new Clock();
-const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') || params.has('dev') ? document.createElement('output') : null; // ?dev and ?fps show how fast it's running
+const settings = {}, looks = () => levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null, settings.quality), pace = new Pace(looks()), fps = params.has('fps') || params.has('dev') ? document.createElement('output') : null; // ?dev and ?fps show how fast it's running
 const counter = new Counter(); let card = null;
 let screen = 'loading', last = 0, drawn = 0;
-const settings = {};
 let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
 const show = (name) => { if (name !== 'play' && hold) hold.cancel(); screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
@@ -75,7 +74,7 @@ function boot() {
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'), n = document.createElement('span'), more = document.createElement('small'); more.textContent = note; n.append(name, more); l.className = key === 'autohook' ? 'tick thumb-only' : 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(n, b); box.append(l); boxes.push(b); }
     set(store.get(key, d));
   }
-  if (scene && scene.feel) feelPanel();
+  graphics(); if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize();
   $('noGpu').hidden = !view.software || !!store.get('noGpuSeen', 0); $('noGpuOk').onclick = () => { store.set('noGpuSeen', 1); $('noGpu').hidden = true; };
   $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; $('clip1').onclick = $('clip2').onclick = clipThat; $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
@@ -100,6 +99,19 @@ function boot() {
   if (fps) { card = new Card(view.renderer.getContext()); fps.id = 'fps'; document.body.append(fps); }
   if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
+// How good it looks at best, and whether it may look plainer to hold a frame rate. Mike: "Have presets like low, medium, high for quality, and make it so you could set a target frame rate, default to 60 for the auto, but the target frame rate thing is disabled when auto is disabled".
+function graphics() {
+  settings.quality = QUALITY[store.get('quality', 2)] || 'High'; settings.auto = !!store.get('auto', 1); settings.target = TARGETS.includes(store.get('target', 60)) ? store.get('target', 60) : 60;
+  const parts = [], use = (change) => { Object.assign(settings, change); store.set('quality', QUALITY.indexOf(settings.quality)); store.set('auto', settings.auto ? 1 : 0); store.set('target', settings.target); apply(); }, apply = () => { pace.set({ list: looks(), auto: settings.auto, target: settings.target }); for (const p of parts) p(); resize(); };
+  const make = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; }, named = (name, note) => make('span', {}, name, make('small', { textContent: note }));
+  for (const box of document.querySelectorAll('.settings')) {
+    const picks = QUALITY.map((q) => { const b = make('button', { type: 'button', className: 'plain', textContent: q, onclick: () => use({ quality: q }) }); b.setAttribute('role', 'radio'); parts.push(() => { b.setAttribute('aria-checked', settings.quality === q); }); return b; }), group = make('span', { className: 'picks' }, ...picks); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-label', 'Graphics Quality');
+    const tick = make('input', { type: 'checkbox', onchange: () => use({ auto: tick.checked }) }), rate = make('input', { type: 'range', min: 0, max: TARGETS.length - 1, step: 1, oninput: () => use({ target: TARGETS[rate.value] }) }), said = make('output'), row = make('label', { className: 'tick' }, named('Target Frame Rate', 'For Auto-Optimize'), rate, said);
+    parts.push(() => { tick.checked = settings.auto; rate.value = TARGETS.indexOf(settings.target); rate.setAttribute('aria-valuetext', `${settings.target} frames a second`); said.textContent = settings.target; rate.disabled = !settings.auto; row.classList.toggle('off', !settings.auto); });
+    box.append(make('div', { className: 'pick' }, make('span', { textContent: 'Graphics Quality' }), group), make('label', { className: 'tick' }, named('Auto-Optimize', 'Lowers quality to stay smooth'), tick), row);
+  }
+  apply();
+}
 // The gym's feel page: sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
 function feelPanel() {
   document.body.classList.add('feeling');
@@ -115,7 +127,7 @@ function feelPanel() {
   }
   addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
 }
-function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); RICH.value = pace.now.glass ? 1 : 0; if (view.look) view.look.bloom = pace.now.bloom !== false; if (screen === 'pause' || screen === 'taught') view.render(); }
+function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); RICH.value = pace.now.glass ? 1 : 0; if (view.look) { view.look.bloom = pace.now.bloom !== false; view.look.glow.samples = pace.now.samples; } if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
   clips.tick(about, true); clips.reset(); film.reset();   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
@@ -230,7 +242,7 @@ function frame(raw, now = Infinity) {
   else if (screen === 'menu') front.frame(view); else if (screen === 'clip') replay.frame(dt);
 }
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
+  requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return; pace.see(raw);
   ahead(); if (screen === 'play' && raw < 0.5 && !scene && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; if (card) card.start(); view.render(); if (card) card.end(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (drawn === 2) document.body.classList.add('seen'); // the first picture is up, so the loading one fades out
