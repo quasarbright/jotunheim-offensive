@@ -39,7 +39,7 @@ export class Touch {
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
     if (this.label.step(p.wouldJump, at)) this.keys.jump.classList.toggle('jumps', this.label.on);
-    if (this.held !== !!p.grabbed) { this.held = !!p.grabbed; this.el.classList.toggle('held', this.held); }
+    const held = !!p.grabbed || p.iced; if (this.held !== held) { this.held = held; this.el.classList.toggle('held', this.held); } this.el.classList.toggle('iced', p.iced);
   }
   press(id, on, t) { this.input.press(id, on, t); }
 

@@ -872,6 +872,7 @@ export class Player {
   get safe() { return this.time < this.safeUntil && !this.dead; }
   get canStun() { return !this.stun && !this.grabbed && !this.evade && !this.dead && this.time >= this.stunSafe; }
   knock(kind, out) {
+    this.thaw('blow');
     this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
     this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
@@ -884,15 +885,24 @@ export class Player {
     return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };
   }
 
-  // Out of hearts to the witch's spell, she's a block of ice. She goes on the way she was flying or sliding, and shatters on what she hits. Mike: "you watch yourself fall and shatter if you were in the air or sliding".
-  freeze() {
+  // The witch's spell turns her into a block of ice. With hearts left (`taps` over 0) she can tap her way out, see `mash` in game.js. Mike: "it should turn you into a block of ice and you should have to mash out of it".
+  // Out of hearts, that's the end of her. She goes on the way she was flying or sliding, and shatters on what she hits. Mike: "you watch yourself fall and shatter if you were in the air or sliding".
+  freeze(taps = 0) {
     this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; }); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = this.focus = this.turned = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = this.primed = this.saved = this.charged = this.heavy = this.super = this.blaze = this.hotBlue = this.lent = this.given = false; this.slowed = this.perfect = this.superAt = this.wound = 0; this.slash = -1; this.accel.set(0, 0, 0);
-    this.frozen = { t: 0, sky: !this.grounded, still: this.speed < 3, broke: false }; this.next.copy(this.pos);
+    this.frozen = { t: 0, sky: !this.grounded, still: this.speed < 3, broke: false, taps, k: 0, tapped: -9 }; this.next.copy(this.pos);
+  }
+  // In the ice, but not for good.
+  get iced() { return !!this.frozen && this.frozen.taps > 0 && !this.frozen.broke; }
+  // Can't do a thing about whatever comes at her. Giants only pick her up then.
+  get helpless() { return !!this.stun || !!this.frozen; }
+  // The ice breaks off her: she broke it herself or it melted ('out'), she crashed ('crash'), or something hit it ('blow'). She keeps her speed.
+  thaw(how) {
+    if (!this.iced) return; this.frozen = null; this.grounded = false; if (how !== 'blow' && !this.grabbed) this.safeUntil = this.time + FREEZE.safe; this.base = this.rot.clone(); this.emit('icebreak', { how, point: this.pos.clone() });
   }
   tickFrozen(input) {
     const f = this.frozen, was = this.vel.clone(); f.t += TICK; this.dt = TICK; this.input = { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false }; this.grounded = false; this.integrate(); this.accel.set(0, 0, 0);
-    const down = this.world.raycast(this.pos, V(0, -1, 0), 1.06, SOLID), hit = was.clone().sub(this.vel).add(V(0, -GRAVITY * TICK, 0)).length() > FREEZE.knock || f.sky && down; if (down) { this.pos.y += 1.03 - down.dist; if (this.vel.y < 0) this.vel.y = 0; this.vel.multiplyScalar(1 - 0.9 * TICK); }
-    this.grounded = !!down; this.next.copy(this.pos).addScaledVector(this.vel, TICK); this.lastVel.copy(this.vel); if (hit || f.t > (f.sky ? FREEZE.most : f.still ? FREEZE.stand : FREEZE.slide)) { f.broke = true; f.hit = was; } // the pieces keep the speed she had
+    const down = this.world.raycast(this.pos, V(0, -1, 0), 1.06, SOLID), lost = Math.max(was.clone().sub(this.vel).add(V(0, -GRAVITY * TICK, 0)).length(), down ? -this.vel.y : 0), hit = lost > FREEZE.knock || f.sky && down; if (f.taps && lost > FREEZE.crash) f.crashed = was; if (down) { this.pos.y += 1.03 - down.dist; if (this.vel.y < 0) this.vel.y = 0; this.vel.multiplyScalar(1 - 0.9 * TICK); }
+    this.grounded = !!down; this.next.copy(this.pos).addScaledVector(this.vel, TICK); this.lastVel.copy(this.vel); if (f.taps) return; if (hit || f.t > (f.sky ? FREEZE.most : f.still ? FREEZE.stand : FREEZE.slide)) { f.broke = true; f.hit = was; } // the pieces keep the speed she had
   }
 
   // --- being caught ---------------------------------------------------------------------------------

@@ -181,7 +181,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
   hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 2, /* how hard they go off: 1 is strong, 2 is the wilder one, which Mike picked */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
-export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
+export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, ice: (level) => 8 + 3 * level }; // `level`: how many hearts were gone when it got her. Mike: "the lower your health is, the harder it is to mash out of stuff"
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
@@ -193,7 +193,7 @@ export const CAMERA = {
 // How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
 export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
-export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, arm: 1, grab: 1, kill: 1 };
+export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, crash: 1, arm: 1, grab: 1, kill: 1 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
@@ -234,7 +234,9 @@ export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, r
 export const TURN = 4;
 export const HUNT = { start: 38, gain: 13, most: 100, turn: 2.6, more: 0.9, life: 9, back: { speed: 150, turn: 9 } };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
-export const FREEZE = { stand: 0.9, most: 4, slide: 0.8, knock: 6 };
+// A block of ice she can tap her way out of takes `STRUGGLE.ice` taps, fewer than a hand, because she's falling meanwhile. It melts by itself after `melts` seconds. `crash`: a hit that takes more speed than this (m/s) breaks it and costs `HEARTS.crash`.
+// In a giant's hand the ice comes first, and his clock runs at `held` of its speed meanwhile. `safe`: a moment after breaking out when nothing gets her.
+export const FREEZE = { stand: 0.9, most: 4, slide: 0.8, knock: 6, melts: 5, crash: 24, held: 0, safe: 0.5 };
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {

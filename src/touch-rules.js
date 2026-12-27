@@ -26,7 +26,7 @@ export class Tether {
     if (!this.auto) { this.missed = false; let pressed = false; while (this.holds.length && this.holds[0][1] <= at) { this.down = this.holds.shift()[0]; pressed ||= this.down; } input.cutDrops = false; input.hooks = p.hooks.map((_, i) => i === 0 && (this.down || pressed)); return; } // a quick tap still counts for a step
     this.missed = false; const state = (i) => p.hooks[i]?.state, busy = (i) => state(i) === 'flying' || state(i) === 'attached', reach = () => { const ok = (i) => p.aim[i]?.ok && p.aim[i].inRange; return ok(this.hand) ? this.hand : p.aim.findIndex((_, i) => ok(i)); };
     const cut = input.slashTap || this.slash && !input.slash; this.slash = input.slash;
-    if (cut || p.grabbed || p.stun || p.dead) { this.want = null; if (!cut) this.taps.length = 0; }
+    if (cut || p.grabbed || p.frozen || p.stun || p.dead) { this.want = null; if (!cut) this.taps.length = 0; }
     const w = this.want; if (w) {
       if (busy(w.hand)) w.out = true;
       else if (w.out) this.want = null; // it came loose

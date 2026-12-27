@@ -1,7 +1,7 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { freshRush, fillRush, runRush, leap, runLeaps } from './rush.js';
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX, TURN } from './config.js';
+import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX, TURN } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, SEATS, roofSeats } from './starer.js';
@@ -49,7 +49,7 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
-    this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
+    this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
     this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.rush = freshRush(); this.leaps = []; // Berserk and how close she is to it, and the jumps of its lightning still on their way
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -61,7 +61,7 @@ export class Game {
     if (!this.over) { p.tick(input); this.noteAir(); }
     this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
-    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkSpells(); this.checkGiantHits(); runLeaps(this); if (this.player.frozen) { if (this.player.frozen.broke) this.die('frozen', this.player.frozen.by); } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten); }
+    if (!this.over) { this.checkGrab(input); this.checkCrash(); this.checkSlash(); this.trees.swing(this); this.checkSpells(); this.checkGiantHits(); runLeaps(this); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten); }
     this.trees.tick(this);
     if (this.spawning) { this.spawn(); this.seat(); this.conjure(); }
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { const down = this.streak >= SCORE.blaze; this.streak = down ? SCORE.fire : 0; this.streakLeft = down ? SCORE.streak : 0; } // Mike: "blue should fade down into yellow, which should fade down into nothing"
@@ -318,7 +318,7 @@ export class Game {
   checkGiantHits() {
     const p = this.player;
     this.playerContact = Math.max(0, this.playerContact - TICK);
-    if (p.grabbed || p.evade || p.frozen) return;
+    if (p.grabbed || p.evade || p.frozen && !p.iced) return;
     for (const t of this.giants) {
       const reach = t.dead ? null : t.reaching, gap = reach ? t.hand(reach).distanceTo(p.pos) : 0; t.handSpeed = reach && t.handGap ? (t.handGap - gap) / TICK : 0; t.handGap = gap; // how fast its hand is closing in
       if (t.dead) { if (p.through > 0) t.passed = true; /* a burst goes right through a dead giant, and it's never solid again after that, so she can't end up stuck inside */ if (!t.passed && t.deadFor < (t.rank === 'shattered' || t.rank === 'pulverized' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
@@ -338,10 +338,10 @@ export class Game {
           const at = t.hand(h), whole = this.armorFirst(t, h, at); if (!whole) t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(at); p.startEvade(); p.earnRunes(); if (!whole) this.emit('evade', { points: this.payCut(at, t), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (p.safe) continue; // she goes right through his fingers
         else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
-        else { p.grab({ giant: t, side: h }); if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
+        else { p.grab({ giant: t, side: h, taps: p.iced ? p.frozen.grip : this.taps }); /* caught in the ice, it's as hard as before the spell */ if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
       }
-      if (!t.hauling) this.bumpInto(t); // he pulls you past his chest and up
+      if (!t.hauling) { const was = p.vel.clone(); this.bumpInto(t); if (p.iced && was.distanceTo(p.vel) > FREEZE.crash) p.frozen.crashed = was; } // he pulls you past his chest and up
     }
   }
   // Readying a slash, slashing, just done, or near enough to the neck to start.
@@ -356,8 +356,9 @@ export class Game {
       if (t.aloft && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
       if (!t.aloft) continue; this.hang(t); if (t.sentHome) { t.returned = 'home'; t.spell = null; this.killGiant(t, 0, 0); continue; } if (!t.coming || p.grabbed) continue;
       if (p.attacking && p.blue && (t.spell.far < HEX.parry || t.touches(p))) { if (this.swing) this.swing.hit = true; const point = t.spell.pos.clone(); p.aimSlice(point); t.parry(); p.earnRunes(); this.emit('parry', { giant: t, point }); p.startFocus('followup', Math.max(p.speed, FOCUS.to)); continue; }
-      if (!t.touches(p) || p.frozen || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; this.emit('spellhit', { giant: t, point });
-      if (this.hearts > HEARTS.spell) { this.hurt(HEARTS.spell, t); continue; } this.hurt(HEARTS.spell, t); this.beaten = null; p.freeze(); p.frozen.by = t; this.emit('frozen', { giant: t, point: p.pos.clone() });
+      if (!t.touches(p) || p.frozen && !p.iced || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); continue; } // ice on ice
+      this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
+      p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
     }
   }
   // The laser giant's beam. With hearts to spare it throws her out of the air. Otherwise she goes to pieces. Mike: "your body can just turn into pieces or something with no blood".
@@ -386,10 +387,24 @@ export class Game {
       }
     }
   }
-  // In a giant's hand you tap the slash key to force it open. Each time out makes the next grip harder, and that fades slowly.
+  // How many taps it takes to get out of whatever gets her now. `gentle`: the tutorial, where it's always the easy one.
+  get taps() { return STRUGGLE.taps(this.lost); }
+  get lost() { return this.gentle ? 0 : HEARTS.full - Math.min(this.hearts, HEARTS.full); }
+  // Tapping in the ice. In a giant's hand it's the ice first, then his fingers.
+  mash(tap) {
+    const p = this.player, f = p.frozen; if (tap) { f.k += 1 / f.taps; f.tapped = this.time; this.emit('tug', { ice: true, k: f.k }); }
+    f.age = (f.age || 0) + TICK; if (f.k >= 1 - 1e-6 || f.age >= FREEZE.melts) p.thaw('out');
+  }
+  // Flown into something hard in the ice: it breaks, and so does a heart. Mike: "if you have a high-speed collision with something, when you're in a block of ice, it breaks the ice and hits you for another hit".
+  checkCrash() {
+    const p = this.player, f = p.frozen; if (!p.iced || !f.crashed || p.grabbed) return;
+    if (this.hearts <= HEARTS.crash) { this.hurt(HEARTS.crash, f.by); this.beaten = null; f.broke = true; f.hit = f.crashed; return; }
+    p.thaw('crash'); this.hurt(HEARTS.crash, f.by);
+  }
+  // In a giant's hand you tap the slash key to force it open. The fewer hearts she had, the harder.
   checkGrab(input) {
     const p = this.player, g = p.grabbed, tap = (input.slash && !this.heldF) || input.slashTap; this.heldF = input.slash;
-    if (!g) { this.grip = Math.max(0, this.grip - TICK / STRUGGLE.fade); return; }
+    if (!g) { if (p.iced) this.mash(tap); return; }
     this.grabTime += TICK;
     const { giant, side } = g, spot = giant.hand(side);
     if (giant.dead || !giant.holding && !(g.chop && g.chop.cut)) { p.letGo(); return; } // killed, or hurt enough to drop you
@@ -397,12 +412,13 @@ export class Game {
     const out = palmOf(giant, side); g.facing ??= p.forward.dot(out) < 0 ? -1 : 1; // looking into its palm, or out at you, whichever way she was caught
     if (g.chop) { this.tickChop(g, spot, out); return; }
     p.pos.copy(spot); p.next.copy(spot); p.rot.slerp(lookRotation(out.multiplyScalar(g.facing)), 1 - Math.exp(-14 * TICK));
-    if (tap) { this.struggle += 1 / STRUGGLE.taps(this.grip); g.tugAt = this.time; this.emit('tug', { giant, side }); }
+    if (p.iced) { giant.eatAt += TICK * (1 - FREEZE.held); this.mash(tap); if (this.grabTime >= giant.eatAt) this.die('eaten', giant); return; }
+    if (tap) { this.struggle += 1 / (g.taps || STRUGGLE.taps(0)); g.tugAt = this.time; this.emit('tug', { giant, side }); }
     if (this.grabTime >= this.dropAt) { // only in the tutorial, where it lets go by itself
       this.struggle = 0; giant.letGo(); giant.settle(); giant.contact = 1; giant.clock.attack = 2; giant.bump = 0.5; p.breakFree(this.away(giant)); this.emit('escape', { giant, side, dropped: true, point: spot.clone(), dir: UP.clone() }); return;
     }
     if (this.struggle >= 1 - 1e-6) { // out: the hand is forced open, and she takes it off at the wrist before she goes
-      this.grip += 1; this.struggle = 0; g.chop = { t: 0, from: p.pos.clone(), arm: side === 'R' ? -1 : 1, cut: false }; this.emit('escape', { giant, side, point: spot.clone(), dir: UP.clone() }); return;
+      this.struggle = 0; g.chop = { t: 0, from: p.pos.clone(), arm: side === 'R' ? -1 : 1, cut: false }; this.emit('escape', { giant, side, point: spot.clone(), dir: UP.clone() }); return;
     }
     if (this.grabTime >= giant.eatAt) this.die('eaten', giant);
   }
@@ -419,5 +435,5 @@ export class Game {
     if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
-  die(how, giant, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
+  die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
 }

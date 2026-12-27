@@ -308,7 +308,7 @@ export class Giant {
   canFace(p) { return !this.chipped || Math.abs(this.facing(p)) < GIANT.stiff; }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
-    this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.stun || !this.canFace(player.pos)) return false;
+    this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos)) return false;
     const low = this.aggro || this.point('neckSpot', player.pos).distanceTo(player.pos) < GIANT.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
     if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
       if (low > GIANT.biteWindup) { this.saving = true; return false; }
@@ -427,11 +427,11 @@ export class Giant {
     } else if (p.length() <= R * 1.05 && p.y <= 2 && front) kind = both ? null : 'low';
     // Down by its feet it kicks when you're a bit in front, stomps when you're beside or behind a leg or right under it, and now and then reaches down for you instead. Knocked down, you can only be picked up.
     const near = Math.hypot(now.x, now.z);
-    if (!kneeling && now.y <= 2.6 && near < 6.2 && player.canStun !== false && !player.stun) {
+    if (!kneeling && now.y <= 2.6 && near < 6.2 && player.canStun !== false && !player.helpless) {
       const foot = now.z < -2.4 && Math.abs(now.x) < 2.6 && player.canStun ? 'kick' : near < 3.6 && player.canStun ? 'stomp' : null, can = kind === 'low' || kind === 'grab';
       if (foot && !(can && this.rand() < GIANT.grabInstead)) kind = foot;
     }
-    if (this.only && kind && !(player.stun)) { if (!['kick', 'stomp'].includes(kind)) return false; kind = this.only; } // the gym shows one at a time
+    if (this.only && kind && !player.helpless) { if (!['kick', 'stomp'].includes(kind)) return false; kind = this.only; } // the gym shows one at a time
     if (!kind) return false;
     let side = p.x < 0 ? 'L' : 'R';
     if (kind === 'stomp' || kind === 'kick') p.copy(now); else if (this.injured[side] > 0) { if (Math.abs(p.x) > 2) return false; side = side === 'L' ? 'R' : 'L'; }
@@ -443,7 +443,7 @@ export class Giant {
   feel(player, dt) {
     if (!player || player.grabbed || this.blind > 0 || !['idle', 'turn', 'kneel'].includes(this.state)) return;
     const wide = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) > 9, gap = wide ? 9 : Math.min(...this.shape.map((c) => closestOnSegment(player.pos, c.a, c.b).distanceTo(player.pos) - c.r));
-    this.felt = gap < GIANT.close ? this.felt + dt : Math.max(0, this.felt - dt); if (this.felt < GIANT.closeFor || player.stun) return;
+    this.felt = gap < GIANT.close ? this.felt + dt : Math.max(0, this.felt - dt); if (this.felt < GIANT.closeFor || player.helpless) return;
     const p = this.in(player.pos), near = p.x < 0 ? 'L' : 'R', side = this.injured[near] > 0 ? (near === 'L' ? 'R' : 'L') : near, low = p.y < 3 && this.state !== 'kneel'; if (this.injured[side] > 0 && !low) return;
     this.felt = 0; this.alert = Math.max(this.alert, GIANT.alertLimit); this.attack = { kind: low ? 'stomp' : 'back', side: low ? near : side, aim: p, hit: false, kneeling: this.state === 'kneel' }; this.go('attack'); this.emit('attack', { kind: this.attack.kind });
   }

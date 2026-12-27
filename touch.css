@@ -18,7 +18,7 @@
 [data-screen=menu] #fps { display: none; } #fps { position: fixed; left: 50%; top: calc(4px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 2px 8px; background: var(--navy); font-size: 13px; white-space: nowrap; pointer-events: none; }
 #touch .pad, #touch .grapple, #touch .jump, #touch .drop { transition: opacity .15s; } #touch.held :is(.pad, .grapple, .jump, .drop) { opacity: .3; }
 #touch.held .slice { animation: call .24s infinite alternate; } #touch.held .slice .rim { fill: var(--ember); fill-opacity: .9; } @keyframes call { to { transform: scale(1.08); } } body.calm #touch.held .slice { animation: none; }
-#touch.held .slice.on { animation: none; transform: scale(.9); } #touch.held .slice.on .rim { fill: #fff1c9; }
+#touch.held.iced .slice .rim { fill: #8fd4f5; } #touch.held .slice.on { animation: none; transform: scale(.9); } #touch.held .slice.on .rim { fill: #fff1c9; }
 /* Berserk's button is the dial itself, a little bigger than the rest. */
 .touch #gauge { display: none; } #touch .drop.dial { right: 84px; bottom: -4px; width: 88px; height: 88px; } #touch .dial .press { font-size: 15px; bottom: 3%; } #touch .dial .secs { font-size: 18px; bottom: 3%; } #touch .drop.on { transform: scale(.92); }
 /* a tap with nothing in reach */
