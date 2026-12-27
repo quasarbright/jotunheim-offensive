@@ -12,10 +12,10 @@ const tilt = (d, deg, off = 0.05) => d.clone().multiplyScalar(Math.cos(deg * D))
 const at = (out, along, y) => w.foot.clone().addScaledVector(w.out, out).addScaledVector(w.along, along).setY(y);
 function wallrun(deg, { v = 30, y = deg < 0 ? 17 : 8, ticks = 45 } = {}) { const g = fresh(at(0.7, 2, y)), p = g.player; g.spawning = false; p.grounded = false; p.vel.copy(w.along).multiplyScalar(v).setY(1); p.lastVel.copy(p.vel); let on = 0, low = 99; run(g, ticks, () => { if (p.wallRun) { on++; low = Math.min(low, p.speed); } return { look: tilt(w.along, deg), y: 1 }; }); return { rise: p.pos.y - y, on, low }; }
 
-test('Running on a wall, looking up bends her up it and looking down bends her down, with no speed lost, and looking about level changes nothing', () => {
+test('Running on a wall, looking up bends her up it and looking down bends her down, up at three quarters of her speed at the least, and looking about level changes nothing', () => {
   const level = wallrun(0), up = wallrun(35), steep = wallrun(60), down = wallrun(-35); assert.ok(level.on > 20);
   assert.ok(up.rise > level.rise + 5, `${up.rise} against ${level.rise}`); assert.ok(steep.rise > up.rise + 3, `${steep.rise}`); assert.ok(down.rise < level.rise - 4, `${down.rise}`);
-  for (const deg of [-8, 8]) assert.ok(Math.abs(wallrun(deg).rise - level.rise) < 0.2, `${deg}`); for (const r of [up, steep, down]) assert.ok(r.low > 26, `${r.low}`);
+  for (const deg of [-8, 8]) assert.ok(Math.abs(wallrun(deg).rise - level.rise) < 0.2, `${deg}`); assert.ok(down.low > 26, `${down.low}`); for (const r of [up, steep]) assert.ok(r.low > 30 * 0.74, `${r.low}`);
 });
 test('Climbing a wall and looking along it turns the climb into a run that way, and looking up keeps her climbing', () => {
   const go = (side, deg) => { const g = fresh(at(4, 14, 6)), p = g.player; g.spawning = false; p.grounded = false; p.vel.copy(into).multiplyScalar(18).setY(18); let t = 0, kind = ''; run(g, 60, () => { if (p.wallRun) { t++; kind = p.wallRun.kind; } const l = into.clone().multiplyScalar(Math.cos(side * D)).addScaledVector(w.along, Math.sin(side * D)); return { look: t > 8 ? tilt(l, deg, 0) : into.clone(), y: 1 }; }); return { kind, v: p.vel.dot(w.along) }; };
@@ -53,8 +53,8 @@ test('A kill keeps its words on screen when a smaller cut lands with it, and the
 // Mike: "blue jumps should have the same short term charge thing".
 test('A big flip off a wall or a hard landing leaves her charged like a kill does, a late jump doesn’t, and a stronger charge she has stays', () => {
   const jump = (wait, how = () => {}) => { const g = fresh(at(10, 14, 12)), p = g.player; g.spawning = false; p.vel.copy(into).multiplyScalar(40).setY(2); p.lastVel.copy(p.vel); let slam = 0, gone = 0; how(p); run(g, 110, () => { if (p.slammed) slam++; if (p.flip) gone++; if (gone === 10) how(p, true); return { look: slam ? w.out.clone() : into.clone(), jumpPressed: slam === wait && !!p.slammed, slash: gone > 40 && gone < 45 }; }); return { p, gone }; };
-  let hot = 0; const early = jump(10, (p, now) => { if (now) hot = p.hot; }); assert.ok(early.gone && hot > 1, `${hot}`);
-  let late = 1; jump(48, (p, now) => { if (now) late = p.hot; }); assert.equal(late, 0);
-  const g = fresh(at(10, 14, 12)), p = g.player; p.hot = CHAIN.hot; p.hotBlue = true; p.heat(); assert.ok(p.hotBlue); p.hot = 0; p.primed = true; p.charged = false; p.heat(); assert.ok(p.charged && !p.hot);
-  const land = fresh(V(0, 25, 120)), q = land.player; land.spawning = false; q.grounded = false; q.vel.set(0, -38, -14); let down = 0, had = 0; run(land, 80, () => { if (q.landing) down++; if (q.flip) had = Math.max(had, q.hot); return { jumpPressed: down === 6 }; }); assert.ok(had > 1, `${had}`);
+  let saved = false; const early = jump(10, (p, now) => { if (now) saved = p.focusSaved; }); assert.ok(early.gone && saved);
+  let late = true; jump(48, (p, now) => { if (now) late = p.focusSaved; }); assert.ok(!late);
+  const g = fresh(at(10, 14, 12)), p = g.player; p.hotBlue = true; p.heat(); assert.ok(p.hotBlue && p.focusSaved); p.primed = true; p.charged = false; p.heat(); assert.ok(p.charged && !p.hot);
+  const land = fresh(V(0, 25, 120)), q = land.player; land.spawning = false; q.grounded = false; q.vel.set(0, -38, -14); let down = 0, had = 0; run(land, 80, () => { if (q.landing) down++; if (q.flip) had = Math.max(had, q.focusSaved ? 2 : 0); return { jumpPressed: down === 6 }; }); assert.ok(had > 1, `${had}`);
 });

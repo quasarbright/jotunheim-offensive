@@ -1,9 +1,10 @@
 // The fire she catches on a run of kills: orange from the third, a little bigger and blue from the fifth. There's very little of it: a thin line of light round her,
 // a few small flames low round her feet, and a spark now and then. All of it is behind her, and nothing hangs in the air round her. When she flies they stream back along her path. It keeps clear of her axes, which only ever glow yellow for a charge. It flares up on every kill and sinks as the time for the
 // next one runs out, so it is the timer. `glow` marks it for the bloom of a light that has one.
+import { SCORE } from '../config.js';
 import { THREE, V, clamp01, lerp } from '../math.js';
 
-export const BURN = { orange: 3, blue: 5, fade: 2.4 }; // which kill lights it and which turns it blue, and the seconds over which it dies down
+export const BURN = { orange: SCORE.fire, blue: SCORE.blaze, fade: 2.4 }; // which kill lights it and which turns it blue, and the seconds over which it dies down
 const smooth = (x) => x * x * (3 - 2 * x), MOST = 220, UP = V(0, 1, 0);
 // How it burns right now: `level` 0 to 2, and `k`, 1 while there's plenty of time and 0 when it's out.
 export function burning(game) {

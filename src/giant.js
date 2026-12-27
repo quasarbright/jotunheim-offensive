@@ -65,7 +65,7 @@ export function solvePose(p) {
   const head = (v) => rotY(rotZ(rotX(p.headTurn ? rotY(v, p.headTurn) : v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
   j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.45));
   j.mouth = head(V(0, B.neck + 0.42 - 0.48 * gapes(p.jaw), -1.45)); /* the middle of the gap: it goes down with the jaw */ j.face = head(V(0, B.neck + 1.45, -1.75));
-  j.eyes = head(V(0, B.neck + 1.47, -1.4));
+  j.eyes = head(V(0, B.neck + (p.brow || 1.47), -1.4)); // `brow`: the laser giant's one that counts is in his forehead
   j.neckSpot = torso(V(0, B.spine + 0.85, 0.75));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
@@ -247,6 +247,7 @@ export class Giant {
   get covered() { const s = this.coverSide; if (!s) return false; const h = this.hand(s); return h.distanceTo(this.point('neckSpot', h)) < GIANT.cover.hand; }
   // Whether that hand is between `from` and his neck.
   guards(from) { if (!this.covered) return false; const h = this.hand(this.coverSide), n = this.point('neckSpot', from); return closestOnSegment(h, n, n.clone().addScaledVector(dir(from.clone().sub(n)), 4)).distanceTo(h) < GIANT.cover.wide; }
+  get eyeOpen() { return this.blind <= 0; } // whether its eyes can be cut
   get aggro() { return this.alert >= GIANT.alertLimit; }
   // It takes a giant a few seconds to notice you: sooner when you are close, in front of it or hooked
   // to it, and hardly ever from behind. Losing sight of you for a while makes it forget.

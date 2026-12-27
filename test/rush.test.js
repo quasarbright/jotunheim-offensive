@@ -13,8 +13,8 @@ const run = (g, s, o = () => ({})) => { const seen = []; for (let i = 0; i < Mat
 const kill = (g) => { const t = g.addGiant(V(0, 0, -99), 0), was = g.rush.left; g.swing = { full: true }; g.killGiant(t, 45, 0); return g.rush.left - was; };
 // Mike: "there could be a gauge that fills up. And once that fills up, you could press Q".
 test('The gauge starts empty, only scoring fills it, more in a streak but only so much more, and it says so once it is full', () => {
-  const g = fresh(V(0, 60, 0)); run(g, 2); assert.equal(g.rush.left, 0); const got = [kill(g), kill(g), kill(g)]; assert.ok(got[0] > 0.15 && got[0] < 0.3, `${got}`); assert.ok(Math.abs(got[1] - got[0] * RUSH.streak) < 1e-9 && Math.abs(got[2] - got[1]) < 1e-9, `${got}`);
-  g.events.length = 0; kill(g); kill(g); assert.equal(g.rush.left, 1); assert.equal(g.events.filter((e) => e.type === 'rushready').length, 1);
+  const g = fresh(V(0, 60, 0)); run(g, 2); assert.equal(g.rush.left, 0); const got = [kill(g), kill(g), kill(g)]; assert.ok(got[0] > 0.08 && got[0] < 0.15, `${got}`); assert.ok(Math.abs(got[1] - got[0] * RUSH.streak) < 1e-9 && Math.abs(got[2] - got[1]) < 1e-9, `${got}`);
+  g.events.length = 0; for (let i = 0; i < 5; i++) kill(g); assert.equal(g.rush.left, 1); assert.equal(g.events.filter((e) => e.type === 'rushready').length, 1);
 });
 test('Its key does nothing until it is full. Then runes never run out for as long as it says, points fill nothing meanwhile, and it ends empty', () => {
   const g = fresh(V(0, 300, 0)), p = g.player; g.rush.left = 0.99; assert.deepEqual(run(g, 0.02, () => ({ rush: true })), ['norush']); assert.ok(!g.rush.on);
@@ -28,7 +28,7 @@ test('A kill gives two runes, a cut one, and by themselves they come one every 6
 });
 test('Slow motion that comes by itself is long enough to look round in, and the charged attack after it has time of its own', () => {
   const c = new Clock(), wait = (s) => { for (let i = 0; i < s * 60; i++) c.advance(1 / 60, i / 60, () => {}); }; assert.ok(FOCUS.span(0) >= 1 && FOCUS.span(99) >= 2.5 && FOCUS.span(0, 'jump') >= 1.5);
-  focusTime({ type: 'focus', how: 'followup', time: 1 }, c); wait(0.6); assert.equal(c.pace, FOCUS.rate); focusTime({ type: 'burst' }, c); assert.equal(c.pace, 1); wait(0.4); focusTime({ type: 'focuscut' }, c); wait(FOCUS.attack - FOCUS.ease - 0.05); assert.equal(c.pace, FOCUS.rate); focusTime({ type: 'slashed' }, c); assert.equal(c.pace, 1, 'and over with the swing');
+  focusTime({ type: 'focus', how: 'followup', time: 1 }, c); wait(0.6); assert.equal(c.pace, FOCUS.rate); focusTime({ type: 'burst' }, c); assert.equal(c.pace, 1); wait(0.4); focusTime({ type: 'focuscut' }, c); wait(FOCUS.attack - FOCUS.ease - 0.05); assert.equal(c.pace, FOCUS.rate); focusTime({ type: 'slashed' }, c); assert.equal(c.pace, FOCUS.rate, 'and there is time for another swing');
 });
 test('Two necks in one swing both count as a Double Kill', () => {
   const g = fresh(V(0, 40, 0)), a = g.addGiant(V(0, 0, 0), 0), b = g.addGiant(V(20, 0, 0), 0); g.swing = { full: true }; g.events.length = 0; g.killGiant(a, 40, 0); g.killGiant(b, 40, 0, false, true); const [x, y] = g.events.filter((e) => e.type === 'kill'); assert.equal(y.times, 2); assert.equal(y.points, x.points * 3); assert.equal(g.score, x.points * 4); assert.equal(g.topKill.points, x.points * 2);
@@ -41,7 +41,7 @@ test('A cut pays a quarter of the bonuses a kill would, every time', () => { con
 // Mike: "your attacks should all be like fully supercharged for the whole time".
 test('In Berserk every slash is Supercharged with nothing to charge, a tap and a hooked one too, and it pays no Supercharged bonus', () => {
   for (const hooked of [false, true]) { const g = fresh(V(0, 200, 0)), p = g.player; Object.assign(g.rush, { left: 1, on: true }); if (hooked) p.hooks[0] = Object.assign(p.hooks[0], { state: 'attached', target: V(0, 230, -20), giant: null }); run(g, 0.1, () => ({ slash: true, hooks: [hooked] })); run(g, 0.16, () => ({ hooks: [hooked] })); assert.ok(p.attacking && p.heavy && p.blue && p.cutRed, `${hooked}`); }
-  const g = fresh(V(0, 60, 0)), pay = (red) => { const t = g.addGiant(V(0, 0, -99), 0); g.streak = 0; g.swing = { full: true, blue: true, red }; g.killGiant(t, 45, 0); return g.events.filter((e) => e.type === 'kill').pop(); }; const [a, b] = [pay(false), pay(true)]; assert.equal(a.points - b.points, 300); assert.ok(b.super && b.red && !a.red);
+  const g = fresh(V(0, 60, 0)), pay = (auto) => { const t = g.addGiant(V(0, 0, -99), 0); g.streak = 0; g.swing = { full: true, blue: true, red: auto, auto }; g.killGiant(t, 45, 0); return g.events.filter((e) => e.type === 'kill').pop(); }; const [a, b] = [pay(false), pay(true)]; assert.equal(a.points - b.points, 300); assert.ok(b.super && b.red && !a.red);
   g.rush.on = false; g.player.endless = false; run(g, 2); assert.ok(!g.player.super);
 });
 // Mike: "you shouldn't actually need to charge anything. Everything should already be charged."

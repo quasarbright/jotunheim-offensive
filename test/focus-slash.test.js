@@ -1,0 +1,59 @@
+// Slashes in Focus, a saved Focus, streaks that step down, and letting go at the perfect moment.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { V, fresh, run, has } from './help.js';
+import { FOCUS, PERFECT, RUSH, SCORE, SLASH, TICK } from '../src/config.js';
+
+const secs = (s) => Math.round(s / TICK);
+const air = () => { const g = fresh(V(0, 300, 0)); g.player.vel.set(0, 0, -20); return g; };
+const kills = (g, n = 1) => { for (let i = 0; i < n; i++) { g.swing = { held: true }; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); } g.events.length = 0; };
+// Mike: "for any kill, you get the dash, but you only get the second slowmo if it was a supercharge kill".
+test('Any kill slows time for the dash, and only one she Supercharged herself leaves a second Focus for the slash', () => {
+  for (const [swing, kept] of [[null, false], [{ blue: false }, false], [{ blue: true, held: true }, true], [{ blue: true, perfect: true, held: true }, true], [{ blue: true, auto: true, held: false }, false]]) {
+    const g = air(), p = g.player; g.swing = swing; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); assert.ok(p.slowed > 0 && p.focus, 'time slows'); assert.equal(p.saved, kept, JSON.stringify(swing)); run(g, 3); run(g, 1, () => ({ taps: ['w'] })); assert.equal(p.focusSaved, kept);
+    assert.equal(has(run(g, 40, (i) => ({ slash: i < 30 })), 'focuscut'), kept);
+  }
+});
+test('A Supercharge she held counts, and one a double kill, a blue streak or Berserk handed her doesn’t', () => {
+  const swung = (ready, hold) => { const g = air(), p = g.player; g.world.gravity = 0; ready(p, g); run(g, hold, () => ({ slash: true })); run(g, 1); assert.ok(p.attacking && p.cutBlue); return p.cutHeld; }, long = secs(SLASH.super) + 3;
+  assert.equal(swung(() => {}, long), true); assert.equal(swung((p) => { p.hotBlue = true; p.slowed = 1; }, 12), false); assert.equal(swung((p, g) => { g.streak = SCORE.blaze; g.streakLeft = 9; }, long), false); assert.equal(swung((p, g) => { g.rush.on = true; g.rush.left = 1; }, long), false);
+});
+// Mike: "if you're in focus mode, you should be able to attack at normal speed", "spam attack with your charge attack".
+test('In Focus a whole swing takes as long as a normal one on her own clock, and she gets in several charged ones', () => {
+  const time = (g) => { const p = g.player; let n = 0, on = 0; run(g, 60, (i) => { if (p.attacking) n++; if (p.attacking && p.slowed) on++; return { slash: i < (p.slowed ? 1 : 28) }; }); return { n, on }; };
+  const normal = time(air()).n, g = air(); kills(g); const quick = time(g); assert.ok(Math.abs(quick.n / FOCUS.rate - normal) <= 4, `${quick.n} ticks against ${normal}`); assert.equal(quick.n, quick.on);
+  const h = air(); kills(h); let hits = 0; const log = run(h, secs(FOCUS.lasts(2)), (i) => ({ slash: i % 8 < 2 })); hits = log.filter((e) => e.type === 'charged').length; assert.ok(hits >= 3, `${hits}`); assert.ok(log.filter((e) => e.type === 'slash').length >= 3);
+});
+// Mike: "get rid of the duration, or like the expiry of the focus charge attack", "if you're not in a slow-mo anymore, you don't get the auto charge attack".
+test('A Focus whose attack she never used is saved for as long as it takes. A quick tap leaves it, and holding one brings the slow motion back', () => {
+  const g = air(), p = g.player; g.world.gravity = 0; kills(g); assert.ok(!p.focusSaved, 'not while it lasts'); const idle = () => { p.pos.y = 300; p.vel.set(0, 0, 0); return {}; };
+  run(g, 1500, idle); assert.ok(p.focusSaved, 'half a minute later');
+  let log = run(g, 25, (i) => ({ ...idle(), slash: i < 3 })); assert.ok(has(log, 'slash') && !has(log, 'focuscut') && !has(log, 'charged') && p.focusSaved, 'a tap is a light slash');
+  log = run(g, 25, () => ({ ...idle(), slash: true })); const back = log.find((e) => e.type === 'focuscut'), full = log.find((e) => e.type === 'charged'); assert.ok(back.i * TICK >= SLASH.windup - 2 * TICK && full.i > back.i); assert.ok(!p.focusSaved && p.slowed > 0);
+  run(g, 100, idle); assert.ok(!p.focusSaved, 'used up');
+});
+test('A dash with a slash held keeps full speed until she lets go, and then Focus is back for the swing', () => {
+  const g = air(), p = g.player; kills(g); run(g, 3, () => ({ slash: true })); assert.ok(p.slowed > 0); run(g, 3, (i) => ({ slash: true, taps: i ? [] : ['w'] })); assert.equal(p.slowed, 0); run(g, 20, () => ({ slash: true })); assert.equal(p.slowed, 0); const log = run(g, 3); assert.ok(has(log, 'focuscut') && has(log, 'slash') && p.slowed > 0 && p.heavy);
+});
+test('Nothing saved shows in Berserk or after she dies, and an attack in Focus uses it up', () => {
+  const g = air(), p = g.player; kills(g); run(g, 6, (i) => ({ slash: i < 2 })); run(g, 100); assert.ok(!p.focusSaved);
+  p.saved = true; assert.ok(p.focusSaved); p.endless = true; assert.ok(!p.focusSaved); p.endless = false; p.dead = true; assert.ok(!p.focusSaved);
+});
+// Mike: "blue should fade down into yellow, which should fade down into nothing", "Blue streak mode has the lightning charge attack automatic".
+test('A blue streak runs out into a yellow one with its own full time, and that into nothing', () => {
+  const g = air(); kills(g, SCORE.blaze + 2); assert.ok(g.streak > SCORE.blaze); run(g, secs(SCORE.streak) + 2); assert.equal(g.streak, SCORE.fire); assert.ok(g.streakLeft > SCORE.streak - 0.1); run(g, secs(SCORE.streak) + 2); assert.equal(g.streak, 0);
+});
+test('While it is blue every slash is Supercharged from the start, hook or no hook, and never red', () => {
+  const g = air(), p = g.player; kills(g, SCORE.blaze); run(g, 60); g.streak = SCORE.blaze; g.streakLeft = SCORE.streak; p.saved = false; p.hooks[0].state = 'flying'; const log = run(g, 14, () => ({ slash: true })); assert.ok(p.charged && p.super && p.reach === SLASH.biggest); assert.equal(p.perfect, 0); run(g, 1); assert.ok(p.attacking && p.blue && !p.cutRed, log.map((e) => e.type).join());
+  g.streak = SCORE.fire; run(g, 40); assert.ok(!p.super);
+});
+// Mike: "if you do the perfectly timed supercharge attack ... it does a berserker attack". "You have to get it while it's red".
+const letGo = (after, o = {}) => { const g = air(), p = g.player; Object.assign(p.perfectFor, o); let on = -1, shown = null; run(g, 110, (i) => { p.pos.y = 300; if (on < 0 && p.super) on = i; const hold = on < 0 || i < on + after; if (!hold && shown === null) shown = p.perfect; return { slash: hold }; }); return { p, g, shown }; };
+test('Letting go while the lightning is red makes the swing a Berserk attack, and a moment later or earlier it’s Supercharged', () => {
+  let red = 0; for (let n = 0; n < 14; n++) { const { p, shown } = letGo(n); assert.equal(p.cutRed, shown > 0.13, `${n}: ${shown}`); red += p.cutRed; assert.ok(p.cutBlue); } assert.ok(red * TICK >= PERFECT.window - 0.03 && red * TICK <= PERFECT.window + 0.03, `${red}`);
+  assert.ok(!letGo(1, { rage: false }).p.cutRed && letGo(1, { rage: false }).p.perfectCut, 'the timing is still noticed');
+});
+test('A Berserk attack’s lightning goes on to the giants near the one it kills', () => {
+  const g = air(), near = (x) => g.addGiant(V(x, 0, -200), 0), a = near(0), b = near(15); g.swing = { full: true, red: true, blue: true }; g.killGiant(a, 40, 0); run(g, 20); assert.ok(b.dead);
+});
+test('Berserk lasts long enough to be worth it', () => assert.ok(RUSH.time >= 15));

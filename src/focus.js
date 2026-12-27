@@ -7,7 +7,6 @@ export function focusTime(e, clock) {
   if (e.type === 'strike') slow(CHAIN.slow, 'strike', CHAIN.rate);
   else if (e.type === 'focus') { if (e.how === 'jump') clock.hurry(); slow(e.time, 'focus'); }
   else if (FOCUS.park.includes(e.type)) clock.park();
-  else if (e.type === 'focuscut') { if (clock.kept) { const s = Math.max(FOCUS.attack, clock.kept); clock.kept = 0; slow(s, 'attack'); } }
-  else if (e.type === 'slashed') { if (clock.aim === 'attack') clock.hurry(); }
+  else if (e.type === 'focuscut') slow(FOCUS.attack, 'attack');
   else if (FOCUS.over.includes(e.type)) clock.hurry();
 }

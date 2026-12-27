@@ -1,9 +1,13 @@
-// The finish on things: how wood, stone and snow take the light, up close. ?finish=new turns it on. Nothing here changes a shape, and the light worked out ahead of time still fits.
+// The finish on things: how wood, stone and snow take the light, up close. Nothing here changes a shape, and the light worked out ahead of time still fits.
 // Wood and stone: the corners are worn, so each one catches a thin line of light. Color drifts slowly over a face, with a few broad strokes along the grain. Frost climbs the foot of a wall, with a ragged edge.
 // Snow: big calm planes that tilt a little, each nearly the color of the next.
 import { THREE, V } from '../math.js';
 
-export const FINISH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('finish') === 'new';
+const asked = (k) => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(k));
+// Wood and stone: on for everyone, ?wood=old turns it off. The snow's planes are only a test: ?snow=new.
+export const WOOD = asked('wood') !== 'old', SNOW = asked('snow') === 'new';
+// The giants' ice as glass, with the shapes that go with it: on for everyone. ?ice=old brings back the ice before it. ?ice=all also gives it to the laser giant, Ymir and the witch, to look at.
+export const GLASS = asked('ice') !== 'old', TRIAL = asked('ice') === 'all';
 
 const NONE = 1000, INNER = 200; // how a corner is told apart: under 100 is meters to a corner that sticks out, INNER and up is meters to one that folds in, NONE is no corner
 // For every face of the town: how far each spot is from up to four of its corners, and where it is along and across the face. `list` is the faces, from bake.js.
@@ -40,7 +44,7 @@ vec3 worn(vec3 albedo, vec3 p, vec3 n, float full, out float line, out float fol
   vec2 at = vLay.xy + vLay.z * 61.0; float away = 1.0 - 0.85 * smoothstep(22.0, 48.0, distance(p, cameraPosition)), dot_ = max(length(fwidth(p)), 1e-4), near = 1.0 - smoothstep(0.05, 0.16, dot_); // dot_: how many meters a dot of the screen covers
   float rag = fNoise(at * vec2(0.9, 2.0) + 7.0), chip = fNoise(at * vec2(4.0, 6.0)), w = 0.018 + 0.05 * rag * rag + 0.05 * smoothstep(0.60, 0.74, chip), some = smoothstep(0.46, 0.60, fNoise(at * vec2(0.35, 1.3) + 3.0)); // some corners are worn, most are clean
   line = (1.0 - smoothstep(w, w + max(dot_ * 1.2, 0.012), d)) * away * (0.12 + 0.88 * some); fold = exp(-max(inner, 0.0) * 3.0);
-  bool snow = full > 0.62 && albedo.b > albedo.r * 0.97; if (snow) return albedo;
+  bool snow = full > 0.62 && albedo.b > albedo.r * 0.97; if (snow) { ${SNOW ? '' : 'line = 0.0; fold = 0.0; '}return albedo; }
   float drift = fNoise(at * vec2(0.16, 0.5)), stroke = smoothstep(0.52, 0.52 + max(0.05, dot_ * 2.0), fNoise(at * vec2(0.3, 2.4)) * 0.75 + fNoise(at * vec2(1.1, 7.0) + 19.0) * 0.25);
   { float g = dot(albedo, vec3(0.3, 0.5, 0.2)), red = clamp((albedo.r - max(albedo.g, albedo.b) * 1.7) * 3.0, 0.0, 1.0); albedo = mix(albedo, vec3(g) * vec3(1.16, 0.98, 0.86), mix(0.34, 0.20, red)) * vec3(1.06, 1.10, 1.12); } // weathered: paler, and closer to each other
   albedo *= 1.0 + 0.20 * exp(-d * 2.6) - 0.07; // rounded a little toward its corners

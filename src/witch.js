@@ -1,0 +1,97 @@
+// The witch's rules. She spins into the sky over the town, gathers a star of ice between her hands and throws it, and it hunts you, faster and faster, till it breaks on something solid or dies out.
+// Mike: "seek you more aggressively and quickly", "over time it should get faster", "you're going to be going really fast most of the time". A Supercharged slash sends it back at her: "straight at the witch, super seeking, super fast".
+// She's no giant, but she's kept with them so a hook, a slash and the marks work on her the same way. All of her can be cut: "Maybe 2 uncharged hits or 1 charged hit kills her". How she looks is in art/witch.js.
+import { V, clamp01, dir } from './math.js';
+import { Giant } from './giant.js';
+import { closestOnSegment } from './world.js';
+import { HEX, HUNT, TICK } from './config.js';
+
+const S = HEX.size, LOW = 0.27 * S, TALL = 1.62 * S, THICK = 0.32 * S; // her body, from the hem of her gown to her eyes
+// One step of the hunt: turns `vel` toward `goal` and moves `pos`. `clear(pos, way, far)` says what's in the way ({ dist, normal }), and it goes round that.
+export function hunt(pos, vel, goal, age, dt, back = false, clear = null) {
+  const speed = back ? HUNT.back.speed : Math.min(HUNT.most, HUNT.start + HUNT.gain * age), rate = (back ? HUNT.back.turn : HUNT.turn + HUNT.more * age) * dt; let want = dir(goal.clone().sub(pos)); const far = goal.distanceTo(pos), hit = clear && clear(pos, want, Math.min(far, speed * 0.35)); if (hit) want = dir(want.addScaledVector(hit.normal, 1.2).add(V(0, 0.8, 0)));
+  const way = dir(vel), angle = way.angleTo(want); if (angle > 1e-4) way.lerp(want, Math.min(1, rate / angle)).normalize(); vel.copy(way.multiplyScalar(speed)); pos.addScaledVector(vel, dt); return pos;
+}
+
+export class Witch extends Giant {
+  constructor(city, at, yaw = 0, rand = Math.random) {
+    super(city, at, yaw, rand, false); this.perched = this.aloft = true; // up where no giant walks, so she never counts as one of those in the streets
+    this.here = 0; this.time = 0; this.vel = V(); this.alert = 100; this.goal = null; this.away = HEX.hop; this.spell = null; this.returned = false; this.unseen = this.due = 0; this.heldOff = false; this.gather = 0; this.act = 'drift'; this.beat = 0; this.next('come', HEX.fade); this.shift();
+  }
+  refresh() { if (this.joints) this.shift(); else super.refresh(); }
+  // Every joint a rule could ask for is somewhere on her.
+  shift() {
+    this.cos = Math.cos(this.yaw); this.sin = Math.sin(this.yaw); const at = (y, z = 0) => this.out(V(0, y, z)), J = this.joints; for (const k in J) J[k] = at(k.startsWith('eyes') || /^(mouth|jaw)/.test(k) ? 1.6 * S : /^(head)/.test(k) ? 1.8 * S : /^(neck)/.test(k) ? 1.42 * S : /^(knee|calf|heel|toe|ankle)/.test(k) ? 0.24 * S : /^pelvis/.test(k) ? 0.94 * S : 1.24 * S);
+    this.shape = [{ bone: 'chest', a: at(LOW), b: at(TALL), r: THICK }];
+  }
+  // The spot on her nearest to you.
+  point(part, from) { if (part !== 'neckSpot') return super.point(part); const { a, b } = this.shape[0]; if (!from) return a.clone().lerp(b, 0.5); const q = closestOnSegment(from, a, b), out = from.clone().sub(q), d = out.length(); return d > 0.4 ? q.addScaledVector(out, 0.4 / d) : from.clone(); }
+  capsules() { return this.buried ? [] : this.shape; }
+  get buried() { return this.here < 0.2; } // not there yet, or gone: nothing to hit or hook
+  get eyeOpen() { return false; }
+  get whole() { return true; }
+  get casting() { return !this.dead && (this.stage === 'gather' || this.stage === 'throw' || this.coming); }
+  get coming() { return !this.dead && !!this.spell && !this.spell.back; }
+  // The arrow on screen goes to the spell that's closest to her.
+  get danger() { return this.coming ? 1 + 2 * clamp01(1 - this.spell.far / 90) : 0; }
+  get held() { return this.out(V(0, 1.2 * S, -0.44 * S)); } // the star between her hands
+
+  next(stage, time) { this.stage = stage; this.left = time; }
+  tick(player, others, dt = TICK) {
+    this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.t += dt; this.time += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
+    if (this.dead) { this.deadFor += dt; if (this.deadFor > 4) this.gone = true; return; }
+    const p = player && !player.dead ? player : null, hooked = !!p && p.hooks.some((h) => h.state === 'attached' && h.giant === this);
+    if (this.spell) this.fly(p, dt); this.float(p, hooked, dt); this.cast(p, hooked, dt); this.shift();
+  }
+  // She drifts, never fast, and turns to face you. With your hook in her she comes toward you as you come toward her. Mike: "pull each other together a little bit".
+  float(p, hooked, dt) {
+    if (p) { const v = p.pos.clone().sub(this.pos), off = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * 4)); }
+    const want = V(); if (hooked) { const to = p.pos.clone().sub(this.point('chest')); if (to.length() > 3) want.copy(dir(to)).multiplyScalar(HEX.pull); }
+    else { if (!this.goal || this.goal.distanceTo(this.pos) < 1) this.goal = this.pos.clone().add(V(this.rand() - 0.5, (this.rand() - 0.5) * 0.3, this.rand() - 0.5).multiplyScalar(18)); want.copy(dir(this.goal.clone().sub(this.pos))).multiplyScalar(HEX.drift); }
+    this.vel.lerp(want, 1 - Math.exp(-dt * 2.2)); const way = dir(this.vel), ahead = this.vel.length() > 0.2 && this.world.raycast(this.point('chest'), way, 4); if (ahead) { this.vel.addScaledVector(way, -this.vel.dot(way)); this.goal = null; if (!hooked) this.goal = this.pos.clone().addScaledVector(ahead.normal, 6); }
+    this.pos.addScaledVector(this.vel, dt);
+  }
+  // Comes, waits, gathers, throws, and now and then goes slowly out of sight and turns up somewhere else.
+  cast(p, hooked, dt) {
+    this.left -= dt; this.away -= dt; this.gather = this.stage === 'gather' ? clamp01(1 - this.left / HEX.gather) : this.stage === 'throw' ? 1 : 0;
+    if (this.stage === 'come') { this.here = clamp01(this.here + dt / HEX.fade); this.act = 'cross'; if (this.here >= 1) this.next('wait', HEX.first); }
+    else if (this.stage === 'go') { this.here = clamp01(this.here - dt / HEX.fade); this.act = 'cross'; if (hooked) this.next('come', HEX.fade); /* held on to, she can't get away */ else if (this.here <= 0) this.hop(p); }
+    else if (this.stage === 'wait') { this.act = this.spell?.back ? 'ward' : 'drift';
+      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) { this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); }
+      else if (this.left <= 0) { const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
+        if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); } else this.left = 0.3; }
+    } else if (this.stage === 'gather') { this.act = this.left < HEX.throw ? 'draw' : 'hold'; if (!p) this.next('wait', HEX.rest); else if (this.left <= 0) { this.next('throw', HEX.throw); const at = this.held; this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.start), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() }); } }
+    else if (this.stage === 'throw') { this.act = this.left > HEX.throw - 0.2 ? 'throw' : 'thrown'; this.gather = 0; if (this.left <= 0) this.next('wait', HEX.rest); }
+  }
+  clear(at) { return !this.world.blocked(this.held, at); }
+  // Somewhere else in the sky: near enough to see, in the open, off the roofs, and with you in plain sight. `look`: rather where you're looking.
+  static spot(world, rand, from, look = null) {
+    let best = null, most = -Infinity; for (let i = 0; i < 24; i++) {
+      const a = rand() * 6.283, d = HEX.at[0] + rand() * (HEX.at[1] - HEX.at[0]), at = V(from.x + Math.sin(a) * d, HEX.up[0] + rand() * (HEX.up[1] - HEX.up[0]), from.z + Math.cos(a) * d), inside = at.clone(); if (world.bounds) world.bounds(inside, V()); const under = world.raycast(at, V(0, -1, 0), 60);
+      let score = -inside.distanceTo(at) * 3; if (under && under.dist < 7) score -= 30; if (world.blocked(at.clone().setY(at.y + 2), from)) score -= 40; if (look) score += 12 * dir(at.clone().sub(from)).dot(look); if (score > most) { most = score; best = inside; } } return best;
+  }
+  hop(p) { if (p) this.pos.copy(Witch.spot(this.world, this.rand, p.pos, p.input?.look)); this.prevPos.copy(this.pos); this.goal = null; this.vel.set(0, 0, 0); this.away = HEX.hop * (0.8 + 0.4 * this.rand()); this.next('come', HEX.fade); this.emit('appear', { point: this.point('chest') }); }
+
+  // --- the spell -------------------------------------------------------------------------------
+  fly(p, dt) {
+    const s = this.spell; s.was.copy(s.pos); s.age += dt; if (!s.back && (!p || s.age > HUNT.life)) return this.fizzle();
+    const goal = s.back ? this.point('neckSpot') : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); hunt(s.pos, s.vel, goal, s.age, dt, s.back, solid);
+    const step = s.pos.clone().sub(s.was), long = step.length(), hit = !s.back && long > 1e-6 && this.world.raycast(s.was, step.divideScalar(long), long + 0.2); if (hit) { s.pos.copy(hit.point); return this.fizzle(); } // cover works, if you put it in the way late enough. Sent back, it stops for nothing
+    s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > 5) s.pos.copy(goal); return; }
+    this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
+  }
+  fizzle() { const { pos } = this.spell; this.spell = null; this.emit('spellbreak', { point: pos.clone() }); }
+  // How long till the spell gets to you, in seconds.
+  static due(s, p) { const to = p.pos.clone().sub(s.pos), d = to.length(), closing = s.vel.clone().sub(p.vel).dot(to) / Math.max(d, 1e-3); return closing > 1 ? Math.max(0, d - HEX.hit) / closing : Infinity; }
+  // Whether it passed through her this step, counting how she moved too.
+  touches(p) { const s = this.spell, a = s.was.clone().sub(p.prevPos), b = s.pos.clone().sub(p.pos); return this.coming && closestOnSegment(V(), a, b).length() < HEX.hit; }
+  get struck() { const s = this.spell; return !this.dead && !!s && s.back && closestOnSegment(this.point('neckSpot'), s.was, s.pos).distanceTo(this.point('neckSpot')) < 1.6; }
+  parry() { const s = this.spell; s.back = true; s.age = 0; s.vel.copy(dir(this.point('neckSpot').sub(s.pos))).multiplyScalar(HUNT.back.speed); this.returned = true; }
+
+  // --- being cut -------------------------------------------------------------------------------
+  settle() {}
+  // A light slash breaks a piece off her, for good, and whatever she was gathering is gone.
+  chip() { if (this.chipped) return false; this.chipped = { a: 0 }; this.contact = 0.4; if (this.stage === 'gather') this.next('wait', HEX.rest); return true; }
+  hurtHand() {} hurtKnee() { return false; } hurtEyes() { return false; }
+  kill() { this.dead = true; this.spell = null; this.gather = 0; this.go('dead'); this.emit('death'); }
+}

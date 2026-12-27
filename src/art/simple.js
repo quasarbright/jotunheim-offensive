@@ -4,7 +4,7 @@ import { THREE, V, dir, rng } from '../math.js';
 import { HANDS } from '../config.js';
 import { ROOF_DEEP } from './snow.js';
 import { NEW } from './look.js';
-import { FINISH } from './finish.js';
+import { WOOD } from './finish.js';
 
 export const SIMPLE = NEW !== null;
 const C = (h) => new THREE.Color(h);
@@ -39,7 +39,7 @@ export function simpleHouse(c, { p, fine, frame, sides, at, beam, beast, icicles
     const n = Math.max(2, Math.round((low - 1.2) / 1.45)), h = (low - 1.2) / n; for (let k = 0; k < n; k++) { const y = 1.2 + k * h, o = 0.26; p.off([at(q, 0, y, 0), at(q, 1, y, 0), at(q, 1, y + h * 0.3, o), at(q, 0, y + h * 0.3, o)], at(q, 0.5, y + h / 2, -3), LOGS, 0.9); p.off([at(q, 0, y + h * 0.3, o), at(q, 1, y + h * 0.3, o), at(q, 1, y + h * 0.7, o), at(q, 0, y + h * 0.7, o)], at(q, 0.5, y + h / 2, -3), LOGS, 1.02); p.off([at(q, 0, y + h * 0.7, o), at(q, 1, y + h * 0.7, o), at(q, 1, y + h, 0), at(q, 0, y + h, 0)], at(q, 0.5, y + h / 2, -3), LOGS, 1.12);
       notch(p, q, y, h, (k + i) % 2); } // log ends crossing at the corners, cut off square
     // Planks: broad, every other one standing forward, right up into the gable.
-    { const m = Math.max(4, Math.round(q.w / 1.9)), top = (u) => (end ? H + c.roof * (1 - Math.abs(u / q.w - 0.5) * 2) - 0.1 : H); for (let k = 0; k < m; k++) { const u0 = q.w * k / m, u1 = q.w * (k + 1) / m; plank(q, u0, u1, low - 0.25 - (k % 2 ? r() * 0.55 : 0), top, k % 2 ? 0.2 : 0.08, k % 2 ? 1.04 : FINISH ? 0.97 : 0.88); } }
+    { const m = Math.max(4, Math.round(q.w / 1.9)), top = (u) => (end ? H + c.roof * (1 - Math.abs(u / q.w - 0.5) * 2) - 0.1 : H); for (let k = 0; k < m; k++) { const u0 = q.w * k / m, u1 = q.w * (k + 1) / m; plank(q, u0, u1, low - 0.25 - (k % 2 ? r() * 0.55 : 0), top, k % 2 ? 0.2 : 0.08, k % 2 ? 1.04 : WOOD ? 0.97 : 0.88); } }
     // Snow the wind has thrown up against the wall, in long low waves.
     { const m = Math.max(2, Math.round(q.w / 4.5)), ax = dir(q.b.clone().sub(q.a)), T = [], F = []; for (let k = 0; k <= m; k++) { const e = k === 0 ? -1 : k === m ? 1 : 0, door = end && Math.abs(k / m - 0.5) * q.w < 2.6; T.push(at(q, k / m, e ? 0.95 : door ? 0.4 : 0.95 + r() * 0.75, 0.3).addScaledVector(ax, e * 0.3)); F.push(at(q, k / m, 0.2, e ? 1.1 : 1.6 + r() * 0.9).addScaledVector(ax, e * 1.1)); } const under = mid.clone().setY(-30); for (let k = 0; k < m; k++) { p.off([T[k], T[k + 1], F[k + 1]], under, BANK, 1, true); p.off([T[k], F[k + 1], F[k]], under, BANK, 1, true); } }
     const slit = (u, y, w, h2) => { rect(q, u - w, u + w, y, y + h2, 0.23, LIT, fine); for (const k of [-1, 1]) post(q, u + k * (w + 0.13), y - 0.1, y + h2, 0.13, 0.28, LOGS, fine); post(q, u, y + h2, y + h2 + 0.34, w + 0.55, FLUSH, LOGS, fine); post(q, u, y - 0.34, y, w + 0.3, 0.3, LOGS, fine); }; // a smoke-dark hole with firelight in it, no panes and no trim

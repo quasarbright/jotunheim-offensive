@@ -11,12 +11,15 @@ import { open, press, read, write } from '../src/squeeze.js';
 import { Clips, kindOf, newest, star } from '../src/clips.js';
 import { buildCity } from '../src/city.js';
 import { rng } from '../src/math.js';
+import { SEATS } from '../src/starer.js';
 import { replayClip } from '../tools/replay.mjs';
 
 // A rough player: hooks and swings at whatever is nearest, giants or pines, never the same twice.
-function play(seed, steps, { trees = false } = {}) {
+function play(seed, steps, { trees = false, laser = false, witch = false } = {}) {
   const town = buildCity(), g = new Game(town, { seed }), film = new Film(town), r = rng(seed), clock = new Clock(); g.rush.left = 1; let look = V(0, 0, -1), hold = 0, charge = 0, hook = false, log = [];
   if (trees) { const c = town.pines[4]; g.player.reset(V(c.x + 1.6, 1.1, c.z + 1.6)); }
+  if (witch) { g.player.reset(V(11, 1.03, 150)); const t = g.addWitch(V(5, 26, 95)); t.here = 1; t.next('gather', 0.4); }
+  if (laser) { g.addStarer(SEATS[16]); g.player.reset(V(11, 1.03, 150)); }
   for (let i = 0; i < steps && !g.over; i++) {
     const p = g.player, near = g.giants.filter((t) => !t.dead).map((t) => t.point('neckSpot', p.pos)).sort((a, b) => a.distanceTo(p.pos) - b.distanceTo(p.pos))[0], pine = trees && i < 420 && town.pines[4], to = pine ? V(pine.x, p.pos.y, pine.z) : near; if (to) look.lerp(to.clone().sub(p.pos).normalize(), pine ? 1 : 0.15).normalize();
     if (--hold < 0) { hook = !pine && r() < 0.7; hold = 10 + r() * 50; } const slash = !(charge > 28 && (pine || near && near.distanceTo(p.pos) < 5.5)); charge = slash ? charge + 1 : 0;
@@ -33,11 +36,11 @@ test('What she is asked to do comes back from its numbers the same, and nothing 
   const had = globalThis.addEventListener, doc = globalThis.document; globalThis.addEventListener = () => {}; globalThis.document = {}; try { const i = new Input({ addEventListener() {} }).read(V(0, 0, -1), V()); for (const k of Object.keys(i)) assert.ok(ASKS.includes(k), `a copied clip would lose "${k}": add it to steady and asked in src/record.js`); } finally { globalThis.addEventListener = had; globalThis.document = doc; }
 });
 test('A run copied before Clip That can still be read', () => { const i = unpack([0, 1, 0, 0b1000101, 'wW', 0, 0, -1, 1, 2, 3]); assert.equal(i.stop, true); assert.equal(i.reel, false); assert.deepEqual(i.hooks, [true]); assert.equal(i.slash, true); assert.deepEqual(i.taps, ['w', 'W']); });
-for (const [name, seed, steps, how] of [['a fight', 5, 2600, {}], ['a tree she cut down', 3, 1500, { trees: true }]]) test(`A pasted clip of ${name} plays on to the very same end`, async () => {
-  const { g, film, log } = play(seed, steps, how); if (how.trees) assert.ok(g.trees.cut.length && log.includes('treelands'), 'no tree came down'); else assert.ok(log.includes('kill'), 'nothing happened');
+for (const [name, seed, steps, how] of [['a fight', 5, 2600, {}], ['a tree she cut down', 3, 1500, { trees: true }], ['a laser giant', 8, 700, { laser: true }], ['a witch', 8, 700, { witch: true }]]) test(`A pasted clip of ${name} plays on to the very same end`, async () => {
+  const { g, film, log } = play(seed, steps, how); if (how.trees) assert.ok(g.trees.cut.length && log.includes('treelands'), 'no tree came down'); else if (how.witch) assert.ok(log.includes('throw'), 'she never threw'); else if (how.laser) assert.ok(log.includes('lock'), 'he never looked at her'); else assert.ok(log.includes('kill'), 'nothing happened');
   const clip = film.cut(film.steps - 30 * STEPS, film.steps), text = await write(clip, { about: { version: 'now' }, end: stands(g) }, 'A clip'); assert.ok(text.length < 20000, `${text.length} characters`);
   const back = await replayClip(`look at this:\n> ${text.replace(/(.{70})/g, '$1\n')}\n thanks`); assert.equal(sure(back.game), sure(g)); assert.deepEqual(back.end, JSON.parse(JSON.stringify(stands(g)))); assert.equal(back.about.version, 'now');
-  if (!how.trees) { const c = acted(buildCity(), await read(text)), [a, b] = [clip, c].map((x) => { const p = new Projector(film.city, x); let slow = 0, low = 9; for (let i = 0; i < x.length; i++) { const m = p.show(i); if (m.clock.slowed > 0) slow++; low = Math.min(low, p.game.rush.left); } return { slow, low, left: p.game.rush.left, n: x.length }; }); assert.ok(a.slow > 5 && a.low < 1, 'time never ran slow'); assert.equal(a.n, b.n); assert.deepEqual(a, b); assert.ok(log.includes('berserk')); }
+  if (!how.trees && !how.laser && !how.witch) { const c = acted(buildCity(), await read(text)), [a, b] = [clip, c].map((x) => { const p = new Projector(film.city, x); let slow = 0, low = 9; for (let i = 0; i < x.length; i++) { const m = p.show(i); if (m.clock.slowed > 0) slow++; low = Math.min(low, p.game.rush.left); } return { slow, low, left: p.game.rush.left, n: x.length }; }); assert.ok(a.slow > 5 && a.low < 1, 'time never ran slow'); assert.equal(a.n, b.n); assert.deepEqual(a, b); assert.ok(log.includes('berserk')); }
   if (how.trees) { const mid = Math.ceil(film.steps / 2 / STEPS) * STEPS, c = film.cut(mid, film.steps), h = playOn(buildCity(), c, 0); goOn(h, pacing(h), c.keys); assert.equal(sure(h), sure(g), 'from a moment when it was already down'); }
 });
 test('A kept clip shows every step as it was, to under a millimeter, and stays small', async () => {

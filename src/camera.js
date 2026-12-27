@@ -7,7 +7,8 @@ import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConv
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
 // shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. Things that move, and thin ones, may pass in between.
 // Where only its edge touches something, it moves over a little instead. Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
-const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17 };
+const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8 };
+const ROUND = { own: 0.35, time: 0.6, in: 0.15, pull: 0.16 }; // turning it more than `own` radians yourself stops it, and it goes on `time` seconds after she lets go
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
 
@@ -22,6 +23,14 @@ export class ChaseCamera {
   turned(dx, dy) { const m = THREE.MathUtils.degToRad(CAMERA.pitchMax); return [this.aimYaw - dx, clamp(this.aimPitch - dy, -m, m)]; }
   get look() { return this.pointing(this.yaw, this.pitch); }
   pointing(yaw, pitch) { const c = Math.cos(pitch); return V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c); }
+  // Swung round on her hook along a wall, she'd come running back at the camera. So it comes round with her, by way of facing the wall, and stops as soon as you turn it yourself.
+  round(p) {
+    const w = p.wallRun, r = this.turnsBack; if (w && w.swing && !this.calm) { if (!r || r.w !== w) this.turnsBack = { w, on: true, by: 0, was: this.aimYaw }; } else if (r) r.on = false; const o = this.turnsBack; if (!o) return;
+    const own = this.aimYaw - o.was; o.by += Math.abs(own); if (!w || w !== o.w || !w.way || !o.on && (o.left = (o.left ?? ROUND.time) - TICK) < 0) { this.turnsBack = null; return; } o.was = this.aimYaw; if (o.by > ROUND.own) return;
+    const at = flat(w.way).addScaledVector(w.n, -ROUND.in - Math.abs(w.way.y)), off = Math.atan2(-at.x, -at.z) - this.aimYaw, by = Math.atan2(Math.sin(off), Math.cos(off)) * ROUND.pull; this.aimYaw += by; this.yaw += by; o.was = this.aimYaw;
+  }
+  // Frozen, she falls and shatters whatever you were looking at, so the view comes down to where you can watch it.
+  watch(p) { if (!p.frozen) return; const by = (-0.3 - this.aimPitch) * 0.07; this.aimPitch += by; this.pitch += by; }
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
   // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
   burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }
@@ -33,7 +42,7 @@ export class ChaseCamera {
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
   tick(player, look = this.look) {
     this.world.convexes = [...this.solid.convexes || [], ...this.solid.eaves || []]; // the roofs' edges are only in its way, not in hers
-    const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
+    this.round(player); this.watch(player); const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
     const pos = player.pos, dt = TICK, { right, base } = this.base(pos, look), was = this.was = this.now, now = this.now = { ...was };
     // In the air the camera hangs a little toward where you were over half a second ago, so gassing hard
     // carries you out ahead of it. On the ground it catches up.
@@ -48,13 +57,15 @@ export class ChaseCamera {
     now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); base.addScaledVector(right, -Math.min(now.slide, 0.75));
     // On a wall run it moves to the open side and up a bit, so she isn't where you aim the jump. 
     const w = player.wallRun && player.wallRun.kind === 'side' ? player.wallRun : player.skim && player.skim.kind === 'side' ? player.skim : null;
-    now.over = was.over.clone().lerp(w ? V(w.side > 0 ? -ARM.open[0] - 0.55 + Math.min(now.slide, 0.55) : ARM.open[1], ARM.open[2], 0) : V(), lerpPerFrame(0.1, dt)); base.addScaledVector(right, now.over.x).addScaledVector(UP, now.over.y);
+    now.over = was.over.clone().lerp(w ? V(w.side * (w.heading.dot(look) < 0 ? -1 : 1) > 0 ? -ARM.open[0] - 0.55 + Math.min(now.slide, 0.55) : ARM.open[1], ARM.open[2], 0) : V(), lerpPerFrame(0.1, dt)); base.addScaledVector(right, now.over.x).addScaledVector(UP, now.over.y);
+    const climbs = !!player.wallRun && player.wallRun.kind === 'up', running = !!player.wallRun && !player.grabbed; now.rising = lerp(was.rising || 0, climbs ? 1 : 0, lerpPerFrame(0.12, dt)); // running up a wall it keeps up with her and stays back
+    if (running) { now.lag.y *= 1 - 0.85 * now.rising; const by = now.lag.dot(look); if (by > 0) now.lag.addScaledVector(look, -by); }
     const l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask, slim); // never through a wall
     now.held = lerp(was.held, wall ? Math.max(0, wall.dist - 0.2) / l : 1, lerpPerFrame(wall ? 0.3 : 0.06, dt)); now.lag.multiplyScalar(now.held);
     const target = base.clone().add(now.lag);
     const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.reel, far = CAMERA.far, near = CAMERA.near;
     let d = s < run ? near : s < max / 3 ? near + (0.75 * far - near) * (s - run) / (max / 3 - run) : 0.75 * far + 0.75 * far / max * (s - max / 3);
-    if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.vault || player.grounded && player.sliding) d *= 0.72; // close enough to see it
+    if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.vault || player.grounded && player.sliding) d *= 0.72; /* close enough to see it */ if (running) d = lerp(d, Math.max(d, ARM.climb), now.rising);
     now.fov = lerp(was.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));
     // It tips away from a wall you run along, sinks as you slide on your knees, and opens up a little for both.
     const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding && was.aside.y < 0.2 ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);

@@ -3,7 +3,7 @@
 // Far away the map only tints it. Fresh snow slowly fills everything in again.
 import { THREE, V, UP, clamp } from '../math.js';
 import { SUN } from './look.js';
-import { FINISH } from './finish.js';
+import { SNOW } from './finish.js';
 
 export const DEEP = 0.46, ROOF_DEEP = 0.56, THIN = 0.12; // how thick it lies, in meters, and what's left of it on a roof under your feet
 const HALF = 212, SIZE = 3072, CELL = 0.26, TILE = 50, TILES = 6, NEAR = CELL * TILE * TILES / 2, HEAL = 0.6; // half the town, pixels across the map, how wide the fine mesh's squares are, how many to a tile, how many tiles across, how far it reaches (39 m), seconds per step of filling in
@@ -126,7 +126,7 @@ export class RoofSnow {
     const thick = Array.isArray(deep) ? deep : [deep, deep, deep, deep], ground = (x, y) => a.clone().lerp(b, x).lerp(d.clone().lerp(c, x), y), depth = (x, y) => (thick[0] * (1 - x) + thick[1] * x) * (1 - y) + (thick[3] * (1 - x) + thick[2] * x) * y;
     const put = (o, p, m, tint, t, sink) => { o.pos.push(p.x, p.y, p.z); o.nrm.push(m.x, m.y, m.z); o.col.push(tint.r * t, tint.g * t, tint.b * t); o.fall.push(n.x * sink, n.y * sink, n.z * sink); };
     const add = (o, u, v) => {
-      const soft = FINISH && o === this.blocks.get(key).fine, side_ = b.clone().sub(a).normalize(), up_ = d.clone().sub(a).normalize(); // its open edges are rounded, like snow that has settled
+      const soft = SNOW && o === this.blocks.get(key).fine, side_ = b.clone().sub(a).normalize(), up_ = d.clone().sub(a).normalize(); // its open edges are rounded, like snow that has settled
       const lip = (x, y) => (!soft ? 0 : ends.includes('low') && y === 0 ? 1 : ends.includes('left') && x === 0 || ends.includes('right') && x === 1 ? 0.8 : 0), bend = (x, y) => { if (!lip(x, y)) return n; const m = n.clone(); if (ends.includes('low') && y === 0) m.addScaledVector(up_, -1); if (ends.includes('left') && x === 0) m.addScaledVector(side_, -0.8); if (ends.includes('right') && x === 1) m.addScaledVector(side_, 0.8); return m.normalize(); }, tall = (x, y) => depth(x, y) * (1 - 0.42 * lip(x, y));
       const from = o.pos.length / 3, w = u + 1, sink = (x, y) => (fast && y === 1 ? 0 : Math.max(0, tall(x, y) - THIN));
       for (let j = 0; j <= v; j++) for (let i = 0; i <= u; i++) { const r = i && i < u && j && j < v ? 0.7 : 0, x = (i + (Math.random() - 0.5) * r) / u, y = (j + (Math.random() - 0.5) * r) / v; put(o, ground(x, y).addScaledVector(n, tall(x, y)), bend(x, y), color, k, sink(x, y)); }
