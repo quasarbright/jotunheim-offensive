@@ -30,12 +30,26 @@ export class Pace {
     if (!this.from) return false; const { at } = this.from; this.from = null; this.rest = this.wait; this.wait *= 2; return this.go(at); // drawing less doesn't help here
   }
 }
-// What ?dev and ?fps show: the frames really drawn, whatever `Pace` does with them. New numbers come twice a second so they can be read, with the slowest frame of the last few seconds, since a stutter hides in an average.
+// What ?dev and ?fps show: the pictures the graphics card really finished, whatever `Pace` does with them. A frame the page asked for but the card is still busy with doesn't count, and the wait for it does. New numbers come twice a second so they can be read, with the slowest frame of the last few seconds, since a stutter hides in an average.
 export class Counter {
-  constructor(every = 0.5, back = 6) { Object.assign(this, { every, back, sum: 0, count: 0, worst: 0, slow: [], rate: 0, slowest: 0 }); }
-  // Takes how long the last frame lasted. True when there are new numbers: `rate` in frames a second, `slowest` in milliseconds.
-  frame(dt) {
-    if (!(dt > 0) || dt > 2) return false; this.sum += dt; this.count++; this.worst = Math.max(this.worst, dt); if (this.sum < this.every) return false; // longer than that, the page was hidden
+  constructor(every = 0.5, back = 6) { Object.assign(this, { every, back, sum: 0, count: 0, worst: 0, slow: [], rate: 0, slowest: 0, gap: 0 }); }
+  // Takes how long the last frame lasted, and how many pictures were finished in it. True when there are new numbers: `rate` in pictures a second, `slowest` in milliseconds.
+  frame(dt, done = 1) {
+    if (!(dt > 0) || dt > 2) return false; this.sum += dt; this.gap += dt; this.worst = Math.max(this.worst, this.gap); if (done > 0) { this.count++; this.gap = 0; } if (this.sum < this.every) return false; // longer than that, the page was hidden
     this.rate = Math.round(this.count / this.sum); this.slow = [...this.slow, this.worst].slice(-this.back); this.slowest = Math.round(Math.max(...this.slow) * 1000); this.sum = this.count = this.worst = 0; return true;
   }
+}
+// Asks the graphics card about its own work: which pictures it has finished, and how long each one took it. Only while the numbers are on screen.
+export class Card {
+  constructor(gl) { this.gl = gl; this.waiting = []; this.asked = []; this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.took = []; this.ms = null; this.most = null; }
+  start() { if (!this.timer || this.asked.length > 8) return; const q = this.q = this.gl.createQuery(); this.gl.beginQuery(this.timer.TIME_ELAPSED_EXT, q); }
+  end() { const { gl } = this; if (this.q) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.asked.push(this.q); this.q = null; } const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (f) this.waiting.push(f); gl.flush(); }
+  // How many pictures were finished since the last time it was asked.
+  done() {
+    const { gl } = this; let n = 0; while (this.waiting.length && gl.getSyncParameter(this.waiting[0], gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(this.waiting.shift()); n++; }
+    while (this.asked.length && gl.getQueryParameter(this.asked[0], gl.QUERY_RESULT_AVAILABLE)) { const q = this.asked.shift(), ns = gl.getQueryParameter(q, gl.QUERY_RESULT); gl.deleteQuery(q); if (!gl.getParameter(this.timer.GPU_DISJOINT_EXT) && ns > 0) this.took.push(ns / 1e6); }
+    return n;
+  }
+  // The middle and the longest time since the last reading.
+  read() { if (!this.took.length) return; const t = this.took.sort((a, b) => a - b); this.ms = t[t.length >> 1]; this.most = t[t.length - 1]; this.took = []; }
 }

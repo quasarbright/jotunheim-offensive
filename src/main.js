@@ -1,4 +1,5 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
+import { warm } from './art/warm.js';
 import './saves.js';
 import { lerp } from './math.js';
 import { FEEL, FEELS, RANK, TICK, LAND, STARE } from './config.js';
@@ -16,7 +17,7 @@ import { diedAs } from './effects.js';
 import { focusTime } from './focus.js';
 import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
-import { Pace, Counter, levels } from './pace.js';
+import { Pace, Counter, Card, levels } from './pace.js';
 import { drawDisplay } from './dial.js';
 import { Recorder, steady, stands } from './record.js';
 import { Film, Projector, STEPS, acted, paceOf } from './film.js';
@@ -50,7 +51,7 @@ keysScreen(); startMenus();
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 let steps = new Clock();
 const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') || params.has('dev') ? document.createElement('output') : null; // ?dev and ?fps show how fast it's running
-const counter = new Counter();
+const counter = new Counter(); let card = null;
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
 let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, film, replay, clips, board, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
@@ -96,8 +97,8 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) for (const row of document.querySelectorAll('.devRow')) { row.hidden = false; const b = row.firstElementChild, say = b.textContent; b.onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => 'Copied', () => 'The browser blocked it').then((t) => { b.textContent = t; setTimeout(() => { b.textContent = say; }, 1500); }); }
-  const open = () => { if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: watchText }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
-  if (fps) { fps.id = 'fps'; document.body.append(fps); }
+  const open = () => { try { if (!params.has('cold')) warm(view, city, end); } catch (e) { console.warn('Some effects will be made ready as they come', e); view.reset(); } if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: watchText }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
+  if (fps) { card = new Card(view.renderer.getContext()); fps.id = 'fps'; document.body.append(fps); }
   if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
 // The gym's feel page: sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
@@ -149,7 +150,7 @@ const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : key
 
 function finish() {
   clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', blasted: 'A Laser Giant|Blew You Up', frozen: 'A Witch|Froze You' }[game.over.how] || 'A Giant|Ate You'); settle();
-  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', blasted: `When the light on you grows, hide, or fly so fast that it goes faint.<br>Cut his third eye while it’s open.`, frozen: 'Her spell hunts you and only gets faster.<br>Hit it with a Supercharged slash and it kills her instead.', crashed: `A hard crash in the ice costs a heart.<br>Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break out first.`, bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  $('overTip').innerHTML = { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', blasted: `When the light on you grows, hide, or fly so fast that it goes faint.<br>Cut his third eye while it’s open.`, frozen: 'Her spell hunts you and only gets faster.<br>Hit it with a Supercharged slash and it kills her instead.', bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how] || '';
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
@@ -231,9 +232,9 @@ function frame(raw, now = Infinity) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
-  ahead(); if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
-  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); if (screen === 'play') clips.picture(() => still(canvas)); }
+  ahead(); if (screen === 'play' && raw < 0.5 && !scene && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
+  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; if (card) card.start(); view.render(); if (card) card.end(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (drawn === 2) document.body.classList.add('seen'); // the first picture is up, so the loading one fades out
-  if (fps && counter.frame(raw)) fps.textContent = `${counter.rate} frames a second, slowest ${counter.slowest} ms, sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
+  if (fps && counter.frame(raw, card?.done())) { if (card) card.read(); fps.textContent = `${counter.rate} frames a second, slowest ${counter.slowest} ms,${card && card.ms !== null ? ` graphics card ${card.ms.toFixed(1)} ms, at most ${card.most.toFixed(1)},` : ''} sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`; }
 }
 requestAnimationFrame(() => setTimeout(boot, 30));
