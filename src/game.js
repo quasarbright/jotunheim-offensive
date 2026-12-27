@@ -4,7 +4,7 @@ import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './ma
 import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX, TURN } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
-import { Starer, SEATS } from './starer.js';
+import { Starer, SEATS, roofSeats } from './starer.js';
 import { Witch } from './witch.js';
 import { closestOnSegment } from './world.js';
 import { WALL_HEIGHT } from './layout.js';
@@ -40,7 +40,7 @@ export function cutsNow({ giant, part, point }, p) {
 const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 export class Game {
   constructor(city, { seed = Date.now(), giants = true } = {}) {
-    this.city = city; this.world = city.world; this.seed = seed; this.spawning = giants;
+    this.city = city; roofSeats(city); /* worked out while the page loads, not in the middle of a run */  this.world = city.world; this.seed = seed; this.spawning = giants;
     this.player = new Player(this.world, city.playerSpawn, 0); this.trees = new Trees(city);
     this.reset();
   }
@@ -97,10 +97,10 @@ export class Game {
     add(spot).climbOut();
     for (let more = Math.min(SPAWN.group.filter(([k]) => k <= this.kills).pop()[1] - 1, now.alive - alive - 1); more > 0; more--) { const off = (n) => Math.hypot(n.x - spot.x, n.z - spot.z), next = open(this.city.nodes).filter((n) => d(n) > SPAWN.clear && off(n) < SPAWN.near).reduce((a, n) => (!a || off(n) < off(a) ? n : a), null); if (!next) break; add(next).climbOut(); }
   }
-  // Laser giants take their seats on the wall, where she isn't looking.
+  // Laser giants take their seats on the wall or, about half the time, on a roof, where she isn't looking. Mike: "We should have laser guys spawn on rooftops as well".
   seat() {
     const p = this.player.pos, up = this.giants.filter((t) => t.perched && !t.aloft && !t.dead), most = STARE.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up.length >= most || (this.gazeIn -= TICK) > 0) return; this.gazeIn = 1;
-    const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, free = SEATS.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < STARE.apart) && !this.sees({ ...s.at, y: WALL_HEIGHT })); if (!free.length) return;
+    const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, open = (list) => list.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < STARE.apart) && !this.sees({ ...s.at, y: s.at.y || WALL_HEIGHT })), roofs = open(roofSeats(this.city)), wall = open(SEATS), free = roofs.length && (!wall.length || this.rand() < STARE.roof) ? roofs : wall; if (!free.length) return;
     this.addStarer(free[Math.floor(this.rand() * free.length)]); this.gazeIn = STARE.every;
   }
   // A laser giant and a witch never go for you at the same moment: one wants you gone or hidden, the other wants you to stand and swing.
@@ -108,7 +108,7 @@ export class Game {
     const up = this.giants.filter((t) => t.perched && !t.dead), witches = up.filter((t) => t.aloft), eyes = up.filter((t) => !t.aloft), staring = eyes.some((t) => t.stage !== 'rest'), casting = witches.some((t) => t.casting);
     for (const t of witches) t.heldOff = staring; for (const t of eyes) t.heldOff = casting || witches.some((w) => w.due > TURN);
   }
-  addStarer(s) { const t = new Starer(this.city, s.at, s.yaw, this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
+  addStarer(s) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
     const up = this.giants.filter((t) => t.aloft && !t.dead).length, most = HEX.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = HEX.every;
@@ -323,20 +323,21 @@ export class Game {
       const reach = t.dead ? null : t.reaching, gap = reach ? t.hand(reach).distanceTo(p.pos) : 0; t.handSpeed = reach && t.handGap ? (t.handGap - gap) / TICK : 0; t.handGap = gap; // how fast its hand is closing in
       if (t.dead) { if (p.through > 0) t.passed = true; /* a burst goes right through a dead giant, and it's never solid again after that, so she can't end up stuck inside */ if (!t.passed && t.deadFor < (t.rank === 'shattered' || t.rank === 'pulverized' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
       if (t.aloft) continue; // she's light: you fly right past, and she never stops you
-      if (t.perched) { if (t.burns(p)) return this.burn(t); this.bumpInto(t); continue; }
-      if (t.gulping && t.joints.mouth.distanceTo(p.pos) < GIANT.rope.bite) return this.die('eaten', t, 'roped');
+      if (t.perched) { if (!p.safe && t.burns(p)) return this.burn(t); /* a dash outlasts only a moment of the beam, which burns her right after if she's still in it */ this.bumpInto(t); continue; }
+      if (!p.safe && t.gulping && t.joints.mouth.distanceTo(p.pos) < GIANT.rope.bite) return this.die('eaten', t, 'roped');
       if (t.hauling && t.contact <= 0 && p.slashFrames > 0 && t.hand(t.attack.side).distanceTo(p.pos) < REACH.sure * p.reach) { this.cutHand(t, t.attack.side); return; }
-      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.neckSpot.z ? GIANT.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
+      if (!p.safe && t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.neckSpot.z ? GIANT.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
       const s = t.stomping;
-      if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) { t.attack.killed = true; t.attack.hit = true; return this.die('stomped', t); } } // nobody gets up from under that
+      if (s && !p.safe && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) { t.attack.killed = true; t.attack.hit = true; return this.die('stomped', t); } } // nobody gets up from under that
       const k = t.kicking;
-      if (k && p.canStun) { const f = closestOnSegment(p.pos, t.joints['heel' + k], t.joints['toe' + k]); if (f.distanceTo(p.pos) < REACH.kick) return this.knock('kick', t, flat(p.pos.clone().sub(t.pos)).addScaledVector(t.forward, 3)); }
+      if (k && !p.safe && p.canStun) { const f = closestOnSegment(p.pos, t.joints['heel' + k], t.joints['toe' + k]); if (f.distanceTo(p.pos) < REACH.kick) return this.knock('kick', t, flat(p.pos.clone().sub(t.pos)).addScaledVector(t.forward, 3)); }
       const range = (t.swipe ? REACH.swipe : t.attack?.kind === 'back' ? REACH.back : REACH.hand), h = t.contact <= 0 && t.liveHands.find((s) => sweepDistance(p.prevPos, p.pos, t.hand(s)) < range);
       if (h) {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
           const at = t.hand(h), whole = this.armorFirst(t, h, at); if (!whole) t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(at); p.startEvade(); p.earnRunes(); if (!whole) this.emit('evade', { points: this.payCut(at, t), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
-        } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
+        } else if (p.safe) continue; // she goes right through his fingers
+        else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
         else { p.grab({ giant: t, side: h }); if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
       }
@@ -346,7 +347,7 @@ export class Game {
   // Readying a slash, slashing, just done, or near enough to the neck to start.
   cutting(t) { const p = this.player; return p.primed || p.attacking || p.time - p.releasedAt < BUMP.after || t.point('neckSpot', p.pos).distanceTo(p.pos) < BUMP.near; }
   // A blow takes hearts. With none left she goes down where the blow throws her, see `tick`.
-  hurt(n, t) { if (this.hearts <= 0) return; this.hearts = Math.max(0, this.hearts - n); this.emit('hurt', { left: this.hearts, giant: t }); if (!this.hearts) this.beaten = t; }
+  hurt(n, t) { if (this.hearts <= 0) return; this.hearts = Math.max(0, this.hearts - n); this.emit('hurt', { left: this.hearts, giant: t }); if (!this.hearts) { this.beaten = t; if (this.player.stun) this.player.stun.last = true; } }
   heal(n = HEARTS.kill) { if (this.hearts >= HEARTS.full || this.beaten) return; this.hearts = Math.min(HEARTS.full, this.hearts + n); this.emit('healed', { left: this.hearts }); }
   knock(kind, t, out) { this.player.knock(kind, out); this.hurt(HEARTS[kind], t); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // The witch's spells: a Supercharged swing sends one back at any moment of it, and one that gets to her costs a heart. Mike: "A regular supercharge should parry", "Parries should reward focus".
@@ -355,7 +356,7 @@ export class Game {
       if (t.aloft && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
       if (!t.aloft) continue; this.hang(t); if (t.sentHome) { t.returned = 'home'; t.spell = null; this.killGiant(t, 0, 0); continue; } if (!t.coming || p.grabbed) continue;
       if (p.attacking && p.blue && (t.spell.far < HEX.parry || t.touches(p))) { if (this.swing) this.swing.hit = true; const point = t.spell.pos.clone(); p.aimSlice(point); t.parry(); p.earnRunes(); this.emit('parry', { giant: t, point }); p.startFocus('followup', Math.max(p.speed, FOCUS.to)); continue; }
-      if (!t.touches(p) || p.frozen) continue; const point = t.spell.pos.clone(); t.spell = null; this.emit('spellhit', { giant: t, point });
+      if (!t.touches(p) || p.frozen || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; this.emit('spellhit', { giant: t, point });
       if (this.hearts > HEARTS.spell) { this.hurt(HEARTS.spell, t); continue; } this.hurt(HEARTS.spell, t); this.beaten = null; p.freeze(); p.frozen.by = t; this.emit('frozen', { giant: t, point: p.pos.clone() });
     }
   }
