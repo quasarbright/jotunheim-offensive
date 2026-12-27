@@ -64,6 +64,7 @@ export class Ymir extends Giant {
     if (!/^helm/.test(part)) this.breakArmor(part); else if (!(this.left.helmF > 0 || this.left.helmB > 0)) this.breakHelmet(); return 'broke';
   }
 
+  get jaws() { return KING.jaws; }
   // --- what he does ------------------------------------------------------------------------------
   tryAttack(player) {
     if (super.tryAttack(player)) return true; const S = KING.shock;

@@ -201,7 +201,8 @@ export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, arm: 1, grab: 1, sw
 // `heals`: how long a cut hand and a cut leg take on his slow clock (`pace`). `shock`: the ring of a stomp gets anyone on the ground, or on a wall lower than `wall`. His hand and a shock each cost a heart (`HEARTS`). His mouth and his foot kill.
 export const KING = {
   kills: 25, quakes: [0.3, 2.6, 4.9], gate: 7, hole: 17, helpers: 3,
-  size: 2, pace: 0.8, walk: 1.7, heals: { hand: 16, knee: 16 },
+  size: 2, pace: 0.8, walk: 1.7, jaws: 0.8, // jaws: how long (s, on his clock) his head is back and his mouth wide before he bites. A common giant takes `GIANT.biteWindup`
+  heals: { hand: 16, knee: 16 },
   hits: { arm: 2, leg: 2, helm: 2 }, power: { light: 0.5, charged: 1, super: 2, red: 3 },
   reach: { neckSpot: 3.4, helm: 3.2, fore: 2.8, calf: 2.8, eyes: 2.6, hand: 2.6, back: 3.2, swipe: 3.8, mouth: 2.4, foot: 3, rope: 8.5 },
   shock: { first: 4, every: 5, speed: 38, far: 36, thick: 1.5, ground: 5, wall: 11 },

@@ -129,9 +129,9 @@ function build() {
     plate = plates['leg' + s]; const calf = dir(V(k, 0, -0.35)), G = shell('thigh' + s, T, hip, knee, 0.16, 0.8, 2.14, 1.78, V(0, 0, -1));
     const N = shell('shin' + s, S, knee, an, 0.12, 0.9, 1.8, 1.46, calf); crack(N, toward(N, calf), WEBS[k > 0 ? 'legR' : 'legL']);
     // Foot: broad and bare, with four toes.
-    const l = 1.7, fw = { ['foot' + s]: 1 }, f = (z, wd, t) => ({ w: fw, pts: [[-wd, 0], [-wd * 0.8, t], [wd * 0.8, t], [wd, 0]].map(([x, y]) => V(an.x + x + k * 0.1, y, an.z + z)) });
-    pale.loft([f(l * 0.9, l * 0.55, 0.77), f(0, l * 0.75, 1.16), f(-l * 1.1, l * 0.95, 0.66), f(-l * 1.35, l * 0.92, 0.55)], () => pick(PALE));
-    for (let i = 0; i < 4; i++) { const x = an.x + k * 0.1 + (i - 1.5) * l * 0.47, z = an.z - l * 1.2, L = l * [0.85, 0.95, 0.95, 0.85][i], t = (dz, wd, h) => ({ w: fw, pts: [[-wd, 0], [-wd * 0.8, h], [wd * 0.8, h], [wd, 0]].map(([a, y]) => V(x + a, y, z + dz)) }); pale.loft([t(0.2, l * 0.21, 0.57), t(-L * 0.6, l * 0.22, 0.5), t(-L * 1.05, l * 0.12, 0.2)], () => pick(PALE)); }
+    const l = 1.7, fw = { ['foot' + s]: 1 }, f = (z, wd, t, low, dip) => ({ w: fw, pts: [[-wd, low], [-wd * 0.8, t], [wd * 0.8, t], [wd, low], [wd * 0.35, dip], [-wd * 0.3, dip * 0.6]].map(([x, y]) => V(an.x + x + k * 0.1, y, an.z + z)) }); // the sole is hollowed under the arch, which shows when he lies on his back
+    pale.loft([f(l * 0.9, l * 0.42, 0.7, 0.16, 0.1), f(l * 0.55, l * 0.62, 0.95, 0.02, -0.02), f(0, l * 0.7, 1.16, 0.12, 0.42), f(-l * 0.55, l * 0.82, 0.9, 0.1, 0.3), f(-l * 1.0, l * 0.95, 0.66, 0.03, -0.02), f(-l * 1.35, l * 0.9, 0.55, 0.18, 0.2)], () => pick(PALE));
+    for (let i = 0; i < 4; i++) { const x = an.x + k * 0.1 + (i - 1.5) * l * 0.47, z = an.z - l * 1.2, L = l * [0.85, 0.95, 0.95, 0.85][i], t = (dz, wd, h) => ({ w: fw, pts: [[-wd, 0], [-wd * 0.8, h], [wd * 0.8, h], [wd, 0]].map(([a, y]) => V(x + a, y, z + dz)) }); pale.loft([t(0.2, l * 0.19, 0.5), t(-L * 0.6, l * 0.21, 0.5), t(-L * 1.05, l * 0.12, 0.2)], () => pick(PALE)); }
   }
 
   // Head: bald, old and hollow, with deep eyes. The lower jaw and the beard move by themselves.
