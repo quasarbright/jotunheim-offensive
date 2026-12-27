@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Serves several copies of the game for tools/speed.html and prints what it measured.
 python3 tools/speed.py before=/path now=/path [--moments cut-run:0.5,multikill:1] [--rounds 15] [--size 1440x810] [--port 8140]
-A copy can carry switches: 'plain=/path?wood=old&lake=old'.
+A copy can carry switches: 'plain=/path?wood=old&lake=old'. off=shadows leaves out drawing the shadow picture, off=glow the glow.
 Each time is the 25th, 50th and 75th percentile of milliseconds a frame."""
 import argparse, http.server, json, os, sys
 a = argparse.ArgumentParser(); a.add_argument('copies', nargs='+'); a.add_argument('--moments', default='cut-run:0.5,cut-run:2.6,multikill:1'); a.add_argument('--rounds', type=int, default=15); a.add_argument('--size', default='1440x810'); a.add_argument('--port', type=int, default=8140)

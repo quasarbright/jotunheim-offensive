@@ -8,7 +8,7 @@ import { SEAL } from './light-seal.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
 import { MIRROR, topFirst } from './lake.js';
 import { SUN, NEW, RICH } from './look.js';
-import { WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
+import { dice, WOOD, SNOW, FINISH_PARS, WORN, corners } from './finish.js';
 
 const HALF = 212, ASK = typeof location === 'undefined' ? null : new URLSearchParams(location.search), PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const WANTED = ASK !== null && ASK.get('light') !== 'today', AIR = [142, 16, 142]; // AIR: how many spots across, up and along the light in the air is known at, 3 m apart and 2 m up
@@ -31,7 +31,7 @@ if (HAZY) {
   AHEAD.dusk = { at: [-0.40, 0.44, 0.80], sun: [2.2, 1.30, 0.94], beam: [0, 0, 0], rim: [0.62, 0.66, 0.90], mist: 0x837fc4, glow: 0xf0a9b4, thick: [45, 220], cloud: [0.70, 0.56, 0.84], sky: [[-0.1, 0x9c84b8], [0.05, 0xbb92be], [0.17, 0x9484c6], [0.33, 0x5f70bc], [0.58, 0x324c9c], [1, 0x192a6c]] };
 }
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uFine: RICH, uFarSun: { value: null }, uFarAt: { value: new THREE.Matrix4() }, uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uFine: RICH, uDice: { value: WOOD ? dice() : null }, uFarSun: { value: null }, uFarAt: { value: new THREE.Matrix4() }, uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `${SNOW ? '#define SNOW_NEW' : ''}
 ${WOOD ? FINISH_PARS : ''}
