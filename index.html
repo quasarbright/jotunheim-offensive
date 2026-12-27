@@ -14,6 +14,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="favicon.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://quasarbright.github.io/sketches/shared/cohesion.css">
 <link rel="preload" href="ui/cut.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* late in the day or dusk, picked here so the loading picture has the same light as the menu */ { const m = location.search.match(/[?&]look=(late|dusk)/); document.documentElement.dataset.hour = m ? m[1] : Math.random() < 0.5 ? 'late' : 'dusk'; }</script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="effects.css">
 <link rel="stylesheet" href="tutorial.css">
@@ -51,6 +52,7 @@
   </div>
 </div>
 
+<div id="still" aria-hidden="true"></div>
 <main id="menus">
   <section class="screen for-loading"><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Midgard Offensive"></picture><p>Loading<i class="going"></i></p></section>
   <section class="screen for-fail"><h1><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Midgard Offensive"></picture></h1><p id="failText"></p><button class="item go" id="reload" hidden>Reload</button></section>
