@@ -22,9 +22,13 @@ test('Aimed at another giant’s neck it kills that one, at a limb it takes the 
   const b = next((o) => dir(o.point('calfR').sub(AT))); assert.ok(!b.o.dead && has(b.log, 'knee'), b.log.map((e) => e.type).join());
   const c = next(() => V(0, 1, 0)); assert.ok(!c.o.dead && !c.t.dead && has(c.log, 'beamback')); assert.equal(c.g.hearts, HEARTS.full); go(c.g, 70, V(0, 1, 0)); assert.equal(c.g.hearts, HEARTS.full, 'the beam she met still burned her');
 });
-test('A light slash doesn’t meet the beam, and one in Berserk does, for her spell too', () => {
-  const a = burning(); slash(a.p, { blue: false }); assert.ok(!has(go(a.g, 2, V(0, 0, -1)), 'parry')); const b = burning(); Object.assign(b.g.rush, { on: true, left: 1 }); slash(b.p, { blue: false, berserk: true }); assert.ok(has(go(b.g, 2, V(0, 0, -1)), 'parry'));
-  const c = spell(); slash(c.p, { blue: false }); assert.ok(!has(go(c.g, 1, V(0, 0, -1)), 'parry')); const d = spell(); Object.assign(d.g.rush, { on: true, left: 1 }); slash(d.p, { blue: false, berserk: true }); assert.ok(has(go(d.g, 1, V(0, 0, -1)), 'parry'));
+// Mike: "Let's just make it so every attack parries."
+test('Any slash meets the beam and her spell, a light one too', () => {
+  const a = burning(); slash(a.p, { blue: false }); a.p.heavy = false; assert.ok(has(go(a.g, 2, dir(a.t.source.sub(AT))), 'parry')); assert.ok(a.t.dead, 'and it still hits like it always did');
+  const c = spell(); slash(c.p, { blue: false }); c.p.heavy = false; assert.ok(has(go(c.g, 1, V(0, 0, -1)), 'parry')); const none = spell(); assert.ok(!has(go(none.g, 1, V(0, 0, -1)), 'parry'), 'with no slash at all');
+});
+test('A tap on the red mark sends her spell back, with nothing wound up', () => {
+  for (const speed of [25, 45, 70]) { const { g, t, p } = spell(V(0, 0, -50)); t.spell.pos.copy(AT).add(V(0, 0, -45)); t.spell.was.copy(t.spell.pos); t.spell.vel.set(0, 0, speed); t.spell.age = 0; let red = false, sent = false; for (let i = 0; i < 200 && t.spell && !sent; i++) { p.pos.copy(AT); p.prevPos.copy(AT); p.vel.set(0, 0, 0); red ||= g.spellMark().some((m) => m.part === 'spell' && m.now); g.tick(input(p, { look: V(0, 0, -1), eye: AT.clone(), slash: false, slashTap: red && !p.primed && !p.attacking })); sent = g.events.some((e) => e.type === 'parry'); assert.ok(!g.events.some((e) => e.type === 'spellhit'), `${speed}: it hit her`); g.events.length = 0; } assert.ok(red && sent, `${speed}`); }
 });
 test('Her spell chases whoever is nearest to her aim, wherever he goes, and only flies straight with nobody there', () => {
   const o = spell(V(0, 20, -40)), t = still(o.g.addGiant(V(40, 0, 50), 0)), look = dir(t.point('neckSpot', AT).sub(AT).add(V(0, 0, 12))); slash(o.p); let log = go(o.g, 1, look); assert.equal(o.t.spell.goal.giant, t); for (let i = 0; i < 150 && !t.dead; i++) { t.pos.x += 14 * TICK; log = log.concat(go(o.g, 1, look)); } assert.ok(t.dead && !o.t.dead); assert.equal(log.find((e) => e.type === 'kill').rank, 'returned');

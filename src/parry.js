@@ -1,4 +1,4 @@
-// Sending things back: a Supercharged slash, or any slash in Berserk, meets the laser giant's beam or the witch's spell, and it goes where she aims.
+// Sending things back: any slash meets the laser giant's beam or the witch's spell, and it goes where she aims.
 // The beam goes there in a straight line and hits like a Supercharged slash. The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
 import { V, dir } from './math.js';
 import { TICK, PARRY, HEX, FOCUS, SLASH } from './config.js';
@@ -6,8 +6,10 @@ import { closestOnSegment, OBSTACLE } from './world.js';
 import { Witch } from './witch.js';
 
 const RAD = Math.PI / 180, SIDES = ['L', 'R'];
-// Whether the slash she's making sends things back.
-export const parries = (p) => p.attacking && (p.blue || p.endless);
+// Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries."
+export const parries = (p) => p.attacking;
+// Whether a slash let go now, or tapped now, is going when something `due` seconds away gets here.
+export const inTime = (p, due) => { const wind = p.primed ? Math.max(0, SLASH.windup - p.wound) : SLASH.windup; return due >= wind * 0.9 && due < wind + SLASH.releaseTime * 0.85; };
 // What can be cut off him from afar. His head goes for his neck.
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });

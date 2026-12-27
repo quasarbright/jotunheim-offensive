@@ -1,5 +1,5 @@
 // The witch's rules. She spins into the sky over the town, gathers a star of ice between her hands and throws it, and it hunts you, faster and faster, till it breaks on something solid or dies out.
-// Mike: "seek you more aggressively and quickly", "over time it should get faster", "you're going to be going really fast most of the time". A Supercharged slash sends it back at her: "straight at the witch, super seeking, super fast".
+// Mike: "seek you more aggressively and quickly", "over time it should get faster", "you're going to be going really fast most of the time". Any slash sends it back at her: "straight at the witch, super seeking, super fast".
 // She's no giant, but she's kept with them so a hook, a slash and the marks work on her the same way. All of her can be cut: "Maybe 2 uncharged hits or 1 charged hit kills her". How she looks is in art/witch.js.
 import { V, clamp01, dir } from './math.js';
 import { Giant } from './giant.js';

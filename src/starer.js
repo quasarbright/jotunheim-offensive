@@ -27,6 +27,11 @@ export class Starer extends Giant {
   get danger() { return this.dead || !this.staring ? 0 : (this.stage === 'fire' ? 3 : this.stage === 'hold' ? 2 : this.aim) + (this.lost > 0 ? 0 : 0.5); }
   get source() { return this.joints.eyes.clone(); }
   sees(player) { return this.clear(player.pos) && Math.abs(this.facing(player.pos)) < STARE.wide && this.joints.eyes.distanceTo(player.pos) < STARE.far; }
+  // Where his head points, and how far his eye is turned in it to look at something (radians). It turns no further than `STARE.eye`, so his head has to bring it round to you. Mike: "There should be a maximum angle that the eye can rotate along his head, and his head should try to keep track of you."
+  get ahead() { const [turn, down] = this.head, a = this.yaw + turn, c = Math.cos(down); return V(-Math.sin(a) * c, -Math.sin(down), -Math.cos(a) * c); }
+  turned(at) { return at.clone().sub(this.source).angleTo(this.ahead); }
+  // The way from his eye to there, or as near to it as the eye can turn.
+  wayTo(at) { const way = dir(at.clone().sub(this.source)), front = this.ahead, off = way.angleTo(front); if (off <= STARE.eye) return way; const side = way.addScaledVector(front, -way.dot(front)); if (side.lengthSq() < 1e-6) side.set(0, 1, 0); return front.multiplyScalar(Math.cos(STARE.eye)).addScaledVector(side.normalize(), Math.sin(STARE.eye)); }
   // Nothing solid between his eye and there. A pine hides you from him (`sees`), but his beam goes through it (`through`).
   clear(p, through = false) { const from = this.source, to = p.clone().sub(from), d = to.length(), way = to.divideScalar(d), hit = this.world.raycast(from.addScaledVector(way, 5), way, d - 5, undefined, through ? pine : null); return !hit || !!hit.giant; }
 
@@ -44,7 +49,8 @@ export class Starer extends Giant {
     if (see) { this.lost = 0; if (this.stage === 'wake' || this.stage === 'aim') this.target = this.target ? this.target.lerp(p.pos, 1 - Math.exp(-dt * STARE.follow)) : p.pos.clone(); } else this.lost += dt;
     if (this.stage === 'wake') { this.wake = clamp01(this.wake + dt / STARE.wake); if (this.left <= 0) { this.next('aim'); this.beats = 0; } }
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone
-      this.aim = clamp01(this.aim + (see || this.lost < STARE.blink ? 1 : -STARE.fades) * dt / STARE.aim); this.beats -= dt; if (this.beats <= 0 && see) { this.beats = 0.62 * (1 - this.aim) ** 1.1 + 0.11; this.emit('lock', { k: this.aim, point: this.source }); }
+      this.aim = clamp01(this.aim + (see && this.target && this.turned(p.pos) > STARE.eye ? 0 : see || this.lost < STARE.blink ? 1 : -STARE.fades) * dt / STARE.aim); // while his head is still coming round to you it grows no brighter
+      this.beats -= dt; if (this.beats <= 0 && see) { this.beats = 0.62 * (1 - this.aim) ** 1.1 + 0.11; this.emit('lock', { k: this.aim, point: this.source }); }
       if (this.aim >= 1) this.next('hold'); else if (this.aim <= 0 && !see) this.rest();
     } else if (this.stage === 'hold') { if (this.left <= 0) { this.next('fire'); this.burned = false; this.behind = null; this.emit('beam', { point: this.source }); } }
     else if (this.stage === 'fire') { if (!p && this.burned) this.left = Math.min(this.left, 0.22); /* she's in pieces: the light goes, so you see them */ this.fire = clamp01((STARE.fire - this.left) / 0.07) * clamp01(this.left / 0.25); if (p && !this.burned) this.chase(p, see, dt); if (this.left <= 0) { this.emit('rested'); return this.rest(); } }
@@ -58,7 +64,7 @@ export class Starer extends Giant {
     const to = p.pos.clone().addScaledVector(this.behind, STARE.miss * this.slip).sub(this.target), step = Math.min(to.length() * (1 - Math.exp(-dt * STARE.hunt)), STARE.sweep * dt); this.target.add(to.setLength(step));
   }
   // Where the light stops: the first solid thing on its way, or far off past what it's aimed at.
-  reachOf(at) { const from = this.source, way = dir(at.clone().sub(from)), out = from.clone().addScaledVector(way, 5), hit = this.world.raycast(out, way, 400, undefined, pine); return hit && !hit.giant ? out.addScaledVector(way, hit.dist) : out.addScaledVector(way, Math.max(hit ? 400 : 0, 400)); }
+  reachOf(at) { const from = this.source, way = this.wayTo(at), out = from.clone().addScaledVector(way, 5), hit = this.world.raycast(out, way, 400, undefined, pine); return hit && !hit.giant ? out.addScaledVector(way, hit.dist) : out.addScaledVector(way, Math.max(hit ? 400 : 0, 400)); }
   // Where it ends in a picture drawn `alpha` of the way from the last step to this one. It turns smoothly even when what it hits jumps from a near roof to a far wall.
   endAt(alpha) { if (!this.end || !this.was) return this.end; const from = this.source, to = this.end.clone().sub(from), was = dir(this.was.clone().sub(from)); return from.addScaledVector(dir(was.lerp(dir(to.clone()), alpha)), to.length()); }
   // Whether the beam is on her right now. It counts from the moment it's at full strength.
@@ -84,7 +90,7 @@ export class Starer extends Giant {
   sit(dt) {
     const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.blind = this.shut > 0.9 ? 1 : 0; // his own eyes shut first, then a beat, and then the third one opens
     this.lean += ((0.5 * w + 0.5 * fire) - this.lean) * (1 - Math.exp(-dt * 3)); const look = this.target && this.stage !== 'rest' ? this.target.clone().sub(this.joints.eyes) : null, yaw = look ? clamp(Math.atan2(-look.x, -look.z) - this.yaw, -9, 9) : 0, turn = Math.atan2(Math.sin(yaw), Math.cos(yaw)), down = look ? Math.atan2(-look.y, Math.hypot(look.x, look.z)) : 0.1;
-    if (dt < 1) [clamp(turn, -1.15, 1.15), clamp(down, -0.3, 0.95)].forEach((want, i) => { this.spin[i] += ((want - this.head[i]) * 7 - this.spin[i] * 5) * dt; this.head[i] += this.spin[i] * dt; }); // slow to start and slow to stop: he's old
+    if (dt < 1) [clamp(turn, -1.15, 1.15), clamp(down, -0.3, 0.95)].forEach((want, i) => { this.spin[i] = clamp(this.spin[i] + ((want - this.head[i]) * 7 - this.spin[i] * 5) * dt, -STARE.turn, STARE.turn); this.head[i] += this.spin[i] * dt; }); // slow to start and slow to stop: he's old
     const p = this.pose, breath = Math.sin(this.time * 0.8), [hy, hp] = this.head, l = this.lean;
     p.pelvisY = 8.62; p.pelvisZ = 0.1; p.pelvisX = 0; p.pitch = 0.42 + 0.02 * breath + 0.1 * l; p.roll = 0.04; p.twist = hy * 0.35; p.headYaw = hy * 0.65; p.headPitch = hp - p.pitch * 0.55 - 0.02 - 0.06 * fire; p.headRoll = -0.05 * (1 - l);
     // Legs over the edge, one hanging a little lower. Both hands on the wall's edge, one further forward, and his weight on them.

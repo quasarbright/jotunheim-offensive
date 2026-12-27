@@ -32,7 +32,8 @@ test('A Supercharged slash sends it back round anything, it kills her, and you g
     const kills = g.kills; log = hold(m, OPEN, 200, () => t.dead); const e = log.find((q) => q.type === 'kill'); assert.ok(e, 'it never got to her'); assert.equal(g.kills, kills + 1); assert.equal(e.rank, 'returned'); assert.equal(e.bonuses.parried, SCORE.parried); assert.equal(e.bonuses.hex, SCORE.hex); assert.ok(e.sent); assert.ok(log.length < 400);
   }
 });
-test('A charged slash that isn’t Supercharged doesn’t send it back', () => { const m = thrown(met()); m.t.spell.pos.copy(OPEN).add(V(0, 0, -4)); m.t.spell.was.copy(m.t.spell.pos); swing(m.p, false); assert.ok(!hold(m, OPEN, 1).some((e) => e.type === 'parry')); });
+// Mike: "Let's just make it so every attack parries."
+test('A slash that isn’t Supercharged sends it back too', () => { const m = thrown(met()); m.t.spell.pos.copy(OPEN).add(V(0, 0, -4)); m.t.spell.was.copy(m.t.spell.pos); swing(m.p, false); assert.ok(hold(m, OPEN, 1).some((e) => e.type === 'parry')); });
 test('The mark on her spell turns red in time: letting go then always meets it', () => {
   for (const off of [V(0, 0, -50), V(40, 10, 20), V(-20, 30, -30)]) { const m = thrown(met(OPEN, off)), { g, t, p } = m; let red = false; for (let i = 0; i < 400 && t.spell && !red; i++) { hold(m, OPEN, 1); if (!t.spell) break; p.primed = true; p.super = p.charged = true; p.heldSlash = true; red = g.spellMark().some((c) => c.now); p.primed = p.super = p.charged = p.heldSlash = false; } assert.ok(red, 'never red'); let sent = false; for (let i = 0; i < 16 && !sent; i++) { swing(p); p.slash = i / 50; sent = hold(m, OPEN, 1).some((e) => e.type === 'parry'); } assert.ok(sent, 'let go on red, and it still hit'); }
 });

@@ -469,7 +469,8 @@ export class Player {
     }
     // Every cut has a wind-up, and one that's nearly charged gets there. Let go early, or press and let go between two ticks, and it still finishes, then swings.
     if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && (this.wound < SLASH.windup - 1e-6 || this.wound >= SLASH.charge - SLASH.nearly - 1e-6 && !this.charged))) {
-      const fresh = !this.primed; if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); this.pressed = this.wound; this.tried = false; if (this.slowed) { if (this.after.kill) this.after.by ||= 'followup'; this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // in Focus every slash is charged from the start
+      const fresh = !this.primed; if (fresh && !this.endless && !this.blaze) { this.solo = this.hooks[0].state === 'idle'; if (!this.hotBlue) { this.super = this.given = false; this.superAt = this.perfect = 0; } } // pressed before the last swing was over, what that one had is gone. Mike: "if I do a supercharged slice and then right afterwards I start charging again, my weapons stay blue and no charge happens"
+      if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); this.pressed = this.wound; this.tried = false; if (this.slowed) { if (this.after.kill) this.after.by ||= 'followup'; this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // in Focus every slash is charged from the start
       // Pressing one brings a saved Focus back at once, and holding one through a dash or a jump does as soon as that push is over. Let go before the wind-up is done, it was only a tap: time goes on and the Focus stays saved.
       // Mike: "after I do my focus dash, there's a period of time where I can't do the charge slow-mo. It should be able to happen immediately".
       if (this.saved && !this.slowed && input.slash && !(this.lent && this.burst)) { this.spendFocus(); this.tried = this.wound < SLASH.windup - 1e-6; }
@@ -529,7 +530,7 @@ export class Player {
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
-    const hand = this.reachingHand(), t = hand ? { point: hand } : this.wood || this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = 1; if (!t) return; // nothing near: right to left, with one hand too
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.wood || this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = one ? -1 : 1; if (!t) return; // nothing near: right to left. With the hook out only the left axe is free, and that one swings left to right
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
     if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(rightOf(dir(flat(this.input.look)))); // left or right as you see it

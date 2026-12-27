@@ -65,3 +65,8 @@ test('A Berserk attack’s lightning goes on to the giants near the one it kills
   const g = air(), near = (x) => g.addGiant(V(x, 0, -200), 0), a = near(0), b = near(15); g.swing = { full: true, red: true, blue: true }; g.killGiant(a, 40, 0); run(g, 20); assert.ok(b.dead);
 });
 test('Berserk lasts long enough to be worth it', () => assert.ok(RUSH.time >= 15));
+// Mike: "if I do a supercharged slice and then right afterwards I start charging again, my weapons stay blue and no charge happens."
+test('Pressed again before a swing is over, the next one charges from nothing, whatever the last one was', () => {
+  for (const [held, hook] of [[1.35, false], [1.9, false], [0.7, false], [0.7, true]]) { const g = air(), p = g.player; if (hook) { p.hooks[0].state = 'flying'; p.solo = false; } run(g, secs(held), () => ({ slash: true })); p.hooks[0].state = 'idle'; run(g, 2); assert.ok(p.attacking); const log = run(g, secs(0.45), () => ({ slash: true })); assert.ok(p.primed, 'not primed'); assert.ok(!p.super && !p.blue, `${held}: still blue`); assert.equal(p.superAt, 0); assert.ok(!has(log, 'supercharged'));
+    const on = run(g, secs(1.3), () => ({ slash: true })); assert.ok(has(on, 'charged') || has(log, 'charged')); assert.equal(on.filter((e) => e.type === 'supercharged').length, 1, `${held} ${hook}: ${on.map((e) => e.type)}`); assert.ok(p.super); }
+});
