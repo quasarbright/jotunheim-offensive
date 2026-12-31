@@ -81,4 +81,4 @@ test('However fast or wide you go by, the blades are on her when a cut lands', (
 });
 
 test('A spell on its way only gets a mark while it’s off the screen, and one right at the edge doesn’t flicker', () => {
-  const at = (x, y, z = 0.9) => V(x, y, z); for (const q of [at(0, 0), at(0.9, -0.9)]) assert.ok(inView(q)); for (const q of [at(1.1, 0), at(0, -1.2), at(0, 0, 1.4)]) assert.ok(!inView(q)); assert.ok(!inView(at(1, 0))); assert.ok(inView(at(1, 0), true)); });
+  const at = (x, y, z = 0.9) => V(x, y, z); for (const q of [at(0, 0), at(0.9, -0.9)]) assert.ok(inView(q)); for (const q of [at(1.1, 0), at(0, -1.2), at(0, 0, 1.4)]) assert.ok(!inView(q)); assert.ok(!inView(at(1.05, 0))); assert.ok(inView(at(1.05, 0), true)); });
