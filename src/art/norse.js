@@ -135,12 +135,12 @@ export function norseJaw(look) {
   return { low: low.geometry(), up: up.geometry(), hole: hole.geometry(), line: line.geometry(), fangs: fangs.geometry() };
 }
 // Two eyes of light in the sockets, narrow and level at the bottom, cut off on top by the slope of the brow.
-export function norseEyes(look, spotColor, shut = false) {
+export function norseEyes(look, spotColor) {
   const [fw, fd] = look.head, s = new Skin(['a']), w = { a: 1 };
-  for (const k of [-1, 1]) s.patch(GUARD.hole.map(([x, y]) => { const X = 0.48 + (x - 0.48) * 1.1; return V(k * X * fw, 0.93 + (y - 0.93) * 1.1, (GUARD.z(X) + 0.085) * fd); }), w, shut ? IRON : spotColor('eyes'), V(k * 0.4, 0.93, 0.4)); return s.geometry();
+  for (const k of [-1, 1]) s.patch(GUARD.hole.map(([x, y]) => { const X = 0.48 + (x - 0.48) * 1.1; return V(k * X * fw, 0.93 + (y - 0.93) * 1.1, (GUARD.z(X) + 0.085) * fd); }), w, spotColor('eyes'), V(k * 0.4, 0.93, 0.4)); return s.geometry();
 }
 // Without the mask: narrow, and low at the nose.
-export function bareEyes(look, spotColor, shut = false) {
+export function bareEyes(look, spotColor) {
   const [fw, fd] = look.head, s = new Skin(['a']), w = { a: 1 };
-  for (const k of [-1, 1]) s.patch([[0.2, 0.86, -1.03], [0.4, 0.83, -1.015], [0.66, 0.94, -0.88], [0.62, 1.03, -0.9], [0.4, 0.98, -1.015], [0.21, 0.93, -1.03]].map(([x, y, z]) => V(k * x * fw, y, z * fd)), w, shut ? IRON : spotColor('eyes'), V(k * 0.4, 0.93, 0.4)); return s.geometry();
+  for (const k of [-1, 1]) s.patch([[0.2, 0.86, -1.03], [0.4, 0.83, -1.015], [0.66, 0.94, -0.88], [0.62, 1.03, -0.9], [0.4, 0.98, -1.015], [0.21, 0.93, -1.03]].map(([x, y, z]) => V(k * x * fw, y, z * fd)), w, spotColor('eyes'), V(k * 0.4, 0.93, 0.4)); return s.geometry();
 }

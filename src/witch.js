@@ -100,6 +100,6 @@ export class Witch extends Giant {
 
   // --- being cut -------------------------------------------------------------------------------
   settle() {}
-  hurtHand() {} hurtKnee() { return false; } hurtEyes() { return false; }
+  hurtHand() {} hurtKnee() { return false; }
   kill() { this.dead = true; this.spell = null; this.gather = 0; this.go('dead'); this.emit('death'); }
 }

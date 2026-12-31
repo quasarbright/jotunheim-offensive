@@ -96,7 +96,6 @@ export class Starer extends Giant {
     else { d.from ??= d.a; d.up = Math.min(1, d.up + dt / T.up); d.a = d.from * (1 - smooth(d.up)); if (d.up >= 1) this.tip = null; }
   }
   hurtKnee(side) { if (!this.climbing) return false; const off = (side === 'both' ? ['L', 'R'] : [side]).filter((s) => !this.footless[s]); if (!off.length) return false; for (const s of off) this.cutLegs[s] = this.footless[s] = true; this.injured.knee = this.lasts('legs', GIANT.kneeHeals); this.settle(); this.mixIn(0.5); return true; }
-  hurtEyes() { return false; }
   chip(from) { const was = super.chip(from); this.settle(); return was; }
   kill() { this.dead = true; this.eye.open = this.eye.power = 0; this.aim = this.fire = 0; this.end = null; this.emit('death'); }
 
@@ -147,7 +146,7 @@ export class Starer extends Giant {
   // --- body ------------------------------------------------------------------------------------
   // The spot between his brows moves with his head, and that's what gets cut.
   sit(dt) {
-    const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.blind = this.shut > 0.9 ? 1 : 0; if (this.wall) return this.cling(dt); // his own eyes shut first, then a beat, and then the third one opens
+    const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.lidded = this.shut > 0.9; if (this.wall) return this.cling(dt); // his own eyes shut first, then a beat, and then the third one opens
     this.lean += ((0.5 * w + 0.5 * fire) - this.lean) * (1 - Math.exp(-dt * 3)); const look = this.target && this.stage !== 'rest' ? this.target.clone().sub(this.joints.eyes) : null, at = look ? toFace(rotY(look, -this.yaw), 0.95) : { yaw: 0, up: -0.1, roll: 0 };
     if (dt < 1) [[at.yaw, STARE.turn], [clamp(-at.up, -0.6, 0.95), STARE.turn], [at.roll, STARE.turn]].forEach(([want, most], i) => { this.spin[i] = clamp(this.spin[i] + ((want - this.head[i]) * 7 - this.spin[i] * 5) * dt, -most, most); this.head[i] += this.spin[i] * dt; }); // slow to start and slow to stop: he's old
     const p = this.pose, breath = Math.sin(this.time * 0.8), [hy, hp, hr] = this.head, l = this.lean;

@@ -45,7 +45,7 @@ test('One across a street sinks away, and one beside it stays', () => {
 });
 test('A tree that comes down on a giant goes to pieces, and the giant is fine', () => {
   const s = beside(), g = s.g; s.g.trees.hit(g, { i: s.i, c: s.c, point: V(s.c.x, 1.3, s.c.z) }); const w = s.of(), t = g.addGiant(V(s.c.x, 0, s.c.z).addScaledVector(w.way, 10), 0); t.roam = () => {}; g.player.pos.set(0, 60, 200); const log = run(g, 150, () => { g.player.pos.set(0, 60, 200); return {}; });
-  assert.ok(has(log, 'treebreaks')); assert.ok(!has(log, 'treelands')); assert.ok(!t.dead && !t.down && t.blind <= 0 && t.injured.knee <= 0); assert.equal(g.score, 0); assert.ok(!w.shape);
+  assert.ok(has(log, 'treebreaks')); assert.ok(!has(log, 'treelands')); assert.ok(!t.dead && !t.down && t.injured.knee <= 0); assert.equal(g.score, 0); assert.ok(!w.shape);
 });
 test('A new run has every tree back', () => { const s = beside(), before = city.world.whole.length; swing(s, 28, 200); assert.notEqual(city.world.convexes.length, before); s.g.reset(); assert.equal(city.world.convexes, city.world.whole); assert.equal(s.g.trees.cut.length, 0); assert.ok(offStreet(s.c.x, s.c.z) > 0); });
 test('You can’t walk through a trunk, or through the stump it leaves', () => {
@@ -63,9 +63,9 @@ test('One slash that sends a tree at a house leaves it leaning there, and on a s
   }
   assert.ok(leans > 12 && slides > 5 && off > 3 && slides < leans, `${leans} ${slides} ${off}`);
 });
-test('A blind giant’s arm or a body falling dead knocks a tree over, the way it was going, and walking past doesn’t', () => {
+test('A body falling dead knocks a tree over, the way it was going, and walking past doesn’t', () => {
   const near = (set, ticks) => { let n = 0; const was = []; for (let i = 0; i < 24; i += 3) { const c = city.pines[i], g = fresh(V(0, 60, 200)), t = g.addGiant(V(c.x + 2.6, 0, c.z + 2), i); set(t); const log = run(g, ticks, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }), hit = log.find((e) => e.type === 'treehit' && e.by === t); if (hit) { n++; was.push(hit.tree); } } return { n, was }; };
-  assert.ok(near((t) => t.hurtEyes(), 200).n >= 5); assert.ok(near((t) => t.kill(), 150).n >= 3); assert.equal(near((t) => { t.roam = () => { t.speed = 5; t.pos.x -= 0.1; }; }, 60).n, 0);
+  assert.ok(near((t) => t.kill(), 150).n >= 3); assert.equal(near((t) => { t.roam = () => { t.speed = 5; t.pos.x -= 0.1; }; }, 60).n, 0);
 });
 test('A grab, a low swat, a kick, a stomp or a bite that hits a tree at speed knocks it over', () => {
   for (const kind of ['grab', 'low', 'kick', 'stomp', 'bite']) { let n = 0; for (const i of [0, 10, 20, 30]) for (const x of [-1.5, 1.5]) {

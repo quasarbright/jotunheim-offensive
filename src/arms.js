@@ -89,8 +89,6 @@ function angles(c, u, f) {
   const nx = f.x - u.x * ce, ny = f.y - u.y * ce, nz = f.z - u.z * ce, zm = u.z * m, ym = u.y * m;
   c[0] = u.y * k; c[1] = u.z * k; c[2] = nx * nx + ny * ny + nz * nz > 4e-4 ? Math.atan2(-nx * u.y + ny * (1 - ym * u.y) - nz * ym * u.z, nx * u.z + ny * zm * u.y + nz * (zm * u.z - 1)) : 0; c[3] = Math.acos(ce); return true;
 }
-// Puts an arm at the angles of a swing, eased off whatever it touches. It keeps its speed, so when the swing is over the arm carries on from there.
-export function fling(R, A, c, dt, rods = [], curl = 0, most = 16) { const was = A.c; A.c = limit([...c]); free(R, A.c, rods, curl, 3); A.c = A.c.map((v, i) => clamp(v, was[i] - most * dt, was[i] + most * dt)); A.v = A.c.map((v, i) => clamp((v - was[i]) / dt, -9, 9)); A.goal = [...A.c]; A.last = null; A.via = null; }
 const turnTo = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + 0.36 * ((a[2] - b[2]) ** 2 + (a[3] - b[3]) ** 2));
 // Eases an arm out of whatever it is touching, by the smallest turn that does it. Changes `c`.
 export function free(R, c, rods, curl = 0, tries = 4) {

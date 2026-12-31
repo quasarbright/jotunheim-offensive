@@ -38,9 +38,9 @@ test('Its arms and legs stay out of its body and out of each other', () => {
       clear('elbow' + s, 'wrist' + s, 'waist', 'chest', 1.0); clear('elbow' + s, 'wrist' + s, 'neck', 'headTop', 0.95); clear('elbow' + s, 'wrist' + s, 'elbow' + o, 'wrist' + o, 0.8); for (const m of [s, o]) { clear('elbow' + s, 'wrist' + s, 'hip' + m, 'knee' + m, 0.7); clear('elbow' + s, 'wrist' + s, 'knee' + m, 'ankle' + m, 0.7); } clear('knee' + s, 'ankle' + s, 'knee' + o, 'ankle' + o, 0.7); } });
   }
 });
-test('It sits down where there is no house, and keeps its hands on the ground when blinded', () => {
+test('It sits down where there is no house, and keeps its hands on the ground', () => {
   const wall = { ...open, raycast: (o, d, max) => { if (d.x <= 1e-6) return null; const dist = (4.5 - o.x) / d.x; return dist > 0 && dist < max ? { dist } : null; } }, t = down('sit', 'R', wall); t.heals = true; t.injured.knee = 5; run(t, 1.8); for (const n in t.local) if (!/^hinge/.test(n)) assert.ok(t.local[n].x < 4.6, `${n} is in the wall at ${t.local[n].x}`);
-  t.hurtEyes(); run(t, 0.5); assert.equal(t.state, 'kneel'); assert.ok(t.local.wristL.y < 0.6); run(t, 9); assert.equal(t.downAs, null);
+  run(t, 0.5); assert.equal(t.state, 'kneel'); assert.ok(t.local.wristL.y < 0.6); run(t, 9); assert.equal(t.downAs, null);
 });
 // Mike: "i thought the feet are like gone in these cases and just a bloody stump", "similar with hands".
 test('Every cut takes the foot or hand clean off, and one whose limbs grow back has them in time', () => {

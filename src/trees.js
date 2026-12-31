@@ -60,11 +60,11 @@ export class Trees {
     const at = point.clone().addScaledVector(out, -trunkRadius(c.h));
     game.emit('treehit', { tree: t, point: at, dir: way.clone(), big }); this.fell(game, t, way);
   }
-  // A giant striking, thrashing or falling takes a tree with it, the way that part of it was going. One walking by only brushes the boughs.
+  // A giant striking or falling takes a tree with it, the way that part of it was going. One walking by only brushes the boughs.
   knocks(game) {
     for (const g of game.giants) {
       const now = g.capsules().map((c) => [c.a.clone(), c.b.clone().lerp(c.a, 0.5), c.b.clone()]), was = this.were.get(g); this.were.set(g, now);
-      if (!was || !(g.attack || g.swipe || g.dead || ['flail', 'clutch', 'fall'].includes(g.state))) continue; const least = g.dead ? TREE.knock.fall : TREE.knock.hit;
+      if (!was || !(g.attack || g.dead || g.state === 'fall')) continue; const least = g.dead ? TREE.knock.fall : TREE.knock.hit;
       this.city.pines.forEach((c, i) => {
         if (Math.abs(c.x - g.pos.x) > 18 || Math.abs(c.z - g.pos.z) > 18 || !this.standing(i)) return;
         for (const [k, part] of now.entries()) for (const [j, p] of part.entries()) {

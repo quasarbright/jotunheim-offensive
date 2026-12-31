@@ -5,7 +5,6 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Run the line.** Every kill within 5 seconds multiplies the next one's score. A kill gives a rune back, and a dash costs one, so dash at the next neck: a double tap of W sends you at the crosshair with as much of your speed as was already going that way.
 - **Slice past, not into.** The speed you come in with is what pays. Bonking into the giant costs no points, but it does cost you speed for the next one, and passing beside the neck keeps it.
 - **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one slash takes both necks.
-- **Eyes or neck.** The axes take what they go through, and the neck goes first. To take the eyes, come in high enough that the neck is out of reach.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Dash out of a reach.** A giant's hand commits 0.55 seconds in. Dash when it draws back and it grabs air.
 - **Stop dead.** A dash keeps the share of your speed that already goes its way, so one straight back cancels a dive past a giant and sends you off at 16 the other way. Sideways keeps half.
@@ -15,15 +14,13 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
 - **Both legs.** Slide between a giant's legs and one swing takes both. It sits down, and its neck is open from behind.
 - **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth half.
-- **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
-- **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
 - **Hook the giant itself.** Hooks ride along with whatever they bit.
 - **Giants are walls.** Run up a leg and along the back, leap further up holding forward, or backflip off. It can still grab or bite you there, and going near the head means letting go of the climb.
-- **Trees in the way.** A blind giant's arms, or a giant falling dead, knock pines over the way they were hit.
+- **Trees in the way.** A giant falling dead knocks pines over the way they were hit.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again. Pulled all the way in, A, D, W and S swing you, and you leave with that speed.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
 - **Stunt jump.** Jump out of a slide or off a wall and kill with nothing else on the way, no hook, no dash, no landing: 400 more, the best any move pays. Off a slope or a roof the slide jump pays another 200.
-- **Dash in.** A kill straight out of a dash pays 300 more, out of a Super Jump 200, and off the hook nothing. The farther away the dash or jump began, the better: Long Shot pays 6 a meter from 15 meters on, up to 500, as long as you flew straight at him. Flying with no hook and no dash for 2 seconds or more pays Pure Airtime, up to 250, and wall runs count as air. Cuts to eyes, hands and legs pay a quarter of the same.
+- **Dash in.** A kill straight out of a dash pays 300 more, out of a Super Jump 200, and off the hook nothing. The farther away the dash or jump began, the better: Long Shot pays 6 a meter from 15 meters on, up to 500, as long as you flew straight at him. Flying with no hook and no dash for 2 seconds or more pays Pure Airtime, up to 250, and wall runs count as air. Cuts to hands and legs pay a quarter of the same.
 - **Come at him from the front.** Head-On pays up to 300 for flying straight at his front, half from the side or from above, nothing from behind, and coming up at him from below less.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way, and looking up you keep going up for as long as the wall does. A hook that's reeling pulls you its way too: on, up, down, and back again once you're well past it. Look a little away and press Space for a kick nearly as strong as a dash, for no rune.

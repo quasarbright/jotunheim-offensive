@@ -114,7 +114,7 @@ export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 export const SLIDEIN = 0.6;
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { rise: 0.64, low: 0.17, straight: 0.42, top: 24 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: where you look, or the way S, A or D say, never flatter than `rise` (40 degrees) by the keys, or `low` by the crosshair, with as much of the speed she landed with as that one gives and a burst's surge, and never more than `top` m/s of it upward, about 30 m. `straight`: how long she flies stretched out before she whips over. `hold`: how long the picture stops as a hard one hits (s)
 
-// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. Hooked, she cuts with that one alone.
+// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts legs and hands meanwhile. Hooked, she cuts with that one alone.
 export const HANDS = {
   hook: 1,     // by hand, 0 left and 1 right
   busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
@@ -124,7 +124,7 @@ export const HANDS = {
 // Standing on giants. `fast`: how fast along (m/s) she can come down on one and still land. `shakes`: a part that moves faster than this throws her off. Boxes on his bones, in meters from the middle of each: how far to the sides `x`, front and back `z`, and up to `top`.
 export const STAND = { fast: 14, shakes: 14 };
 export const DECKS = { head: { x: 1.15, z: 1.2, from: 0.6, top: 2.75, helmet: [3.6, 3.2, 3.1] }, stare: { x: 1.25, z: 1.35, from: 0.6, top: 3.4 }, shoulder: { in: 1.15, out: 2.4, z: 0.9, top: 3.45 }, trunk: { x: 2, z: 1.15, top: 2.4 }, limbs: [['thigh', 0.72], ['shin', 0.5], ['upperArm', 0.5]] };
-export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
+export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, /* the laser giant's third eye, the only one that can be cut */ sure: 4.2, hand: 1.35, back: 2, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 export const SLASH = {
   dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts
@@ -146,8 +146,8 @@ export const SLASH = {
 export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
   knock: { shake: 3, hit: 7, fall: 5, push: 0.45 }, burn: { from: 0.5, wide: 0.3 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
-// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, wolf: 0.9, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
+// Hit by a foot: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
+export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, wolf: 0.9, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
 
 // The Super Jump: after a hard landing or a wall slam, till she can move again and at least `time` seconds, longer from `speed`, Space is a big jump that gives back all her speed. Time runs on as ever. Mike: "Let's keep super jump, but no slow-mo. And no blue aura."
 // How long (s) she has for it, by how fast she came in (m/s): the first up to the first speed, the second from the second.
@@ -156,7 +156,7 @@ export const SUPER = { time: [0.6, 0.85], speed: [40, 70], lasts(speed) { return
 export const ARMOR = { hits: 1 };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
-export const SCORE = { tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
+export const SCORE = { tortured: 860, /* all four limbs and then the neck: at least this, about what a clean hook kill pays */
   base: 100, streak: 5, fire: 3, blaze: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points. From `fire` in a row she burns, and from `blaze` she burns blue. When the time runs out blue drops to `fire`, and that to nothing
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
@@ -171,10 +171,9 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
   warrior: 300, stealth: 200, camped: 200, // `camped`: still climbing out of the ground, in place of stealth. Mike: "spawn camped". The others are for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
-  frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing
-  cut: 30, share: 0.25, // eyes, a leg and a hand, each time, and how much of a kill's bonuses for the way she got there they pay too
-  show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
+  cut: 30, share: 0.25, // a leg and a hand, each time, and how much of a kill's bonuses for the way she got there they pay too
+  show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak and `giant`, turns the number gold
 };
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
   // How hard a kill hits the camera: `zoom` in degrees, `yank` how far it's dragged along with the axes, `shake`. Mike: "Kills feel a little bit unsatisfying". Every kill gets a real one, since without the old charge's points most hooked kills are Melted.
@@ -196,27 +195,25 @@ export const CAMERA = {
 export const HEAD = { turn: 1.75, nod: 1.4, roll: 1.2, start: 11, far: 1.25, up: 1.05, down: 0.75, tilt: 0.62, lean: 0.16 };
 export const WATCH = { sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
-export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, crash: 1, arm: 1, wolf: 1, grab: 1, kill: 1 };
+export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, crash: 1, wolf: 1, grab: 1, kill: 1 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, eager: 2, /* a warrior is ready for his next attack this many times sooner */ turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
-  forGood: { hands: true, legs: true, eyes: true }, // what stays cut. Mike: "I actually think limbs maybe shouldn't grow back". Set one to false and it heals in the times below, as it did
+  forGood: { hands: true, legs: true }, // what stays cut. Mike: "I actually think limbs maybe shouldn't grow back". Set one to false and it heals in the times below, as it did
   handHeals: 15, kneeHeals: 5, footGrows: 1.1, buds: 1.8, backBite: 3.6, // buds: how long before a hand or foot is back you can see it growing. backBite: flat on its back with no hands or feet, how near its face it can still bite you
  
   eatTime: 5.417 * 0.85,
   gaze: { wide: 0.87, near: 0.6 }, // it only bites who its face is turned to: within `wide` (50 degrees) of straight ahead of it, or right at its face, `near` m from the middle of its head
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
-  swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
   rope: { after: 0.5, close: 0.5, late: 0.5, again: 1, grip: 1.4, haul: 1.7, dangle: 2.4, bite: 5.2 }, // a warrior who has seen you: a hook in him this long and he reaches for the rope, no build-up. Mike: "if he's aware of you and then you hook him and the hook is on for like half a second, then he should reach for it". His hand gets there at `close` (or up to `late` after, and then he waits `again` seconds before he tries once more), and he hauls you to his mouth over `haul`, where you dangle this far off his hand, and he eats you from this close
   ouch: { time: 0.65, leg: 0.9, arm: 0.12, attack: 0.25 }, // arm or leg armor breaks: how long it flinches, how fast the arm jerks back, and how soon after that it can come for you again
   cover: { often: 0.25, again: 8, across: 4, first: 1.6, on: 1.6, rest: 1.5, off: 2.6, near: 34, soon: 1, hand: 2.4, wide: 1.55, react: 0.7, away: 3 }, // `often`: how often he guards at all when he could, and if not he thinks again after `again` seconds and fights with both arms meanwhile (Mike: "It's more interesting if they're aggressive with their arms instead of defensive, but sometimes defensive"). A warrior with a bare neck keeps a hand over the side she's on: straight after the helmet breaks, then on and off while she's within `near` m or `soon` seconds of him, so it's up in time however fast she comes, longer off after a cut. A cut that passes within `wide` m of the hand on its way to the neck takes the hand. He sees that she's gone round every `react` seconds. The other hand fights on meanwhile, and reaches `across` m past his middle to get at her on the guarded side
   call: { far: 55, at: 0.55, time: 1.6 }, // a warrior who sees you roars, and every giant this near has seen you too
   chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
-  clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them
 };

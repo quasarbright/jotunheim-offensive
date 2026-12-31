@@ -153,7 +153,7 @@ export class Wolf extends Giant {
 
   // --- being cut ---------------------------------------------------------------------------------
   settle() {}
-  hurtHand() {} hurtKnee() { return false; } hurtEyes() { return false; }
+  hurtHand() {} hurtKnee() { return false; }
   // A leg off and he falls on that side, and gets up on three. With two off he's down for good, and only snaps at what's in front of his mouth. Mike: "when you chop off the legs, it should just fall over on its side".
   lose(part) { this.cut[part] = true; this.fell = part[1]; this.hunting = true; this.lost = 0; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(5); this.off(); } if (this.lame > 1) this.floored = true; this.go('side'); }
   kill() { this.dead = true; this.cut[LEGS.includes(this.slain) ? this.slain : 'head'] = true; this.hunting = false; this.look = null; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(4); this.off(); } this.go('dead'); this.emit('death'); }

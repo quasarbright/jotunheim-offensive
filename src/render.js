@@ -131,9 +131,9 @@ export class View {
   // Every laser giant's light. Where the beam lands, the snow and ice fly.
   stares(game, alpha, dt) {
     const all = this.lights ||= new Map(); for (const [t, s] of all) if (!game.giants.includes(t)) { s.dispose(); all.delete(t); this.sentBack?.get(t)?.dispose(); this.sentBack?.delete(t); }
-    for (const t of game.giants) { if (!t.perched || t.aloft) continue; let s = all.get(t); if (!s) all.set(t, s = new Stare(this.scene)); const art = this.giants.get(t), on = !t.dead && !!art && !!t.end, eye = on && art.pupil, her = this.player.group.position; let at = t.endAt(alpha), hits = false; if (on && !t.back && !game.player.dead) { const way = at.clone().sub(eye), long = way.length(), far = her.clone().sub(eye).dot(way.normalize()); hits = far > 1 && far < long && eye.clone().addScaledVector(way, far).distanceTo(her) < 0.6; if (hits) at = eye.clone().addScaledVector(way, far - 0.4); } /* on her, it stops at her, and isn't seen coming out of her back */ s.update(dt, on ? art.pupil : t.pos, on ? at : t.pos, on ? t.aim * (1 - 0.75 * (t.slip || 0)) : 0, on ? t.fire : 0, t.back || hits || t.caught && t.caught.met ? 0.16 : 1, t.back ? 0.45 : 1);
+    for (const t of game.giants) { if (!t.perched || t.aloft) continue; let s = all.get(t); if (!s) all.set(t, s = new Stare(this.scene)); const art = this.giants.get(t), on = !t.dead && !!art && !!t.end, eye = on && art.pupil, her = this.player.group.position; const at = t.endAt(alpha); let struck = null; if (on && !t.back && !game.player.dead) { const way = at.clone().sub(eye), long = way.length(), far = her.clone().sub(eye).dot(way.normalize()); if (far > 1 && far < long && eye.clone().addScaledVector(way, far).distanceTo(her) < 0.6) struck = eye.clone().addScaledVector(way, far - 0.4); } /* on her, sparks fly off her and it goes on through. Mike: "Lasers should also go through you too" */ s.update(dt, on ? art.pupil : t.pos, on ? at : t.pos, on ? t.aim * (1 - 0.75 * (t.slip || 0)) : 0, on ? t.fire : 0, t.back || t.caught && t.caught.met ? 0.16 : struck ? 0.4 : 1, t.back ? 0.45 : 1);
       if (t.back) { const b = this.sentBack ||= new Map(); let q = b.get(t); if (!q) b.set(t, q = new Stare(this.scene)); const from = t.back.from.clone(); q.update(dt, from.addScaledVector(dir(t.back.to.clone().sub(from)), 1.7), t.back.to, 0, clamp01(t.back.left / 0.2), 1, 0.36); } else if (this.sentBack?.has(t)) { this.sentBack.get(t).dispose(); this.sentBack.delete(t); }
-      if (on && !t.back && t.fire > 0.5 && Math.random() < dt * 40 * (this.wounds.few ?? 1)) { const up = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5); this.wounds.chip(at.clone(), up.multiplyScalar(26), 0.25 + Math.random() * 0.3); this.puffs.add(at.clone(), up.clone().multiplyScalar(0.35), { size: 0.6, grow: 2.2, life: 0.9, color: 0xeaf6ff, alpha: 0.6, puff: true, drag: 1.5 }); } }
+      if (on && !t.back && t.fire > 0.5 && Math.random() < dt * 40 * (this.wounds.few ?? 1)) { const up = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5); if (struck) this.wounds.chip(struck, up.clone().multiplyScalar(20), 0.1 + Math.random() * 0.12); this.wounds.chip(at.clone(), up.multiplyScalar(26), 0.25 + Math.random() * 0.3); this.puffs.add(at.clone(), up.clone().multiplyScalar(0.35), { size: 0.6, grow: 2.2, life: 0.9, color: 0xeaf6ff, alpha: 0.6, puff: true, drag: 1.5 }); } }
   }
   // A cut-off hand or foot breaks up in the air: heavy lumps of him that go on the way it flew, drop and scatter, like the witch's.
   limbBreak(at, v, r, game) {
@@ -208,7 +208,6 @@ export class View {
       else if (rank === 'killed') spurt(0.35);
       else if (rank === 'iced') { w.cut(e.point, way, { k: 0.8, chips: 12, drops: 8, up: 1, speed: 24 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); } // nothing hangs round the neck, so you see it's cut clean: what's thrown goes along with you
       else { w.cut(e.point, way, { k: 1.3, chips: 36, drops: 80, up: 4, speed: 22 }); w.rush(e.point, p.vel, 50, { size: 0.4, spread: 12, steam: 10 }); w.bloom(e.point, 10, 1.8); }
-    } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.giant.forward)), { k: 0.7, chips: 12, chunks: 4, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3, cross, pair); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'call') { if (art) art.roar();
     } else if (e.type === 'ropegrab') { w.cut(e.point, UP, { k: 0.4, chips: 8, chunks: 0, drops: 0, up: 2, speed: 5 });
     } else if (e.type === 'roar') { if (art) art.roar(e.mood === 'idle');
@@ -388,12 +387,10 @@ export class View {
     }
     const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(s.shown, k); const to = c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.shown, s.look, UP)); c.quaternion.copy(from).slerp(to, k);
   }
-  // Cut ice bleeds water: eyes cry hard, and a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
+  // Cut ice bleeds water: a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
   weep(t, a, dt) {
     const wet = a.wet || (a.wet = {}), since = (k, hurt) => (wet[k] = hurt ? (wet[k] || 0) + dt : 0), ease = (at, k, low) => (low + (1 - low) * clamp01((at - k) / -0.6)) * (1 - 0.8 * clamp01((at - 8) / 6)) /* a cut is for good, so after a while it only drips */, beat = 0.88 + 0.12 * Math.sin(this.beat * 9);
     const run = (name, at, way, speed, k, wide = 1) => { const spot = this.wounds.gush(t.id + name, at, way, speed, k * beat, dt, wide); if (Math.random() < dt * 20) this.snow.stamp(spot, spot, 0.7 + 0.5 * k, 0.75); };
-    if (since('eyes', t.blind > 0 && !t.perched)) { // (the laser giant shuts his own eyes to fire: nothing's cut, so no tears)
-      const k = ease(wet.eyes, 3, 0.7); const front = a.world(a.face).setY(0), held = t.state === 'clutch'; a.eyeSpots().forEach(({ at, side }, i) => (held ? run('eye' + i, at.clone().addScaledVector(front, 0.95).add(V(0, -1.35, 0)), dir(front.clone().multiplyScalar(0.5).add(V(0, -1, 0)).addScaledVector(side, 0.3)), 2.5, 0.7, 0.5) : run('eye' + i, at, dir(front.clone().setY(0.5).addScaledVector(side, 0.22)), 5.5 * (0.55 + 0.45 * k), k, 0.58))); } // while it holds its face, it runs out from under the hands
     for (const s of ['L', 'R']) if (since('knee' + s, t.injured.knee > 0 && t.cutLegs[s])) { 
       const k = ease(wet['knee' + s], 2.2, 0.7), { at, way } = a.stubAt('foot', s); run('knee' + s, at, dir(way.setY(Math.max(way.y, 0) + 0.75)), 9.5 * (0.35 + 0.65 * k), k, 1.6);
     }

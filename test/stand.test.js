@@ -16,7 +16,7 @@ test('She goes along when he walks, and a helmet that breaks under her puts her 
 });
 test('From there she jumps, slashes and walks off like anywhere', () => {
   const a = over(crown); run(a.g, 60, stay); const y = a.p.pos.y; assert.ok(has(run(a.g, 8, (i) => ({ ...stay(), jumpPressed: i === 0 })), 'jump')); run(a.g, 6, stay); assert.ok(a.p.pos.y > y + 0.8);
-  const b = over(crown); run(b.g, 60, stay); let low = 99; run(b.g, 60, (i) => { low = Math.min(low, b.p.pos.y); return { ...stay(), slash: i < 15 }; }); assert.ok(b.t.dead || b.t.blind > 0 || low > b.t.joints.headTop.y && b.p.stand, 'she sank into him as she slashed');
+  const b = over(crown); run(b.g, 60, stay); let low = 99; run(b.g, 60, (i) => { low = Math.min(low, b.p.pos.y); return { ...stay(), slash: i < 15 }; }); assert.ok(b.t.dead || low > b.t.joints.headTop.y && b.p.stand, 'she sank into him as she slashed');
   const c = over(crown); run(c.g, 60, stay); run(c.g, 80, () => ({ look: V(1, 0, 0), y: 1 })); assert.ok(!c.p.stand && c.p.pos.y < c.t.joints.headTop.y);
 });
 test('Nothing passes through his head, and flying past it costs nearly nothing', () => {

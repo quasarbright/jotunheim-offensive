@@ -36,7 +36,7 @@ test('Steering in the air takes two hooks in new places, and every hook that doe
 test('Hanging still with the reel stopped says to swing', () => { const { g, t } = lesson('stop'), p = g.player; p.hooks[0].state = 'attached'; p.grounded = false; p.vel.set(0, 0, 0); for (let i = 0; i < 50; i++) t.step.tick(t, g, input(p, { stop: true }), []); assert.match(t.note, /hanging still/); assert.equal(t.ending, null); });
 test('Bursting before the hand comes says it was too early', () => { const { g, t } = lesson('dodge'); g.player.reset(V(0, 9, 82)); t.step.tick(t, g, input(g.player), [{ type: 'burst', key: 'd' }]); assert.match(t.note, /Too early/); });
 test('A giant lesson never starts with the giant out of sight or across town, when there is a street in view', () => {
-  for (const id of ['dodge', 'legs', 'eyes']) for (const at of [V(0, 1.03, 184), V(0, 30, 184), V(-60, 1.03, 20), V(0, 25, 0)]) {
+  for (const id of ['dodge', 'legs', 'neck']) for (const at of [V(0, 1.03, 184), V(0, 30, 184), V(-60, 1.03, 20), V(0, 25, 0)]) {
     const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g); g.player.reset(at); t.index = STEPS.findIndex((s) => s.id === id); t.enter(g); const d = t.giant.pos.distanceTo(at); assert.ok(d < 46, `${id} ${d}`); assert.ok(t.sees(g, t.giant.pos.x, t.giant.pos.z), id + at.toArray()); assert.equal(g.giants.length, 1);
   }
 });
@@ -58,11 +58,11 @@ test('Hooking a house with forward held runs up its wall, and jump leaves it', (
 });
 test('The gas lesson wants a burst up', () => { const { g, t, go } = lesson('gas'), at = (key) => t.step.tick(t, g, {}, [{ type: 'burst', key }]); at('d'); assert.equal(t.ending, null); at('up'); assert.ok(t.ending !== null); });
 test('Holding off the reel on the ground says what to do first', () => { const { t, go } = lesson('stop'); go(20, () => ({ stop: true, reel: false })); assert.match(t.note, /Hook a house/); });
-test('A slash that hits nothing is never commented on, in any lesson', () => { for (const id of ['eyes', 'legs', 'neck']) { const { g, t, go } = lesson(id); t.note = null; t.tick(g, input(g.player), [{ type: 'slash' }, { type: 'miss' }]); go(40); assert.equal(t.note, null, id); } });
+test('A slash that hits nothing is never commented on, in any lesson', () => { for (const id of ['legs', 'neck']) { const { g, t, go } = lesson(id); t.note = null; t.tick(g, input(g.player), [{ type: 'slash' }, { type: 'miss' }]); go(40); assert.equal(t.note, null, id); } });
 test('Killing it in the legs lesson says to try again', () => { const { g, t } = lesson('legs'); t.tick(g, input(g.player), [{ type: 'kill' }]); assert.match(t.note, /That killed it/); assert.equal(t.ending, null); });
 test('Every key a lesson names is a real one', () => { for (const s of STEPS) for (const part of s.line) if (part.key) assert.ok(ACTIONS.some((a) => a.id === part.key), part.key); });
 test('A slip goes away once it is no longer true', () => { const { g, t, go } = lesson('burst'); air(g); g.player.tank = 0; go(8, taps(1, 5)); assert.equal(t.slip, 'empty'); g.player.tank = 100; air(g); go(2); assert.equal(t.slip, null); air(g); go(60); air(g); go(24, taps(2, 22)); assert.equal(t.slip, 'slow'); air(g, 90); go(110); assert.equal(t.slip, null); });
-test('Each weak spot is its own lesson, and only that cut passes it', () => { for (const [id, type] of [['legs', 'knee'], ['eyes', 'eyes'], ['neck', 'kill']]) { const { g, t } = lesson(id), other = id === 'eyes' ? 'knee' : 'eyes'; t.tick(g, input(g.player), [{ type: other }]); assert.equal(t.ending, null); t.tick(g, input(g.player), [{ type }]); assert.ok(t.ending !== null); } });
+test('Each weak spot is its own lesson, and only that cut passes it', () => { for (const [id, type] of [['legs', 'knee'], ['neck', 'kill']]) { const { g, t } = lesson(id), other = id === 'neck' ? 'knee' : 'evade'; t.tick(g, input(g.player), [{ type: other }]); assert.equal(t.ending, null); t.tick(g, input(g.player), [{ type }]); assert.ok(t.ending !== null); } });
 test('By thumb, no lesson names a key, a mouse button or a hold on the reel', () => {
   const t = new Tutorial(new Game(city, { seed: 7, giants: false }), { touch: true }); assert.equal(t.steps.length, STEPS.length);
   for (const s of t.steps) for (const part of s.line) if (part.key) assert.ok(BUTTONS[part.key], `${s.id}: ${part.key}`);
@@ -76,9 +76,9 @@ test('No lesson, on keys or by thumb, talks about two hooks', () => { for (const
 test('Nothing in the tutorial mentions the boss', () => { for (const s of STEPS) assert.ok(!/boss|ymir/i.test(s.line.filter((x) => typeof x === 'string').join())); });
 test('Every lesson can be skipped, and skipping them all finishes', () => { const { t, go } = lesson(); for (const s of STEPS) { assert.equal(t.step, s); t.skip(); go(2); } assert.ok(t.finished); });
 test('Killing the giant early brings another for the last lesson', () => { const { t, go } = lesson(); t.giant.kill(); while (t.step.id !== 'neck') { t.skip(); go(2); } assert.ok(!t.giant.dead); });
-test('The giant never hurts you, even with its eyes and a heel cut', () => {
-  for (const hurt of ['none', 'eyes', 'knee']) for (const spot of [V(0, 1.03, 66), V(0, 12, 66)]) {
-    const { g, t, go } = lesson('neck'); if (hurt === 'eyes') t.giant.hurtEyes(); if (hurt === 'knee') t.giant.hurtKnee('L');
+test('The giant never hurts you, even with a heel cut', () => {
+  for (const hurt of ['none', 'knee']) for (const spot of [V(0, 1.03, 66), V(0, 12, 66)]) {
+    const { g, t, go } = lesson('neck'); if (hurt === 'knee') t.giant.hurtKnee('L');
     for (let i = 0; i < 12; i++) { g.player.reset(spot); go(50); assert.ok(!g.over && !g.player.grabbed, hurt); }
   }
 });
