@@ -102,7 +102,7 @@ export const STEPS = [
       waiting(t, g, 5, g.player.hooked ? 'Let go of the hook, and get right in front of it' : 'Get right in front of it');
       for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
-  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs holding', k('slash'), 'and let go as you reach one.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
+  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs holding', k('slash'), 'and let go as you reach one.'], fact: 'It’s down on one knee. In a real run it stays there.', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go as you reach its face.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
   { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten, and one bite kills. Hook it, fly in holding', k('slash'), 'and let go as you reach its neck.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
@@ -123,7 +123,7 @@ export class Tutorial {
   tell(words, time = 2) { this.note = words; this.noteEnd = this.now + time; }
   addGiant(g) {
     const clear = (p) => Math.min(g.player.pos.distanceTo(p), ...g.giants.map((t) => t.pos.distanceTo(p))), at = PLACES.find((p) => clear(p) > 25) || PLACES[0];
-    this.giant = g.addGiant(at.clone(), 0); if (this.step.awake) this.wake(); else this.calm();
+    this.giant = g.addGiant(at.clone(), 0); this.giant.heals = true; /* so every cut can be tried again */ if (this.step.awake) this.wake(); else this.calm();
   }
   // It stands still, never notices you and never strikes, even with its eyes or a heel cut. Told who to forget, it turns its back on them first.
   calm(player = null) {

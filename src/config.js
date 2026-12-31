@@ -164,6 +164,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   move: { slide: 400, wall: 400, dash: 300, jump: 200 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash or a Super Jump. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Super Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
+  hanging: 200, belayed: 300, offwall: 300, // the laser giant on a wall: a hand off so he hangs from the other, both so he falls, and killed up there. Mike: "left him hanging", "belayed for fall, off the wall for wall kill"
   friendly: 600, // for getting the laser giant to burn another enemy. Mike: "you could trick him into lasering people"
   collateral: 400, // for one beam that goes through several enemies: this much for the second, twice that for the third, and so on. Mike: "lasers should go right through enemies and be able to collateral them"
   wolf: 400, hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
@@ -202,6 +203,7 @@ export const GIANT = {
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, eager: 2, /* a warrior is ready for his next attack this many times sooner */ turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
+  forGood: { hands: true, legs: true, eyes: true }, // what stays cut. Mike: "I actually think limbs maybe shouldn't grow back". Set one to false and it heals in the times below, as it did
   handHeals: 15, kneeHeals: 5, footGrows: 1.1, buds: 1.8, backBite: 3.6, // buds: how long before a hand or foot is back you can see it growing. backBite: flat on its back with no hands or feet, how near its face it can still bite you
  
   eatTime: 5.417 * 0.85,
@@ -223,9 +225,9 @@ export const GIANT = {
 // `dodge`: at this speed (m/s) and over, the beam never gets you. It was 48, where the picture starts to shake; Mike: "the laser should miss you when you're going a little bit slower" (2026-12-27). `hunt`, `swing`: how quickly it closes in on you, and swings round to your other side. `sweep`: how fast the beam comes after you, a little over `dodge`, and `track` how fast the thin light does before it (m/s), `miss` how far from you it burns past, `width` how near is a hit.
 // `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians). `eye`: how far his eye turns in his head, 30 degrees, and `turn` how fast his head comes round (radians a second).
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
-export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 44, track: 100, hunt: 26, swing: 8, miss: 3.6, width: 1.7, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, round: 2.3, /* on a wall he can look over his shoulder this far round, and never straight behind */ eye: 0.52, turn: 1.4,
-  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70, roof: 0.5,
-  tip: { to: 1.32, pull: 5, thud: 0.8, up: 1.7 } }; // `roof`: how often he sits on a house instead of the wall. `tip`: over on his side with a hand gone: how far (rad), how hard he's pulled over, the thud, and how long (s) he takes to sit up again
+export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 44, track: 100, hunt: 26, swing: 8, miss: 3.6, width: 1.7, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, round: 2.3, /* on a wall he can look over his shoulder this far round, and never straight behind */ eye: 0.52, turn: 1.4, near: 34, minds: 1.2, /* stay this near him on a wall for this long, where he can see you, and he turns to you */
+  come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [50, 200], apart: 70, roof: 0.5,
+  tip: { to: 1.32, pull: 5, thud: 0.8, lies: 15, up: 1.7 } }; // `roof`: how often he sits on a house instead of the wall. `tip`: over on his side with a hand gone: how far (rad), how hard he's pulled over, the thud, how long he lies there with one hand left, and how long (s) he takes to sit up again
 
 // The witch (src/witch.js), in the sky. In seconds: `fade` to spin in or out of sight, `first` before she starts, `gather` for the star of ice between her hands to grow, `throw` for the throw, `rest` after a spell is gone, `hop` between two slow teleports.
 // `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.
@@ -267,6 +269,7 @@ export const SPAWN = {
   start: 2, apart: 120, // how many are in town when you begin, and the room between them
   alone: 75, most: [[0, 2], [75, 3], [150, 4]], // a gentle start: until your first kill, or this long, only the nearest one comes for you, and there are never more than `most` alive, or one more than you've killed
   wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
+  cripples: 4, // this many that can't come after you any more don't count toward `alive`, so cutting them down and leaving them never empties the town
   few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
   rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives
   ring: [80, 150], clear: 60, inView: 0.5, // they climb out of the snow this far from you, and the rest of a group never closer than `clear`
