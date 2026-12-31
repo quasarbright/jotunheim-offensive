@@ -275,11 +275,11 @@ export const SPAWN = {
   warriors: [[0, 0], [2, 0.34], [10, 0.5], [25, 0.67]], // the share of new giants that are warriors, by how many you've killed, dealt out evenly rather than by luck
   armor: { from: 2, to: 30, helmet: [0.35, 0.9], armL: [0.35, 0.9], armR: [0.35, 0.9], legL: [0.35, 0.9], legR: [0.35, 0.9] }, // how likely a new warrior is to wear each piece, at `from` kills and at `to`, in a straight line between
   group: [[0, 1], [6, 2], [16, 3]], near: 45, // how many come together, by how many you've killed, and how close the others are to the first. Mike: "spawn in groups" as time goes on
-  start: 2, apart: 120, // how many are in town when you begin, and the room between them
+  start: 2, from: 90, apart: 100, // how many are in town when you begin, how near the first is, and the room between them
   alone: 75, most: [[0, 2], [75, 3], [150, 4]], // a gentle start: until your first kill, or this long, only the nearest one comes for you, and there are never more than `most` alive, or one more than you've killed
   wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
   cripples: 4, // this many that can't come after you any more don't count toward `alive`, so cutting them down and leaving them never empties the town
-  few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
+  few: [[0, 1], [120, 2], [300, 3]], soon: 2.5, // with fewer than this many left to fight, the next is never further off than `soon`
   rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives
-  ring: [80, 150], clear: 60, inView: 0.5, // they climb out of the snow this far from you, and the rest of a group never closer than `clear`
+  ring: [60, 110], clear: 60, inView: 0.5, // they climb out of the snow this far from you, and the rest of a group never closer than `clear`
 };

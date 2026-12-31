@@ -89,7 +89,7 @@ export class Game {
     const add = (n) => { const t = this.addGiant(V(n.x, 0, n.z), n.yaw ?? Math.atan2(p.x - n.x, p.z - n.z), this.warriorNext()); if (t.warrior) this.dress(t); this.spawned++; this.spawnIn = now.wait; return t; };
     const only = !this.kills && this.time < SPAWN.alone ? this.giants.reduce((a, t) => (!t.dead && !t.crippled && !t.perched && !t.beast && (!a || d(t.pos) < d(a.pos)) ? t : a), null) : null; for (const t of this.giants) t.lure = only && t !== only ? null : p;
     if (!this.spawned) { // the first few are already in town with their backs to you, so a run starts quickly
-      for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > 120 + 40 * i && d(n) < 190 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }
+      for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > SPAWN.from + 40 * i && d(n) < SPAWN.from + 60 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }
       if (this.spawned) return;
     }
     now.alive = this.most(now.alive); if (this.kills > 2) now.few = Math.max(now.few, 2); now.few = Math.min(now.few, now.alive);
