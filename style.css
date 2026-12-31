@@ -166,7 +166,7 @@ mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !i
   .touch .screen { top: 20px; } .touch .goal { display: none; } .touch .in-controls .panel { width: 940px; padding: 20px 40px 16px 50px; } .touch .in-settings .panel { padding: 20px 40px 14px 62px; } .touch .in-settings .panel h2 { margin-bottom: 10px; } 
   .touch .touches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; font-size: 21px; } .touch .back { margin-top: 6px; }
 }
-@media (max-aspect-ratio: 105/100) and (max-height: 600px) { .for-over h2 { zoom: .7; margin-left: 88px !important; } .for-over .items { zoom: .84; bottom: 56px !important; } #overTip { margin-top: 26px; min-height: 0; } }
+@media (max-aspect-ratio: 105/100) and (max-height: 600px) { .for-over h2 { zoom: .7; margin-left: 88px !important; } .for-over .items { zoom: .84; bottom: 70px !important; } #overTip { margin-top: 26px; min-height: 0; } }
 @media (max-aspect-ratio: 105/100) { .for-menu .items { zoom: .78; margin-top: 22px; margin-left: 11px; } } /* a tall window: a tighter list, so you show under it */
 @media (max-aspect-ratio: 105/100) and (max-height: 580px) { body:not(.staged) .for-menu .goal { display: none; } .for-menu .items { zoom: .76; margin-top: 2px; } }
 .touch .item { pointer-events: none; } .touch .item::before { content: ''; position: absolute; inset: 0 104px 0 50px; pointer-events: auto; } /* thumbs press the words, not the empty space beside them */

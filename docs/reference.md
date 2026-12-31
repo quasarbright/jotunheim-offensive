@@ -52,7 +52,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Giants as walls | no | every wall move works on their legs, back and chest, and moves with them. Not on hands or head | I wanted to be able to wall run on giants (2026-12-26) |
 | Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, whichever way you face, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
-| Camera and walls | not compared | a ball on an arm, never inside anything solid. Big still things shorten it after a quarter second of hiding her, and along a wall or roof it steps out from it instead. Giants and thin things may pass in between. Nothing turns see-through | I asked for this (2026-12-26) |
+| Camera and walls | not compared | a ball on an arm, never inside anything solid. Big still things shorten it after a quarter second of hiding her, and along a wall or roof it steps out from it instead. A giant does after 0.45 seconds. Thin things may pass in between. Nothing turns see-through | I asked for this (2026-12-26) |
 
 ## Slash
 
