@@ -4,8 +4,8 @@ import { city, fresh, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { Input } from '../src/input.js';
 import { Clock } from '../src/clock.js';
-import { focusTime } from '../src/focus.js';
-import { Film, Projector, acted, aimed, goOn, paceOf, pacing, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
+import { TICK } from '../src/config.js';
+import { Film, Projector, acted, aimed, goOn, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
 import { ASKS, TURN, asked, steady, stands, unpack } from '../src/record.js';
 import { open, press, read, write } from '../src/squeeze.js';
 import { Clips, kindOf, newest, star } from '../src/clips.js';
@@ -24,7 +24,7 @@ function play(seed, steps, { trees = false, laser = false, witch = false } = {})
     const p = g.player, near = g.giants.filter((t) => !t.dead).map((t) => t.point('neckSpot', p.pos)).sort((a, b) => a.distanceTo(p.pos) - b.distanceTo(p.pos))[0], pine = trees && i < 420 && town.pines[4], to = pine ? V(pine.x, p.pos.y, pine.z) : near; if (to) look.lerp(to.clone().sub(p.pos).normalize(), pine ? 1 : 0.15).normalize();
     if (--hold < 0) { hook = !pine && r() < 0.7; hold = 10 + r() * 50; } const slash = !(charge > 28 && (pine || near && near.distanceTo(p.pos) < 5.5)); charge = slash ? charge + 1 : 0;
     const { numbers, input: said } = steady(input(p, { x: r() < 0.1 ? 1 : 0, y: pine ? 0 : 1, reel: true, jumpPressed: !pine && r() < 0.03, hooks: [hook], taps: !pine && r() < 0.02 ? ['w', 'W', 'w'] : [], slash, look: look.clone() }));
-    clock.advance(clock.step, 0, () => { g.tick(said); const events = g.events.splice(0); for (const e of events) focusTime(e, clock); log.push(...events.map((e) => e.type)); film.keep(g, { events, yaw: 0, pitch: 0, clock: paceOf(clock) }, numbers); });
+    clock.advance(TICK, 0, () => { g.tick(said); const events = g.events.splice(0); log.push(...events.map((e) => e.type)); film.keep(g, { events, yaw: 0, pitch: 0 }, numbers); });
   }
   return { g, film, log };
 }
@@ -40,8 +40,8 @@ for (const [name, seed, steps, how] of [['a fight', 5, 2600, {}], ['a tree she c
   const { g, film, log } = play(seed, steps, how); if (how.trees) assert.ok(g.trees.cut.length && log.includes('treelands'), 'no tree came down'); else if (how.witch) assert.ok(log.includes('throw'), 'she never threw'); else if (how.laser) assert.ok(log.includes('lock'), 'he never looked at her'); else assert.ok(log.includes('kill'), 'nothing happened');
   const clip = film.cut(film.steps - 30 * STEPS, film.steps), text = await write(clip, { about: { version: 'now' }, end: stands(g) }, 'A clip'); assert.ok(text.length < 22000, `${text.length} characters`);
   const back = await replayClip(`look at this:\n> ${text.replace(/(.{70})/g, '$1\n')}\n thanks`); assert.equal(sure(back.game), sure(g)); assert.deepEqual(back.end, JSON.parse(JSON.stringify(stands(g)))); assert.equal(back.about.version, 'now');
-  if (!how.trees && !how.laser && !how.witch) { const c = acted(buildCity(), await read(text)), [a, b] = [clip, c].map((x) => { const p = new Projector(film.city, x); let slow = 0; for (let i = 0; i < x.length; i++) { const m = p.show(i); if (m.clock.slowed > 0) slow++; } return { slow, n: x.length }; }); assert.equal(a.n, b.n); assert.deepEqual(a, b); }
-  if (how.trees) { const mid = Math.ceil(film.steps / 2 / STEPS) * STEPS, c = film.cut(mid, film.steps), h = playOn(buildCity(), c, 0); goOn(h, pacing(h), c.keys); assert.equal(sure(h), sure(g), 'from a moment when it was already down'); }
+  if (!how.trees && !how.laser && !how.witch) { const c = acted(buildCity(), await read(text)), [a, b] = [clip, c].map((x) => { const p = new Projector(film.city, x); const at = []; for (let i = 0; i < x.length; i++) { p.show(i); at.push(p.game.player.pos.toArray().map((v) => +v.toFixed(3)).join()); } return { at, n: x.length }; }); assert.equal(a.n, b.n); assert.deepEqual(a, b); }
+  if (how.trees) { const mid = Math.ceil(film.steps / 2 / STEPS) * STEPS, c = film.cut(mid, film.steps), h = playOn(buildCity(), c, 0); goOn(h, c.keys); assert.equal(sure(h), sure(g), 'from a moment when it was already down'); }
 });
 test('A kept clip shows every step as it was, to under a millimeter, and stays small', async () => {
   const { g, film } = play(5, 1700), clip = film.cut(0, film.steps), bytes = await press(clip, { value: 7 }), back = await open(bytes); assert.ok(bytes.length < 1.2e6, `${bytes.length} bytes`); assert.equal(back.about.value, 7); assert.equal(back.length, clip.length); assert.deepEqual(back.marks, clip.marks);
@@ -83,8 +83,8 @@ test('A copy of a record marks the same kill as the record, and copies from one 
 test('Which of the three a warrior is goes by the game’s own count, so one that comes during a clip is the same one in the replay', () => {
   const kinds = () => { const g = fresh(V(0, 40, 0)); return [1, 2, 3, 4].map(() => g.addGiant(V(0, 0, -200), 0, true)).map((t) => [t.kind, t.build]); }, a = kinds(); kinds(); assert.deepEqual(kinds(), a); assert.equal(new Set(a.map(([k]) => k)).size, 3);
 });
-test('A replay turns the view just as it turned when you played, in slow motion and while a hit holds the picture too', () => {
-  const mouse = (t) => 1.4 * Math.sin(2.1 * t) + 0.5 * Math.sin(7 * t), happens = (clock, i) => { if (i === 20) clock.hold(0.12); if (i === 45) clock.slow(0.9, 0.3, 0.2); if (i === 60) clock.hold(0.2, true); };
+test('A replay turns the view just as it turned when you played, while a hit holds the picture too', () => {
+  const mouse = (t) => 1.4 * Math.sin(2.1 * t) + 0.5 * Math.sin(7 * t), happens = (clock, i) => { if (i === 20) clock.hold(0.12); if (i === 60) clock.hold(0.2, true); };
   const live = new Clock(), keys = [], yaws = []; let i = 0; for (let t = 0; t < 3; t += 1 / 144) live.advance(1 / 144, t, (at) => { keys.push([mouse(at) * TURN, 0]); yaws.push(mouse(at)); happens(live, i++); }); // what each step was told
   const clock = new Clock(); let j = -1, since = 0, worst = 0, late = 0; for (let t = 0; t < 2.6; t += 1 / 60) { let on = false; since += 1 / 60; clock.advance(1 / 60, t, () => { j++; on = true; happens(clock, j); }); if (on) since = clock.left; if (j < 0) continue; const off = Math.abs(aimed({ yaw: yaws[j], pitch: 0 }, keys[j + 1], towards(clock, since)).yaw - mouse(t)); worst = Math.max(worst, off); late = Math.max(late, Math.abs(yaws[j] - mouse(t))); }
   assert.ok(worst < 0.13, `${worst} radians off`); assert.ok(late > 0.3, 'this would have passed before');

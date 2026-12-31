@@ -46,7 +46,7 @@ test('Off a slam the flip is the strongest jump there is, and the leap up a wall
 });
 test('She holds on for most of a second after a slam, less after a grazing one, and Space, a slash or a burst gets her out of it at once', () => {
   const hold = (keys = () => none) => { const g = slam(), p = g.player; let n = 0, since = 0; run(g, 100, () => { if (p.slammed) { n++; since++; } return p.slammed ? keys(p, since) : none; }); return n / 50; };
-  assert.ok(hold() > 0.6, String(hold())); for (const k of [{ jumpPressed: true }, { slash: true }, { vertical: 1 }]) assert.ok(hold((p, n) => (n >= 10 && n < 14 ? { ...none, ...k } : none)) < 0.45, JSON.stringify(k));
+  assert.ok(hold() > 0.6, String(hold())); for (const k of [{ jumpPressed: true }, { slash: true }, { vertical: 1 }]) assert.ok(hold((p, n) => (n >= 10 && n < 14 ? { ...none, ...k } : none)) < (k.slash ? 0.55 : 0.45), /* a slash winds up first */ JSON.stringify(k));
   assert.ok(hold((p, n) => (n >= 10 ? { ...none, slash: true } : none)) > 0.6, 'and a slash still held only charges: the swing is what lets go');
 });
 test('Sliding and jumping over and over never gets you going faster than the hooks', () => {
@@ -55,7 +55,7 @@ test('Sliding and jumping over and over never gets you going faster than the hoo
 test('Early in a slam a jump is the big flip, later it is the plain one, and the window says so on the exact step', () => {
   const go = (at) => { const g = slam(), p = g.player; let t = null; const log = run(g, 90, () => { if (p.slammed && t === null) t = 0; else if (t !== null) t++; return { ...none, jumpPressed: t === at }; }); return { log, how: (log.find((e) => e.type === 'walljump') || {}).how }; };
   for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [34, 41, 48]) assert.equal(go(at).how, 'flip', `${at} steps in`);
-  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'focus'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
+  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'wallslam'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
 });
 test('Early in a slam Space is the big flip with forward held too', () => { for (const keys of [none, up]) assert.equal(jump(slam(), keys, (p) => p.slammed && p.slammed.t > 0.1).e.how, 'slam'); });
 test('Every punchy jump makes its sound', () => {
@@ -64,8 +64,8 @@ test('Every punchy jump makes its sound', () => {
 test('Early in a hard landing on the ground a jump is the big flip too, later it is the plain one', () => {
   const go = (at, fall = 32, keys = none) => { const g = fresh(V(0, 6, 95)), p = g.player; p.vel.set(0, -fall, -4); let t = null, now = null; const log = run(g, 90, () => { if (p.landing && t === null) t = 0; else if (t !== null) t++; const b = { ...keys, look: V(0, 0, -1), jumpPressed: t !== null && t === at }; return b; }, (i) => { if (!now && t !== null && t === at) now = p.vel.clone(); }); return { log, p, now, how: log.find((e) => e.type === 'walljump' || e.type === 'jump') }; };
   for (const at of [1, 8, 16]) for (const fall of [26, 45]) { const r = go(at, fall); assert.equal(r.how?.how, 'slam', `${at} steps in at ${fall}: ${JSON.stringify(r.how)}`); }
-  for (const at of [40, 52]) assert.equal(go(at).how?.type, 'jump', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'focus'), 'a soft landing has no ghost');
-  const quiet = go(-1).log; assert.ok(quiet.find((e) => e.type === 'focus').ground); assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
+  for (const at of [40, 52]) assert.equal(go(at).how?.type, 'jump', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'slamlate'), 'a soft landing has no Super Jump');
+  const quiet = go(-1).log; assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
 });
 test('Turned away from the wall the big flip goes where she looks, with as much speed however late it is in the window', () => {
   const go = (at, look) => { const g = slam(), p = g.player; let t = null, hit = 0, v = null; run(g, 90, () => { if (!p.slammed && t === null) hit = p.speed; if (p.slammed && t === null) t = 0; else if (t !== null) t++; if (p.flip && !v) v = p.vel.clone(); return { y: 1, look: t === null ? into.clone() : look.clone(), jumpPressed: t === at }; }); return { v, hit }; };
@@ -88,7 +88,7 @@ test('A jump out of a slide or off a wall carries her into a kill for more than 
 });
 test('A hook, a dash, the ground or a wall after the jump takes the Slide Jump and the Wall Jump away', () => {
   const go = (o) => { const g = fresh(V(0, 60, 150)), p = g.player; run(g, 1, () => ({})); p.height = 1; p.carry('slide'); assert.equal(p.after.by, 'slide'); assert.equal(p.after.stunt, true, 'high up'); run(g, 4, (i) => o(p, i)); return p.after.by; };
-  assert.equal(go(() => ({})), 'slide'); assert.equal(go((p, i) => ({ taps: i === 0 || i === 2 ? ['a'] : i === 1 ? ['A'] : [] })), 'dash'); for (const k of ['grounded', 'wallRun', 'wallSlide', 'slammed']) { const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p[k] = true; p.tickFocus(); assert.equal(p.after.by, null, k); } const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p.hooks[0].state = 'attached'; p.tickFocus(); assert.equal(p.after.by, null);
+  assert.equal(go(() => ({})), 'slide'); assert.equal(go((p, i) => ({ taps: i === 0 || i === 2 ? ['a'] : i === 1 ? ['A'] : [] })), 'dash'); for (const k of ['grounded', 'wallRun', 'wallSlide', 'slammed']) { const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p[k] = true; p.tickMoves(); assert.equal(p.after.by, null, k); } const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p.hooks[0].state = 'attached'; p.tickMoves(); assert.equal(p.after.by, null);
 });
 test('A jump out of a slide on a slope or a roof is a Stunt Jump', () => {
   const g = fresh(V(0, 60, 150)), p = g.player; for (const [height, sloped, y, want] of [[1, false, 1, false], [1, true, 1, true], [1, false, 9, true], [9, false, 10, false]]) { p.pos.y = y; p.height = height; p.sloped = sloped; p.slideJump(); assert.equal(p.after.stunt, want, `${height} ${sloped} ${y}`); }

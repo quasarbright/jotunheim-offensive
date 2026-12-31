@@ -30,14 +30,14 @@ test('A reeling hook behind a wall run slows her and then runs her back, and one
   const slow = go([-60, 0, 0], 75), back = go([-60, 0, 0], 170), fast = go([90, 0, 0], 40); assert.ok(slow.now < slow.v - 8, `${slow.now}`); assert.ok(back.on > 0.9, `${back.now} ${back.on}`); assert.ok(fast.now >= fast.v, `${fast.now}`);
 });
 // Mike: "neutral focus jump should not go with the camera, it should go normal and for a wall, a little up".
-test('A Focus Jump with no key held ignores the camera: straight off a wall and a little up, and straight up off the ground', () => {
+test('A Super Jump with no key held ignores the camera: straight off a wall and a little up, and straight up off the ground', () => {
   for (const look of [V(1, 0, 0), V(0, 0.8, 0.6), V(0, 0, -1)]) {
     const g = place([{ x: 0, z: -5, w: 400, d: 10, y1: 300 }], V(0, 100, 3), V(0, 0, -30)), p = g.player; let done = null; run(g, 40, () => { if (p.flip && !done) done = p.vel.clone().normalize(); return { look: done || p.slammed ? look : V(0, 0, -1), jumpPressed: !!p.slammed && !done }; });
     assert.ok(done && done.z > 0.92 && done.y > 0.25 && done.y < 0.4 && Math.abs(done.x) < 0.02, `${done && done.toArray()}`);
   }
 });
 // Mike: "I aim right at a guy's neck, and then when I jump off, I end up going way above it".
-test('A Focus Jump off a wall with the crosshair on a neck passes within reach of it, with W or with no key', () => {
+test('A Super Jump off a wall with the crosshair on a neck passes within reach of it, with W or with no key', () => {
   for (const y of [0, 1]) for (const v of [30, 50]) for (const high of [8, 14, 25]) for (const far of [15, 30, 60]) {
     const g = place([{ x: 0, z: -5, w: 400, d: 10, y1: 200 }, { x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }], V(0, high, 3), V(0, 1, -v)), p = g.player, t = g.addGiant(V(3, 0, far), 0); g.world.giants = p.world.giants = g.giants; t.tick = () => {}; let slam = false, jumped = false, near = 99;
     run(g, 170, () => { const n = t.point('neckSpot'); slam ||= !!p.slammed; const eye = p.pos.clone().add(V(0.8, 0.9, slam ? -4 : 4)), look = slam ? n.clone().sub(eye).normalize() : V(0, 0, -1), jump = !!p.slammed && !jumped && p.slammed.t > 0.2; jumped ||= jump; if (jumped) near = Math.min(near, n.distanceTo(p.pos)); return { look, eye, y: slam ? y : 1, jumpPressed: jump }; });
@@ -65,7 +65,7 @@ test('Runes come back by themselves, slowly and as slowly on the ground, never w
 });
 test('Every bonus a kill can pay has a name in the kill report', () => {
   const g = gradeKill({ speed: 60, knee: false, move: 'dash' }); const all = Object.fromEntries([...Object.keys(g.bonuses), 'jump'].map((k) => [k, 500])); for (const [name] of bonusLines(all, 60)) assert.ok(name, JSON.stringify(all));
-  const names = bonusLines({ dash: 300, jump: 200, nonsense: 900, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Dash', 'Focus Jump']);
+  const names = bonusLines({ dash: 300, jump: 200, nonsense: 900, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Dash', 'Super Jump']);
   const used = fs.readFileSync(new URL('../src/scenes.js', import.meta.url), 'utf8').match(/bonuses: \{[^}]*\}/g) || []; for (const b of used) for (const [, k] of b.matchAll(/(\w+):\s*[\d(]/g)) assert.ok(bonusLines({ [k]: 500 }, 40)[0][0], k);
 });
 // After Esc the browser won't give the mouse till the next press, and the game goes on without it.

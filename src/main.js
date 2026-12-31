@@ -14,12 +14,11 @@ import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
 import { Hud, clock, killName } from './hud.js';
 import { diedAs } from './effects.js';
-import { focusTime } from './focus.js';
 import { still } from './picture.js';
 import { Clock, LONGEST } from './clock.js';
 import { Pace, Counter, Card, levels, QUALITY, TARGETS } from './pace.js';
 import { Recorder, steady, stands } from './record.js';
-import { Film, Projector, STEPS, acted, paceOf } from './film.js';
+import { Film, Projector, STEPS, acted } from './film.js';
 import { Replay } from './replay.js';
 import { Clips, KINDS, kindOf, star, tail } from './clips.js';
 import { read, write } from './squeeze.js';
@@ -213,7 +212,6 @@ function happened(e, unheard = false) {
   if (size && !calm()) { if (!e.sent && !e.afar) steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }
   if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
-  focusTime(e, steps);
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !e.stunned && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
   if (e.type === 'parry' && !calm()) { steps.hold(PARRY.freeze, true); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
@@ -232,10 +230,10 @@ function frame(raw, now = Infinity) {
       if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK, game); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
       const { numbers, input: asked } = steady(i); i = asked; // what a copied clip can say again exactly
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); const events = game.events.splice(0); for (const e of events) happened(e);
-      film.keep(game, { events, yaw: chase.aimYaw, pitch: chase.aimPitch, clock: paceOf(steps) }, numbers); clips.tick(about);
+      film.keep(game, { events, yaw: chase.aimYaw, pitch: chase.aimPitch }, numbers); clips.tick(about);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = steps.remains > 0; view.real = dt; view.update(game, chase, a, steps.moved(dt)); hud.slow = steps.remains > 0; hud.update(game, view, dt); sound.update(p, !!game.over); sound.time(steps);
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view); else if (screen === 'clip') replay.frame(dt);

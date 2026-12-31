@@ -39,10 +39,10 @@ test('A slash let go while the mark shows the skull never cuts the eyes, from an
     const log = run(g, 70, () => { if (!go) { shown = g.slashTargets()[0]?.part; go = p.pos.distanceTo(e) < at; } return { look: way, slash: !go }; }); if (shown === 'neckSpot') { cut += log.some((k) => k.type === 'kill'); assert.ok(!log.some((k) => k.type === 'eyes'), `${full} ${x} ${y} ${at}`); } }
   assert.ok(cut > 5, `${cut}`);
 });
-// Mike, 2026-12-27: "I had a red crosshair on the skull, but then I released my mouse and then it missed." In Focus her swing was over in a third of the time she needed to get there.
-test('In Focus a red circle keeps its word from as far as it shows, also on a giant that moves a little', () => {
+// Mike, 2026-12-27: "I had a red crosshair on the skull, but then I released my mouse and then it missed."
+test('A slash let go as a neck is about to be in reach keeps its word from as far as it shows, also on a giant that moves a little', () => {
   let reds = 0; for (const speed of [30, 58, 80]) for (const move of [0, 3]) for (const from of [30, 24, 18, 14, 10, 7, 5, 3]) {
-    const g = fresh(V(0, 15.5, 85 + from)), t = still(g.addGiant(V(1.5, 0, 85), 0)), p = g.player; g.world.gravity = 0; p.vel.set(0, 0, -speed); p.slowed = 1.2; charge(p); run(g, 1, () => ({ slash: true, y: 1, look: FORWARD.clone() }));
+    const g = fresh(V(0, 15.5, 85 + from)), t = still(g.addGiant(V(1.5, 0, 85), 0)), p = g.player; g.world.gravity = 0; p.vel.set(0, 0, -speed); charge(p); run(g, 1, () => ({ slash: true, y: 1, look: FORWARD.clone() }));
     const red = g.slashTargets().some((c) => c.part === 'neckSpot' && c.now), log = run(g, 40, () => { t.pos.x += move * 0.02; return { y: 1, look: FORWARD.clone() }; }); if (red) { reds++; assert.ok(has(log, 'kill'), `${speed} m/s, ${from} m away, he moves at ${move}`); }
   }
   assert.ok(reds > 15, `red ${reds} times`);

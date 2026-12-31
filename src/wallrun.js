@@ -1,6 +1,6 @@
 // Running on walls, the way parkour games do it: along a wall, straight up one, and jumping off either.
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, rightOf, perFrame, lerpPerFrame } from './math.js';
-import { TICK, GRAVITY, LIMIT, BURST, FOCUS, SWING, RUNWALL as R } from './config.js';
+import { TICK, GRAVITY, LIMIT, BURST, SUPER, SWING, RUNWALL as R } from './config.js';
 import { OBSTACLE, GIANT, closestOnSegment } from './world.js';
 const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 
@@ -77,14 +77,14 @@ function slam(p) {
   const s = Math.hypot(p.vel.x, p.vel.z), own = rising(p); if (p.vault || p.hooked || p.primed || p.attacking || s < R.slam.speed || p.height < R.minHeight || own >= R.climbs && wish(p) || own < -s * R.slam.fall) return false;
   const go = dir(flat(p.vel)), hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), go, R.reach + s * TICK * 2, OBSTACLE); if (!steep(hit)) return false;
   const n = dir(flat(hit.normal)), into = -p.vel.dot(n); if (into < R.slam.speed || into < s * R.slam.straight || steering(p, n)) return false; if (popOver(p, hit.dist + 0.1)) return false; // its edge is low enough to go over
-  p.slammed = { n, t: 0, speed: Math.hypot(s, own), time: Math.max(FOCUS.lasts(FOCUS.span(Math.hypot(s, own))) + 0.05, R.slam.time * (1 - 0.8 * ratio(-own, 0, s * R.slam.fall))), k: ratio(into, R.slam.speed, R.slam.hardest)}; p.vel.set(0, 0, 0); p.burst = p.dash = p.flip = p.kick = null; p.wallNormal = n;
-  p.emit('wallslam', { point: hit.point.clone(), n: n.clone(), speed: into }); if (p.slammed.speed >= BURST.out.level) p.startFocus('jump', p.slammed.speed); return true; // slower than a burst, there's no big flip in it
+  p.slammed = { n, t: 0, speed: Math.hypot(s, own), time: Math.max(SUPER.lasts(Math.hypot(s, own)) + 0.05, R.slam.time * (1 - 0.8 * ratio(-own, 0, s * R.slam.fall))), k: ratio(into, R.slam.speed, R.slam.hardest)}; p.vel.set(0, 0, 0); p.burst = p.dash = p.flip = p.kick = null; p.wallNormal = n;
+  p.emit('wallslam', { point: hit.point.clone(), n: n.clone(), speed: into }); if (p.slammed.speed >= BURST.out.level) p.giveSuper(p.slammed.speed); return true; // slower than a burst, there's no big flip in it
 }
-// Holding on after a slam. Space gets you off it like off a climb: up it with a key held that way, or else a backflip. While she's in Focus that's the big one.
+// Holding on after a slam. Space gets you off it like off a climb: up it with a key held that way, or else a backflip. In time that's the Super Jump.
 export function tickSlam(p) {
   const w = p.slammed; if (!w) return slam(p);
-  if (p.input.jumpPressed || p.early !== null && p.time - p.early <= R.early + TICK) { const big = p.focusing('jump'); p.slammed = p.early = null; p.wallUsed = { at: p.time, n: w.n, t: 0, up: false }; jumpOff(p, { kind: 'up', n: w.n, slam: true, slammed: big && w.speed }); return false; }
-  if ((w.t += TICK) >= w.time || p.hooked || p.grounded || p.burst || (p.releasedAt > p.time - w.t || !p.primed && !p.focusing('jump') && (p.input.slash || p.input.slashTap))) { p.slammed = null; p.leftWall = { kind: 'up', n: w.n, slam: true, at: p.time }; if (!p.burst) p.vel.y = -2; return false; } // and slides on down. In Focus she can charge while she holds on (Mike), and only the swing itself lets go
+  if (p.input.jumpPressed || p.early !== null && p.time - p.early <= R.early + TICK) { const big = p.canSuper; p.slammed = p.early = null; p.wallUsed = { at: p.time, n: w.n, t: 0, up: false }; jumpOff(p, { kind: 'up', n: w.n, slam: true, slammed: big && w.speed }); return false; }
+  if ((w.t += TICK) >= w.time || p.hooked || p.grounded || p.burst || (p.releasedAt > p.time - w.t || !p.primed && !p.canSuper && (p.input.slash || p.input.slashTap))) { p.slammed = null; p.leftWall = { kind: 'up', n: w.n, slam: true, at: p.time }; if (!p.burst) p.vel.y = -2; return false; } // and slides on down. Till then she can ready a slash while she holds on (Mike), and only the swing itself lets go
   const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), w.n.clone().negate(), R.reach + 0.5 + w.speed * TICK * 2, OBSTACLE); if (!hit) { p.slammed = null; /* as far off as slam caught it, which is further the faster she came */ return false; }
   const k = lerpPerFrame(0.35, TICK), off = (hit.dist - R.slam.gap) * k; p.pos.addScaledVector(w.n, -off); p.vel.set(0, 0, 0); p.face(w.n.clone().negate(), 14); return true;
 }

@@ -19,8 +19,8 @@
 body:has(#clipRun button:is(:hover, :focus-visible))[data-screen=clip] .cohesion-tip { transform: translateY(-64px); }
 /* While it plays the controls get out of the way. */
 :is(#clipTop, #clipUnder) { transition: opacity .25s; } #clip.idle :is(#clipTop, #clipUnder) { opacity: 0; pointer-events: none; } body:has(#clip.idle)[data-screen=clip] { cursor: none; }
-/* The kill's words sit over the bar. */
-[data-screen=clip] #cutword { top: auto; bottom: 156px; }
+/* What a kill paid sits over the bar, and its name under the title. */
+[data-screen=clip] #cutword#cutword { --top: 84px; --foot: 156px; }
 
 /* The board on the main menu: a scrolling list, saved clips beside the records where there's room for two columns. */
 .in-clips .head { margin-bottom: 20px; } .clips { --tall: clamp(220px, 100vh - 290px, 560px); display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; align-items: start; }
@@ -45,11 +45,11 @@ body:has(#clipRun button:is(:hover, :focus-visible))[data-screen=clip] .cohesion
 }
 @media (max-width: 760px) and (orientation: portrait) {
   #clipRun { grid-template-columns: auto 1fr; row-gap: 6px; } #clipRun > :nth-child(1) { grid-column: 1 / 3; justify-content: center; order: 0; } #clipRun > :nth-child(2) { order: 1; } #clip #clipPlay { width: 92px; height: 56px; }
-  [data-screen=clip] #cutword { bottom: 200px; }
+  [data-screen=clip] #cutword#cutword { --foot: 200px; }
 }
-@media (max-height: 480px) { #clipTop { top: 10px; } #clipUnder { bottom: max(6px, env(safe-area-inset-bottom)); } #clipLine > div { height: 34px; } #clipSeek { height: 34px; } #clipLine { padding-top: 12px; } [data-screen=clip] #cutword { bottom: 116px; } }
-@media (min-height: 1100px) and (min-width: 1800px) { #clipTop, #clipUnder { zoom: 1.5; } #clipUnder { left: 50%; } [data-screen=clip] #cutword { bottom: 230px; } }
-.touch[data-screen=clip] .top-right { right: max(18px, env(safe-area-inset-right)); } @media (max-width: 560px) { [data-screen=clip] #hud .top-right { top: 86px; } } /* under the title */
+@media (max-height: 480px) { #clipTop { top: 10px; } #clipUnder { bottom: max(6px, env(safe-area-inset-bottom)); } #clipLine > div { height: 34px; } #clipSeek { height: 34px; } #clipLine { padding-top: 12px; } [data-screen=clip] #cutword#cutword { --foot: 116px; } }
+@media (min-height: 1100px) and (min-width: 1800px) { #clipTop, #clipUnder { zoom: 1.5; } #clipUnder { left: 50%; } [data-screen=clip] #cutword#cutword { --foot: 230px; } }
+.touch[data-screen=clip] .top-right { right: max(18px, env(safe-area-inset-right)); } @media (max-width: 560px) { [data-screen=clip] #hud .top-right { top: 86px; } [data-screen=clip] #cutword#cutword { --top: 210px; } } /* under the title */
 @media (max-width: 760px) { .in-clips, .touch .in-clips { left: 14px; } .in-clips .panel.wide, .touch .in-clips .panel.wide { width: min(560px, 100vw - 36px); padding: 26px 20px 16px 28px; } .in-clips .back { margin-left: -8px; } .in-clips .head { flex-wrap: nowrap; } .in-clips .head h2 { margin: 0; } }
 @media (max-width: 560px) { .clips { margin-right: -14px; padding-right: 14px; } .in-clips .head { margin-bottom: 16px; } .clip-row .watch, .clip-row .watch.on:not(:disabled) { grid-template-columns: 82px minmax(0, 1fr); column-gap: 10px; padding: 6px 2px; height: 76px; } .pic { width: 82px; height: 60px; } .clip-row em { display: none; } .clip-row b { font-size: 19px; line-height: 24px; } .paste p { min-height: 42px; } }
 .touch .clip-row .bin { width: 48px; height: 56px; } .touch .clip-row .undo, .touch #pasteOpen { height: 48px; }

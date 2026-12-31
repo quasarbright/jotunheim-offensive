@@ -2,7 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LAND, PARRY, SLASH, TICK } from '../src/config.js';
-import { focusTime } from '../src/focus.js';
 import { Clock } from '../src/clock.js';
 import { World, prism } from '../src/world.js';
 import { V, fresh, run, has, charge, FORWARD } from './help.js';
@@ -30,9 +29,9 @@ test('With the hook out one axe is ready, and once it’s let go the other does 
 test('Letting go of the hook during a slash leaves it with one axe, and throwing it takes that axe out of the next', () => {
   const g = air(), p = g.player; hook(p); run(g, 25, () => ({ slash: true, hooks: [true] })); run(g, 1, () => ({ hooks: [true] })); assert.ok(p.attacking); for (let i = 0; i < 10; i++) { run(g, 1); assert.ok(p.hits === 1 && !p.twoHanded && p.reach === SLASH.one, `${i}`); }
 });
-test('Only landing hard or slamming into a wall slows time: no slash, kill, broken helmet or parry does', () => {
-  const c = new Clock(); for (const type of ['ready', 'windready', 'slash', 'kill', 'helmet', 'armor', 'parry', 'strike']) { focusTime({ type }, c); assert.equal(c.pace, 1, type); }
-  const g = air(); run(g, 1); g.swing = { hits: 2 }; g.killGiant(g.addGiant(V(0, 0, -200), 0), 60, 1); const log = run(g, 60, (i) => ({ slash: i < 50 })); assert.ok(!has(log, 'focus') && !g.player.focus && !g.player.slowed);
+// Mike: "Let's keep super jump, but no slow-mo."
+test('Nothing slows the game down: the clock knows how to stop for a hit, and has no slower speed', () => {
+  const c = new Clock(); assert.ok(!('slow' in c) && !('pace' in c)); let n = 0; for (let i = 0; i < 60; i++) c.advance(1 / 60, i / 60, () => n++); assert.equal(n, 50);
 });
 test('Two necks in one swing both count as a Double Kill, and one swing cuts every giant in reach', () => {
   const g = fresh(V(0, 40, 0)), a = g.addGiant(V(0, 0, 0), 0), b = g.addGiant(V(20, 0, 0), 0); g.swing = { hits: 2 }; g.events.length = 0; g.killGiant(a, 40, 0); g.killGiant(b, 40, 0, false, true); const [x, y] = g.events.filter((e) => e.type === 'kill'); assert.equal(y.times, 2); assert.equal(y.points, x.points * 3); assert.equal(g.score, x.points * 4);
