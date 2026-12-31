@@ -1,0 +1,22 @@
+// The picture on Mike's portfolio card: the main menu at 4:3, with the scene drawn further out on every side, so a square slot and a 4:3 slot both show it whole.
+//   node tools/portfolio-picture.cjs <where to write the png>
+// It shoots the live game, or this checkout with PORT set (python3 -m http.server 8123, PORT=8123). Look at the picture, then put it in quasarbright/portfolio as screenshots/jotunheim-offensive.png and push that.
+// It also writes down which menu it shows (portfolio-picture.json). When the menu looks different, test/portfolio.test.js fails until this has run again.
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { createHash } = require('crypto');
+const root = path.join(__dirname, '..'), out = process.argv[2], K = 0.96, W = 1200, H = 900, S = W / K, url = process.env.PORT ? `http://localhost:${process.env.PORT}/index.html` : 'https://quasarbright.github.io/jotunheim-offensive/';
+const swap = async (page, file, change) => page.route(`**/${file}*`, async (r) => { const was = await (await r.fetch()).text(), now = change(was); if (now === was) { console.log(`${file} has changed, so fix how this script patches it`); process.exit(1); } r.fulfill({ body: now, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
+(async () => {
+  if (!out) { console.log('where to?'); process.exit(2); }
+  const b = await chromium.launch({ args: ['--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const open = async (w, h, wide) => {
+    const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 4 / 3 }); p.on('console', (m) => { if (/light/i.test(m.text()) && m.type() !== 'log') { console.log('the light did not load:', m.text()); process.exitCode = 1; } });
+    await p.addInitScript(() => localStorage.setItem('jotunheim.noGpuSeen', '1')); await swap(p, 'src/art/storybook.js', (t) => t.replace("Math.random() < 0.5 ? 'late' : 'dusk'", "'late'")); // the hour is picked at random; share.jpg uses this one
+    if (wide) await swap(p, 'src/menu-scene.js', (t) => { const u = t.replace('a = c.aspect; c.position', 'a = c.aspect = 4 / 3; c.position'), v = u.replace(/c\.setViewOffset\(a, 1, slide \/ 2.*?\); c\.updateMatrixWorld/, `const k = a / ${K}; c.setViewOffset(a, 1, slide / 2 - (k - a) / 2, -(k - 1) / 2, k, k); c.updateMatrixWorld`); return u === t || v === u ? t : v; });
+    await p.goto(url, { timeout: 90000 }); await p.waitForFunction(() => document.body.dataset.screen === 'menu', null, { timeout: 60000, polling: 200 }); await p.waitForTimeout(4000); await p.addStyleTag({ content: 'mike-footer{visibility:hidden!important}' + (wide ? 'body>*:not(#view){visibility:hidden!important}body>* *{visibility:hidden!important}' : '#view{display:none!important}html,body{background:transparent!important}') }); await p.waitForTimeout(800);
+    const shot = await p.screenshot({ omitBackground: !wide, timeout: 60000 }); await p.close(); return shot.toString('base64');
+  };
+  const scene = await open(S, S, true), words = await open(W, H, false), p = await b.newPage(); // one at a time, or the one behind never gets drawn
+  // The words' shade reaches past their picture, so its edges are drawn out to fill the square.
+  const png = await p.evaluate(async ([scene, words]) => { const load = async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); return i; }, s = await load(scene), u = await load(words), c = document.createElement('canvas'), q = c.getContext('2d'); c.width = s.width; c.height = s.height; q.drawImage(s, 0, 0); const x = Math.floor((s.width - u.width) / 2), y = Math.floor((s.height - u.height) / 2), X = [[0, 1, 0, x], [0, u.width, x, u.width], [u.width - 1, 1, x + u.width, s.width - x - u.width]], Y = [[0, 1, 0, y], [0, u.height, y, u.height], [u.height - 1, 1, y + u.height, s.height - y - u.height]]; for (const [a, b, l, m] of X) for (const [e, f, t, h] of Y) if (m && h) q.drawImage(u, a, e, b, f, l, t, m, h); return c.toDataURL('image/png').split(',')[1]; }, [scene, words]);
+  await b.close(); if (process.exitCode) return; fs.writeFileSync(out, Buffer.from(png, 'base64')); fs.writeFileSync(path.join(__dirname, 'portfolio-picture.json'), JSON.stringify({ menu: createHash('sha256').update(fs.readFileSync(path.join(root, 'menu-late.jpg'))).digest('hex'), taken: new Date().toISOString().slice(0, 10) }) + '\n'); console.log(out);
+})();
