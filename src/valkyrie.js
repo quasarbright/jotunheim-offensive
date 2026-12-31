@@ -5,7 +5,7 @@ import { V, clamp, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
 import { BURST, GRAVITY, HEARTS, PARRY, RIDE, TICK } from './config.js';
-import { parries } from './parry.js';
+import { inTime, parries } from './parry.js';
 import { VALKYRIE, moveValkyrie } from './valkyrie-pose.js';
 
 const S = RIDE.size, HAND = { up: 1.2 * S, foot: 0.73 * S }, TIP = 2.45 * S; // how high her spear is, on the horse and on foot, and how far in front of her its point
@@ -23,7 +23,7 @@ export class Valkyrie extends Giant {
     if (k === 'fall') return { act: 'fall', t: u }; if (k === 'down') return u < VALKYRIE.land.time ? { act: 'land', t: u } : this.dazed > RIDE.downed ? { act: 'stun', t: Math.max(Math.min(u - VALKYRIE.land.time, 1.2), VALKYRIE.stun.time - this.left) } : { act: 'stand', t: u };
     if (k === 'cry') return { act: 'thrust', t: Math.min(u, 0.18) }; /* her spear drawn back */ return { act: v > 1.5 ? 'run' : 'stand', t: u };
   }
-  moves(p, dt) { const b = this.body; b.pos.copy(this.pos); b.prevPos.copy(this.prevPos); b.yaw = this.yaw; b.prevYaw = this.prevYaw; b.afoot = !this.mounted; b.dead = this.dead; b.speed = Math.hypot(this.vel.x, this.vel.z); b.pitch = this.mounted ? this.pitch : 0; b.look = p && this.pos.distanceTo(p.pos) < 60 ? p.pos : null; Object.assign(b, this.acts); moveValkyrie(b, dt); }
+  moves(p, dt) { const b = this.body; b.pos.copy(this.pos); b.prevPos.copy(this.prevPos); b.yaw = this.yaw; b.prevYaw = this.prevYaw; b.afoot = !this.mounted; b.dead = this.dead; b.speed = Math.hypot(this.vel.x, this.vel.z); b.pitch = this.mounted ? this.pitch + (this.stage === 'cry' ? 0.55 * Math.sin(Math.PI * clamp01(this.went / RIDE.cry) ** 0.7) : 0) : 0; /* the horse rears right up as she cries out */ b.look = p && this.pos.distanceTo(p.pos) < 60 ? p.pos : null; Object.assign(b, this.acts); moveValkyrie(b, dt); }
   refresh() { if (this.joints) this.shift(); else super.refresh(); }
   shift() {
     this.cos = Math.cos(this.yaw); this.sin = Math.sin(this.yaw); const m = this.mounted, B = !m && this.body?.afoot && this.body.joints, at = (x, y, z) => this.out(V(x * S, y * S, z * S)), J = this.joints;
@@ -40,6 +40,7 @@ export class Valkyrie extends Giant {
   get eyeOpen() { return false; }
   get whole() { return true; }
   get coming() { return false; } // she has no spell
+  get threat() { return this.casting ? this.tip : null; } // where the danger is, from the cry on: marked at the edge of the picture when you can't see it
   get charging() { return !this.dead && (this.stage === 'charge' || this.stage === 'rush'); }
   get casting() { return !this.dead && (this.stage === 'cry' || this.charging); } // the others hold off
   get hand() { return this.pos.clone().setY(this.pos.y + (this.mounted ? HAND.up : HAND.foot)); }
@@ -47,6 +48,7 @@ export class Valkyrie extends Giant {
 
   next(stage, time = 0) { this.stage = stage; this.left = time; this.went = 0; }
   tick(player, others, dt = TICK) {
+    if (others?.some((o) => o !== this && o.rides && o.casting)) this.heldOff = true; // never two at once, even in the same step
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.wasPitch = this.pitch; this.t += dt; this.time += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt); this.left -= dt; this.went += dt;
     if (this.dead) { this.deadFor += dt; this.moves(null, dt); if (this.deadFor > 4) this.gone = true; return; }
     const p = player && !player.dead ? player : null; if (this.mounted) this.fly(p, dt); else this.walk(p, dt); this.keepOut(); this.moves(p, dt); this.shift();
@@ -127,8 +129,8 @@ export function unhorse(game, t, parried = t.charging) {
 export function checkRides(game) {
   const p = game.player; if (p.grabbed || p.evade || p.frozen) return;
   for (const t of game.giants) {
-    if (!t.rides || !t.charging || t.met) { if (t.rides && !t.charging) t.met = false; continue; } const { near, due } = t.comes(p);
-    if (parries(p) && due <= PARRY.window) { const point = p.pos.clone().addScaledVector(t.way, -1.2); if (game.swing) game.swing.hit = true; p.aimSlice(point); game.emit('parry', { giant: t, point, way: t.way.clone().negate() }); if (t.mounted) unhorse(game, t, true); else { p.earnRunes(); t.floored(t.way.clone().negate()); } continue; }
-    if (near > RIDE.hit || p.safe || !p.canStun) continue; t.met = true; game.emit('speared', { giant: t, point: p.pos.clone() }); game.knock('spear', t, t.way.clone());
+    if (!t.rides || !t.charging || t.met) { if (t.rides && !t.charging) t.met = t.ready = false; continue; } const { near, due } = t.comes(p); if (!t.ready && inTime({ primed: false }, due)) { t.ready = true; game.emit('parryready', { giant: t, point: t.tip }); } // a slash started now would meet it
+    if (parries(p) && due <= PARRY.window) { const point = p.pos.clone().addScaledVector(t.way, -1.2); if (game.swing) game.swing.hit = true; p.aimSlice(point); game.emit('parry', { giant: t, point, way: t.way.clone().negate() }); if (t.mounted) unhorse(game, t, true); else { p.earnRunes(); game.payCut(point, t); t.floored(t.way.clone().negate()); } continue; }
+    if (near > RIDE.hit || p.safe || !p.canStun) continue; t.met = true; game.emit('speared', { giant: t, point: p.pos.clone() }); game.knock('spear', t, t.way.clone()); if (t.mounted) t.away(); else { t.vel.multiplyScalar(0.2); t.next('hunt', RIDE.tired); } // on past you, not on top of you
   }
 }

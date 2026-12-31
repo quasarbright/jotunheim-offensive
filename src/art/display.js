@@ -47,7 +47,9 @@ export function warning(star, px) {
   const cut = (q, out, top, flat) => { out.forEach((a, i) => { const k = (i + 1) % out.length, b = out[k], n = [b[1] - a[1], a[0] - b[0]], l = (n[0] * -0.5 + n[1] * -0.86) / Math.hypot(...n), tone = (d) => { const t = Math.max(-1, Math.min(1, l + d)); return t > 0 ? `rgb(255 ${46 + 120 * t} ${58 + 100 * t})` : `rgb(${255 + 105 * t} ${36 + 30 * t} ${52 + 28 * t})`; }; fill(q, [a, b, top[k]], tone(0.12)); fill(q, [a, top[k], top[i]], tone(-0.12)); }); if (flat) fill(q, top, flat); };
   const ice = make((q) => { const dark = document.createElement('canvas'), d = dark.getContext('2d'); dark.width = dark.height = star.width; d.drawImage(star, 0, 0); d.globalCompositeOperation = 'source-in'; d.fillStyle = '#0b1428'; d.fillRect(0, 0, dark.width, dark.height); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2; q.drawImage(dark, -52 + Math.cos(a) * 6, -52 + Math.sin(a) * 6, 104, 104); } q.drawImage(star, -52, -52, 104, 104); }); // a dark edge all round, so it shows on snow
   const chevron = make((q) => { const o = [[0, -100], [44, -67], [44, -43], [0, -72], [-44, -43], [-44, -67]], t = [[0, -91], [38, -62.5], [38, -53], [0, -79], [-38, -53], [-38, -62.5]], glint = [[-6, -92], [-21, -81], [-19, -78.5], [-5, -89]]; rims(q, o); cut(q, o, t); fill(q, [t[0], t[1], t[2], t[3]], '#ff2238'); fill(q, [t[0], t[3], t[4], t[5]], '#ff3f4e'); path(q, glint); q.fillStyle = '#fff6f2'; q.fill(); });
-  return { star: ice, chevron };
+  // The point of the valkyrie's spear, on the slant: two long facets a side.
+  const spear = make((q) => { q.rotate(Math.PI / 4); const o = [[0, -58], [17, -16], [8, 2], [5, 56], [-5, 56], [-8, 2], [-17, -16]]; rims(q, o); fill(q, [o[2], o[3], o[4], o[5]], '#4f86b4'); fill(q, [o[0], o[1], o[2], [0, 2]], '#7fc4ee'); fill(q, [o[0], [0, 2], o[5], o[6]], '#e2f6ff'); });
+  return { star: ice, chevron, spear };
 }
 
 // --- taking the pictures ---------------------------------------------------------------------------

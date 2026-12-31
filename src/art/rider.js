@@ -1,12 +1,14 @@
 // The valkyrie as the game draws her: her body and moves (valkyrie-art.js) following the rules (../valkyrie.js), and how she and her horse go to pieces.
 import { THREE, V } from '../math.js';
 import { ValkyrieArt } from './valkyrie-art.js';
+import { Ready } from './twinkle.js';
 
 const SIZES = [[12, 0.5, 0.8], [22, 0.28, 0.45], [26, 0.12, 0.22]], ICE = [0x7fb6d8, 0x4f86b4, 0xa9e2f8, 0x34608c], FALLS = 1.2; // how long after her neck is cut she breaks: long enough to drop to her knees and over
 
 export class RiderArt {
-  constructor(scene) { this.art = new ValkyrieArt(scene); this.group = this.art.group; this.broken = false; this.death = null; this.rank = null; this.melt = 0; this.material = { userData: { near: { value: 0 } } }; this.flying = false; this.halos = { points: {}, tall() {} }; this.storm = { clear() {}, bolt() {} }; }
-  update(t, alpha, dt) { this.group.visible = !this.broken; if (this.broken) return; this.art.update(t.body, alpha); if (this.death && (this.death.age += dt) > FALLS) this.shatter(); }
+  constructor(scene) { this.art = new ValkyrieArt(scene); this.ready = new Ready(scene); this.eye = V(); this.group = this.art.group; this.broken = false; this.death = null; this.rank = null; this.melt = 0; this.material = { userData: { near: { value: 0 } } }; this.flying = false; this.halos = { points: {}, tall() {} }; this.storm = { clear() {}, bolt() {} }; }
+  // The glint on her spear, as on the witch's ice: a slash now would meet it.
+  update(t, alpha, dt) { this.ready.update(dt, !!t.ready && t.charging && !t.dead, t.tip, this.eye); this.group.visible = !this.broken; if (this.broken) return; this.art.update(t.body, alpha); if (this.death && (this.death.age += dt) > FALLS) this.shatter(); }
   // Her head comes off (handed back, to be thrown), and when she's down all of her goes to pieces.
   end(how, sweep, eye, along, t) { const head = this.art.cutOff('head'); t.body.cut.head = true; this.art.update(t.body, 1); this.death = { age: 0, along: along.clone() }; return head; }
   shatter() { const at = this.model.localToWorld(V(0, 0.4, 0)), pieces = this.pieces(this.model === this.art.foot ? ['her'] : ['horse', 'her'], this.death.along.clone().multiplyScalar(0.2), 0.7); this.death = null; this.broken = true; this.group.visible = false; if (this.onBreak) this.onBreak(pieces, at, 'cut'); }
@@ -19,5 +21,5 @@ export class RiderArt {
     return out;
   }
   roar() {} zap() {} die(rank) { this.rank = rank; } on() { return null; } slabs() { return []; }
-  dispose() { if (this.art) this.art.dispose(); this.art = null; }
+  dispose() { if (this.art) { this.art.dispose(); this.ready.dispose(); } this.art = null; }
 }

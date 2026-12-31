@@ -64,7 +64,7 @@ export class Game {
     if (!this.over) { p.tick(input); this.noteAir(); }
     this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
-    if (!this.over) { this.checkGrab(input); this.checkCrash(); this.checkSlash(); this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten); }
+    if (!this.over) { this.checkGrab(input); this.checkCrash(); this.checkSlash(); this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten, this.beaten.rides ? 'speared' : 'beaten'); }
     this.trees.tick(this);
     if (this.spawning) { this.spawn(); this.seat(); this.conjure(); this.muster(); }
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { const down = this.streak >= SCORE.blaze; this.streak = down ? SCORE.fire : 0; this.streakLeft = down ? SCORE.streak : 0; } // Mike: "blue should fade down into yellow, which should fade down into nothing"
@@ -486,5 +486,5 @@ export class Game {
     if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
-  die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
+  die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
 }

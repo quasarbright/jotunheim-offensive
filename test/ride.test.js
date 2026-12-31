@@ -64,3 +64,12 @@ test('They turn up after a few kills where you are looking, and leave the witche
 test('Over a real run through the town she stays out of the walls', () => {
   const r = rng(3); let bad = 0, n = 0; for (let run = 0; run < 4; run++) { const m = met(V(0, 20, 150 - 60 * run), V(10, 10, -50)), way = V(); play(m, 1500, { move: (p, i) => { if (i % 60 === 0) way.set(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(40); if (!p.stun) { p.vel.copy(way); if (p.pos.y < 14) p.vel.y = 9; } if (i === 700 && m.t.mounted) m.t.unseat(V(), false); const c = m.t.pos.clone().setY(m.t.pos.y + 2.4); n++; let out = false; city.world.collideSphere(c, 0.3, () => { out = true; }); if (out) bad++; assert.ok(Number.isFinite(m.t.pos.x + m.t.pos.y + m.t.pos.z)); } }); } assert.ok(bad < n * 0.02, `${bad} of ${n} steps inside something`);
 });
+test('Two of them never cry out together, even on the same step', () => {
+  const m = met(), b = m.g.addValkyrie(OPEN.clone().add(V(8, 0, -46))); for (const t of [m.t, b]) { t.left = 0; t.seen = 9; } let both = 0; play(m, 400, { move: (p) => { still(OPEN)(p); if (m.t.casting && b.casting) both++; } }); assert.equal(both, 0);
+});
+test('From the cry on, where her spear is counts as a threat, and a glint says when a slash would meet it', () => {
+  const m = met(), log = play(m, 500, { move: (p) => { still(OPEN)(p); assert.equal(!!m.t.threat, m.t.casting); }, done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('parryready') > at('charge') && at('parryready') < at('stun')); assert.equal(m.t.stage, 'away', 'she stays on top of you');
+});
+test('The run ends in her words when her spear takes the last heart', () => {
+  const m = met(); m.g.hearts = 1; const log = play(m, 900, { move: still(OPEN), done: saw('dead') }), e = log.find((q) => q.type === 'dead'); assert.equal(e.how, 'speared'); assert.equal(m.g.over.how, 'beaten');
+});
