@@ -374,7 +374,7 @@ export class Game {
       if (h) {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
-          const at = t.hand(h); this.take(t, 'hand' + h); const whole = this.armorFirst(t, h, at); if (!whole) t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(at); p.startEvade(); if (!whole) p.earnRunes(); if (!whole) this.emit('evade', { points: this.payCut(at, t), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
+          const at = t.hand(h), whole = !this.take(t, 'hand' + h) || this.armorFirst(t, h, at); /* this slash may have had its armor already: then it carries her through and the hand stays on */ if (!whole) t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(at); p.startEvade(); if (!whole) p.earnRunes(); if (!whole) this.emit('evade', { points: this.payCut(at, t), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (p.safe) continue; // she goes right through his fingers
         else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
         else { p.grab({ giant: t, side: h, taps: p.iced ? p.frozen.grip : this.taps }); /* caught in the ice, it's as hard as before the spell */ if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }

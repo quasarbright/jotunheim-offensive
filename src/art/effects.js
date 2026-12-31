@@ -67,8 +67,8 @@ const white = () => {
 };
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; this.to = V(); this.first = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([V(), V(), V()]), white()); this.first.frustumCulled = false; scene.add(this.first); this.age = 0; } // the white is drawn once at the start, unseen, so the first armor to break doesn't make the game wait for it
-  add({ geometry, material, matrix, center, r, cap }, v, spin, life = 4.6, more = {}) {
-    const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; m.renderOrder = EFFECT; g.add(m); if (cap) { const q = new THREE.Mesh(cap.geometry, cap.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrix); q.renderOrder = EFFECT; g.add(q); } this.scene.add(g);
+  add({ geometry, material, matrix, center, r, cap, face = [] }, v, spin, life = 4.6, more = {}) {
+    const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; m.renderOrder = EFFECT; g.add(m); for (const c of cap ? [cap, ...face] : face) { const q = new THREE.Mesh(c.geometry, c.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrix); q.renderOrder = EFFECT; g.add(q); } this.scene.add(g);
     if (more.flash) { more.lit = new THREE.Mesh(geometry, white()); more.lit.matrixAutoUpdate = false; more.lit.matrix.copy(m.matrix); g.add(more.lit); } // armor just hit: white, then black again as it flies
     this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }

@@ -23,7 +23,7 @@ test('Once his beam has been out that long, a slash does nothing to it', () => {
 });
 // Mike: "Because right now, if it hits a wall or a house or something, it kind of just, like, wraps around it and then keeps going at you."
 test('Her spell breaks on the first wall in its way', () => {
-  const { g, t } = spell(30, 40), wall = AT.z - 20; t.world = { raycast: (a, d, far) => { const k = (wall - a.z) / d.z; return d.z > 0 && k > 0 && k <= far ? { dist: k, normal: V(0, 0, -1), point: a.clone().addScaledVector(d, k) } : null; }, blocked: () => true };
+  const { g, t } = spell(30, 40), wall = AT.z - 20; t.world = { collideSphere() {}, raycast: (a, d, far) => { const k = (wall - a.z) / d.z; return d.z > 0 && k > 0 && k <= far ? { dist: k, normal: V(0, 0, -1), point: a.clone().addScaledVector(d, k) } : null; }, blocked: () => true };
   const log = go(g, 200, (l) => has(l, 'spellbreak') || has(l, 'spellhit')); assert.ok(has(log, 'spellbreak')); assert.equal(g.hearts, HEARTS.full);
 });
 // Mike: "you should also be able to make it hit an enemy and it should count like a supercharge attack".

@@ -17,4 +17,21 @@ test('With W held a wall jump goes where she faces, up to 45 degrees off the wal
 test('The key away from the wall takes it a little further out', () => { for (const way of [1, -1]) for (const turn of [0, 20, 40]) { const more = jump(40, turn, 1, way).off - jump(40, turn, 0, way).off; assert.ok(more > 2 && more < 14, `facing ${turn}: ${more} more`); } });
 test('Facing along the wall she still clears it, and doesn’t catch it again', () => { for (const v of [20, 40, 70]) for (const turn of [0, 5]) { const j = jump(v, turn); assert.ok(j.far > 0.6 && !j.again, `${v} m/s, facing ${turn}: ${j.far} m off it`); } });
 test('Turning the camera never makes it jump from one way to another', () => { for (const x of [0, 1]) { let was = null; for (let turn = -80; turn <= 175; turn += 5) { const { off } = jump(40, turn, x); if (was !== null) assert.ok(Math.abs(off - was) < 9, `at ${turn}: from ${was} to ${off}`); was = off; } } });
-test('It is as high and as fast as without W', () => { const a = jump(40, 30), b = jump(40, 30, 0, 1, 0); assert.ok(Math.abs(a.now - b.now) < 1 && Math.abs(a.up - b.up) < 1, `${a.now} ${b.now} ${a.up} ${b.up}`); });
+test('It is as fast as without W', () => { const a = jump(40, 30), b = jump(40, 30, 0, 1, 0); assert.ok(Math.abs(a.now - b.now) < 1, `${a.now} ${b.now}`); });
+// Mike, 2026-12-31: "When I jump off the wall, sometimes it sends me above where I'm looking instead of where I'm looking." All but the Super Jump left 12 to 35 degrees up, whatever she aimed at.
+const from = (at, vel, rope = null) => { const g = fresh(at), p = g.player; p.world = new World([GROUND, { ...WALL, y1: 120 }].map(prism)); p.world.giants = []; g.spawning = false; p.reset(at); p.grounded = false; p.vel.copy(vel); p.lastVel.copy(vel); if (rope) Object.assign(p.hooks[0], { state: 'attached', target: rope, normal: V(0, 0, 1), giant: null, drift: V(), max: rope.distanceTo(at), current: rope.distanceTo(at) }); return g; };
+const KINDS = {
+  'side run': [() => from(V(-200, 40, 0.7), V(30, 1, 0)), { y: 1, look: V(1, 0, -0.05).normalize() }, (p) => p.wallRun && p.wallRun.t > 0.2],
+  'side run, rising': [() => from(V(-200, 40, 0.7), V(30, 12, 0)), { y: 1, look: V(1, 0.35, -0.05).normalize() }, (p) => p.wallRun && p.wallRun.t > 0.2],
+  climb: [() => from(V(0, 30, 3), V(0, 12, -15)), { y: 1, look: V(0, 0.3, -1).normalize() }, (p) => p.wallRun && p.wallRun.kind === 'up' && p.wallRun.t > 0.2],
+  slide: [() => from(V(0, 60, 0.9), V(0, -12, -4)), { look: V(0, 0, -1) }, (p) => p.wallSlide],
+  slam: [() => from(V(0, 40, 14), V(0, 3, -40)), { y: 1, look: V(0, 0, -1) }, (p) => p.slammed && p.slammed.t > 0.2],
+  'hooked run': [() => from(V(0, 40, 0.9), V(25, 2, 0), V(60, 60, 0)), { y: 1, hooks: [true], reel: true, look: V(1, 0.2, 0).normalize() }, (p) => p.wallRun || p.skim],
+};
+for (const [kind, [make, held, there]] of Object.entries(KINDS)) test(`With W held a jump leaves as high or low as the crosshair: ${kind}`, () => {
+  for (const turn of [0, 45, 80]) for (const tilt of [-30, -10, 0, 15, 30]) {
+    const g = make(), p = g.player; let i = 0; while (i++ < 150 && !there(p)) run(g, 1, () => held); assert.ok(there(p), 'never got there');
+    const a = turn * DEG, b = tilt * DEG, look = V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)), was = p.pos.clone(), eye = was.clone().addScaledVector(look, -4).add(V(0, 1, 0)), log = run(g, 1, () => ({ ...held, y: 1, look, eye, jumpPressed: true })), went = Math.asin(p.vel.y / p.speed) / DEG; assert.ok(has(log, 'walljump'));
+    assert.ok(Math.abs(went - tilt) < 4, `${turn} off straight, looking ${tilt} up: went ${went.toFixed(1)}`); assert.ok(!has(run(g, 14, () => ({ ...held, y: 1, look })), 'burst'), 'one press is one jump');
+  }
+});

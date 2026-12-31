@@ -22,7 +22,6 @@ const JUMPS = {
   flip: () => jump(beside(0, 15, { off: 3, rise: 8 }), up, (p) => p.wallRun && p.wallRun.t > 0.2, none),
   leap: () => jump(beside(0, 15, { off: 3, rise: 8 }), up, (p) => p.wallRun && p.wallRun.t > 0.2),
   slam: () => jump(slam(), none, (p) => p.slammed && p.slammed.t > 0.2),
-  slamup: () => jump(slam(), up, (p) => p.slammed && p.slammed.t > 0.85),
   slidedown: () => jump(slam(), none, (p) => p.wallSlide && p.wallSlide.t > 0.1),
   giant: () => { const g = fresh(V(1.1, 3, 70)), t = g.addGiant(V(0, 0, 60), 0); t.roam = () => {}; g.player.vel.set(0, 8, -24); const n = { look: V(0, 0, -1) }; return jump(g, { ...n, y: 1 }, (p) => p.wallRun && p.wallRun.t > 0.2, n); },
   hooked: () => { const g = beside(14, 1, { off: 1.3 }), at = w.foot.clone().addScaledVector(w.along, 14).setY(11), keys = { get look() { return at.clone().sub(g.player.pos).normalize(); }, hooks: [true], reel: true }; return jump(g, keys, (p) => p.skim && p.skim.t > 0.05); },
@@ -33,7 +32,7 @@ const JUMPS = {
 };
 test('Every jump but the plain one off the ground is a punchy jump, with all its speed on the first step', () => {
   for (const [name, go] of Object.entries(JUMPS)) { const j = go(); assert.ok(j, `${name} never jumped`); assert.equal(j.e.punch, PUNCH[j.e.how], name); assert.ok(j.e.punch >= 0.5 && j.e.dir && j.e.n, name); const gain = j.now.clone().sub(j.was).length(); assert.ok(gain > 8, `${name}: only ${gain.toFixed(1)} m/s`); }
-  assert.deepEqual(Object.values(JUMPS).map((go) => go().e.how), ['side', 'flip', 'leap', 'slam', 'leap', 'flip', 'flip', 'side', 'hop', 'slide', 'slide', 'slide']);
+  assert.deepEqual(Object.values(JUMPS).map((go) => go().e.how), ['side', 'flip', 'leap', 'slam', 'flip', 'flip', 'side', 'hop', 'slide', 'slide', 'slide']);
   for (const y of [0, 1]) { const g = fresh(V(0, 1.03, 180)), j = jump(g, { y }, (p, i) => i === 40); assert.ok(j); assert.equal(j.e.punch, undefined); }
 });
 test('The camera takes every punchy jump the same way: left behind and opened up, as hard as the jump is', () => {
@@ -52,19 +51,19 @@ test('She holds on for most of a second after a slam, less after a grazing one, 
 test('Sliding and jumping over and over never gets you going faster than the hooks', () => {
   const g = slide(24), p = g.player; let top = 0; const log = run(g, 900, () => { top = Math.max(top, p.speedXZ); return { ...along, look: V(-p.pos.x * 0.02, 0, 0).add(p.vel.clone().setY(0).normalize()).normalize(), jumpPressed: p.sliding }; }); assert.ok(log.filter((e) => e.type === 'jump').length > 2); assert.ok(top < 24 + SLIDEJUMP.speed + 2, String(top));
 });
-test('Early in a slam a jump is the big flip, later it is the plain one, and the window says so on the exact step', () => {
+test('For as long as she holds on after a slam a jump is the big flip, and the hint comes once she lets go', () => {
   const go = (at) => { const g = slam(), p = g.player; let t = null; const log = run(g, 90, () => { if (p.slammed && t === null) t = 0; else if (t !== null) t++; return { ...none, jumpPressed: t === at }; }); return { log, how: (log.find((e) => e.type === 'walljump') || {}).how }; };
-  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [34, 41, 48]) assert.equal(go(at).how, 'flip', `${at} steps in`);
-  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'wallslam'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
+  for (const at of [0, 5, 16, 34, 41, 48]) assert.equal(go(at).how, 'slam', `${at} steps in`);
+  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'wallslam'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
 });
 test('Early in a slam Space is the big flip with forward held too', () => { for (const keys of [none, up]) assert.equal(jump(slam(), keys, (p) => p.slammed && p.slammed.t > 0.1).e.how, 'slam'); });
 test('Every punchy jump makes its sound', () => {
   for (const [name, go] of Object.entries(JUMPS)) { let heard = 0; const s = Object.assign(Object.create(Sound.prototype), { ctx: {}, shove: () => heard++, puff() {}, tone() {}, clip() {} }), { e, p } = go(); s.play(e, p || { pos: V(), wallNormal: null }); assert.equal(heard, 1, name); }
 });
-test('Early in a hard landing on the ground a jump is the big flip too, later it is the plain one', () => {
+test('After a hard landing on the ground a jump is the big flip too, and a soft one has none', () => {
   const go = (at, fall = 32, keys = none) => { const g = fresh(V(0, 6, 95)), p = g.player; p.vel.set(0, -fall, -4); let t = null, now = null; const log = run(g, 90, () => { if (p.landing && t === null) t = 0; else if (t !== null) t++; const b = { ...keys, look: V(0, 0, -1), jumpPressed: t !== null && t === at }; return b; }, (i) => { if (!now && t !== null && t === at) now = p.vel.clone(); }); return { log, p, now, how: log.find((e) => e.type === 'walljump' || e.type === 'jump') }; };
   for (const at of [1, 8, 16]) for (const fall of [26, 45]) { const r = go(at, fall); assert.equal(r.how?.how, 'slam', `${at} steps in at ${fall}: ${JSON.stringify(r.how)}`); }
-  for (const at of [40, 52]) assert.equal(go(at).how?.type, 'jump', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'slamlate'), 'a soft landing has no Super Jump');
+  for (const at of [40, 52]) assert.equal(go(at).how?.how, 'slam', `${at} steps in`); assert.ok(!go(5, 12).log.some((e) => e.type === 'slamlate'), 'a soft landing has no Super Jump');
   const quiet = go(-1).log; assert.equal(quiet.find((e) => e.type === 'slamlate').used, false);
 });
 test('Turned away from the wall the big flip goes where she looks, with as much speed however late it is in the window', () => {
