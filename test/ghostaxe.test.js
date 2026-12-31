@@ -9,7 +9,7 @@ const swing = (edges, dt = 1 / 60) => { // an axe sweeping from right to left fo
   return out;
 };
 test('While it cuts the ghost axe ends where the cut does, and it is gone soon after', () => {
-  for (const edge of [2.4, 3, 3.75]) { const s = swing(Array(12).fill(edge)); assert.ok(Math.abs(s[8].far - edge) < 0.05, `${s[8].far.toFixed(2)} for ${edge}`); assert.ok(!s[12 + 9].seen, 'still there'); }
+  for (const edge of [2.4, 3, 3.75]) { const s = swing(Array(12).fill(edge)); assert.ok(Math.abs(s[8].far - edge) < 0.05, `${s[8].far.toFixed(2)} for ${edge}`); assert.ok(!s[12 + 6].seen, 'still there'); }
 });
 test('It grows once and shrinks once, even when the reach changes in the middle of a swing', () => {
   for (const dt of [1 / 30, 1 / 60, 1 / 144]) { const s = swing([3, 3.75, 3, 3.75, 2.4, 2.4, 3.75, 3, 3, 2.4, 3, 3], dt).map((x) => x.k), top = s.indexOf(Math.max(...s)); for (let i = 1; i < s.length; i++) assert.ok(i <= top ? s[i] >= s[i - 1] : s[i] <= s[i - 1], `step ${i}`); }
