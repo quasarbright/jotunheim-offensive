@@ -26,3 +26,7 @@ test('A leg or a hand coming off is the kill’s own sound, and two in one swing
   const said = [], s = Object.assign(Object.create(Sound.prototype), { ctx: { currentTime: 5, createGain: () => ({ gain: {}, connect() {} }) }, cleave: () => said.push('edge'), slice: (kind, size) => said.push(size) }); Object.defineProperty(s, 'hits', { value: {} });
   s.sever(1); s.sever(1); assert.deepEqual(said, ['edge', 'iced']); s.ctx.currentTime = 6; s.sever(1); assert.equal(said.length, 4);
 });
+// Mike: "there's like a weird bass sound on every cut. Like even if you cut the air."
+test('A slash through empty air is only a whoosh, with one axe or two: nothing low in it', async () => {
+  const { Sound } = await import('../src/sound.js'); for (const twoHanded of [false, true]) { const s = Object.create(Sound.prototype), low = []; let n = 0; s.ctx = { state: 'running', currentTime: 0 }; s.dip = () => {}; s.tone = (o) => low.push(o); s.clip = (name) => low.push(name); s.puff = (o) => { n++; if (Math.min(o.from, o.to ?? o.from) < 700) low.push(o); }; s.play({ type: 'slash' }, { twoHanded, speed: 20, pos: V(), vel: V() }); assert.ok(n > 0, 'no sound at all'); assert.deepEqual(low, []); }
+});

@@ -1,5 +1,5 @@
 // Sending things back: any slash meets the laser giant's beam or the witch's spell, and it goes where she aims.
-// The beam goes there in a straight line and kills whoever it touches, anywhere on the body, armor or not, the same as when he fires it. Mike: "If a laser hits an enemy anywhere, they die. That includes parries too." (not the boss) The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
+// The beam goes there in a straight line, on through everyone and every pine in its way till a wall stops it, and kills whoever it touches, anywhere on the body, armor or not, the same as when he fires it. Mike: "If a laser hits an enemy anywhere, they die. That includes parries too." (not the boss) The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
 import { V, dir } from './math.js';
 import { TICK, PARRY, SLASH } from './config.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
@@ -26,7 +26,7 @@ export function chased(game) { const p = game.player, near = spots(game, PARRY.s
 const pine = (c) => c.kind === 'pine', inTheWay = (game, a, b) => { const to = b.clone().sub(a), d = to.length(); return d > 1e-6 && !!game.world.raycast(a, to.divideScalar(d), d, OBSTACLE, pine); };
 // Where the beam goes, and whose part it meets there, with a little help for her aim.
 export function beamed(game) {
-  const p = game.player, { eye, look } = eyeOf(p), hit = spots(game, PARRY.beam.far).find((s) => (s.off < PARRY.beam.near || s.angle < PARRY.beam.off) && !inTheWay(game, p.pos, s.point)); if (hit) return { to: hit.point, hit };
+  const p = game.player, { eye, look } = eyeOf(p), hit = spots(game, PARRY.beam.far).find((s) => (s.off < PARRY.beam.near || s.angle < PARRY.beam.off) && !inTheWay(game, p.pos, s.point)); if (hit) { const way = dir(hit.point.clone().sub(p.pos)), on = game.world.raycast(p.pos, way, PARRY.beam.far, undefined, pine); return { to: on ? on.point : p.pos.clone().addScaledVector(way, PARRY.beam.far), hit }; }
   const wall = game.world.raycast(eye, look, PARRY.beam.far, undefined, pine), at = wall ? wall.point : eye.clone().addScaledVector(look, PARRY.beam.far), way = dir(at.clone().sub(p.pos)), stop = game.world.raycast(p.pos, way, PARRY.beam.far, undefined, pine); return { to: stop ? stop.point : at, hit: null };
 }
 
@@ -49,11 +49,13 @@ export function checkBeams(game) {
     const c = t.caught; if (c.in > 1e-6) { c.in -= TICK; continue; }
     if (!c.met) { c.met = true; c.in = PARRY.after; t.burned = true; t.end = p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1.7); t.was = t.end.clone(); /* it stops at her blades at once, so the frozen picture never shows it going through her */ paid(game, t, p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1), dir(t.source.sub(p.pos)), { beam: true }); continue; }
     const { to, hit } = beamed(game), from = p.pos.clone(), way = dir(to.clone().sub(from)); t.caught = null; t.left = Math.max(t.left, PARRY.lasts); t.back = { from, to, left: t.left };
-    game.emit('beamback', { giant: t, from, to: to.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, 'neckSpot', way, t); burnsOn(game, t);
+    game.emit('beamback', { giant: t, from, to: to.clone(), at: hit && hit.point.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, 'neckSpot', way, t, toll(t)); burnsOn(game, t);
   }
 }
 // The beam she sent back, for as long as it's there: whoever is in it dies too.
-function burnsOn(game, t) { const { from, to } = t.back; for (const o of game.giants) if (struck(o, from, to, from)) game.sentCut(o, 'neckSpot', dir(to.clone().sub(from)), t); }
+function burnsOn(game, t) { const { from, to } = t.back; for (const o of game.giants) if (struck(o, from, to, from)) game.sentCut(o, 'neckSpot', dir(to.clone().sub(from)), t, toll(t)); }
+// How many this beam has killed, counting the next one. Sent back it's still the same beam.
+const toll = (t) => (t.toll = (t.toll || 0) + 1);
 // What of him a line from `a` to `b` cuts, going through any part of his body: the neck if it's over that or his head, else what can be cut nearest to it. `wide`: how thick the line is.
 export function struck(o, a, b, from, wide = 0) {
   if (o.dead || o.buried) return null; const off = (at) => closestOnSegment(at, a, b).distanceTo(at), parts = partsOf(o).filter((k) => k !== 'eyes').map((part) => ({ part, by: Math.min(...(part === 'neckSpot' && !o.aloft ? [o.point(part, from), o.point('mouth'), o.point('eyes')] : [o.point(part, from)]).map(off)) })).sort((x, y) => x.by - y.by);
@@ -61,10 +63,10 @@ export function struck(o, a, b, from, wide = 0) {
 }
 // His beam burns whoever else stands in it too, and kills them, wherever it touches them. Mike: "his laser actually hurts other enemies".
 function burnsOthers(game, t) {
-  if (t.stage !== 'fire' || t.fire < 1 || !t.end) { if (t.stage !== 'fire') t.scorched = null; return; } const seen = t.scorched ||= new Set(), a = t.source, b = t.end, way = dir(b.clone().sub(a));
+  if (t.stage !== 'fire' || t.fire < 1 || !t.end) { if (t.stage !== 'fire') { t.scorched = null; if (!t.back) t.toll = 0; } return; } const seen = t.scorched ||= new Set(), a = t.source, b = t.end, way = dir(b.clone().sub(a));
   for (const o of game.giants) { if (o === t || seen.has(o)) continue;
     const best = struck(o, a, b, game.player.pos);
-    if (best) { seen.add(o); game.emit('scorched', { giant: o, by: t, point: o.point(best.part, game.player.pos).clone() }); game.laserCut(o, 'neckSpot', way, true); } }
+    if (best) { seen.add(o); game.emit('scorched', { giant: o, by: t, point: o.point(best.part, game.player.pos).clone() }); game.laserCut(o, 'neckSpot', way, true, toll(t)); } }
 }
 // Whether her spell is near enough in time to be sent back. A slash then draws it onto the blades, and that's where it turns round.
 export const spellMet = (t, p) => spellDue(t, p) <= 0 || t.touches(p);

@@ -151,5 +151,10 @@ export class Wolf extends Giant {
   lose(part) { this.cut[part] = true; this.fell = part[1]; this.hunting = true; this.lost = 0; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(5); this.off(); } if (this.lame > 1) this.floored = true; this.go('side'); }
   kill() { this.dead = true; this.cut.head = true; this.hunting = false; this.look = null; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(4); this.off(); } this.go('dead'); this.emit('death'); }
   // Whether his teeth went through her this step, counting how both moved.
+  // Running at you or in the middle of a leap, his whole front hits you, not only his teeth. Beside him and behind him you're fine. Mike: "they just damage you if they're pouncing or whatever, or if they're running at you".
+  plows(p) {
+    if (this.dead || this.bitten || this.floored || !this.hunting || !['run', 'leap'].includes(this.act)) return false; const at = this.joints.chest, to = p.pos.clone().sub(at), d = to.length(); if (d > WOLF.plows.near + 1.5) return false;
+    const v = this.air ? this.vel : this.h.clone().multiplyScalar(this.speed), way = dir(v); if (v.length() < WOLF.plows.from || to.dot(way) < 0) return false; return to.addScaledVector(way, -to.dot(way)).length() < WOLF.plows.wide && d < WOLF.plows.near;
+  }
   gets(p) { const a = this.wasMouth.clone().sub(p.prevPos), b = this.joints.mouth.clone().sub(p.pos); return closestOnSegment(V(), a, b).length() < WOLF.jaws[this.act === 'leap' ? 1 : 0]; }
 }

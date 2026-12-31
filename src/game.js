@@ -312,14 +312,15 @@ export class Game {
     p.earnRunes(); hit.forEach((k, i) => this.emit('knee', { more, side: k.slice(-1), both, again: i > 0, points, giant: t, point: at[i], dir: dir(p.vel) }));
   }
   // Something she sent back gets to him: the same as a slash there, however far she is.
-  sentCut(t, part, way, from = null) {
-    if (t.dead) return; if (part === 'neckSpot' || part === 'eyes') { t.returned = 'home'; t.sender = t === from; t.sentWay = way; return this.killGiant(t, 0, 0); }
+  sentCut(t, part, way, from = null, nth = 1) {
+    if (t.dead) return; if (part === 'neckSpot' || part === 'eyes') { t.returned = 'home'; t.sender = t === from; t.sentWay = way; t.nth = nth; return this.killGiant(t, 0, 0, false, nth > 1); }
     const { swing, passes } = this; this.swing = { sent: true, from: this.time }; this.passes = []; this.cut(t, part, 0, 0, true); this.swing = swing; this.passes = passes;
   }
   // The laser giant's own beam sweeping over another enemy (`dead`: that always kills), or her spell running into one, the same as a slash there, and whatever it does counts for her. Her blades keep to what they're doing.
-  laserCut(t, part, way, dead = false) {
+  // `nth`: how many the same beam has killed with this one. From the second on they share one report and pay Collateral.
+  laserCut(t, part, way, dead = false, nth = 1) {
     if (t.dead) return; const p = this.player, { swing, passes } = this, was = t.returned; p.aimSlice = () => {}; t.returned = 'friend'; t.sentWay = way; this.swing = { sent: true, from: this.time }; this.passes = [];
-    if (dead) this.killGiant(t, 0, 0); else this.cut(t, part, 0, 0, true); if (!t.dead) t.returned = was; this.swing = swing; this.passes = passes; delete p.aimSlice;
+    t.nth = nth; if (dead) this.killGiant(t, 0, 0, false, nth > 1); else this.cut(t, part, 0, 0, true); if (!t.dead) t.returned = was; this.swing = swing; this.passes = passes; delete p.aimSlice;
   }
   // A warrior's hand, over his neck or on your rope: it comes off, and if it had your rope you're free.
   cutHand(t, s, more = false) { if (!this.take(t, 'hand' + s)) return; if (this.swing && t.covered && t.coverSide === s) (this.swing.spent ||= new Set()).add(t); /* that slash is spent on the hand and never gets to the neck behind it */ const p = this.player, point = t.hand(s), hauled = t.hauling, whole = this.armorFirst(t, s, point, more); if ((!whole || t.plates) && t.cover?.side === s) { t.cover = null; t.uncovered = GIANT.cover.off; } /* a hand that only lost its armor stays where it was */ if (!whole) t.hurtHand(s); t.contact = whole ? GIANT.chipGap : 0.3; if (this.swing) this.swing.hit = true; if (!more) p.aimSlice(point); if (hauled && !whole) { p.dropHooks(); p.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } if (whole) return; p.earnRunes(); this.emit('evade', { points: this.payCut(point, t), giant: t, point, dir: dir(p.vel) }); }
@@ -372,8 +373,8 @@ export class Game {
     const frenzy = t.blind > 0 && !t.perched, { great, bonuses, points: worth } = tortured ? { great: false, bonuses: {}, points: SCORE.tortured } : light || from || t.returned ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, knee: t.down && !t.climbing, camped: t.climbing, move: this.swing?.move, stunt: this.swing?.stunt, warrior: t.warrior, unseen: !t.aggro && !frenzy && !t.down && !t.chipped, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, frenzy, air: this.air, flown: this.flown, front: this.headOn(t) });
     if (t.aloft && !light && !from) { bonuses.hex = SCORE.hex; }
     if (t.beast && !light && !from) bonuses.wolf = SCORE.wolf;
-    if (t.returned === 'home') bonuses.parried = SCORE.parried; if (t.returned === 'friend') bonuses.friendly = SCORE.friendly;
-    if (t.perched && !t.aloft && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; } const gazed = (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.wolf || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0), sent = !!t.returned;
+    if (t.returned === 'home') bonuses.parried = SCORE.parried; if (t.returned === 'friend') bonuses.friendly = SCORE.friendly; if (t.returned && t.nth > 1) bonuses.collateral = SCORE.collateral * (t.nth - 1);
+    if (t.perched && !t.aloft && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; } const gazed = (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.wolf || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0), sent = !!t.returned;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : rankOf(own * times);
@@ -391,7 +392,7 @@ export class Game {
     for (const t of this.giants) {
       const reach = t.dead ? null : t.reaching, gap = reach ? t.hand(reach).distanceTo(p.pos) : 0; t.handSpeed = reach && t.handGap ? (t.handGap - gap) / TICK : 0; t.handGap = gap; // how fast its hand is closing in
       if (t.dead) { if (p.through > 0) t.passed = true; /* a burst goes right through a dead giant, and it's never solid again after that, so she can't end up stuck inside */ if (!t.passed && t.deadFor < (t.rank === 'shattered' || t.rank === 'pulverized' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
-      if (t.beast) { this.hang(t); if (t.teeth && !p.safe && p.canStun && t.gets(p)) { this.bitten(t); return; } continue; }
+      if (t.beast) { this.hang(t); if (!p.safe && p.canStun && (t.teeth && t.gets(p) || t.plows(p))) { this.bitten(t); return; } continue; }
       if (t.aloft) continue; // she's light: you fly right past, and she never stops you
       if (t.perched) { if (!p.safe && t.burns(p)) return this.burn(t); /* a dash outlasts only a moment of the beam, which burns her right after if she's still in it */ this.bumpInto(t); continue; }
       if (!p.safe && t.gulping && t.joints.mouth.distanceTo(p.pos) < GIANT.rope.bite) return this.die('eaten', t, 'roped');

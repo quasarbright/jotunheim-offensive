@@ -47,3 +47,7 @@ test('Slip past beside his jaws as he leaps and slash, and his head comes off', 
     } if (end === 'kill') dead++; }
   assert.ok(dead >= n * 0.4, `${dead} of ${n}`);
 });
+test('Whoever he runs or leaps into is hurt, also without a bite; beside him she isn’t', () => {
+  for (const [act, x, hurt] of [['run', 0, true], ['leap', 0, true], ['run', 1.8, false], ['leap', 1.8, false]]) {
+    const g = street(150), t = wolf(g, V(0, 0, 120)), p = g.player; t.act = act; t.speed = 25; t.settled(0); t.h = V(0, 0, 1); if (act === 'leap') { t.air = true; t.left = -0.2; t.vel = V(0, 0, 25); } p.pos.copy(t.joints.chest).add(V(x, 0, 1.6)); assert.equal(t.plows(p), hurt, `${act} ${x}`); t.speed = 5; t.vel = V(0, 0, 5); assert.ok(!t.plows(p)); }
+});
