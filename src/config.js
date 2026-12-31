@@ -84,7 +84,7 @@ export const DRAG = { near: 1.15, lose: 1.35, slow: 3, up: 2 };
 // A corner she'd clear by moving out at most `most` m doesn't stop her: she moves round it, starting `ahead` seconds before and done `clear` m short of it. `body` is how wide she is, `speed` the least she must be flying at.
 export const CORNER = { most: 0.65, ahead: 0.2, clear: 1.6, body: 0.32, speed: 8 };
 
-export const SWINGS = { gold: true }; // axes and their trails shine gold in a swing, and only then: nothing shows that one is ready. `gold: false` leaves plain steel and white trails
+export const SWINGS = { gold: true }; // axes and their trails shine gold in a swing, and only then: nothing shows that one is ready. `gold: false` leaves plain steel and one thin white streak of air an axe
 export const HOOK = { speed: 250, sweep: { gap: 0.12, at: 30, most: 40 } }; // `sweep`: held with nothing caught yet, the crosshair is checked every `gap` meters of the way it went since the last step, a turn counted at `at` meters off, in no more than `most` places
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
