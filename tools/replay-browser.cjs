@@ -10,7 +10,7 @@ server.listen(0, async () => {
     const { read } = await import('/src/squeeze.js'), { playOn, goOn } = await import('/src/film.js'), { buildCity } = await import('/src/city.js'), { stands } = await import('/src/record.js');
     const c = await read(text); if (!c) return ['No clip in that text.']; const g = playOn(buildCity(), c.clip, 0), log = [], from = g.time;
     goOn(g, c.keys, (events) => { for (const e of events) if (e.type !== 'step') log.push([(g.time - from).toFixed(2), e.type, e.part || e.side || e.kind || e.why || e.how || e.rank || '', e.giant && e.giant.id !== undefined ? `giant ${e.giant.id}` : '', 'at', g.player.pos.toArray().map((n) => n.toFixed(1)).join(', '), `${Math.round(g.player.speed)} m/s`].join(' ')); });
-    const now = JSON.stringify(stands(g)), end = JSON.stringify(c.end); return [...log, JSON.stringify(c.about), `Ends at ${now}`, now === end ? 'The same end as in the browser.' : `The browser had ${end}`];
+    const now = JSON.stringify(stands(g)), end = JSON.stringify(c.end); return [c.mended ? `Put right in ${c.mended} places.` : c.checked ? 'The text is whole.' : 'No check in this text: it may be broken without saying so.', ...log, JSON.stringify(c.about), `Ends at ${now}`, now === end ? 'The same end as in the browser.' : `The browser had ${end}`];
   }, fs.readFileSync(file, 'utf8'));
   console.log(out.join('\n')); await b.close(); server.close();
 });

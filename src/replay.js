@@ -122,6 +122,10 @@ export class Replay {
   picture(i) { const was = this.i, { view } = this; this.seek(Math.min(this.last, i + 9)); view.render(); const pic = still($('view')); this.seek(was); view.render(); return pic; }
   async copy() {
     const clip = this.clip; if (!this.text) { this.note('One moment, it’s still being written.', 2); return; } const [line, ...rest] = this.text.split('\n'), full = [`${line}, stopped at ${at(this.i)} of ${at(clip.length)}`, ...rest].join('\n'); // where you stopped says which moment you mean
-    try { await navigator.clipboard.writeText(full); this.copied('Copied'); } catch { const t = Object.assign(document.createElement('textarea'), { value: full }); document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); this.copied(ok ? 'Copied' : 'Couldn’t Copy'); }
+    try { await navigator.clipboard.writeText(full); this.copied('Copied'); this.file(full); } catch { const t = Object.assign(document.createElement('textarea'), { value: full }); document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); this.copied(ok ? 'Copied' : 'Couldn’t Copy'); this.file(full); }
+  }
+  // With ?dev the same text is saved as a file too: a chat can change a long paste, but not a file.
+  file(text) {
+    if (!new URLSearchParams(location.search).has('dev')) return; const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: `midgard-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.txt` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); this.note('Copied, and saved as a file you can drop in a chat.', 4);
   }
 }

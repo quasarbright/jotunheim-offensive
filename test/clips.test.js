@@ -7,7 +7,7 @@ import { Clock } from '../src/clock.js';
 import { TICK } from '../src/config.js';
 import { Film, Projector, acted, aimed, goOn, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
 import { ASKS, TURN, asked, steady, stands, unpack } from '../src/record.js';
-import { open, press, read, write } from '../src/squeeze.js';
+import { checks, mend, open, press, read, write } from '../src/squeeze.js';
 import { Clips, kindOf, newest, star } from '../src/clips.js';
 import { buildCity } from '../src/city.js';
 import { rng } from '../src/math.js';
@@ -38,10 +38,20 @@ test('What she is asked to do comes back from its numbers the same, and nothing 
 test('A run copied before Clip That can still be read', () => { const i = unpack([0, 1, 0, 0b1000101, 'wW', 0, 0, -1, 1, 2, 3]); assert.equal(i.stop, true); assert.equal(i.reel, false); assert.deepEqual(i.hooks, [true]); assert.equal(i.slash, true); assert.deepEqual(i.taps, ['w', 'W']); });
 for (const [name, seed, steps, how] of [['a fight', 5, 2600, {}], ['a tree she cut down', 3, 1500, { trees: true }], ['a laser giant', 8, 700, { laser: true }], ['a witch', 8, 700, { witch: true }]]) test(`A pasted clip of ${name} plays on to the very same end`, async () => {
   const { g, film, log } = play(seed, steps, how); if (how.trees) assert.ok(g.trees.cut.length && log.includes('treelands'), 'no tree came down'); else if (how.witch) assert.ok(log.includes('throw'), 'she never threw'); else if (how.laser) assert.ok(log.includes('lock'), 'he never looked at her'); else assert.ok(log.includes('kill'), 'nothing happened');
-  const clip = film.cut(film.steps - 30 * STEPS, film.steps), text = await write(clip, { about: { version: 'now' }, end: stands(g) }, 'A clip'); assert.ok(text.length < 22000, `${text.length} characters`);
+  const clip = film.cut(film.steps - 30 * STEPS, film.steps), text = await write(clip, { about: { version: 'now' }, end: stands(g) }, 'A clip'); assert.ok(text.length < 23000, `${text.length} characters`);
   const back = await replayClip(`look at this:\n> ${text.replace(/(.{70})/g, '$1\n')}\n thanks`); assert.equal(sure(back.game), sure(g)); assert.deepEqual(back.end, JSON.parse(JSON.stringify(stands(g)))); assert.equal(back.about.version, 'now');
   if (!how.trees && !how.laser && !how.witch) { const c = acted(buildCity(), await read(text)), [a, b] = [clip, c].map((x) => { const p = new Projector(film.city, x); const at = []; for (let i = 0; i < x.length; i++) { p.show(i); at.push(p.game.player.pos.toArray().map((v) => +v.toFixed(3)).join()); } return { at, n: x.length }; }); assert.equal(a.n, b.n); assert.deepEqual(a, b); }
   if (how.trees) { const mid = Math.ceil(film.steps / 2 / STEPS) * STEPS, c = film.cut(mid, film.steps), h = playOn(buildCity(), c, 0); goOn(h, c.keys); assert.equal(sure(h), sure(g), 'from a moment when it was already down'); }
+});
+test('A paste with a few wrong letters is put right, and a worse one says where it broke', async () => {
+  const { g, film } = play(5, 1500), text = await write(film.cut(0, film.steps), { about: {}, end: stands(g) }, 'x'), [s, check] = text.slice(text.indexOf('MO1:') + 4).replace('=', '').replace('=', '').split('.'), other = (c) => c === 'A' ? 'B' : 'A', put = (i, how) => s.slice(0, i) + how(s[i]) + s.slice(i + 1);
+  assert.deepEqual(mend(s, check), { text: s, mended: 0 }); assert.equal((await read(text)).checked, true);
+  for (let i = 0; i < s.length; i += 137) { assert.equal(mend(put(i, other), check).text, s, `one wrong at ${i}`); assert.equal(mend(put(i, () => ''), check).text, s, `one missing at ${i}`); assert.equal(mend(put(i, (c) => c + other(c)), check).text, s, `one too many at ${i}`); if (s[i + 1] && i % 64 < 63) assert.equal(mend(s.slice(0, i) + s[i + 1] + s[i] + s.slice(i + 2), check).text, s, `two swapped at ${i}`); }
+  let bad = s; for (const i of [70, 200, 900]) bad = bad.slice(0, i) + other(bad[i]) + bad.slice(i + 1); const c = await read(`x\nMO1:${bad}.${check}`); assert.equal(c.mended, 3); assert.deepEqual(c.end, JSON.parse(JSON.stringify(stands(g))));
+  assert.equal(mend(s, check.slice(0, 12) + other(check[12]) + check.slice(13)).text, s, 'a wrong letter in the check itself');
+  const cut = s.slice(0, 260) + s.slice(300); try { mend(cut, check); assert.fail('it passed'); } catch (e) { assert.equal(e.wrong.length, 1, e.message); assert.ok(e.wrong[0].from <= 261 && e.wrong[0].to >= 260 && e.wrong[0].to <= 300, e.message); assert.match(e.message, /This paste is broken/); }
+  await assert.rejects(read(`x\nMO1:${s.slice(0, 500)}.${check}`), /broken/); assert.equal((await read(text.split('.')[0])).checked, false, 'one copied before the check still reads');
+  assert.equal(checks(s), check);
 });
 test('A kept clip shows every step as it was, to under a millimeter, and stays small', async () => {
   const { g, film } = play(5, 1700), clip = film.cut(0, film.steps), bytes = await press(clip, { value: 7 }), back = await open(bytes); assert.ok(bytes.length < 1.2e6, `${bytes.length} bytes`); assert.equal(back.about.value, 7); assert.equal(back.length, clip.length); assert.deepEqual(back.marks, clip.marks);
