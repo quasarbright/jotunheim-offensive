@@ -146,3 +146,10 @@ test('Running along a wall, the free elbow never snaps from one side of the arm 
     assert.ok(most < 4, `${name}: ${most.toFixed(1)} m/s`);
   }
 });
+// The boards and logs stand out from the wall, up to 0.32, so clear of the wall itself isn't enough: the handle sank into them and the blade seemed to float.
+test('Running along a wall, the near hand and axe stay clear of the boards that stand out from it', () => {
+  for (const [name, to, hand, axe] of [['running along a wall on the right', V(1, 0, 0), 'wristR', 1], ['running along a wall on the left', V(-1, 0, 0), 'wristL', 0]]) {
+    const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[name] }, v = V(); for (let i = 0; i < 120; i++) { tick(p); art.update(p, 1, 1 / 60); if (i < 30) continue; art.group.updateMatrixWorld(true);
+      art.group.localToWorld(v.copy(art.joints[hand])); assert.ok(v.dot(to) < 0.32, `${name} frame ${i}: hand ${v.dot(to).toFixed(2)}`); for (let u = 0; u <= 0.9; u += 0.1) { art.blades[axe].localToWorld(v.set(0, 0, -u)); assert.ok(v.dot(to) < 0.32, `${name} frame ${i}: axe ${v.dot(to).toFixed(2)}`); } }
+  }
+});

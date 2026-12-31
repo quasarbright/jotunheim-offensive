@@ -283,6 +283,7 @@ const HELD = {
   up: { handR: V(0.4, -0.02, 0.34), bladeR: V(0.72, -0.1, 0.7), handL: V(-0.4, -0.01, 0.33), bladeL: V(-0.72, -0.08, 0.7), elbowR: V(0.2, 0.2, 0.95), elbowL: V(-0.2, 0.2, 0.95), low: true }, // measured from the hips: however far she crouches, the hands stay low
 };
 // Both knees down, side by side, with the shins flat behind them.
+const PROUD = 0.16; // how far her hand and axe may be from her middle toward a wall she runs along: she's half a meter off it, and its boards stand out up to 0.32
 const BESIDE = 0.45; // how far her middle stays from a wall beside her, as drawn. Her body stops at 0.25
 const kneel = (q) => { q.footL.set(-0.2, -1.03, 0.19); q.footR.set(0.2, -1.03, 0.19); };
 const swooping = (tilt, x) => smooth((Math.abs(tilt) - 0.3) / 0.45) * (1 - x); // the slants, between level and the X
@@ -684,6 +685,10 @@ export class PlayerArt {
     }
     if (this.brace.k > 0.05) for (const s of ['L', 'R']) { // the axe in her free hand stays out of the wall she hangs on
       const h = o['hand' + s], b = dir(o['blade' + s]), wall = lerp(-0.34, -0.64, this.brace.on) - 0.6 * (1 - this.brace.k); h.z = Math.max(h.z, (wall + 0.16) / 0.9); const most = (wall - h.z * 0.9) / 0.98; if (b.z >= most) continue; const f = Math.sqrt((1 - most * most) / Math.max(0.01, b.x * b.x + b.y * b.y)); b.x *= f; b.y *= f; b.z = most; o['blade' + s].copy(b);
+    }
+    if (wr && p.wallNormal && climb < 1 && !cutting && !p.primed && !held) for (const s of ['L', 'R']) { // running along a wall, the near hand and all of its axe stay outside the boards and logs that stand out from it (FLUSH in simple.js)
+      const n = p.wallNormal.clone().applyQuaternion(rot.clone().invert()), h = o['hand' + s], b = dir(o['blade' + s]), least = -PROUD, at = h.x * 0.88 * n.x + (h.y - 0.08) * n.y + h.z * 0.9 * n.z, off = Math.max(0, least - at) * (1 - climb); h.add(V(off * n.x / 0.88, off * n.y, off * n.z / 0.9));
+      const lean_ = (least + 0.03 - Math.max(at, least)) / 0.98, was = b.dot(n); if (was < lean_) o['blade' + s].copy(dir(b.addScaledVector(n, -was).setLength(Math.sqrt(1 - lean_ * lean_)).addScaledVector(n, lean_)));
     }
     // An arm on a rope points along it, whatever the rest of her is doing.
     if (p.vault && p.vault.at) { // the planted hand stays on the edge while she goes past it, as far as her arm reaches
