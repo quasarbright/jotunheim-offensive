@@ -38,7 +38,7 @@ class Thorns {
 export class HexArt extends WitchArt {
   constructor(scene) { super(scene); this.spell = new Spell(scene, this.storm); this.ready = new Ready(scene); this.flying = false; this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.slim = 0.62; this.behind = true; /* the bolt comes down behind her, so what you see is her in two halves in front of it */ this.hurt = 0; this.cut = { value: 0 }; this.dying = { uHalf: { value: 0 }, uIce: { value: 0 }, uLit: { value: 0 }, uSlash: { value: new THREE.Vector4() } }; this.death = null; crackable(this.material, this.cut, true, this.dying); crackable(this.first.material, this.cut, false, this.dying); }
   update(t, alpha, dt) {
-    if (this.death || this.broken) { this.storm.update(dt, this.eye, this.group.position); this.spell.update(dt, this.group.position, 0, 1); this.ready.update(dt, false, this.eye, this.eye); this.fall(dt); return; }
+    if (this.death || this.broken) { this.storm.update(dt, this.eye); this.spell.update(dt, this.group.position, 0, 1); this.ready.update(dt, false, this.eye, this.eye); this.fall(dt); return; }
     this.cut.value = t.chipped ? 1 : 0;
     const h = smooth(t.here), gone = 1 - h, [L, R] = POSE[t.act] || POSE.drift, pos = t.prevPos.clone().lerp(t.pos, alpha), s = t.spell, look = s ? Math.atan2(s.pos.y - pos.y - 1.6 * WITCH.size, Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)) : -0.35; this.hurt = Math.max(0, this.hurt - dt * 2.5);
     super.update(dt, { pos: pos.add(V(0, 0.25 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: { L, R }, charge: smooth(t.gather), look: Math.max(-0.5, Math.min(0.4, look)), spin: SPIN * gone ** 1.2, turn: -SPIN * HEX.fade * gone ** 2.2 / 2.2, here: this.broken ? 0 : h }, this.eye);
@@ -76,7 +76,7 @@ export class HexArt extends WitchArt {
     return out;
   }
   roar() { this.hurt = 1; }
-  zap(reach, k) { this.dying.uLit.value = this.death ? Math.max(this.dying.uLit.value, 0.3 * k) : 0.8 * k; } die(rank) { this.rank = rank; }
+  die(rank) { this.rank = rank; }
   on(bone, at) { return at ? this.out(at) : null; } // where the lightning runs over her
   slabs() { return []; }
   dispose() { this.clearDeath(); this.spell.dispose(); this.ready.dispose(); super.dispose(); }

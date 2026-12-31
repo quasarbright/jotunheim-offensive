@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = this.safeUntil = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.faced = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.winds = [null, null]; this.waited = 0; this.frozen = null; this.chance = 0; this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.winds = [null, null]; this.waited = 0; this.frozen = null; this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -112,9 +112,6 @@ export class Player {
     if (this.frozen) return this.tickFrozen(input);
     if (this.stun) input = this.tickStun(input);
     this.input = input; this.dt = dt; this.jumpUsed = false; if (this.hooked) this.hookedAt = this.time;
-    if (this.slammed && this.canSuper && !input.jumpPressed && (input.taps || []).includes('w')) { // held against a wall, a fresh press of W is the Super Jump too. Mike: "You should be able to do the regular W jump without space from the wall focus". No other way does it, and nothing but Space on the ground: one tap of A or D threw her off at full speed
-      this.sprung = this.time; this.input = input = { ...input, jumpPressed: true, taps: [], y: 1 };
-    }
     if (this.evade) { this.tickEvade(); return; }
 
     const target = input.x;
@@ -192,8 +189,9 @@ export class Player {
 
   checkJump() {
     const { input, dt } = this;
-    if (input.jumpPressed && this.landing && this.canSuper) return this.groundFlip();
+    if ((input.jumpPressed || this.early !== null && this.time - this.early <= RUNWALL.early + 2 * TICK) && this.landing && this.canSuper) return this.groundFlip();
     if (input.jumpPressed && this.landing && this.landing.kind !== 'rise') this.landing = null; // later it's a plain jump
+    if (input.jumpPressed && this.grounded && !this.wasGrounded && this.hard) { this.early = this.time; this.jumpUsed = true; return; } // the very step she lands on
     if (input.jumpPressed && (this.drag || this.grounded && !(this.hooked && input.reel)) && !this.jump && !this.landing) {
       this.jumpUsed = true;
       // You're in the air at once, with no windup, and out of a knee slide or off a sloping roof as high as from a run.
@@ -214,7 +212,7 @@ export class Player {
   groundFlip() {
     const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, back = givenBack(this.landing.speed), aim = !x && y > 0 || !x && !y && this.onGiant ? this.aimAt(back) : null, up = !x && !y && !aim ? 1 : aim ? Math.max(L.low, Math.min(0.98, aim.y)) : L.rise, d = (aim ? dir(flat(aim)) : go.clone()).multiplyScalar(Math.sqrt(1 - up * up)).setY(up);
     this.leap(d, back); this.flip = { t: 0, time: L.straight + 0.55, n: go, slam: true, ground: true, spin: up > RUNWALL.slam.spin, roped: null }; this.tookLeap();
-    this.jumpUsed = true; this.landing = this.jump = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
+    this.jumpUsed = true; this.landing = this.jump = this.early = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
   }
   // The big jump gives her all the speed back that she came in with, along `d`, but no more of it upward than `LAND.jump.top`, and a dash's surge on top. Mike: "jump boost from focus sends you way too high".
   leap(d, speed) { this.vel.copy(d).multiplyScalar(speed); this.vel.y = Math.min(this.vel.y, LAND.jump.top); this.vel.addScaledVector(d, BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; }
@@ -238,12 +236,13 @@ export class Player {
       if (this.runSpeed < this.slideStart() && !moving && !this.jump && !this.hooked) {
         this.landing = fall > LAND.fallSpeed ? { kind: 'fall', t: 0, end: Infinity } : fall > LAND.hardSpeed ? { kind: 'hard', t: 0, end: LAND.hard } : { kind: 'soft', t: 0, end: LAND.soft };
       }
-      if (this.landing && this.landing.kind !== 'soft') { Object.assign(this.landing, { speed: Math.hypot(fall, this.speedXZ), vel: this.vel.clone() }); this.giveSuper(this.landing.speed); }
+      if (this.landing && this.landing.kind !== 'soft') { Object.assign(this.landing, { speed: Math.hypot(fall, this.speedXZ), vel: this.vel.clone() }); }
       if (fall > 3) this.emit('land', { fall, hard: !!this.landing && this.landing.kind !== 'soft' });
     }
     if (this.landing) {
       const l = this.landing; l.t += dt;
-      if (l.kind === 'fall' && !this.canSuper && (moving || l.t > LAND.down)) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
+      if (l.kind === 'fall' && l.t > SUPER.lasts(l.speed) && (moving || l.t > LAND.down)) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
+      if (l.t >= l.end && this.canSuper) this.emit('slamlate', { used: false });
       if (l.t >= l.end || !this.grounded || this.hooked) this.landing = null;
     }
   }
@@ -384,11 +383,11 @@ export class Player {
   // A press before another burst is allowed does nothing.
   checkDoubleJump() {
     const { input } = this;
-    if (this.time < this.sprung + LIMIT.burstCooldown) return; // W already made the Super Jump, and Space pressed along with it meant the same one. Mike's clip: "the wall super jump sent me out way higher than I meant to be"
+    if (input.jumpPressed && !this.jumpUsed && this.dropping) { this.early = this.time; return; }
     if (input.jumpPressed && !this.jumpUsed && !this.grounded) this.input = { ...input, vertical: 1 };
   }
   // Whether the jump key would jump now, off the ground or a wall. If not, it bursts up. The on-screen button says which.
-  get wouldJump() { if (this.grounded || this.drag) return true; return !!(this.slammed || this.perched || wallToJump(this) || nearly(this)); }
+  get wouldJump() { if (this.grounded || this.drag) return true; return !!(this.slammed || this.perched || wallToJump(this) || nearly(this) || this.dropping); }
   // A burst is one kick, all at once. Up takes a single press, the movement keys a double tap.
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
@@ -480,15 +479,15 @@ export class Player {
   get windsUp() { return this.wound ? 0 : (1 - Math.max(0, ...this.winds)) * SLASH.windup; }
   // A kill: she can dash straight away, and a hook in what she killed comes loose, until you press again.
   killed(t) { this.burstAt = -9; this.after.kill = true; this.after.by = null; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
-  // A hard landing or a wall slam gives her a moment for the Super Jump, longer the faster she was going (SUPER). `chance`: what's left of it (s).
-  giveSuper(speed) { this.chance = SUPER.lasts(speed); }
-  get canSuper() { return this.chance > 0; }
+  // From a hard landing or a wall slam till she can move again, Space is the Super Jump, and nothing else is. Mike: "there's a period where you can't do the super jump and you still can't move. You should be able to just super jump in that still."
+  get canSuper() { return !this.grabbed && !this.dead && !!(this.slammed || this.landing && this.landing.speed); }
+  // About to come down that hard. Space now is for that landing, not a dash up.
+  get hard() { const { x, y } = this.input; return !this.hooked && !x && !y && -(this.grounded ? this.landVy || 0 : this.vel.y) > LAND.hardSpeed && this.speedXZ < this.slideStart(); }
+  get dropping() { const down = -this.vel.y; return !this.grounded && this.hard && this.height - 1 < down * RUNWALL.early; }
   // It came in time.
-  tookLeap() { this.after.by = 'jump'; this.after.from = null; this.emit('slamlate', { used: true }); this.chance = 0; }
+  tookLeap() { this.after.by = 'jump'; this.after.from = null; this.emit('slamlate', { used: true }); }
   tickMoves() {
     this.through = Math.max(0, this.through - this.dt); const a = this.after; if (this.grounded || this.wallRun || this.wallSlide || this.slammed || this.perched) { a.kill = false; a.by = null; } else if (this.hooked) a.by = null; if (!a.by) a.from = null; else if (!a.from) { a.from = this.pos.clone(); a.way = dir(this.vel); } // the move that's carrying her, for the score. A hook takes over from any of them
-    if (!this.canSuper) return; if (!this.slammed && !this.landing || this.grabbed || this.dead) { this.chance = 0; return; }
-    if ((this.chance -= this.dt) < 1e-6) { this.chance = 0; this.emit('slamlate', { used: false }); }
   }
   // A slash goes for the neck and leaves the eyes alone, unless the neck can't be hit from where she is. Mike: "unless you wouldn't hit the neck, you would only hit the eyes". Not in the lesson about the eyes.
   get takesNecks() { return this.deadly && !this.favor?.includes('eyes'); }
@@ -897,7 +896,7 @@ export class Player {
   // The witch's spell turns her into a block of ice. With hearts left (`taps` over 0) she can tap her way out, see `mash` in game.js. Mike: "it should turn you into a block of ice and you should have to mash out of it".
   // Out of hearts, that's the end of her. She goes on the way she was flying or sliding, and shatters on what she hits. Mike: "you watch yourself fall and shatter if you were in the air or sliding".
   freeze(taps = 0) {
-    this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; }); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = this.turned = null; this.chance = 0; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = this.primed = false; this.slash = -1; this.accel.set(0, 0, 0);
+    this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; }); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = this.turned = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = this.primed = false; this.slash = -1; this.accel.set(0, 0, 0);
     this.frozen = { t: 0, sky: !this.grounded, still: this.speed < 3, broke: false, taps, k: 0, tapped: -9 }; this.next.copy(this.pos);
   }
   // In the ice, but not for good.

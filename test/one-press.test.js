@@ -1,5 +1,5 @@
-// A dash takes two presses everywhere. Held against a wall by a slam, one press of W is the Super Jump. Mike: "You should be able to do the regular W jump without space from the wall focus".
-// Nothing else goes off on one press. Mike, 2026-12-31: "Is that AD bug fixed, where it gives you a boost with a single tap?" It was the Super Jump: 65 m/s in one step.
+// A dash takes two presses everywhere, and the Super Jump takes the jump key, off a wall too. Mike, 2026-12-31: "when you're off the wall, it should require the jump input."
+// Nothing goes off on one press. Mike, 2026-12-31: "Is that AD bug fixed, where it gives you a boost with a single tap?" It was the Super Jump: 65 m/s in one step.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
@@ -31,12 +31,12 @@ for (const [where, P] of Object.entries(PLACES)) test(`One press never dashes, a
 });
 const slammed = () => { const g = place([GROUND, WALL], V(0, 30, 8), V(0, 3, -30)); assert.ok(settle(g, { y: 1 }, (q) => q.slammed && q.slammed.t > 0.1)); return g; }, landed = () => { const g = place([GROUND], V(0, 14, 0), V(0, -24, 0)); assert.ok(settle(g, {}, (q) => q.landing && q.canSuper)); return g; };
 const go = (at, o) => { const g = at(), p = g.player, look = at === slammed ? V(0, 0.2, 1).normalize() : V(0, 0.5, -1).normalize(); assert.ok(!has(run(g, 3, () => ({ y: 1, look })), 'walljump'), 'a key held since before does nothing'); let most = 0, was = p.vel.clone(); const log = run(g, 12, (i) => { most = Math.max(most, p.vel.distanceTo(was)); was = p.vel.clone(); return i ? { look } : { look, ...o }; }); return { p, log, most }; };
-test('One tap of A, S or D never throws her off a wall or the ground after a slam or a hard landing, and neither does W on the ground', () => {
-  for (const at of [slammed, landed]) for (const [k, x, y] of [['a', -1, 0], ['d', 1, 0], ['s', 0, -1], ...(at === landed ? [['w', 0, 1]] : [])]) { const { log, most, p } = go(at, { x, y, taps: [k] }), say = `${at === landed ? 'ground' : 'wall'}, ${k}`; assert.ok(!has(log, 'walljump') && !has(log, 'burst'), say); assert.ok(most < 6, `${say}: ${most.toFixed(1)} m/s in one step`); assert.equal(p.tank, BURST.tank); }
+test('One tap of W, A, S or D never throws her off a wall or the ground after a slam or a hard landing', () => {
+  for (const at of [slammed, landed]) for (const [k, x, y] of [['a', -1, 0], ['d', 1, 0], ['s', 0, -1], ['w', 0, 1]]) { const { log, most, p } = go(at, { x, y, taps: [k] }), say = `${at === landed ? 'ground' : 'wall'}, ${k}`; assert.ok(!has(log, 'walljump') && !has(log, 'burst'), say); assert.ok(most < 6, `${say}: ${most.toFixed(1)} m/s in one step`); assert.equal(p.tank, BURST.tank); }
 });
-test('Held against a wall, one press of W is the Super Jump at the crosshair, and off the ground Space with a direction goes that way', () => {
+test('Off a wall Space with W held is the Super Jump at the crosshair, and off the ground Space with a direction goes that way', () => {
   const vel = (at, o) => { const g = at(), p = g.player, look = V(0, 0.2, 1).normalize(); const log = run(g, 3, (i) => (i ? { look } : { look, ...o })); assert.ok(has(log, 'walljump') && p.flip?.slam, JSON.stringify(o)); return p.vel.clone(); };
-  const w = vel(slammed, { y: 1, taps: ['w'] }), quick = vel(slammed, { taps: ['w'] }), space = vel(slammed, { y: 1, jumpPressed: true }); assert.ok(w.distanceTo(space) < 0.01 && quick.distanceTo(space) < 0.01); assert.ok(vel(slammed, { jumpPressed: true }).distanceTo(w) > 3);
+  const w = vel(slammed, { y: 1, jumpPressed: true }); assert.ok(vel(slammed, { jumpPressed: true }).distanceTo(w) > 3);
   const l = vel(landed, { x: -1, jumpPressed: true }), r = vel(landed, { x: 1, jumpPressed: true }); assert.ok(l.x * r.x < 0 && Math.abs(l.x - r.x) > 10, `${l.toArray()} ${r.toArray()}`);
 });
 // The game's clock stands still while a hit holds the picture, so two slow taps round one looked quick to it.
@@ -46,12 +46,20 @@ test('Two taps are only a dash if they were quick on your own clock, and a key t
   assert.ok(dashes([[1, 'down'], [1.08, 'up'], [1.2, 'down']])); assert.ok(!dashes([[1, 'down'], [1.08, 'up'], [1.4, 'down']]), 'slow, with the game held between them'); assert.ok(!dashes([[1, 'down'], [1.08, 'up'], [1.085, 'down']]), 'a bounce'); assert.ok(dashes([[1, 'down'], [1.08, 'up'], [1.4, 'down'], [1.48, 'up'], [1.55, 'down']]), 'the second counts as a first');
 });
 
-// From a clip of Mike's: slammed into the outer wall, the crosshair on a kneeling giant's neck, W and Space one step apart. The Space burst her up out of the jump, 10 m over the neck.
+// From a clip of Mike's: slammed into the outer wall, the crosshair on a kneeling giant's neck, W and Space a step or so apart. It has to go by the neck.
 test('W and Space pressed together out of a slam is one Super Jump, and it goes by the neck she aims at', () => {
-  for (const knee of [true, false]) for (const space of [null, 0, 1, 2, 5, 10]) {
+  for (const knee of [true, false]) for (const space of [0, 1, 2, 5, 10]) {
     const g = fresh(V(0, 4, 12)), p = g.player, t = g.addGiant(V(0, 0, 26), Math.PI); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; if (knee) t.hurtKnee('L'); run(g, 60, () => ({}));
     p.world = new World([GROUND, { ...WALL, y1: 40 }].map(prism)); p.world.giants = g.giants; p.reset(V(0, 3, 10)); p.vel.set(0, 3, -40); p.lastVel.copy(p.vel); assert.ok(settle(g, { y: 1 }, (q) => !!q.slammed)); run(g, 5, () => ({ y: 1 }));
     let near = 99; const log = run(g, 60, (k) => { const n = t.point('neckSpot', p.pos), eye = p.pos.clone().add(V(0, 1.2, -1.5)); near = Math.min(near, p.pos.distanceTo(n)); return { y: 1, eye, look: n.clone().sub(eye).normalize(), taps: k ? [] : ['w'], jumpPressed: k === space }; });
     assert.ok(has(log, 'walljump') && !has(log, 'burst') && near < 2, `${knee ? 'kneeling' : 'standing'}, Space ${space}: ${near.toFixed(1)} m`);
+  }
+});
+// Mike: "there's a period where you can't do the super jump and you still can't move. You should be able to just super jump in that still."
+test('From just before a hard landing or a wall slam till she can move again, Space is the Super Jump on every single step', () => {
+  const HARD = { ground: [[GROUND], V(0, 12, 0), V(0, -24, 0), {}], 'ground, a long fall': [[GROUND], V(0, 20, 0), V(0, -45, 0), {}], 'ground, steering in the end': [[GROUND], V(0, 20, 0), V(0, -45, 0), {}, { y: 1 }], wall: [[GROUND, WALL], V(0, 40, 14), V(0, 3, -30), { y: 1 }], 'wall, fast': [[GROUND, WALL], V(0, 40, 20), V(0, 3, -60), { y: 1 }] };
+  for (const [where, [shapes, at, vel, before, after = before]] of Object.entries(HARD)) {
+    const go = (press) => { const g = place(shapes, at, vel), p = g.player, stuck = []; p.tank = BURST.tank; const log = run(g, 170, (i) => { const held = p.landing || p.slammed; if (held) stuck.push(i); return { ...(held ? after : before), jumpPressed: i === press }; }); return { stuck, how: log.find((e) => ['walljump', 'jump', 'burst'].includes(e.type)) }; };
+    const { stuck } = go(-1), first = stuck[0], last = stuck.at(-1); assert.ok(stuck.length > 25, `${where}: ${stuck.length}`); for (let i = first - 4; i <= last; i++) { const { how } = go(i); assert.equal(how?.how, 'slam', `${where}: step ${i - first} of ${last - first}: ${how?.type}`); }
   }
 });

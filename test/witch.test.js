@@ -6,6 +6,7 @@ import { Witch, hunt, ahead as leads } from '../src/witch.js';
 import { HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
+import { closestOnSegment } from '../src/world.js';
 import { inView } from '../src/hud.js';
 
 const OPEN = V(0, 60, 60); // over the roofs, with nothing in the way
@@ -22,13 +23,13 @@ test('Her spell only gets faster, and catches anyone who just flies away from it
   const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.speed), run = V(0, 60, 40); let hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 30 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(Math.abs(vel.length() - HUNT.speed) < 1e-6); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 8, String(hit));
 });
 test('It breaks on something solid put in its way, and dies out by itself after a while', () => {
-  const m = thrown(met()); m.t.spell.pos.set(0, 60, 40); m.t.world = { ...city.world, raycast: () => ({ dist: 0, normal: V(0, 1, 0), point: V(0, 60, 40) }), blocked: () => false }; hold(m, OPEN, 1); assert.equal(m.t.spell, null);
+  const m = thrown(met()); m.t.spell.pos.set(0, 60, 40); m.t.world = { ...city.world, collideSphere() {}, raycast: () => ({ dist: 0, normal: V(0, 1, 0), point: V(0, 60, 40) }), blocked: () => false }; hold(m, OPEN, 1); assert.equal(m.t.spell, null);
   const o = thrown(met()); o.t.spell.age = HUNT.life; const log = hold(o, OPEN, 2); assert.ok(log.some((e) => e.type === 'spellbreak')); assert.equal(o.g.hearts, HEARTS.full);
 });
 test('A slash sends it back round anything, it kills her, and nothing runs slow', () => {
   for (const block of [false, true]) {
     const m = thrown(met()), { g, t, p } = m; t.spell.pos.copy(OPEN).add(V(0, 0, -4)); t.spell.was.copy(t.spell.pos); swing(p); let log = hold(m, OPEN, 4); assert.ok(log.some((e) => e.type === 'parry')); assert.ok(t.spell?.back || t.dead); assert.ok(!log.some((e) => e.type === 'focus' && log.findIndex((q) => q.type === 'kill') < 0)); assert.equal(g.hearts, HEARTS.full);
-    if (block) t.world = { ...city.world, raycast: (a, d, far) => (a.z < 40 && a.z > 30 ? { dist: 1, normal: V(1, 0, 0), point: a.clone().add(d) } : null), blocked: () => false };
+    if (block) t.world = { ...city.world, collideSphere() {}, raycast: (a, d, far) => (a.z < 40 && a.z > 30 ? { dist: 1, normal: V(1, 0, 0), point: a.clone().add(d) } : null), blocked: () => false };
     const kills = g.kills; log = hold(m, OPEN, 200, () => t.dead); const e = log.find((q) => q.type === 'kill'); assert.ok(e, 'it never got to her'); assert.equal(g.kills, kills + 1); assert.equal(e.rank, 'returned'); assert.equal(e.bonuses.parried, SCORE.parried); assert.equal(e.bonuses.hex, SCORE.hex); assert.ok(e.sent); assert.ok(log.length < 400);
   }
 });
@@ -47,6 +48,13 @@ test('Any part of her can be cut, but not while she’s out of sight', () => {
 test('Now and then she goes slowly out of sight and turns up somewhere else in the sky, with you in plain sight', () => {
   const m = met(V(0, 30, 100)), { t } = m; t.away = 0; t.next('wait', 9); const was = t.pos.clone(), log = hold(m, V(0, 30, 100), Math.ceil((HEX.fade * 2 + 0.3) * 50)); assert.ok(log.some((e) => e.type === 'fade') && log.some((e) => e.type === 'appear')); assert.ok(t.pos.distanceTo(was) > 8); assert.ok(t.here > 0.9);
   let clear = 0; const rand = rng(4); for (let i = 0; i < 60; i++) { const from = V(-60 + 120 * rand(), 3 + 30 * rand(), 170 * rand()), at = Witch.spot(city.world, rand, from); assert.ok(at.y >= HEX.up[0] && at.y <= HEX.up[1]); if (!city.world.blocked(at, from)) clear++; } assert.ok(clear > 45, String(clear));
+});
+// Mike: "It's possible for the witch to teleport into the wall." Her reach, from the drawn model: 2.6 m out from the middle, from 2.3 m under her spot to 4.1 over it.
+const parts = (at) => [-2.3, -1, 0.5, 2, 4.1].flatMap((y) => [[0, 0], ...Array.from({ length: 8 }, (_, i) => [2.6 * Math.sin(i * Math.PI / 4), 2.6 * Math.cos(i * Math.PI / 4)])].map(([x, z]) => at.clone().add(V(x, y, z)))), stuck = (at) => parts(at).some((q) => q.y < 0 || city.world.convexes.some((c) => c.planes.every((pl) => pl.n.dot(q) < pl.d)));
+test('Wherever she turns up or drifts, all of her is clear of walls, houses, towers and trees', () => {
+  const rand = rng(7), xs = city.world.convexes.map((c) => [c.min.x, c.max.x, c.min.z, c.max.z]), x0 = Math.min(...xs.map((c) => c[0])), x1 = Math.max(...xs.map((c) => c[1])), z0 = Math.min(...xs.map((c) => c[2])), z1 = Math.max(...xs.map((c) => c[3])), bad = [];
+  for (let i = 0; i < 1500; i++) { const from = V(x0 + (x1 - x0) * rand(), 2 + 60 * rand() ** 2, z0 + (z1 - z0) * rand()); city.world.bounds(from, V()); const look = i % 2 ? V(rand() - 0.5, 0, rand() - 0.5).normalize() : null, at = Witch.spot(city.world, rand, from, look); if (stuck(at)) bad.push(at.toArray().map(Math.round).join()); } assert.deepEqual(bad, [], `${bad.length} of 1500`);
+  for (let i = 0; i < 60; i++) { const from = V(x0 + (x1 - x0) * rand(), 20, z0 + (z1 - z0) * rand()); city.world.bounds(from, V()); const t = new Witch(city, Witch.spot(city.world, rand, from), 0, rand); for (let k = 0; k < 1500; k++) { t.float({ pos: from }, 0.02); if (k % 25 === 0 && stuck(t.pos)) bad.push(t.pos.toArray().map(Math.round).join()); } } assert.deepEqual(bad, [], 'drifting');
 });
 test('A hook in her takes you to her, and she stays where she is', () => {
   const { g, t, p } = met(OPEN, V(0, 0, -40)); t.away = 0; const h = p.hooks[0]; p.pos.copy(OPEN); let gap = null; for (let i = 0; i < 60; i++) { g.tick(input(p, { look: dir(t.point('chest').sub(p.pos)), eye: p.pos.clone(), snap: true, hooks: [true], reel: true })); if (h.state === 'attached' && gap === null) { gap = [t.pos.clone(), p.pos.clone()]; } } assert.ok(gap, 'the hook never caught her'); assert.ok(t.pos.distanceTo(p.pos) < gap[0].distanceTo(gap[1])); assert.ok(t.pos.distanceTo(gap[0]) < 4 && t.vel.length() < 4); assert.ok(t.here > 0.2);
@@ -82,6 +90,18 @@ test('However fast or wide you go by, the blades are on her when a cut lands', (
 
 test('A spell on its way only gets a mark while it’s off the screen, and one right at the edge doesn’t flicker', () => {
   const at = (x, y, z = 0.9) => V(x, y, z); for (const q of [at(0, 0), at(0.9, -0.9)]) assert.ok(inView(q)); for (const q of [at(1.1, 0), at(0, -1.2), at(0, 0, 1.4)]) assert.ok(!inView(q)); assert.ok(!inView(at(1.05, 0))); assert.ok(inView(at(1.05, 0), true)); });
+// Mike: "It also seems like the witch misses you so badly with the tracker. She shoots like below herself when you're right next to her."
+test('Close to her the spell leaves straight at you, never through her own body, and gets you if you go on as you were', () => {
+  const rand = rng(5), clear = { raycast: () => null, blocked: () => false, collideSphere() {} }, moves = { still: () => V(), falling: () => V(0, -25, 0), swinging: (o) => V(-o.z, 0, o.x).normalize().multiplyScalar(30), 'coming at her': (o) => o.clone().normalize().multiplyScalar(-20) };
+  for (const [how, move] of Object.entries(moves)) for (let k = 0; k < 24; k++) {
+    const { g, t, p } = met(V(0, 150, 60)); t.world = clear; const a = k * 0.8, e = (rand() - 0.5) * 1.6, o = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(3 + 12 * k / 24), say = `${how}, ${o.length().toFixed(0)} m off`; p.pos.copy(t.point('chest')).add(o); p.prevPos.copy(p.pos); p.vel.copy(move(o)); t.next('gather', 0.001); t.tick(p, []); const s = t.spell, [c] = t.shape, way = dir(s.vel); assert.ok(s, say);
+    assert.ok(way.angleTo(dir(p.pos.clone().sub(s.pos))) < 0.15, `${say}: aimed ${(way.angleTo(dir(p.pos.clone().sub(s.pos))) * 57.3).toFixed(0)} degrees off`); for (let d = 0; d < 3; d += 0.2) assert.ok(closestOnSegment(s.pos.clone().addScaledVector(way, d), c.a, c.b).distanceTo(s.pos.clone().addScaledVector(way, d)) > c.r, `${say}: through her`);
+    let hit = false; for (let i = 0; i < 100 && t.spell && !hit; i++) { p.prevPos.copy(p.pos); if (how !== 'coming at her' || p.pos.distanceTo(t.point('chest')) > 3) p.pos.addScaledVector(p.vel, 0.02); t.tick(p, []); hit = !!t.spell && t.touches(p); } assert.ok(hit, `${say}: missed`);
+  }
+});
+test('Even from right beside her a slash as she throws sends it back', () => {
+  for (const d of [4, 7, 12]) { const m = met(OPEN, V(0, 0, -d)), { g, t, p } = m; t.next('gather', 0.05); let back = false; for (let i = 0; i < 40 && !back; i++) { if (t.stage === 'throw' && !p.attacking && !m.cut) { m.cut = true; swing(p); } back = hold(m, OPEN, 1, () => false, { look: dir(t.pos.clone().sub(OPEN)) }).some((e) => e.type === 'parry'); } assert.ok(back, `${d} m`); }
+});
 // Mike: "something is going for you, and then you make it hit a wall by running into the wall, but then quickly changing direction, and it can't turn that fast, so it just hits the wall".
 test('Flying at a wall with her spell behind you and turning away late sends it into the wall, and flying on in the open never shakes it', () => {
   const chase = (go, gap, side, secs, wall) => { const p = V(-60, 20, 0), s = V(-60 - gap, 20, side), vel = dir(p.clone().sub(s)).multiplyScalar(HUNT.speed); for (let t = 0; t < secs; t += 0.02) { const v = go(p, t); p.addScaledVector(v, 0.02); if (wall) p.x = Math.min(p.x, -1); hunt(s, vel, leads(s, p, v), t, 0.02); if (s.distanceTo(p) < HEX.hit) return 'hit'; if (wall && s.x > 0) return 'wall'; } return 'lost'; };

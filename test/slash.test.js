@@ -61,3 +61,12 @@ test('A parry stops the picture as the axes get there, before what she sent back
   const log = run(g, 60, (i) => { p.pos.copy(at); p.vel.set(0, 0, 0); const o = { slash: i < 1 }; return o; }), when = (k) => log.find((e) => e.type === k)?.i, slash = when('slash'), parry = when('parry'), kill = when('kill'); assert.ok(parry - slash >= Math.floor(PARRY.strike / TICK) && (parry - slash) * TICK < 0.2, `${slash} ${parry}`); assert.ok(kill > parry + 2, `${parry} ${kill}`); assert.ok(log.find((e) => e.type === 'kill').afar || log.find((e) => e.type === 'kill').sent);
 });
 
+// Mike: "i chopped through armor and a hand in one swipe". The blades broke the armor, and a moment later the same slash chopped the bare hand as it closed on her.
+test('A slash that broke the armor on a hand never takes that hand too, however it closes on her, and the next slash does', () => {
+  for (const s of ['L', 'R']) for (const bare of [false, true]) {
+    const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player; t.roam = t.feel = t.turnTo = t.coverNeck = () => {}; t.tryAttack = t.tryBite = () => false; t.alert = 100; if (bare) t.armor['arm' + s] = false;
+    Object.defineProperty(t, 'canGrab', { get: () => p.slashFrames > 0 }); Object.defineProperty(t, 'liveHands', { get: () => (t.injured[s] > 0 ? [] : [s]) });
+    const go = () => { const log = run(g, 40, (i) => { if (i < 24 || p.slash >= 0) p.pos.copy(t.hand(s)).add(V(0, 0.4, 1)); if (!p.evade) p.vel.set(0, 0, -20); return { look: FORWARD, slash: i < 20 }; }); return log.filter((e) => ['armor', 'evade', 'grab'].includes(e.type)).map((e) => e.type).join(); };
+    assert.equal(go(), bare ? 'evade' : 'armor', `${s} ${bare}`); if (bare) continue; assert.ok(!(t.injured[s] > 0)); assert.equal(go(), 'evade', `${s}, the next one`);
+  }
+});
