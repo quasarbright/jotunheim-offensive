@@ -36,8 +36,6 @@ export const STATES = {
   super: [1.6, () => { put(V(-1, 14, 95), NORTH); const t = giant(0, 85), h = near(t, V(-1.1, 0.8, 2.6)); return (p) => { h(p); return { look: dir(V(0.12, -0.1, -1)), slash: true }; }; }],
   eyefar: [0.2, () => { const f = front(1.7); return (p) => { const i = f(p); p.pos.z -= 6; return i; }; }],
   eyelight: [0.22, () => front(1.7)], runpast: [0.4, () => { put(V(-1, 1.03, 90), NORTH); const t = giant(0, 85); return (p) => { p.pos.copy(t.point('calfL', p.pos)).add(V(-0.6, 0.2, 1.4)); p.vel.set(0, 0.26, 0); return { look: dir(V(0.15, 0, -1)) }; }; }],
-  focus: [0.4, () => { const look = dir(V(-0.03, 0.02, -1)); put(V(0, 9, 108), look, V(0, 3, -10)); giant(1.2, 85); giant(-22, 50, 0.6); giant(20, 30, -0.4); return () => ({ look, focus: true }); }, true],
-  focusready: [0.9, () => { put(V(-1, 14, 95), NORTH); const t = giant(0, 85), h = near(t, V(-1.1, 0.8, 2.6)); giant(-22, 50, 0.6); return (p) => { h(p); return { look: dir(V(0.12, -0.1, -1)), slash: true, focus: true }; }; }, true],
 };
 // A whole kill, for the clips: far off, past a wall, onto the neck, hook, reel, charge, cut.
 let goal, close, on;
@@ -61,7 +59,7 @@ export const tick = (dt = 1 / 60) => { J().shot++; J().step(dt); return J().game
 export function stage(name) {
   J().shot = (J().shot || 0) + 1;
   const j = J(), [time, set, red] = STATES[name]; j.game.reset(); j.view.reset(); j.hud.reset(); document.getElementById('cross').classList.remove('nothing'); j.hud.last = {}; j.game.run = null; const act = set(); j.game.events.length = 0; j.game.time = 0;
-  j.input.read = (look, eye) => { const i = { x: 0, y: 0, stop: false, reel: false, jumpPressed: false, hooks: [false], snap: true, vertical: 0, slash: false, slashTap: false, focus: false, taps: [], look, eye, ...act(j.game.player) }; j.chase.comeTo(i.look); return i; };
+  j.input.read = (look, eye) => { const i = { x: 0, y: 0, stop: false, reel: false, jumpPressed: false, hooks: [false], snap: true, vertical: 0, slash: false, slashTap: false, taps: [], look, eye, ...act(j.game.player) }; j.chase.comeTo(i.look); return i; };
   window.enough = false; for (let t = 0; t < time * 3 && (t < time || name === 'hand') && !window.enough; t += 1 / 60) j.step(1 / 60);
  j.view.renderer.shadowMap.needsUpdate = true; j.view.render();
   const p = j.game.player, a = p.aim[0]; return { ok: a.ok, inRange: a.inRange, kind: a.kind, giant: !!a.giant, dist: Math.round(a.dist), primed: p.primed, charged: p.charged, hook: p.hooks[0].state, on: [...document.querySelectorAll('.mark.on, .target.on')].map((e) => e.getAttribute('class') + ' ' + (e.dataset.what || '')) };

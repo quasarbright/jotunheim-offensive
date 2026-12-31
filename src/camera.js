@@ -5,9 +5,9 @@ import { wallLean } from './wallrun.js';
 import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConvex } from './world.js';
 
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
-// shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. Things that move, and thin ones, may pass in between.
+// shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. So does a giant, after a little longer. Thin things may pass in between.
 // Where only its edge touches something, it moves over a little instead. Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
-const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8 };
+const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, giant: 0.45, body: 0.5, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8 };
 const ROUND = { own: 0.35, time: 0.6, in: 0.15, pull: 0.16 }; // turning it more than `own` radians yourself stops it, and it goes on `time` seconds after she lets go
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
@@ -77,6 +77,7 @@ export class ChaseCamera {
     now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? (below ? 0.45 : 0.16) : 0.05, dt)); target.add(now.aside);
     const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
     let room = this.openTo(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
+    const giant = this.giantBehind(player.pos, target, back, d); this.big = giant === null ? Math.max(0, (this.big || 0) - 2 * dt) : Math.min(ARM.giant + 0.1, (this.big || 0) + dt); if (this.big >= ARM.giant && giant !== null) room = Math.min(room, Math.max(ARM.least, giant - ARM.ball));
     let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.openTo(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
     const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.openTo(target, back, eased);
     // Very close, it rises a little, so she stays low in the picture and off the crosshair.
@@ -86,6 +87,11 @@ export class ChaseCamera {
   }
   // The first big, still thing between her and the end of the arm.
   behind(target, back, dist) { return this.world.raycast(target, back, dist + ARM.ball, OBSTACLE, slim); }
+  // How far along the arm a giant stands between it and her, or null. The arm starts over her shoulder, so he's looked for from there and from her chest.
+  giantBehind(at, target, back, dist) {
+    const chest = at.clone().setY(at.y + 0.3), way = target.clone().addScaledVector(back, dist).sub(chest), l = way.length(); way.divideScalar(l); let near = null; if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - target.x, g.pos.z - target.z) < 14) for (const s of g.capsules()) { if (s.r < ARM.body) continue; const t = rayCapsule(target, back, dist, s.a, s.b, s.r), u = rayCapsule(chest, way, l, s.a, s.b, s.r); if (t !== null && t > 0) near = Math.min(near ?? dist, t); if (u !== null && u > 0) near = Math.min(near ?? dist, u * dist / l); }
+    return near;
+  }
   // The furthest the ball can sit, no further than `dist`, without being in anything. A thin thing it ends up in may leave it just behind instead.
   openTo(target, back, dist, nudge = true) {
     const r = ARM.ball - 0.01, touching = (d) => { const at = target.clone().addScaledVector(back, d), all = [];

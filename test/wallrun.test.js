@@ -10,7 +10,7 @@ import { SCENES } from '../src/scenes.js';
 import { Stage } from '../src/stage.js';
 import { ChaseCamera } from '../src/camera.js';
 import { World, prism, hull } from '../src/world.js';
-import { BURST, RUNWALL, RUNWALL as R, FOCUS, SPEED } from '../src/config.js';
+import { BURST, RUNWALL, RUNWALL as R, SUPER, SPEED } from '../src/config.js';
 
 const w = plainWall(city), into = w.out.clone().negate(), flat = (v) => Math.hypot(v.x, v.z);
 // Beside the wall, `off` meters out, with speed along it and into it.
@@ -87,8 +87,15 @@ test('A hook on a wall run pulls and swings her just as it does in the air, unti
 test('Hook ahead and above on a wall run, swing round, let go, and she runs on back the other way, from both sides and at any speed', () => {
   const m = RING[0].map((x, i) => (x + RING[1][i]) / 2), n = INWARD[0], hit = city.world.raycast(V(m[0], 8, m[1]).addScaledVector(n, 9), n.clone().negate(), 20, 1), foot = hit.point.clone().setY(0), a0 = V(-n.z, 0, n.x);
   for (const side of [1, -1]) for (const v of [20, 30, 60]) for (const up of [6, 12]) { const a = a0.clone().multiplyScalar(side), look = a.clone().addScaledVector(n, -0.15).normalize(), g = fresh(foot.clone().addScaledVector(n, 1).addScaledVector(a, -14).setY(5)), p = g.player, say = `${side} ${v} ${up}`; p.vel.copy(a).multiplyScalar(v).addScaledVector(n, -2); let to = null, off = 0, low = 99, on = 0, was = null, turn = 0;
-    run(g, 200, (i) => { if (i < 14 || off) { if (off && i <= off + 30) { on += +!!p.wallRun; low = Math.min(low, p.speed); } return { y: 1, look }; } to ||= p.pos.clone().addScaledVector(a, 14).addScaledVector(n, -3).setY(p.pos.y + up); if (p.wallRun) { if (was && p.speed > 8) turn = Math.max(turn, was.angleTo(p.wallRun.way)); was = p.wallRun.way.clone(); } if (p.wallRun?.swing && p.vel.dot(a) < Math.min(-10, -0.8 * p.speed)) off = i; return { y: 1, look: to.clone().sub(p.pos).normalize(), hooks: [!off], reel: !off }; });
+    run(g, 200, (i) => { if (i < 14 || off) { if (off && i <= off + 30) { on += +!!p.wallRun; low = Math.min(low, p.speed); } return { y: 1, look }; } to ||= p.pos.clone().addScaledVector(a, 14).addScaledVector(n, -3).setY(p.pos.y + up); if (p.wallRun) { if (was && p.speed > 8) turn = Math.max(turn, was.angleTo(p.wallRun.way)); was = p.wallRun.way.clone(); } if (p.wallRun?.turned && p.vel.dot(a) < Math.min(-10, -0.8 * p.speed)) off = i; return { y: 1, look: to.clone().sub(p.pos).normalize(), hooks: [!off], reel: !off }; });
     assert.ok(off, `${say}: never came round`); assert.ok(on > 24, `${say}: fell off the wall`); assert.ok(low > 9, `${say}: slowed to ${low}`); assert.ok(turn < 0.9, `${say}: jerked by ${turn}`); }
+});
+// Playtest, 12-31: hook and W held on a wall swung her left and right every 0.7 s, and the camera turned round each time.
+test('Hook and forward held on a wall swing her round and back once, and then she hangs by the hook', () => {
+  const { n, foot, a } = bigWall();
+  for (const v of [15, 30]) for (const up of [6, 14]) { const look = a.clone().addScaledVector(n, -0.15).normalize(), g = fresh(foot.clone().addScaledVector(n, 1).addScaledVector(a, -14).setY(5)), p = g.player; p.vel.copy(a).multiplyScalar(v).addScaledVector(n, -2); let to = null, was = 0, turns = 0;
+    run(g, 250, (i) => { const s = p.vel.dot(a), way = Math.abs(s) > 3 ? Math.sign(s) : was; turns += +(was !== 0 && way !== was); was = way; if (i < 14) return { y: 1, look }; to ||= p.pos.clone().addScaledVector(a, 14).addScaledVector(n, -3).setY(p.pos.y + up); return { y: 1, look: i < 40 ? to.clone().sub(p.pos).normalize() : look, hooks: [true], reel: true }; });
+    assert.ok(turns >= 1 && turns <= 2, `${v} ${up}: turned ${turns} times`); assert.ok(p.hooked && p.speed < 2, `${v} ${up}: still going at ${p.speed}`); }
 });
 test('Facing a wall, the keys run her any way over it but back: up, along and between, turning without letting go', () => {
   const m = RING[0].map((x, i) => (x + RING[1][i]) / 2), n = INWARD[0], hit = city.world.raycast(V(m[0], 8, m[1]).addScaledVector(n, 9), n.clone().negate(), 20, 1), foot = hit.point.clone().setY(0), right = V(n.z, 0, -n.x);
@@ -275,7 +282,7 @@ test('Off the top of a climb she flies on up in a front flip with all her speed,
 test('Flying straight into a wall you slam and hold on a moment, then drop, and Space gets you off it', () => {
   const slam = (keys, y = 0) => { const g = meet(0, 30), p = g.player; let held = 0; const log = run(g, 60, (i) => { if (p.slammed) held++; return { y, look: into, ...keys(p, i) }; }); return { p, log, held }; };
   for (const y of [0, 1]) { const { held, log, p } = slam(() => ({}), y); assert.ok(Math.abs(held / 50 - R.slam.time) < 0.1, String(held)); assert.equal(log.filter((e) => e.type === 'wallslam').length, 1); assert.ok(!p.slammed && p.vel.y < 0); }
-  const flip = (after) => { let q = null; slam((p) => { if (p.flip && !q) q = { slam: p.flip.slam, v: p.speed }; return { jumpPressed: !!p.slammed && p.slammed.t > after }; }); return q; }, early = flip(0.2), late = flip(FOCUS.lasts(FOCUS.span(30, 'jump')) + 0.01); assert.ok(early.slam && !late.slam && early.v > late.v * 1.1, JSON.stringify([early, late])); // only a jump in time is the big flip
+  const flip = (after) => { let q = null; slam((p) => { if (p.flip && !q) q = { slam: p.flip.slam, v: p.speed }; return { jumpPressed: !!p.slammed && p.slammed.t > after }; }); return q; }, early = flip(0.2), late = flip(SUPER.lasts(30) + 0.01); assert.ok(early.slam && !late.slam && early.v > late.v * 1.1, JSON.stringify([early, late])); // only a jump in time is the big flip
   const off = (y) => slam((p) => ({ jumpPressed: !!p.slammed && p.slammed.t > 0.2 }), y).log.find((e) => e.type === 'walljump').kind; assert.equal(off(0), 'flip'); assert.equal(off(1), 'flip'); assert.equal(off(-1), 'flip');
 });
 test('The big flip gives back all the speed she came in with, and a burst’s surge that is soon gone', () => {

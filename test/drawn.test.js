@@ -18,6 +18,6 @@ const deepest = (id) => {
   return bad;
 };
 // A frame or two as she shoots past a post is allowed, anything you could see isn't.
-for (const id of ['wallright', 'wallleft', 'wallslide', 'wallslideleft', 'beside-wall', 'wallcut-below', 'wallcut-above', 'wallslam', 'wallslamout', 'slide-ice', 'self-swing', 'late-hand', 'perch', 'hang-swing']) test(`Nothing of hers is inside the town as it's drawn: ${id}`, () => {
+for (const id of ['wallright', 'wallleft', 'wallslide', 'wallslideleft', 'beside-wall', 'wallcut-below', 'wallcut-above', 'wallslam', 'wallslamout', 'slide-ice', 'late-hand', 'perch', 'hang-swing']) test(`Nothing of hers is inside the town as it's drawn: ${id}`, () => {
   assert.ok(MOVES.some((m) => m.id === id)); for (const [part, frames] of Object.entries(deepest(id))) assert.ok(frames <= 3, `${part} for ${frames} frames`);
 });

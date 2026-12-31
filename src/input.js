@@ -1,7 +1,8 @@
 // Keys and mouse, turned into what the player is asking for. Which key does what is in keys.js.
 import { codeOf, keyName, plain, MAC, ACTIONS } from './keys.js';
+import { BURST } from './config.js';
 
-const MOVES = { forward: 'w', back: 's', left: 'a', right: 'd' };
+const MOVES = { forward: 'w', back: 's', left: 'a', right: 'd' }, OTHER = { w: 's', s: 'a', a: 'd', d: 'a' }, BOUNCE = 0.02; // a key that comes back this soon (s) after it was let go bounced, nobody pressed it
 const SLASH = ['slash', 'slash2']; // either one does
 // The controls lists are drawn from this.
 export const controls = () => {
@@ -11,7 +12,7 @@ export const controls = () => {
     { keys: [keyName('hook')], does: 'Shoot your hook (hold). It reels you in' },
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to dash up' },
-    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash. After 2 seconds they swing by themselves' },
+    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to dash that way. Each one uses a rune' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
@@ -55,7 +56,7 @@ export class Input {
   // What the on-screen controls press, by what it does. They also turn you.
   press(id, on, t) { this.line.push({ t, code: codeOf(id), on }); }
   aim(x, y, t) { this.moves.push({ t, x, y }); }
-  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; }
+  clear() { this.down = new Set(); this.taps = []; this.last = {}; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; }
   // A new run starts with nothing held: a key still down from the last one counts once it's pressed again.
   forget() { this.old = new Set([...this.held].map(plain)); }
   // Held keys that count from the first moment when play starts.
@@ -63,12 +64,16 @@ export class Input {
   // How far the mouse moved up to a moment, taken once. `ahead` is what's left after that, for the picture.
   turn(at = Infinity) { let x = 0, y = 0; while (this.moves.length && this.moves[0].t <= at) { const m = this.moves.shift(); x += m.x; y += m.y; } return [x, y]; }
   ahead() { let x = 0, y = 0; for (const m of this.moves) { x += m.x; y += m.y; } return [x, y]; }
-  apply({ code, on }) {
-    if (on === 'up') { for (const id in MOVES) if (code === codeOf(id) && this.down.has(code)) this.taps.push(MOVES[id].toUpperCase()); if (SLASH.some((id) => code === codeOf(id)) && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
+  apply({ code, on, t }) {
+    if (on === 'up') { for (const id in MOVES) if (code === codeOf(id) && this.down.has(code)) { this.taps.push(MOVES[id].toUpperCase()); this.last.up = t; } if (SLASH.some((id) => code === codeOf(id)) && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
     if (SLASH.some((id) => code === codeOf(id))) this.slashFresh = true;
-    for (const id in MOVES) if (code === codeOf(id)) this.taps.push(MOVES[id]);
+    for (const id in MOVES) if (code === codeOf(id)) {
+      // Two presses are a dash only if they came quickly on the player's own clock. The game's stands still on a hit, so there two slow ones could look quick. Another direction in between starts the count over.
+      const k = MOVES[id], w = this.last, back = t - w.up; if (w.k === k && (t - w.at > BURST.doubleTap + 0.01 || back > 0 && back < BOUNCE)) this.taps.push(OTHER[k]);
+      this.last = { k, at: t, up: 9e9 }; this.taps.push(k);
+    }
   }
   // What the player is asking for at a step's moment. Presses count once. Hooks reel unless `stop` is held.
   read(look, eye, at = Infinity) {

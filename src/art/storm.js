@@ -1,7 +1,7 @@
 // Supercharged lightning: a thin zap or two when she swings, and on a kill a bolt comes down out of the sky into the cut and runs on down through the whole giant, lights the ice from inside and is gone.
 import { THREE, V, UP, clamp01 } from '../math.js';
 
-export const STORM = { sky: { from: 80, life: 0.34, w: 0.17, hold: 0.05, wide: 2.5, full: 0.1, thin: 0.12 }, run: 0.2, hold: 0.3, gone: 0.46, zap: 0.13, flick: 0.022 }; // in game seconds, and the kill plays in slow motion: how long it takes from the neck to the feet, when it starts to fade, when it's gone, how long a zap lasts, and how often every line changes its shape
+export const STORM = { sky: { from: 80, life: 0.34, w: 0.17, hold: 0.05, wide: 2.5, full: 0.1, thin: 0.12 }, run: 0.2, hold: 0.3, gone: 0.46, zap: 0.13, flick: 0.022 }; // in game seconds: how long it takes from the neck to the feet, when it starts to fade, when it's gone, how long a zap lasts, and how often every line changes its shape
 const MOST = 1400, SEA = new THREE.Color(0.3, 0.58, 1.25), PALE = new THREE.Color(0.66, 0.95, 1.4), WHITE = new THREE.Color(1.25, 1.4, 1.55), CORE = new THREE.Color(0xeaf6ff), HALO = new THREE.Color(0x2f86ff), rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
 const COLORS = { blue: { SEA, PALE, WHITE, CORE, HALO, pool: 0x66b4ff }, red: { SEA: new THREE.Color(0.72, 0.02, 0.015), PALE: new THREE.Color(1.45, 0.17, 0.08), WHITE: new THREE.Color(1.7, 0.82, 0.62), CORE: new THREE.Color(0xffd8c8), HALO: new THREE.Color(0xff1f0c), pool: 0xff5a3c } };
 // In Berserk it's the same bolt in red.

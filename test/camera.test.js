@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { ChaseCamera } from '../src/camera.js';
-import { World, prism, closestOnSegment } from '../src/world.js';
+import { World, prism, closestOnSegment, rayCapsule } from '../src/world.js';
 import { city, V, fresh } from './help.js';
 import { Stage } from '../src/stage.js';
 import { SCENES } from '../src/scenes.js';
@@ -27,6 +27,13 @@ test('a giant or a post in between is left alone, but the camera is never inside
   for (let a = 0; a < 6.3; a += 0.05) for (const r of [2, 3.5, 5, 7]) { const at = V(Math.sin(a) * r, 7, 100 + Math.cos(a) * r); p.pos.copy(at); p.vel.set(0, 0, 0); c.reset(at, a + 1.6, 0); for (let i = 0; i < 4; i++) c.tick(p);
     for (const s of t.capsules()) { const d = c.eye.distanceTo(closestOnSegment(c.eye, s.a, s.b)) - s.r; if (d < 0 && at.distanceTo(closestOnSegment(at, s.a, s.b)) > s.r + 0.9) assert.fail('inside at ' + [a, r, d]); } const d = c.eye.clone().sub(at), l = d.length(), h = g.world.raycast(at, d.divideScalar(l), l, 4); if (h) between++; }
   assert.ok(between > 0);
+});
+test('A giant that stays between her and the camera brings it in front of him, and one that passes does not', () => {
+  const g = fresh(V(0, 60, 180)), t = g.addGiant(V(0, 0, 100)), p = g.player, c = new ChaseCamera(g.world), big = t.capsules().filter((s) => s.r >= 0.5); let hidden = 0;
+  for (let a = 0; a < 6.3; a += 0.3) for (const y of [1, 4, 7, 9]) for (const r of [1.8, 2.4]) { const at = V(Math.sin(a) * r, y, 100 + Math.cos(a) * r); if (t.capsules().some((s) => at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + 0.6)) continue; p.pos.copy(at); p.vel.set(0, 0, 0); c.reset(at, a + Math.PI, 0);
+    const between = () => { const from = at.clone().setY(at.y + 0.3), d = c.eye.clone().sub(from), l = d.length(); d.divideScalar(l); return big.some((s) => { const h = rayCapsule(from, d, l, s.a, s.b, s.r); return h !== null && h > 0; }); };
+    for (let i = 0; i < 10; i++) c.tick(p); hidden += +between(); for (let i = 0; i < 60; i++) c.tick(p); assert.ok(!between(), `hidden at ${a.toFixed(1)}, ${y}`); }
+  assert.ok(hidden > 0);
 });
 test('the picture holds still once you die', () => { const g = new Game(city, { seed: 1, giants: false }), p = g.player; p.prevPos.copy(p.pos).add(V(3, 0, 0)); g.die('eaten'); assert.equal(p.prevPos.distanceTo(p.pos), 0); });
 test('beside a roof the camera never ends up inside it, where all you would see is black', () => {

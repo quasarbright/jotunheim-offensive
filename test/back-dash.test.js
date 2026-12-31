@@ -4,9 +4,9 @@ import { fresh, run, V } from './help.js';
 import { dir } from '../src/math.js';
 
 // Mike: "make it so backwards dash behaves the exact same way as front dash, except you go backwards".
-const dash = (key, look, vel, { focus, ground } = {}) => {
+const dash = (key, look, vel, { ground } = {}) => {
   const g = fresh(ground ? V(0, 1.03, 60) : V(0, 60, 60)), p = g.player; run(g, 2); if (!ground) { p.grounded = false; p.vel.copy(vel); } else { p.vel.copy(vel); }
-  if (focus) p.startFocus?.(focus, 1); const tank = p.tank; p.input = { ...p.input, look: dir(look), eye: p.pos.clone() }; p.startBurst(key); return { v: p.vel.clone(), used: tank - p.tank, safe: p.safeUntil - p.time, by: p.after.by, d: p.dash.d.clone() };
+  const tank = p.tank; p.input = { ...p.input, look: dir(look), eye: p.pos.clone() }; p.startBurst(key); return { v: p.vel.clone(), used: tank - p.tank, safe: p.safeUntil - p.time, by: p.after.by, d: p.dash.d.clone() };
 };
 test('A back dash is the front dash the other way: up and down too, for the same rune and the same safe moment', () => {
   for (const look of [V(0, 0, -1), V(0, 0.7, -1), V(0, -0.7, -1), V(1, 0.4, -1), V(-1, -1.5, 0.3)]) for (const vel of [V(0, 0, 0), V(0, 0, -40), V(30, 5, 0), V(0, -35, 10)]) {

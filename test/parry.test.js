@@ -36,7 +36,7 @@ test('Her spell chases whoever is nearest to her aim, wherever he goes, and only
   const s = spell(V(0, 5, -40)); slash(s.p); go(s.g, 60, dir(V(0, 5, -40)), () => s.t.dead); assert.ok(s.t.dead, 'and at herself');
 });
 test('Letting go on the red mark always meets the beam', () => {
-  for (const early of [0.05, 0.12, 0.2]) { const { g, t, p } = burning(); t.stage = 'hold'; t.left = early; t.fire = 0; Object.assign(p, { primed: true, winds: [1, 1], holds: 1, heldSlash: true }); const m = g.spellMark().find((c) => c.giant === t); assert.ok(m && m.now, String(early)); const log = go(g, 40, dir(t.source.sub(AT)), (l) => has(l, 'parry') || has(l, 'burned')); assert.ok(has(log, 'parry'), `${early}: ${log.map((e) => e.type)}`); }
+  for (const early of [0.05, 0.12, 0.2]) { const { g, t, p } = burning(); t.stage = 'hold'; t.left = early; t.fire = 0; Object.assign(p, { primed: true, winds: [1, 1], heldSlash: true }); const m = g.spellMark().find((c) => c.giant === t); assert.ok(m && m.now, String(early)); const log = go(g, 40, dir(t.source.sub(AT)), (l) => has(l, 'parry') || has(l, 'burned')); assert.ok(has(log, 'parry'), `${early}: ${log.map((e) => e.type)}`); }
 });
 // Mike: "his laser actually hurts other enemies. So you could trick him into lasering people".
 test('His beam hurts whoever else stands in it, once a beam, like a charged slash, and the kill is hers', () => {

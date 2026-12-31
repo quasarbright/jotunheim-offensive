@@ -6,7 +6,6 @@ import { V, clamp, lerp } from './math.js';
 import { RANK, TICK, LAND } from './config.js';
 import { buildCity } from './city.js';
 import { View } from './render.js';
-import { focusTime } from './focus.js';
 import { Clock } from './clock.js';
 import { Winder } from './wind.js';
 import { Sound, quietFall } from './sound.js';
@@ -65,9 +64,8 @@ function focusOn(dt) {
 const winder = new Winder($('view')), windAnimations = () => winder.wind(clockTime);
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
-  const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'chip', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
+  const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
   if (size && !calm) { if (!quiet && !e.sent && !e.afar) clock.hold((RANK.hold[size]) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }
-  if (!quiet) focusTime(e, clock);
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm) chase.jolt(0.9);
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
@@ -82,14 +80,14 @@ const lastTick = () => Math.round(scene.time * 50);
 function draw(dt, real) {
   const g = stage.game, p = g.player, chase = stage.chase, a = playing ? clock.part : 1, game = inGame(), cam = view.camera; document.body.classList.toggle('ingame', game); document.body.classList.toggle('over', !!g.over); document.body.dataset.screen = game ? 'play' : 'gym';
   chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); if (!game) focusOn(real); else if (cam.near !== 0.2) { cam.near = 0.2; cam.updateProjectionMatrix(); }
-  view.slow = clock.remains > 0; view.real = dt; view.update(g, game ? chase : orbit, a, playing ? clock.moved(dt) : dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) { sound.update(p, !!g.over); sound.time(clock); } else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
+  view.update(g, game ? chase : orbit, a, playing ? clock.moved(dt) : dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) { sound.update(p, !!g.over); } else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
 }
 // The subject sits a little above the middle, clear of the controls. The game's camera keeps to the middle, where its crosshair is.
 function centerPicture() { const cam = view.camera, w = innerWidth - side, h = innerHeight, up = orbit.lift = inGame() ? 0 : w > 700 && h > 600 ? 45 : 30; if (up) cam.setViewOffset(w, h, 0, up, w, h); else cam.clearViewOffset(); }
 // Goes to a moment. Going back means playing it again from the start, without the sound.
 function seek(tick) {
   tick = clamp(tick, 0, lastTick()); if (tick < stage.ticks) restart(); clock.reset(); const from = stage.ticks;
-  let owed = 0; while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if (++owed < 3 && stage.ticks < tick) continue; const dt = owed * TICK; owed = 0; focusOn(dt); view.real = dt; stage.chase.draw(stage.game.player, stage.game.player.pos, 1, dt); view.update(stage.game, inGame() ? stage.chase : orbit, 1, dt); windAnimations(); } // the last few ticks too, or a small step would leave her pose behind
+  let owed = 0; while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if (++owed < 3 && stage.ticks < tick) continue; const dt = owed * TICK; owed = 0; focusOn(dt); stage.chase.draw(stage.game.player, stage.game.player.pos, 1, dt); view.update(stage.game, inGame() ? stage.chase : orbit, 1, dt); windAnimations(); } // the last few ticks too, or a small step would leave her pose behind
   clockTime = stage.ticks * TICK; dirty = true;
 }
 function loop(now) {

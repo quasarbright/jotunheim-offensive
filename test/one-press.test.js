@@ -1,9 +1,11 @@
-// A dash takes two presses everywhere. Off a wall or the ground, held there by a hard landing, one press is the big jump. Mike: "You should be able to do the regular W jump without space from the wall focus".
+// A dash takes two presses everywhere. Held against a wall by a slam, one press of W is the Super Jump. Mike: "You should be able to do the regular W jump without space from the wall focus".
+// Nothing else goes off on one press. Mike, 2026-12-31: "Is that AD bug fixed, where it gives you a boost with a single tap?" It was the Super Jump: 65 m/s in one step.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
 import { World, prism } from '../src/world.js';
 import { BURST } from '../src/config.js';
+import { Input } from '../src/input.js';
 
 const N = V(0, 0, -1), GROUND = { x: 0, z: 0, w: 900, d: 900, y0: -1, y1: 0 }, WALL = { x: 0, z: -5, w: 800, d: 10, y1: 90 };
 const place = (shapes, at, vel, still = false) => { const g = fresh(at), p = g.player; p.world = new World(shapes.map(prism)); p.world.giants = []; g.spawning = false; p.reset(at); p.grounded = still; p.vel.copy(vel); p.lastVel.copy(vel); return g; };
@@ -21,22 +23,31 @@ const PLACES = {
   hooked: { go: () => { const g = place([GROUND, { x: 0, z: 0, w: 4, d: 4, y0: 200, y1: 204 }], V(0, 150, 20), V(0, 0, -10)); hook(g.player, V(0, 200, 0)); return g; }, hold: { hooks: [true] }, there: (p) => p.hooked },
   hanging: { go: () => { const g = place([{ x: 0, z: 0, w: 1, d: 1, y0: 60, y1: 61 }], V(0, 52, 0), V()); hook(g.player, V(0, 60, 0)); return g; }, hold: { hooks: [true], reel: true }, there: (p) => !!p.hang },
 };
-// Mike: "make dashing in focus still require a double press".
-for (const [where, P] of Object.entries(PLACES)) test(`One press never dashes, not even while time is slow, and two do: ${where}`, () => {
-  for (const k of ['w', 'a', 's', 'd']) for (const slow of [false, true]) {
-    const g = P.go(), p = g.player, say = `${where}, ${k}, ${slow}`; assert.ok(settle(g, P.hold, P.there), `${say}: never got there`); p.tank = BURST.tank; p.slowed = slow ? 2 : 0; const log = run(g, 8, (i) => ({ ...P.hold, taps: i ? [] : [k] })); assert.ok(!has(log, 'burst'), `${say}: one press`); assert.equal(p.tank, BURST.tank);
-    run(g, 20, () => P.hold); if (!P.there(p)) continue; p.slowed = slow ? 2 : 0; assert.ok(run(g, 6, (i) => ({ ...P.hold, taps: i === 0 || i === 4 ? [k] : i === 2 ? [k.toUpperCase()] : [] })).some((e) => e.type === 'burst' && e.key === k), `${say}: two presses`);
+for (const [where, P] of Object.entries(PLACES)) test(`One press never dashes, and two do: ${where}`, () => {
+  for (const k of ['w', 'a', 's', 'd']) {
+    const g = P.go(), p = g.player, say = `${where}, ${k}`; assert.ok(settle(g, P.hold, P.there), `${say}: never got there`); p.tank = BURST.tank; const log = run(g, 8, (i) => ({ ...P.hold, taps: i ? [] : [k] })); assert.ok(!has(log, 'burst'), `${say}: one press`); assert.equal(p.tank, BURST.tank);
+    run(g, 20, () => P.hold); if (!P.there(p)) continue; assert.ok(run(g, 6, (i) => ({ ...P.hold, taps: i === 0 || i === 4 ? [k] : i === 2 ? [k.toUpperCase()] : [] })).some((e) => e.type === 'burst' && e.key === k), `${say}: two presses`);
   }
 });
-test('Held against a wall or the ground in Focus, one press is the Focus Jump that way, and Space alone is still the straight one', () => {
-  const slam = (o) => { const g = place([GROUND, WALL], V(0, 30, 8), V(0, 3, -30)), p = g.player, look = V(0, 0.2, 1).normalize(); assert.ok(settle(g, { y: 1 }, (q) => q.slammed && q.slammed.t > 0.1)); const held = run(g, 3, () => ({ y: 1, look })); assert.ok(p.slammed && !has(held, 'walljump'), 'a key held since before does nothing'); const log = run(g, 3, (i) => (i ? { look } : { look, ...o })); assert.ok(has(log, 'walljump'), JSON.stringify(o)); assert.ok(p.flip?.slam); return p; };
-  const land = (o) => { const g = place([GROUND], V(0, 14, 0), V(0, -24, 0)), p = g.player, look = V(0, 0.5, -1).normalize(); assert.ok(settle(g, {}, (q) => q.landing && q.focusing('jump'))); assert.ok(!has(run(g, 3, () => ({ y: 1, look })), 'walljump')); const log = run(g, 3, (i) => (i ? { look } : { look, ...o })); assert.ok(has(log, 'walljump'), JSON.stringify(o)); assert.ok(p.flip?.ground); return p; };
-  for (const go of [slam, land]) for (const [k, x, y] of [['w', 0, 1], ['s', 0, -1], ['a', -1, 0], ['d', 1, 0]]) { const one = go({ x, y, taps: [k] }), quick = go({ taps: [k] }), space = go({ x, y, jumpPressed: true }); assert.ok(one.vel.distanceTo(space.vel) < 0.01, `${k}: ${one.vel.toArray()} ${space.vel.toArray()}`); assert.ok(quick.vel.distanceTo(space.vel) < 0.01, k); assert.equal(one.tank, BURST.tank); }
-  assert.ok(slam({ jumpPressed: true }).vel.distanceTo(slam({ y: 1, taps: ['w'] }).vel) > 3);
+const slammed = () => { const g = place([GROUND, WALL], V(0, 30, 8), V(0, 3, -30)); assert.ok(settle(g, { y: 1 }, (q) => q.slammed && q.slammed.t > 0.1)); return g; }, landed = () => { const g = place([GROUND], V(0, 14, 0), V(0, -24, 0)); assert.ok(settle(g, {}, (q) => q.landing && q.canSuper)); return g; };
+const go = (at, o) => { const g = at(), p = g.player, look = at === slammed ? V(0, 0.2, 1).normalize() : V(0, 0.5, -1).normalize(); assert.ok(!has(run(g, 3, () => ({ y: 1, look })), 'walljump'), 'a key held since before does nothing'); let most = 0, was = p.vel.clone(); const log = run(g, 12, (i) => { most = Math.max(most, p.vel.distanceTo(was)); was = p.vel.clone(); return i ? { look } : { look, ...o }; }); return { p, log, most }; };
+test('One tap of A, S or D never throws her off a wall or the ground after a slam or a hard landing, and neither does W on the ground', () => {
+  for (const at of [slammed, landed]) for (const [k, x, y] of [['a', -1, 0], ['d', 1, 0], ['s', 0, -1], ...(at === landed ? [['w', 0, 1]] : [])]) { const { log, most, p } = go(at, { x, y, taps: [k] }), say = `${at === landed ? 'ground' : 'wall'}, ${k}`; assert.ok(!has(log, 'walljump') && !has(log, 'burst'), say); assert.ok(most < 6, `${say}: ${most.toFixed(1)} m/s in one step`); assert.equal(p.tank, BURST.tank); }
+});
+test('Held against a wall, one press of W is the Super Jump at the crosshair, and off the ground Space with a direction goes that way', () => {
+  const vel = (at, o) => { const g = at(), p = g.player, look = V(0, 0.2, 1).normalize(); const log = run(g, 3, (i) => (i ? { look } : { look, ...o })); assert.ok(has(log, 'walljump') && p.flip?.slam, JSON.stringify(o)); return p.vel.clone(); };
+  const w = vel(slammed, { y: 1, taps: ['w'] }), quick = vel(slammed, { taps: ['w'] }), space = vel(slammed, { y: 1, jumpPressed: true }); assert.ok(w.distanceTo(space) < 0.01 && quick.distanceTo(space) < 0.01); assert.ok(vel(slammed, { jumpPressed: true }).distanceTo(w) > 3);
+  const l = vel(landed, { x: -1, jumpPressed: true }), r = vel(landed, { x: 1, jumpPressed: true }); assert.ok(l.x * r.x < 0 && Math.abs(l.x - r.x) > 10, `${l.toArray()} ${r.toArray()}`);
+});
+// The game's clock stands still while a hit holds the picture, so two slow taps round one looked quick to it.
+test('Two taps are only a dash if they were quick on your own clock, and a key that bounces is one press', () => {
+  globalThis.document ??= { pointerLockElement: null, addEventListener() {} }; const was = globalThis.addEventListener; globalThis.addEventListener = () => {}; const input = new Input({}); globalThis.addEventListener = was;
+  const dashes = (list) => { input.clear(); const g = place([GROUND], V(0, 200, 0), V(0, 0, -20)), p = g.player, log = []; for (const [t, on] of list) { input.press('left', on, t); const i = input.read(p.forward, p.pos.clone(), t); g.tick(i); log.push(...g.events.splice(0)); } return has(log, 'burst'); };
+  assert.ok(dashes([[1, 'down'], [1.08, 'up'], [1.2, 'down']])); assert.ok(!dashes([[1, 'down'], [1.08, 'up'], [1.4, 'down']]), 'slow, with the game held between them'); assert.ok(!dashes([[1, 'down'], [1.08, 'up'], [1.085, 'down']]), 'a bounce'); assert.ok(dashes([[1, 'down'], [1.08, 'up'], [1.4, 'down'], [1.48, 'up'], [1.55, 'down']]), 'the second counts as a first');
 });
 
 // From a clip of Mike's: slammed into the outer wall, the crosshair on a kneeling giant's neck, W and Space one step apart. The Space burst her up out of the jump, 10 m over the neck.
-test('W and Space pressed together out of a slam is one Focus Jump, and it goes by the neck she aims at', () => {
+test('W and Space pressed together out of a slam is one Super Jump, and it goes by the neck she aims at', () => {
   for (const knee of [true, false]) for (const space of [null, 0, 1, 2, 5, 10]) {
     const g = fresh(V(0, 4, 12)), p = g.player, t = g.addGiant(V(0, 0, 26), Math.PI); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; if (knee) t.hurtKnee('L'); run(g, 60, () => ({}));
     p.world = new World([GROUND, { ...WALL, y1: 40 }].map(prism)); p.world.giants = g.giants; p.reset(V(0, 3, 10)); p.vel.set(0, 3, -40); p.lastVel.copy(p.vel); assert.ok(settle(g, { y: 1 }, (q) => !!q.slammed)); run(g, 5, () => ({ y: 1 }));

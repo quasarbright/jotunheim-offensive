@@ -44,7 +44,7 @@ export const RUNWALL = {
   edge: { up: 1.3, in: 1.9 }, over: 7, clear: 1.5, // the edge of a roof over a slanting run: how far over her it can be, and how far in the roof goes on. At the top of a climb she flies on up off it, and rising at `over` or more she goes into a front flip, moving in at `clear`, just enough not to catch on the edge
   bend: { none: 0.17, more: 1.4, most: 1.22, turn: 3, along: 0.7, beside: 0.55, level: 0.3, wait: 0.1 }, // along a wall, looking up or down by more than `none` (10 degrees) bends her path that way, by `more` of the rest and at most `most` (70 degrees), turning `turn` radians a second. So does a hook that's reeling, once it's more than `level` (17 degrees) above or below her. A climb turns into a run along the wall when she looks at least `along` of the way along it and no higher than `level` for `wait` seconds, or a reeling hook is at least `beside` of the way along it
   face: { on: 0.94, off: 0.75, wait: 0.25, along: 0.34, slow: 0.25, ease: 0.8, climb: 0.87, level: 0.8 }, // facing the wall (the cosine of how far off it she looks, to start and to stop, after `wait` seconds), the keys take her any way over it. Straight up she's `slow` slower than along it, and that comes and goes by `ease` a second. `climb` and `level`: how steep (sine) counts as a climb.
-  round: { turns: 1.5, free: 0.35 }, // on a wall the rope swings her round as it does in the air. Turning faster than `turns` (rad/s) counts as a swing, for how she leans and for the camera. Let go, and for `free` seconds no key changes her way
+  round: { turns: 1.5, free: 0.35, tires: 6 }, // on a wall the rope swings her round as it does in the air. Turning faster than `turns` (rad/s) counts as a swing, for how she leans and for the camera. Let go, and for `free` seconds no key changes her way. Swung round and back again, she comes to rest at `tires` a second
   slide: { wait: 0.2, climb: 70, touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this. Held toward the wall for `wait` seconds, she speeds up it by `climb` (m/s each second) until it's a run
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   next: { step: 1.2, gap: 1, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
@@ -99,7 +99,7 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
 // `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is. None while she holds a slash. `cut` and `kill`: how many a hit gives.
 // `runes`: how many she has. The game as it is gives her all six, three on the back of her belt and three in front. The full game is to start with the three on the back. A full `tank` is all of them, and each costs `cost`.
-export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.045, back: 100 / 18, cut: 1, kill: 1, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, fades: [20, 40], turn: 1, aim: 5, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65,
+export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.045, back: 100 / 18, cut: 1, kill: 1, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, through: 0.6, fades: [20, 40], turn: 1, aim: 5, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65,
   carry(cos) { return ((1 + cos) / 2) ** this.turn; },
   push(kept, key) { const [from, to] = this.fades; return (this.out[key] ?? this.out.level) * Math.min(1, Math.max(0, (to - kept) / (to - from))); } }; // `off`: how far up a dash from the ground has to point (its rise, about 2.5 degrees) to leave it instead of skimming into a slide. `safe`: nothing can hurt or grab her for this long after a dash starts, and she's drawn see-through for just as long (src/art/thin.js)
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
@@ -126,11 +126,10 @@ export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2
 export const SLASH = {
   dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts
-  windup: 0.3, holds: 2, // every slash winds up this long, each hand for itself, and held this long she swings by herself. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes", "swing by itself after 2s"
+  windup: 0.3, // every slash winds up this long, each hand for itself, and then waits as long as it's held. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes"
   one: 1.2, wide: 1.5, // how much further than REACH a slash with one axe cuts, and one with both
   blade: 1.6, thick: 1.4, across: 0.12, // what the axes go through (`brush` in game.js): how far out they reach from her middle (m, measured on the figure), how far off the plane of the swing still counts, and how long (s) they take to cross in front of her
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
-  meets: 0.06,             // in Focus a swing let go on a red circle lasts this much longer (s) than she takes to get there
   sees: [0.1, 0.8],        // a full charge marks another giant this long (s) before it's in reach: red with the first, white with the second
   evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
   slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
@@ -148,11 +147,9 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
 
-// Focus: a hard landing or a wall slam turns her blue and time runs at `rate`, for the big jump off it. Mike, 2026-12-31: the only slow motion there is, "slowmo after kill gone".
-// It lasts longer the faster she went in: `jump` real seconds at least, `most` at speed `to`, the last `ease` of them on the way back to full speed. `span` is that, and `lasts` the same in the game's own time. `over`: her moves that end it. `through`: how long a dash goes right through what's dead.
-export const FOCUS = { rate: 0.3, least: 1, most: 2.5, from: 20, to: 70, jump: 1.6, ease: 0.3, through: 0.6, over: ['burst', 'jump', 'walljump', 'fire'],
-  span(speed) { return Math.max(this.jump, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
-  lasts(seconds) { return (seconds - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } };
+// The Super Jump: for a moment after a hard landing or a wall slam, Space is a big jump that gives back all her speed. Time runs on as ever. Mike: "Let's keep super jump, but no slow-mo. And no blue aura."
+// How long (s) she has for it, by how fast she came in (m/s): the first up to the first speed, the second from the second.
+export const SUPER = { time: [0.6, 0.85], speed: [40, 70], lasts(speed) { return this.time[0] + (this.time[1] - this.time[0]) * Math.min(1, Math.max(0, (speed - this.speed[0]) / (this.speed[1] - this.speed[0]))); } };
 // Hits that a warrior's armor takes, each piece for itself. A slash has one for each axe in it. Mike: two-handed "maybe counts as 2 hits".
 export const ARMOR = { hits: 2 };
 
@@ -163,8 +160,8 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
   // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
-  move: { slide: 400, wall: 400, dash: 300, jump: 200 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash or a Focus Jump. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
-  far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
+  move: { slide: 400, wall: 400, dash: 300, jump: 200 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash or a Super Jump. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
+  far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Super Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
   friendly: 600, // for getting the laser giant to burn another enemy. Mike: "you could trick him into lasering people"
   hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
