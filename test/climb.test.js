@@ -64,6 +64,6 @@ test('Stay beside him on the wall and he turns his head to you and shoots, where
 test('Left Him Hanging, Belayed and Off the Wall pay once each, and only on the wall', () => {
   const g = fresh(V(0, 1.03, 60)), t = g.addStarer(high, true).rise(), paid = (go) => { const was = g.score; g.events.length = 0; go(); return [g.score - was, g.events.slice()]; }; till(t, 'climb', 4);
   let [n, ev] = paid(() => g.cutHand(t, 'R')); assert.equal(ev.find((e) => e.type === 'evade').named, 'hanging'); assert.ok(n >= SCORE.hanging); g.swing = null; run(t, 0.6); [n, ev] = paid(() => g.cutHand(t, 'L')); assert.equal(ev.find((e) => e.type === 'evade').named, 'belayed');
-  const k = g.addStarer(walls.filter((s) => !s.slope).at(-1), true).rise(); till(k, 'climb', 4); [n, ev] = paid(() => g.killGiant(k, k.point('neckSpot').clone())); const b = ev.find((e) => e.type === 'kill').bonuses; assert.equal(b.offwall, SCORE.offwall); assert.ok(!b.camped);
-  const c = g.addStarer(walls.filter((s) => !s.slope)[8], true).rise(); run(c, 2.6); [n, ev] = paid(() => g.killGiant(c, c.point('neckSpot').clone())); const d = ev.find((e) => e.type === 'kill').bonuses; assert.ok(!d.offwall && d.camped, JSON.stringify(d));
+  const k = g.addStarer(walls.filter((s) => !s.slope).at(-1), true).rise(); till(k, 'climb', 4); [n, ev] = paid(() => g.killGiant(k, 38, 0.5)); const b = ev.find((e) => e.type === 'kill').bonuses; assert.equal(b.offwall, SCORE.offwall); assert.ok(!b.camped);
+  const c = g.addStarer(walls.filter((s) => !s.slope)[8], true).rise(); run(c, 2.6); [n, ev] = paid(() => g.killGiant(c, 38, 0.5)); const d = ev.find((e) => e.type === 'kill').bonuses; assert.ok(!d.offwall && d.camped, JSON.stringify(d));
 });
