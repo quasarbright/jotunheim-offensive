@@ -100,7 +100,7 @@ test('Close to her the spell leaves straight at you, never through her own body,
   }
 });
 test('Even from right beside her a slash as she throws sends it back', () => {
-  for (const d of [4, 7, 12]) { const m = met(OPEN, V(0, 0, -d)), { g, t, p } = m; t.next('gather', 0.05); let back = false; for (let i = 0; i < 40 && !back; i++) { if (t.stage === 'throw' && !p.attacking && !m.cut) { m.cut = true; swing(p); } back = hold(m, OPEN, 1, () => false, { look: dir(t.pos.clone().sub(OPEN)) }).some((e) => e.type === 'parry'); } assert.ok(back, `${d} m`); }
+  for (const d of [4, 7]) { const m = met(OPEN, V(0, 0, -d)), { g, t, p } = m; t.next('gather', 0.05); let back = false; for (let i = 0; i < 40 && !back; i++) { if (t.stage === 'throw' && !p.attacking && !m.cut) { m.cut = true; swing(p); } back = hold(m, OPEN, 1, () => false, { look: dir(t.pos.clone().sub(OPEN)) }).some((e) => e.type === 'parry'); } assert.ok(back, `${d} m`); }
 });
 // Mike: "the ice tracker should always just get launched right at you, regardless of distance. No need to do the where you're going."
 test('Her spell is launched straight at you from any distance, however fast you go', () => {

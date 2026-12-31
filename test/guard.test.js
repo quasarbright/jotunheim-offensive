@@ -13,8 +13,12 @@ for (const [kind, spots] of [['rope', [[0, 10, 10], [45, 11, 13], [-45, 12, 7], 
 // Mike: "it should be impossible for a warrior to cover with both hands at once."
 test('Both hands are never at his neck at once, whatever she does round him and wherever her hook is', () => {
   let guarded = 0, taken = 0; for (const seed of [1, 2]) for (const R of [5, 9, 14]) for (const w of [0.5, 2]) for (const part of [null, 'neckSpot', 'chest', 'headTop']) {
-    const g = new Game(city, { giants: false, seed }), p = g.player, h = p.hooks[0], t = new Giant(city, V(0, 0, 150), 0, rng(seed), false, 0, true); g.giants = [t]; t.warrior = true; t.helmet = false; t.alert = 100; t.angry = true; t.feel = t.roam = () => {}; let a = 0;
+    const g = new Game(city, { giants: false, seed }), p = g.player, h = p.hooks[0], t = new Giant(city, V(0, 0, 150), 0, rng(seed), false, 0, true); g.giants = [t]; t.warrior = true; t.often = 1; t.helmet = false; t.alert = 100; t.angry = true; t.feel = t.roam = () => {}; let a = 0;
     for (let i = 0; i < 400; i++) { a += w * 0.02 * (Math.sin(i / 50) < 0 ? -1 : 1); p.pos.set(t.pos.x + Math.sin(a) * R, 12 + 3 * Math.sin(i / 70), t.pos.z + Math.cos(a) * R); p.prevPos.copy(p.pos); p.vel.set(Math.cos(a) * R * w, 0, -Math.sin(a) * R * w); if (part && !h.caught) { h.state = 'attached'; h.giant = t; h.bone = 'chest'; h.target.copy(t.joints[part]); }
       if (i === 200) { t.helmet = true; t.breakHelmet(); } t.tick(p, [], 0.02); guarded += t.covered; taken += t.hauling; const n = t.throat, near = ['L', 'R'].filter((s) => Math.min(t.joints['wrist' + s].distanceTo(n), t.joints['fingers' + s].distanceTo(n)) < 2.7); assert.ok(near.length < 2, `${part}, ${R} m, ${w}, tick ${i}: ${t.state} ${t.attack?.kind}`); } }
   assert.ok(guarded > 4000, `${guarded}`); assert.ok(taken > 100, `${taken}`);
+});
+test('He guards on only some of your approaches, about a quarter of them, and fights with both arms on the rest', () => {
+  let n = 0; for (let i = 0; i < 60; i++) { const g = new Game(city, { seed: i + 1, giants: false }), t = g.addGiant(V(0, 0, 0), 0, true), p = g.player; t.helmet = false; t.alert = 100; t.tryBite = t.tryAttack = () => false; t.roam = () => {}; for (let k = 0; k < 100 && !t.cover; k++) { p.pos.set(0, 11, 9); p.vel.set(0, 0, 0); t.alert = 100; t.tick(p, [], 0.02); } if (t.cover) n++; }
+  assert.ok(n >= 7 && n <= 24, `${n} of 60`);
 });

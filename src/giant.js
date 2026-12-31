@@ -178,7 +178,7 @@ export class Giant {
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local;
     this.t += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.shell = Math.max(0, (this.shell || 0) - dt); this.bump = Math.max(0, this.bump - dt);
-    for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt);
+    for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt * (k === 'attack' && this.warrior ? GIANT.eager : 1));
     if (!this.dead) { const soon = (left, lost, part) => { if (lost && left > GIANT.buds && left - dt <= GIANT.buds) this.emit('regrow', { part, point: this.point(part).clone() }); }; for (const k of ['L', 'R']) { soon(this.injured[k], this.severed[k], 'wrist' + k); soon(this.injured.knee - GIANT.footGrows, this.footless[k], 'heel' + k); } }
     for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; if (this.injured.knee <= GIANT.footGrows) this.footless[k] = false; } // hands grow back as they heal, feet in time to stand on
     if (this.dead) this.tickDead(dt);
@@ -252,14 +252,15 @@ export class Giant {
   get gulping() { return this.hauling && this.t - this.attack.at > GIANT.rope.haul; }
   // A hand over the bare neck, on and off. A cut that lands on it takes the hand, and the neck is open again.
   guardNeck(player, dt) {
-    const C = GIANT.cover, free = (['idle', 'turn', 'kneel'].includes(this.state) || this.state === 'attack' && (['bite', 'stomp', 'kick'].includes(this.attack.kind) || this.attack.side !== this.cover?.side)) && this.blind <= 0 && !this.downAs; if (this.helmet || !player) { this.cover = null; return; }
+    const C = GIANT.cover, free = (['idle', 'turn', 'kneel'].includes(this.state) || this.state === 'attack' && (['bite', 'stomp', 'kick'].includes(this.attack.kind) || this.attack.side !== this.cover?.side)) && this.blind <= 0 && !this.downAs; if (this.helmet || !player) { this.cover = null; return; } if (!free) this.other = 0;
     const c = this.cover; if (c) { c.left -= dt; if (!free || this.injured[c.side] > 0) { this.cover = null; this.uncovered = C.off; } else if (c.left <= 0) { this.lowering = c.side; this.cover = null; this.uncovered = C.rest; } else if ((c.look -= dt) <= 0) { c.look = C.react; this.coverNeck(c.left, player); if (this.cover) this.cover.look = C.react; } if (this.cover && this.aggro && ['idle', 'turn', 'kneel'].includes(this.state)) this.tryAttack(player); /* the free hand comes for her before he thinks of biting */ return; }
-    if (this.lowering && !this.covered) this.lowering = null; this.uncovered = Math.max(0, (this.uncovered || 0) - dt); if (!free || this.uncovered > 0 || !this.aggro || this.pos.distanceTo(player.pos) > Math.max(C.near, C.soon * player.vel.length())) return; this.coverNeck(C.on, player);
+    if (this.lowering && !this.covered) this.lowering = null; this.uncovered = Math.max(0, (this.uncovered || 0) - dt); if (!free || this.uncovered > 0 || !this.aggro || this.pos.distanceTo(player.pos) > Math.max(C.near, C.soon * player.vel.length())) return; if (!this.other && !this.guardsNow()) { this.uncovered = C.again; return; } this.coverNeck(this.other || C.on, player); if (this.cover) this.other = 0; /* changing hands is one and the same guard */
   }
+  guardsNow() { return this.rand() < (this.often ?? GIANT.cover.often); } // `often` on himself is for scenes and tests
   // `side`: the hand, the one on her side while he has it. `front`: over his throat instead of the back of his neck.
   coverNeck(time, player = null) {
     if (!this.warrior || this.downAs) return; const at = player && this.in(player.pos), was = this.cover?.side, busy = this.state === 'attack' && !['bite', 'stomp', 'kick'].includes(this.attack.kind) ? this.attack.side : null, near = busy ? (busy === 'L' ? 'R' : 'L') : at && at.x > (was === 'R' ? -1.5 : was === 'L' ? 1.5 : 0) ? 'R' : 'L', side = !busy && this.injured[near] > 0 ? (near === 'L' ? 'R' : 'L') : near; if (this.injured[side] > 0) return; // the hand that's up stays till she's clearly on the other side
-    if (was && was !== side) { this.lowering = was; this.cover = null; return; } if (!this.away(side === 'L' ? 'R' : 'L')) return; // one hand goes down before the other comes up, and his neck is open in between
+    if (was && was !== side) { this.lowering = was; this.cover = null; this.other = time; return; } if (!this.away(side === 'L' ? 'R' : 'L')) return; // one hand goes down before the other comes up, and his neck is open in between
     this.cover = { side, front: !!at && at.z < this.local.neck.z - 0.5 * Math.abs(at.x), left: time, look: 0 };
   }
   // Whether this hand is well away from his neck. Mike: "it should be impossible for a warrior to cover with both hands at once."
@@ -523,7 +524,7 @@ export class Giant {
   }
   // A warrior's helmet covers its neck: the first cut there only breaks the helmet, and the neck underneath is bare from then on.
   // It doesn't stop him: a bite, a kick or a grab goes on. Mike: "when you break armor, it should not stop whatever they're doing".
-  breakHelmet() { if (!this.helmet) return false; this.helmet = false; this.shed(); if (!this.holding && !this.swipe) this.coverNeck(GIANT.cover.first); return true; }
+  breakHelmet() { if (!this.helmet) return false; this.helmet = false; this.shed(); if (!this.holding && !this.swipe) { if (this.guardsNow()) this.coverNeck(GIANT.cover.first); else this.uncovered = GIANT.cover.again; } return true; }
   // Armor on one arm or leg breaks and never comes back. He goes on with what that limb was doing. Only a giant with `plates` (Beli's kind) flinches, and that stops him.
   breakArmor(part) {
     if (!this.armor[part]) return false; const s = part.slice(-1), leg = part.startsWith('leg'), held = this.holding?.side === s; this.armor[part] = false; this.shed(); if (!this.plates) return true;

@@ -6,10 +6,10 @@ import { closestOnSegment, OBSTACLE } from './world.js';
 import { Witch } from './witch.js';
 
 const RAD = Math.PI / 180, SIDES = ['L', 'R'];
-// Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries."
-export const parries = (p) => p.attacking;
+// Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries." Only while the blades sweep, never in the follow-through. Mike: "you can parry like at the end of the swipe. Like after the swipe is really done".
+export const parries = (p) => p.attacking && p.slash <= PARRY.sweep;
 // Whether a slash let go now, or tapped now, is going at some moment of a window that opens in `due` seconds (it's open already below 0).
-export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + SLASH.releaseTime * 0.85; };
+export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + PARRY.sweep * 0.85; };
 // What can be cut off him from afar. His head goes for his neck.
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft || t.beast ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });
@@ -35,7 +35,7 @@ const meets = (t, p) => t.stage === 'fire' && t.lit < PARRY.window && !t.burned 
 // How long (s) till something can be sent back, below 0 while it can, or Infinity.
 export const spellDue = (t, p) => Witch.reaches(t.spell, p) - PARRY.window;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
-export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft ? spellDue(t, p) : beamDue(t))); return soon < SLASH.releaseTime * 0.85 ? soon : Infinity; }
+export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
 function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); game.emit('parry', { giant: t, point, way, ...more }); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.

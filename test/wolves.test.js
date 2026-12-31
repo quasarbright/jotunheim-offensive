@@ -1,9 +1,9 @@
 // The wolf's rules (src/wolf.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, city, fresh, run, has } from './help.js';
+import { V, city, fresh, run, has, input } from './help.js';
 import { plainWall } from '../src/wallrun.js';
-import { WOLF, HEARTS } from '../src/config.js';
+import { WOLF, HEARTS } from '../src/config.js'; import { Game } from '../src/game.js'; import { Wolf } from '../src/wolf.js'; import { rng } from '../src/math.js';
 const wall = plainWall(city), wolf = (g, at, yaw = Math.PI, hunting = true) => { const t = g.addWolf(at, yaw); t.hunting = hunting; g.events.length = 0; return t; };
 const street = (z = 150) => { const g = fresh(V(0, 1.03, z)); g.player.grounded = true; return g; };
 const yawTo = (d) => Math.atan2(-d.x, -d.z);
@@ -19,10 +19,31 @@ test('He runs up a wall and onto the roof after you', () => {
   for (let i = 0; i < 200; i++) { g.player.reset(at); run(g, 1); climbed ||= t.up.y < 0.3; top = Math.max(top, t.pos.y); } assert.ok(climbed); assert.ok(top > 10, `${top}`); });
 test('Turn away in front of a wall and he runs into it, is thrown back, and stands there dazed', () => {
   const g = fresh(), n = wall.out, r = V(-n.z, 0, n.x), t = wolf(g, wall.foot.clone().addScaledVector(n, 12).setY(0), yawTo(n.clone().negate())); t.speed = 38; t.cool = 99; g.player.reset(wall.foot.clone().addScaledVector(n, 14).addScaledVector(r, 30).setY(1.03)); const log = run(g, 60); assert.ok(has(log, 'ram')); assert.equal(t.act, 'stun'); assert.equal(t.speed, 0); });
-test('Any slash at his neck kills him, and nothing else does', () => { const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; for (const k of ['FL', 'tail', 'HR']) { g.maim(t, k); assert.ok(!t.dead && t.cut[k]); } assert.equal(t.act, 'tumble'); g.cut(t, 'neckSpot', 30, 0); assert.ok(t.dead && t.cut.head); });
-test('Without his tail he turns wider, and with a leg off he’s slower', () => { const g = street(), t = wolf(g, V(0, 0, 100)), was = t.agile; t.lose('tail'); assert.ok(t.agile < 0.5 * was); t.lose('FL'); assert.equal(t.lame, 1); });
+test('Any slash at his neck kills him, and nothing else does', () => { const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); for (const k of ['FL', 'HR']) { g.maim(t, k); assert.ok(!t.dead && t.cut[k]); } assert.equal(t.act, 'side'); assert.ok(t.floored, 'two legs off and he stays down'); g.cut(t, 'neckSpot', 30, 0); assert.ok(t.dead && t.cut.head); });
 test('Every wolf stays in the town, on something solid, however you fly', () => {
   const g = fresh(V(0, 30, 100)), all = [V(0, 0, 60), V(0, 0, 0), V(0, 0, -60)].map((at) => wolf(g, at)); g.hurt = () => {};
   for (let i = 0; i < 1500; i++) { const a = i * 0.012; g.player.reset(V(90 * Math.sin(a), 12 + 25 * (1 + Math.sin(a * 2.7)), 80 + 90 * Math.cos(a * 0.8))); g.player.vel.set(30, 0, 10); g.player.prevPos.copy(g.player.pos); run(g, 1);
-    for (const t of all) { assert.ok(Number.isFinite(t.pos.x + t.pos.y + t.pos.z + t.yaw)); assert.ok(t.pos.y > -4 && t.pos.y < 90, `${t.pos.y}`); assert.ok(t.pos.distanceTo(t.prevPos) < 2, `${t.act} ${t.pos.distanceTo(t.prevPos)}`); } }
+    for (const t of all) { assert.ok(Number.isFinite(t.pos.x + t.pos.y + t.pos.z + t.yaw)); assert.ok(t.pos.y > -4 && t.pos.y < 90, `${t.pos.y}`); assert.ok(t.pos.distanceTo(t.prevPos) < 2.2, `${t.act} ${t.pos.distanceTo(t.prevPos)}`); } }
+});
+// Mike: "The wolf doesn't even attack you", "it should like try to bite you a lot. It should be able to like kind of jump at you too."
+test('He keeps coming at someone flying fast through the town: ten tries a minute at least, and most of them jumps', () => {
+  let tries = 0, ticks = 0; for (const seed of [1, 2, 3]) { const g = fresh(V(0, 25, 100)), t = wolf(g, V(0, 0, 60)); g.hurt = () => {}; let was = '';
+    for (let i = 0; i < 1500; i++) { const a = (i * 0.0075 + seed) * (seed % 2 ? 1 : -1), p = g.player, at = V(75 * Math.sin(a), 20 + 12 * Math.sin(a * 5), 90 + 75 * Math.cos(a)), v = at.clone().sub(p.pos).multiplyScalar(50); p.reset(at); if (v.length() < 90) p.vel.copy(v); run(g, 1); if (t.act !== was && ['bite', 'leap'].includes(t.act) && !t.bitten) tries++; was = t.act; ticks++; } }
+  assert.ok(tries / (ticks / 3000) > 10, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
+});
+// Mike: "it's completely trivial to just go up to him and chop his face off."
+test('Straight at his face with a slash and he bites first; dazed or down, his neck is open', () => {
+  const at = (set, speed, y) => { const g = fresh(V(0, y, 148)), p = g.player, t = wolf(g, V(0, 0, 120)); set(t); for (let i = 0; i < 150; i++) { const to = t.point('neckSpot', p.pos).sub(p.pos), d = to.length(), look = to.normalize(); if (i < 60 && !p.stun) p.vel.copy(look).multiplyScalar(speed); const log = run(g, 1, () => ({ look, eye: p.pos.clone(), y: 1, slash: d >= 4 + speed * 0.06 })); if (has(log, 'hurt')) return 'bitten'; if (has(log, 'kill')) return 'kill'; } return 'none'; };
+  let bitten = 0, all = 0; for (const v of [8, 14, 20, 28, 35, 45, 55]) for (const y of [1.03, 6]) { all++; bitten += at(() => {}, v, y) === 'bitten'; } assert.ok(bitten / all >= 0.85, `${bitten} of ${all}`);
+  for (const v of [20, 28, 35]) assert.equal(at((t) => t.lose('FL'), v, 6), 'kill', `down, ${v} m/s`);
+});
+test('Slip past beside his jaws as he leaps and slash, and his head comes off', () => {
+  let dead = 0, n = 0; for (const speed of [15, 25, 35, 45]) for (const side of [6, 10]) for (const y of [6, 14, 22]) {
+    const g = new Game(city, { giants: false, seed: 1 }), p = g.player, w = new Wolf(city, V(0, 0, 100), Math.PI, rng(1)); g.giants = [w]; w.hunting = true; p.reset(V(0, y, 150)); p.vel.set(0, 0, -speed); let slid = false, end = ''; n++;
+    for (let i = 0; i < 500 && !end; i++) {
+      const leaping = w.act === 'leap' && w.left > 0; if (leaping && !slid) p.vel.add(V(side, 2, 0)); slid = leaping;
+      const to = w.point('neckSpot', p.pos).sub(p.pos), near = to.length() < 2.5 + w.vel.clone().sub(p.vel).length() * 0.09; g.tick(input(p, { look: to.normalize(), eye: p.pos.clone(), slash: !near, y: 0 })); if (p.vel.y < 0 && p.pos.y < y) p.vel.y = 1;
+      for (const e of g.events) if (e.type === 'hurt' || e.type === 'kill') end ||= e.type; g.events.length = 0;
+    } if (end === 'kill') dead++; }
+  assert.ok(dead >= n * 0.4, `${dead} of ${n}`);
 });

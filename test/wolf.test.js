@@ -4,7 +4,7 @@ import { V } from '../src/math.js';
 import { LEGS, WOLF, foot, moveWolf, wolfShape } from '../src/wolf-pose.js';
 const wolf = (o) => ({ pos: V(), yaw: 0, up: V(0, 1, 0), speed: 0, act: 'stand', t: 0, cut: {}, ...o });
 const play = (act, seconds, speed, cut, see) => { const w = wolf({ cut }); for (let i = 0; i < 20; i++) moveWolf(w, 1 / 60); w.act = act; w.speed = speed; w.dead = act === 'dead'; for (let i = 0; i < seconds * 60; i++) { w.t = i / 60; w.pos.z -= speed / 60; moveWolf(w, 1 / 60); see(w, i); } };
-const RUNS = [[4], [12], [25], [45], [60], [30, 'FL'], [30, 'HR']].map(([v, c]) => ['run', 2, v, c]), REST = [['stand', 1], ['sniff', WOLF.sniff.time], ['howl', WOLF.howl.time], ['crouch', WOLF.crouch.time], ['leap', 0.8], ['bite', WOLF.bite.time], ['land', WOLF.land.time], ['stun', WOLF.stun.time], ['tumble', WOLF.tumble.time, 0, 'FR'], ['dead', 1.4, 0, 'head']];
+const RUNS = [[4], [12], [25], [45], [60], [30, 'FL'], [30, 'HR']].map(([v, c]) => ['run', 2, v, c]), REST = [['stand', 1], ['sniff', WOLF.sniff.time], ['howl', WOLF.howl.time], ['crouch', WOLF.crouch.time], ['leap', 0.8], ['bite', WOLF.bite.time], ['land', WOLF.land.time], ['stun', WOLF.stun.time], ['side', WOLF.side.time, 0, 'FR'], ['dead', 1.4, 0, 'head']];
 for (const [act, seconds, speed = 0, cut] of [...RUNS, ...REST]) test(`${act}${speed ? ` at ${speed}` : ''}${cut ? ` without ${cut}` : ''}`, () => {
   let was; const planted = {};
   play(act, seconds, speed, cut ? { [cut]: true } : {}, (w, i) => {
