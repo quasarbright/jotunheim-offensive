@@ -1,5 +1,6 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { Ghost } from './ghost.js';
+import { Glint } from './twinkle.js';
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET, onFoot } from '../player.js';
@@ -88,6 +89,8 @@ function placeArm(k, hand, hint, skull, was, grip) {
 }
 // Which way an axe really points: a wrist only bends so far from the forearm, and the haft goes past the head, not into it.
 const WRIST = 1.7, HAT = 0.17;
+const COCK = { time: 0.13, back: 0.07, up: 0.02 }; // the tug as an axe gets ready: how long, and how far back along the axe and up (m)
+const STRAIN = { from: 0.45, most: 0.022 }; // the last seconds of a held slash, and how far her hands shake at the very end (m)
 const LINGER = { time: 0.36, hold: 0.6, sink: 0.08 }; // seconds she stays in the end of a cut, how much of that before she starts back, and how much deeper she sinks into it (radians)
 function haft(d, grip, fore, skull) {
   const bent = (most) => { const bend = d.angleTo(fore); if (bend > most) d.applyAxisAngle(dir(d.clone().cross(fore)), bend - most); }; d = dir(d.clone()); bent(WRIST);
@@ -235,18 +238,19 @@ function hatchet() {
 }
 const AXE_ENDS = [[V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)], BLADE.map(([y, z]) => V(0, y, z))]; // the corners of each axe that could touch the ground
 // A pulse of light through an axe the moment it's ready to swing: the steel lights up and a soft halo swells and fades. Each axe has its own.
+const GLINT = 0.24; // seconds a white star flashes on the blade as it gets ready
 export class Glow {
   constructor(blades) {
     const g = new THREE.RingGeometry(0, 1, 24, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 3, i * 3, i * 3 + 3); // soft to nothing at the rim
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.age = 0;
-    this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); halo.material.userData.shine = false; lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo, t: 9, w: 0, k: 0, on: false }; });
+    this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); halo.material.userData.shine = false; lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo, star: new Glint(b), t: 9, w: 0, k: 0, on: false }; });
   }
   // `ready` says for each hand whether its axe would cut if she let go now, or is cutting. It stays a little warm for as long as that lasts.
-  update(dt, ready, face) {
+  update(dt, ready, face, strain = 0, seen = true) {
     this.age += dt; const breath = 0.92 + 0.08 * Math.sin(this.age * 9);
     this.parts.forEach((o, i) => {
-      const on = !!ready[i]; if (on && !o.on) o.t = 0; o.on = on; o.t += dt; const { b, lit, halo, t } = o, k = o.k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2;
-      o.w = lerp(o.w, on ? 1 : 0, 1 - Math.exp(-(on ? 16 : 7) * dt)); const low = o.w * breath, at = Math.max(k * o.w, low * 0.5), shown = at > 0.003; lit.visible = halo.visible = shown; if (!shown) return;
+      const on = !!ready[i]; if (on && !o.on) o.t = 0; o.on = on; o.t += dt; const { b, lit, halo, t, star } = o, k = o.k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2;
+      o.w = lerp(o.w, on ? 1 : 0, 1 - Math.exp(-(on ? 16 : 7) * dt)); const low = o.w * lerp(breath, 1.25 + 0.75 * Math.sin(this.age * 60), strain), at = Math.max(k * o.w, low * 0.5), shown = at > 0.003; lit.visible = halo.visible = shown; star.update(on && seen && t < GLINT ? 1 - t / GLINT : 0, face, b); if (!shown) return;
       lit.material.opacity = 0.95 * at; halo.material.opacity = 0.8 * Math.max(k * o.w, low * 0.42); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4))); halo.quaternion.copy(b.quaternion).invert().multiply(face);
     });
   }
@@ -283,7 +287,6 @@ const HELD = {
   up: { handR: V(0.4, -0.02, 0.34), bladeR: V(0.72, -0.1, 0.7), handL: V(-0.4, -0.01, 0.33), bladeL: V(-0.72, -0.08, 0.7), elbowR: V(0.2, 0.2, 0.95), elbowL: V(-0.2, 0.2, 0.95), low: true }, // measured from the hips: however far she crouches, the hands stay low
 };
 // Both knees down, side by side, with the shins flat behind them.
-const PROUD = 0.16; // how far her hand and axe may be from her middle toward a wall she runs along: she's half a meter off it, and its boards stand out up to 0.32
 const BESIDE = 0.45; // how far her middle stays from a wall beside her, as drawn. Her body stops at 0.25
 const kneel = (q) => { q.footL.set(-0.2, -1.03, 0.19); q.footR.set(0.2, -1.03, 0.19); };
 const swooping = (tilt, x) => smooth((Math.abs(tilt) - 0.3) / 0.45) * (1 - x); // the slants, between level and the X
@@ -292,7 +295,7 @@ const swooping = (tilt, x) => smooth((Math.abs(tilt) - 0.3) / 0.45) * (1 - x); /
 // A swing aimed steeply up or down levels out once it's past the middle, so it ends out in front and never wraps back over or under you.
 const STEEP = 0.9, CHEST = 0.3, SHOULDER = 0.36, Z = V(0, 0, 1), X = V(1, 0, 0);
 // The X is for steep flying. In between she's never held half in one and half in the other: past this slant the arms go over to the X in a moment, and back again a little below it.
-const STEEPER = { on: 1.15, off: 1.0, time: 0.24 };
+const STEEPER = { on: 1.15, off: 1.0, time: 0.42 };
 const swivel = (a, b, k) => { a = dir(a.clone()); b = dir(b.clone()); return a.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(a, b), k)); }; // turns one way into another at an even pace
 function arc(e, tilt, aim, torso, level = 0, x = 0) {
   tilt -= 0.3 * Math.exp(-((tilt / 0.3) ** 2)); // a level cut still comes down a little, so you see the flat of the blades and it crosses the middle of what it cuts
@@ -395,7 +398,7 @@ const EMPTY = new THREE.BufferGeometry();
 const mix = (q, u, k) => { for (const n in u) if (u[n] && u[n].isVector3) q[n].lerp(u[n], k); else if (typeof u[n] === 'number') q[n] = lerp(q[n] || 0, u[n], k); };
 export class PlayerArt {
   constructor(scene) {
-    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
+    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.cocked = [-1, -1]; this.strained = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades);
     this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
@@ -410,6 +413,23 @@ export class PlayerArt {
   steepen(tilt, dt, cutting) {
     const now = !this.windup; if (!cutting || now) this.steep = Math.abs(tilt) > (this.steep && !now ? STEEPER.off : STEEPER.on);
     this.steeped = now ? +this.steep : clamp(this.steeped + (cutting ? 0 : this.steep ? 1 : -1) * dt / STEEPER.time, 0, 1); return smooth(this.steeped);
+  }
+  // Running along a wall, the arm next to it is straight and trails behind her, with her knuckles on the boards and the axe in line with it. Mike: "your hand is dragging behind you with your arm straight", "touching the wall but not inside of it".
+  // The boards stand out from the wall by up to a third of a meter and go by too fast to follow, so her hand rides on the ones that stand out furthest around it (boards.js).
+  // Her boots land on those boards too, not in them.
+  boots(n, shown, dt) {
+    const inv = this.group.quaternion.clone().invert(), out = n.clone().setY(0).normalize(), own = out.clone().applyQuaternion(inv), lift = this.lifted ||= { L: 0, R: 0 };
+    for (const s of ['L', 'R']) { const f = shown['foot' + s], at = f.clone().add(V(0, 0.08, 0)).applyQuaternion(this.group.quaternion).add(this.group.position), d = this.boards.hit(at.addScaledVector(out, 0.7), out.clone().negate(), 0.8); lift[s] = Math.max(d === null ? 0 : 0.8 - d, lift[s] - 2.5 * dt, 0); if (lift[s]) shown['foot' + s] = f.clone().addScaledVector(own, lift[s]); }
+  }
+  trail(p, { on, side, climb, shown, chest, hips, rot, pos }, dt) {
+    const o = this.dragging ||= { k: 0, off: 0, side: 1, n: V(1, 0, 0), way: V(0, 0, -1) }; if (on) { const n = o.n.copy(p.wallNormal).setY(0).normalize(), v = p.wallRun && p.wallRun.way || p.vel; if (o.side !== side && side) { o.side = side; o.k = 0; } o.way.copy(v).addScaledVector(n, -v.dot(n)); if (o.way.lengthSq() > 0.01) o.way.normalize(); }
+    const i = o.side > 0 ? 1 : 0, s = 'LR'[i], roped = this.ropes[i].on; o.k = clamp01(o.k + (on ? dt / 0.12 : -dt / 0.15)); const k = smooth(o.k) * (1 - smooth(climb)) * (1 - smooth(roped)); if (k <= 0) { if (!o.k) o.off = 0; return; }
+    const from = V(o.side * B.shoulder, B.spine - 0.035, 0).applyQuaternion(chest).add(hips).applyQuaternion(rot).add(pos), into = o.n.clone().negate(), palm = i === HANDS.hook ? 0.075 : 0.06, back = o.way.clone().multiplyScalar(-1), low = V(0, -1, 0).addScaledVector(back, back.y).normalize();
+    let far = null; for (let q = 0; q < 6; q++) { const at = from.clone().addScaledVector(back, q * 0.3 - 0.1).addScaledVector(low, 0.12 + q * 0.09), base = at.addScaledVector(o.n, 0.6), d = this.boards ? this.boards.hit(base, into, 1.8) : p.world ? p.world.raycast(base, into, 1.8, OBSTACLE)?.dist ?? null : null; if (d !== null && (far === null || d - 0.6 < far)) far = d - 0.6; }
+    const want = far === null ? 0.1 : far - palm; o.off = o.off ? Math.min(want, lerp(o.off, want, 1 - Math.exp(-9 * dt))) : want; // out at once for a board that stands further out, and back in slowly
+    const long = B.upperArm + B.foreArm - 0.006, out = clamp(o.off, -0.3, long * 0.8), way = back.clone().multiplyScalar(0.84).addScaledVector(low, 0.54).normalize().multiplyScalar(Math.sqrt(long * long - out * out)).addScaledVector(into, out), inv = rot.clone().invert(), at = from.clone().add(way).sub(pos).applyQuaternion(inv), dirTo = (v) => dir(v.applyQuaternion(inv));
+    shown['hand' + s] = shown['hand' + s].clone().lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), k); shown['elbow' + s] = shown['elbow' + s].clone().lerp(dirTo(o.n.clone().multiplyScalar(0.6).addScaledVector(low, -0.8)), k);
+    shown['blade' + s] = dir(shown['blade' + s].clone().lerp(dirTo(back.clone().multiplyScalar(0.84).addScaledVector(low, 0.54).normalize().addScaledVector(o.n, 0.02)), k)); shown['edge' + s] = dir(shown['edge' + s].clone().lerp(dirTo(low.clone().multiplyScalar(0.84).addScaledVector(back, -0.54)), k)); // the flat of the axe lies along the wall
   }
   // Running on a wall she can go any way: along it, straight up, over the top of a swing and back. `turn` is that way as an angle on the wall, 0 to her right as she faces it, a quarter turn straight up.
   // She faces along the wall when she runs along it and the wall itself when she climbs, turning smoothly through everything between, and her body tips toward where she's going and toward the hook that swings her.
@@ -617,7 +637,8 @@ export class PlayerArt {
     const hers = dt * (p.primed || cutting ? p.own || 1 : 1); // in Focus the world is slow and her slashes aren't
     if ((p.primed || cutting || held)) {
       const between = (n) => (!p.slice ? 0 : p.slice.was && p.slice.was[n] !== undefined ? lerp(p.slice.was[n], p.slice[n] || 0, alpha) : p.slice[n] || 0); // drawn between two steps, like everything else
-      const legs = [q.footL.clone(), q.footR.clone()], low = { y: q.y, roll: q.roll, sole: q.sole, toe: q.toe, feet }, onWall = !p.grounded && !!(p.wallRun || p.wallSlide || p.slammed), bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn, tilt = between('tilt'), steep = this.steepen(tilt, dt, cutting), aim = p.sliding ? clamp(between('pitch'), -0.2, 0.35) : between('pitch') * (tilt * between('pitch') < 0 ? 1 - 0.5 * steep : 1), level = p.slice && p.slice.cross !== undefined ? between('cross') : 0, slid = p.sliding, x = Math.max(steep, level), up = clamp(tilt / 1.4, -1, 1);
+      const wound = this.wound = p.primed && p.winds && p.winds.some((w) => w !== null) ? p.winds.map((w) => w ?? 0) : [0, 0].fill(clamp01(this.windup / SLASH.windup)), short = !cutting && Math.max(...wound) < 1;
+      const legs = [q.footL.clone(), q.footR.clone()], low = { y: q.y, roll: q.roll, sole: q.sole, toe: q.toe, feet }, onWall = !p.grounded && !!(p.wallRun || p.wallSlide || p.slammed), bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn, tilt = between('tilt'), steep = this.steepen(tilt, dt * (this.windup < 0.6 ? 1.75 : 1), cutting), aim = p.sliding ? clamp(between('pitch'), -0.2, 0.35) : between('pitch') * (tilt * between('pitch') < 0 ? 1 - 0.5 * steep : 1), level = p.slice && p.slice.cross !== undefined ? between('cross') : 0, slid = p.sliding, x = Math.max(steep, level), up = clamp(tilt / 1.4, -1, 1);
       // Winds up on the target's side. If the side changes while holding, the arms sweep round the front, along the first half of a cut and back up the mirrored one.
       if (!this.windup) { this.turn = side; this.short = 1; } else if (!cutting) this.turn += clamp(side - this.turn, -hers * 8, hers * 8); if (!cutting) this.short = 1 - clamp01(this.windup / 0.1); this.windup += hers; const lone = cutting && p.cutHands && p.cutHands[0] !== p.cutHands[1] ? 1 : 0;
       const u = (1 - this.turn) / 2, across = 0.5 - 0.5 * Math.cos(u * Math.PI), round = Math.min(across, 1 - across) * (1 - x), quick = 1 - (1 - clamp01(since / 0.15)) ** 2.2, swung = !cutting ? 0 : this.bite && since > BITE.from ? lerp(1 - (1 - BITE.from / 0.15) ** 2.2, 1, 1 - (1 - clamp01((since - BITE.from) / BITE.time)) ** 1.5) : quick, e = cutting ? lerp(Math.max(round, 0.3 * this.short), 1, swung) : round; /* with no time to wind up she whips it round from her side */
@@ -633,17 +654,28 @@ export class PlayerArt {
       if (cutting) { // the hands are done early, then the weight keeps going: hips catch up, chest sinks past them, legs swing round last
         const after = clamp01((since - 0.1) / 0.16), carry = after * after * (3 - 2 * after); q.hips = lerp(q.hips, q.hips + 0.27, slid ? 0 : carry); q.twist += (0.12 + 0.5 * lone) * carry; q.roll -= 0.22 * lone * carry * (1 - x); q.pitch += (0.08 + 0.14 * Math.max(0, -up) - 0.16 * Math.max(0, up)) * carry; for (const n of ['bladeL', 'bladeR']) q[n].applyAxisAngle(V(Math.sin(tilt), Math.cos(tilt), 0), 0.12 * carry * (1 - x)); if (!p.grounded) { q.footL.z += (0.25 + 0.2 * lone) * carry * (1 - x); q.footR.z -= (0.3 + 0.2 * lone) * carry * (1 - x); }
       } else {
-        const lift = (1 - smooth(this.windup / 0.17)) * smooth(-tilt / 0.6); if (lift > 0) for (const [s, k] of [['L', -1], ['R', 1]]) { q['hand' + s].lerp(V(k * 0.6, 0.6, -0.1), lift); q['blade' + s].lerp(V(k * 0.5, 0.85, 0.1), lift); } // the arms go up and out to their own sides, then fold back behind the head
-        const round = (1 - smooth(this.windup / 0.2)) * (1 - x) * smooth((tilt + 0.6) / 0.3); if (round > 0) { q.handL.lerp(V(0.1, 0.3, -0.62), round); q.bladeL.lerp(V(1, 0.1, -0.2), round); } // the far axe comes round the front and the outside, not through the legs or the chest
+        const by = (i) => wound[u > 0.5 ? 1 - i : i], late = (i) => 1 - smooth((by(i) - 0.15) / 0.5); /* `q` is still as wound up on the right */ for (const [s, k, i] of [['L', -1, 0], ['R', 1, 1]]) { const lift = late(i) * smooth(-tilt / 0.6); if (lift <= 0) continue; q['hand' + s].lerp(V(k * 0.6, 0.6, -0.1), lift); q['blade' + s].lerp(V(k * 0.5, 0.85, 0.1), lift); } // the arms go up and out to their own sides, then fold back behind the head
+        const round = late(0) * (1 - x) * smooth((tilt + 0.6) / 0.3); if (round > 0) { q.handL.lerp(V(0.1, 0.3, -0.62), round); q.bladeL.lerp(V(1, 0.1, -0.2), round); } // the far axe comes round the front and the outside, not through the legs or the chest
         const breath = Math.sin(this.windup * 7.5) * clamp01(this.windup * 2 - 0.4); q.twist -= 0.06 * breath; q.pitch -= 0.03 * breath; q.handL.y += 0.014 * breath; q.handR.y += 0.02 * breath; if (!p.grounded) { q.footL.add(V(0, 0.03, 0.05).multiplyScalar(breath)); q.footR.add(V(0, -0.02, -0.06).multiplyScalar(breath)); } } // held tight, never frozen
       const far = cutting ? +(u > 0.5) : clamp01((across - 0.35) / 0.3); if (far) { const other = flip(copy(q)); for (const n in q) { if (q[n].lerp) q[n].lerp(other[n], far); else q[n] = lerp(q[n], other[n], far); } }
+      // Each arm winds up for itself, from low at her side till its axe is ready, and she turns into it with the one that's furthest. An axe that isn't in the swing stays back, for balance.
+      for (const [s, k, i] of [['L', -1, 0], ['R', 1, 1]]) {
+        if (cutting) { if (p.attacking && p.cutHands && !p.cutHands[i]) { q['hand' + s].set(k * 0.52, 0.02, 0.26); q['blade' + s].set(k * 0.55, -0.45, 0.6); q['elbow' + s].set(k * 0.3, 0.1, 0.8); q['edge' + s].set(0, -1, 0); } continue; }
+        const low = 1 - smooth(wound[i] / 0.55); if (low) { q['hand' + s].lerp(V(k * 0.46, -0.04, -0.12), low); q['blade' + s].lerp(V(k * 0.35, -0.5, -0.8), low); q['elbow' + s].multiplyScalar(1 - low); }
+        const c = this.cocked[i] = wound[i] >= 1 ? this.cocked[i] + hers : -1, snap = c < 0 ? 0 : Math.sin(Math.PI * clamp01(c / COCK.time)) * (1 - x), back = q['blade' + s]; if (snap) q['hand' + s].addScaledVector(back, COCK.back * snap).y += COCK.up * snap; // a short tug further back as it locks in
+      }
+      if (!cutting) {
+        const most = smooth(Math.max(...wound)), left = p.primed && p.holds > 0 ? clamp01(1 - p.holds / STRAIN.from) : 0; q.twist *= lerp(0.35, 1, most); q.roll *= lerp(0.5, 1, most);
+        if (left > 0) { const t = this.strain = (this.strain || 0) + hers, k = STRAIN.most * left; for (const [s, i] of [['L', 0], ['R', 1]]) { q['hand' + s].add(V(Math.sin(t * 71 + i * 2), Math.sin(t * 83 + i), Math.sin(t * 64 + i * 3)).multiplyScalar(k)); q['blade' + s].add(V(Math.sin(t * 77 + i), Math.sin(t * 69 + i * 2), 0).multiplyScalar(k * 2.5)); } q.twist += Math.sin(t * 58) * k; q.roll += Math.sin(t * 47) * k * 0.7; } // she can't hold it any longer: she shakes, harder and harder, and then swings by herself
+        this.strained = left;
+      } else { this.cocked = [-1, -1]; this.strained = 0; }
       if (slid) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.hips = 0.1; } // the knees and the lean stay as they are, only the arms and chest swing
       if (p.grounded && !still && !slid) { // her legs go on running under it. Only a slow walk plants its foot for the cut
         const lead = side > 0 ? ['footL', 'footR'] : ['footR', 'footL'], swing = cutting ? smooth(since / 0.07) * (1 - smooth((since - 0.24) / 0.08)) : 0, plant = swing * (1 - smooth((run - 0.3) / 0.4)); q.footL.copy(legs[0]).lerp(V(-0.2, -1, lead[0] === 'footL' ? -0.52 : 0.5), plant); q.footR.copy(legs[1]).lerp(V(0.2, -1, lead[0] === 'footR' ? -0.52 : 0.5), plant); q.y -= 0.16 * plant + 0.05 * (swing - plant); }
       if (onWall) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.y = low.y; q.sole = low.sole; q.toe = low.toe; q.roll = lerp(q.roll, low.roll, 0.6); q.hips = 0.12; // for something under her she bends right down past her knees and out from the wall, and for something over her she stretches up at it
         const over = p.wallRun ? between('over') : 0, down = Math.max(0, -over), rise = Math.max(0, over), hit = cutting ? smooth(since / 0.12) : 0.35; if (over) { q.pitch += (0.5 * down - 0.4 * rise) * lerp(0.4, 1, hit) * (1 - climb); q.roll += -side * 0.4 * down * hit * (1 - climb) + 0.55 * down * hit * climb * (this.turn < 0 ? -1 : 1); q.twist += 0.5 * down * hit * climb * (this.turn < 0 ? -1 : 1); q.y += (-0.16 * down + 0.1 * rise) * hit; q.head = lerp(q.head, 0.35 * down - 0.35 * rise, 0.8); } } // on a wall too: only the arms and chest are the slash's
-      if (cutting) { fast = 90; rate = 60; feet = onWall ? low.feet : p.grounded && run > 0.3 ? 26 : 16; } else { fast = this.turn === before ? 20 : 45; rate = this.turn === before ? 16 : 30; }
-    } else this.windup = 0;
+      if (cutting) { fast = 90; rate = 60; feet = onWall ? low.feet : p.grounded && run > 0.3 ? 26 : 16; } else { fast = this.turn === before ? (short || this.strained ? 45 : Math.min(...wound) < 1 ? 38 : 26) : 45; rate = this.turn === before ? 16 : 30; }
+    } else { this.windup = 0; this.cocked = [-1, -1]; this.strained = 0; }
     // With a hand on a rope the chest can't wind up quite so far, or that arm would have to go through her.
     if (hung && (p.primed || cutting || held)) { let worst = 0; roped.forEach((on, i) => { if (on) worst = Math.max(worst, strain(i ? 1 : -1, wayTo(i).applyQuaternion(this.hang.clone().invert()).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-q.pitch, q.twist, q.roll, 'YXZ')).invert()))); }); q.twist *= lerp(1, 0.3, smooth((worst - 55) / 60)); }
     { const long = this.tumble ? Math.max(this.spun, smooth(this.tumble.left / 1.2)) : hung && !cutting ? this.spun : 0; if (long > 0.01) { q.footL.lerp(V(-0.15, -0.9, 0.16), 0.75 * long); q.footR.lerp(V(0.13, -0.96, 0.02), 0.75 * long); } } // flung out long behind the turn
@@ -686,10 +718,6 @@ export class PlayerArt {
     if (this.brace.k > 0.05) for (const s of ['L', 'R']) { // the axe in her free hand stays out of the wall she hangs on
       const h = o['hand' + s], b = dir(o['blade' + s]), wall = lerp(-0.34, -0.64, this.brace.on) - 0.6 * (1 - this.brace.k); h.z = Math.max(h.z, (wall + 0.16) / 0.9); const most = (wall - h.z * 0.9) / 0.98; if (b.z >= most) continue; const f = Math.sqrt((1 - most * most) / Math.max(0.01, b.x * b.x + b.y * b.y)); b.x *= f; b.y *= f; b.z = most; o['blade' + s].copy(b);
     }
-    if (wr && p.wallNormal && climb < 1 && !cutting && !p.primed && !held) for (const s of ['L', 'R']) { // running along a wall, the near hand and all of its axe stay outside the boards and logs that stand out from it (FLUSH in simple.js)
-      const n = p.wallNormal.clone().applyQuaternion(rot.clone().invert()), h = o['hand' + s], b = dir(o['blade' + s]), least = -PROUD, at = h.x * 0.88 * n.x + (h.y - 0.08) * n.y + h.z * 0.9 * n.z, off = Math.max(0, least - at) * (1 - climb); h.add(V(off * n.x / 0.88, off * n.y, off * n.z / 0.9));
-      const lean_ = (least + 0.03 - Math.max(at, least)) / 0.98, was = b.dot(n); if (was < lean_) o['blade' + s].copy(dir(b.addScaledVector(n, -was).setLength(Math.sqrt(1 - lean_ * lean_)).addScaledVector(n, lean_)));
-    }
     // An arm on a rope points along it, whatever the rest of her is doing.
     if (p.vault && p.vault.at) { // the planted hand stays on the edge while she goes past it, as far as her arm reaches
       const u = p.vault.t / p.vault.time, k = p.vault.side < 0 ? -1 : 1, on = clamp01(u / 0.08) * (1 - smooth((u - 0.62) / 0.2)), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), to = p.vault.at.clone().add(V(0, 0.06, 0)).sub(this.group.position).applyQuaternion(this.group.quaternion.clone().invert()), root = V(k * B.shoulder, B.spine, -0.03).applyQuaternion(turn).add(V(0, B.pelvis + o.y, 0)), arm = to.sub(root).clampLength(0, ARM), at = root.add(arm); o[k > 0 ? 'handR' : 'handL'].lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), on);
@@ -706,13 +734,15 @@ export class PlayerArt {
       if (wr && p.wallNormal) { const n = p.wallNormal.clone().applyQuaternion(rot.clone().invert()); at.addScaledVector(n, Math.max(0, -0.34 - at.dot(n))); } // never into the wall she's running on
       const from = shown['hand' + s] || o['hand' + s]; shown['hand' + s] = from.clone().lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), smooth(r.on)); shown['elbow' + s] = shown['elbow' + s].clone().multiplyScalar(1 - r.on);
     });
+    this.trail(p, { on: !!(wr && p.wallNormal && !cutting && !p.primed && !held && !p.vault), side, climb, shown, chest, hips, rot, pos }, dt);
     // One hand on a rope and the other swinging: the free arm and its axe go round the rope arm, always on the side they came from.
     this.ropes.forEach((r, i) => {
       const f = 1 - i, S = 'LR'[i], F = 'LR'[f]; if (!r.on || this.ropes[f].on) { if (this.ropes[f].on || !r.on) this.shove[f].multiplyScalar(1 - k(12)); return; }
       const h = shown['hand' + F], push = clear([V((i ? 1 : -1) * B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips), V(shown['hand' + S].x * 0.88, shown['hand' + S].y - 0.08, shown['hand' + S].z * 0.9)], [V((f ? 1 : -1) * B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips), V(h.x * 0.88, h.y - 0.08, h.z * 0.9)], dir(shown['blade' + F]), this.sides, i);
       this.shove[f].lerp(push.multiplyScalar(r.on), k(cutting ? 60 : 40)); const by = this.shove[f]; shown['hand' + F] = h.clone().add(V(by.x / 0.88, by.y, by.z / 0.9));
     });
-    const axeOf = (j, i) => (this.ropes[i].out ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], o['edge' + 'LR'[i]]) });
+    if (wr && p.wallNormal && this.boards) this.boots(p.wallNormal, shown, dt);
+    const axeOf = (j, i) => (this.ropes[i].out ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], (shown['edge' + 'LR'[i]])) });
     // Arms and axes that would pass through each other, or through her, are moved apart until they don't.
     const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
     let j; for (let round = 0; ; round++) {
@@ -723,8 +753,8 @@ export class PlayerArt {
     } this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.blades.forEach((g, i) => {
       const s = i ? 'R' : 'L', side = i ? 1 : -1, r = this.ropes[i], d = j['haft' + s]; g.position.copy(j['grip' + s]);
-      g.quaternion.copy(facing(d, o['edge' + s]));
-      r.line = r.out ? Math.min(1, (r.line || 0) + dt / 0.03) : Math.max(0, (r.line || 0) - dt / (cutting ? 0.05 : 0.18)); if (r.line) { const fore = dir(j['wrist' + s].clone().sub(j['elbow' + s])); g.quaternion.slerp(facing(fore, o['edge' + s]), smooth(r.line)); } // it comes back in line with her arm, then turns to where she holds it
+      g.quaternion.copy(facing(d, shown['edge' + s]));
+      r.line = r.out ? Math.min(1, (r.line || 0) + dt / 0.03) : Math.max(0, (r.line || 0) - dt / (cutting ? 0.05 : 0.18)); if (r.line) { const fore = dir(j['wrist' + s].clone().sub(j['elbow' + s])); g.quaternion.slerp(facing(fore, shown['edge' + s]), smooth(r.line)); } // it comes back in line with her arm, then turns to where she holds it
       if (!r.out && p.grounded && !p.victor && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); } } // the last bit, measured on the axe itself
       if (this.brace.k > 0.3) { const off = this.brace.n.clone().applyQuaternion(rot.clone().invert()); for (let n = 0; n < 6; n++) { // a cut made hanging on a wall slides along it, however she's turned (`off` is the way out from the wall)
         const way = V(0, 0, -1).applyQuaternion(g.quaternion), least = Math.min(0, ...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).dot(off))), wall = Math.min(-0.02, lerp(-0.4, -0.7, this.brace.on) - g.position.dot(off)); if (least >= wall) break;
@@ -743,7 +773,7 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, p.attacking ? p.cutHands : p.primed ? p.winds.map((w) => w >= 1) : [false, false], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
+    this.glow.update(dt, p.attacking ? p.cutHands : p.primed ? p.winds.map((w) => w >= 1) : [false, false], rot.clone().invert().multiply(this.eye || rot), p.primed ? this.strained : 0, p.primed); // the halo faces the camera
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt }); this.ghost.update({ focus: p.focus, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);

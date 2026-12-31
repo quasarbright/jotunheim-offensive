@@ -19,3 +19,15 @@ export class Ready {
   }
   dispose() { for (const m of this.parts) { this.scene.remove(m); m.material.dispose(); } this.parts[0].geometry.dispose(); }
 }
+// The same star, small and quick, on an axe that has just got ready: it flashes at its largest and turns as it shrinks away. It keeps its size on the screen, since the camera falls back when she's fast. `left` runs from 1 to 0.
+const NEAR = 4.2;
+export class Glint {
+  constructor(blade) {
+    const g = star(); this.parts = [[0x0b4fc4, 1.4, 0.7], [0xffffff, 1, 1]].map(([color, k, opacity], i) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.renderOrder = 8 + i; m.frustumCulled = m.visible = false; m.position.set(0, -0.08, -0.79); m.material.userData.shine = !!i; m.userData.k = k;
+      m.onBeforeRender = (r, scene, camera) => { const e = m.matrixWorld.elements, c = camera.matrixWorld.elements, far = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]), s = Math.min(4, Math.max(1, far / NEAR)); for (let q = 0; q < 11; q++) if (q % 4 < 3) e[q] *= s; m.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, m.matrixWorld); }; blade.add(m); return m; });
+  }
+  // `face` turns a flat thing toward the camera, as for the halo.
+  update(left, face, blade) {
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (1 - left) * 0.8); for (const m of this.parts) { m.visible = left > 0; if (!m.visible) continue; m.scale.setScalar(m.userData.k * 0.95 * Math.sqrt(left)); m.quaternion.copy(blade.quaternion).invert().multiply(face).multiply(turn); }
+  }
+}
