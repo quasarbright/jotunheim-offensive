@@ -5,6 +5,7 @@ import { V, city, fresh, input, has } from './help.js';
 import { BigWitch } from '../src/bigwitch.js';
 import { GRAND, SCORE, TICK } from '../src/config.js';
 import { dir, rng } from '../src/math.js';
+import { flySpell, strayed } from '../src/parry.js';
 
 const FAR = V(0, 1.03, 175), LIES = V(2, 0, 118), AT = V(0, 5, 104);
 const met = (dead = true, pos = FAR) => { const g = fresh(pos.clone()), t = g.addBigWitch(AT.clone()); t.here = 1; t.next('wait', 99); g.events.length = 0; if (dead) { g.graves.push({ at: LIES.clone(), yaw: 0, kind: 1, warrior: true, left: 60, up: false }); t.grave = g.graves[0]; t.next('raise', GRAND.raise); } return { g, t, p: g.player }; };
@@ -40,3 +41,11 @@ test('Wherever one of the dead lies, she finds room beside him or over him', () 
 test('Only what died in the streets can get up, for a while, and only so many', () => {
   const g = fresh(FAR.clone()); for (let i = 0; i < GRAND.keeps + 2; i++) g.killGiant(g.addGiant(V(i * 12 - 40, 0, 60), 0), 30, 0); g.killGiant(g.addWitch(V(0, 30, 60)), 30, 0); assert.equal(g.graves.length, GRAND.keeps); for (const o of g.graves) o.left = 0.01; g.tick(input(g.player)); assert.equal(g.graves.length, 0);
 });
+test('Only losing her head kills her: a slash on her body does nothing at all', () => {
+  const m = met(false), { t, g, p } = m, at = t.point('pelvis').add(V(0, 0, 3.2)); const log = play(m, 120, () => at, (i) => i === 60); assert.equal(t.dead, false); assert.equal(t.live.length, 2); assert.ok(has(log, 'graze')); assert.ok(!has(log, 'dull') && !has(log, 'evade') && !has(log, 'kill')); assert.equal(g.kills, 0); void p;
+});
+test('A star that hits her opens her guard and stops what she’s doing, and doesn’t kill her or take a hand', () => {
+  for (const sent of [true, false]) { const m = met(), { t, g } = m; play(m, 30, FAR); const w = g.addWitch(V(0, 20, 130)); w.here = 1; w.spell = { pos: t.point('neckSpot').clone(), was: t.point('neckSpot').add(V(0, 0, 4)), vel: V(0, 0, -40), goal: sent ? { giant: t, part: 'neckSpot' } : null }; if (sent) flySpell(g, w); else strayed(g, w); assert.equal(w.spell, null); assert.equal(t.dead, false); assert.equal(t.live.length, 2); assert.ok(t.opened > 0 && t.stage !== 'raise'); w.dead = true;
+    const near = by(t, 0); play(m, 40, () => near); assert.ok(!t.guards(near), 'her neck is bare'); play(m, 160, () => near); assert.ok(t.guards(near), 'and then her hands are back'); }
+});
+test('A laser takes her head off too, as it does a giant’s', () => { const m = met(false); m.g.laserCut(m.t, 'neckSpot', V(0, 0, -1), true); assert.ok(m.t.dead); });

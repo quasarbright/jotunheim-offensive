@@ -2,17 +2,33 @@
 import { THREE, V, clamp01, dir } from '../math.js';
 import { HexArt } from './hex.js';
 import { WitchArt } from './witch.js';
+import { through, CLEAN } from './limb.js';
+import { Halos, BEAT, beatNow, poly } from './look.js';
 import { GRAND } from '../config.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 9, SIDES = ['L', 'R'], NONE = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 
+// Her neck and hands glow like a giant's weak spots, on the same beat. "the big witch should have visible weak spots on the neck and heads" (Mike, who most likely meant hands).
+const SPOT = { neck: 1, handL: 2, handR: 3 }, GLOW = `mix(vec3(${BEAT.low.join()}), vec3(${BEAT.high.join()}), uBeat)`, FALL = { time: 1.5, drop: 20, lean: 0.9 }; // how her body goes down once her head is off
+const plainIce = poly({ side: THREE.DoubleSide, rim: 0.5 }); { const was = plainIce.onBeforeCompile; plainIce.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += 0.3 * vColor.rgb;'); }; plainIce.customProgramCacheKey = () => 'grandbits'; }
+// Which weak spot each corner of her belongs to, by the bones that carry it.
+function spotted(g, names) {
+  if (g.attributes.weak) return; const I = g.attributes.skinIndex, W = g.attributes.skinWeight, P = g.attributes.position, out = new Float32Array(P.count);
+  for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) { const n = names[I.getComponent(i, k)], w = W.getComponent(i, k); if (w > 0.3 && SPOT[n] && (n !== 'neck' || Math.hypot(P.getX(i), P.getZ(i)) < 0.075)) out[i] = SPOT[n]; }
+  g.setAttribute('weak', new THREE.BufferAttribute(out, 1));
+}
+const glows = (m, lit) => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'grand'; m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, lit);
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float weak; varying float vWeak;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWeak = weak;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWeak; uniform vec3 uSpots; uniform float uBeat;').replace('#include <opaque_fragment>', `{ float on = vWeak < 0.5 ? 0.0 : vWeak < 1.5 ? uSpots.x : vWeak < 2.5 ? uSpots.y : uSpots.z; outgoingLight = mix(outgoingLight, ${GLOW} * (0.82 + 0.3 * abs(normal.y)), on * min(1.0, vWeak)); }\n#include <opaque_fragment>`); }; };
+
 export class BigHexArt extends HexArt {
-  constructor(scene) { super(scene, GRAND.size); this.neck = true; /* cut there, not wherever the axe came by */ this.next = 0; }
+  constructor(scene) { super(scene, GRAND.size); this.next = 0; this.names = this.body.parts.map((p) => p[0]); spotted(this.body.mesh.geometry, this.names); this.lit = { uSpots: { value: V(1, 1, 1) }, uBeat: { value: 0.5 } }; glows(this.material, this.lit); this.halos = new Halos(); scene.add(this.halos.points); }
   update(t, alpha, dt) {
-    if (this.death || this.broken) return super.update(t, alpha, dt);
+    if (this.death || this.broken) { for (const n of ['neckSpot', 'handL', 'handR']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
     const h = smooth(t.here), gone = 1 - h, k = t.raising, pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5); this.off = SIDES.map((s) => t.injured[s] > 0);
     WitchArt.prototype.update.call(this, dt, { pos: pos.add(V(0, 0.5 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: t.hands, charge: 0.9 * smooth(k * 3), look: -0.3, spin: SPIN * gone ** 1.2, turn: -SPIN * GRAND.fade * gone ** 2.2 / 2.2, here: h }, this.eye);
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
+    this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); this.halos.set('neckSpot', this.out(this.j.neck), null, 4, 0.85 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 3, this.off[i] ? 0 : 0.6 * h));
     // Light runs from her raised hand down to the one she's raising.
     if (k > 0 && t.grave && dt > 0 && (this.next -= dt) <= 0) { this.next = 0.12 - 0.07 * k; const at = t.grave.at.clone().add(V((Math.random() - 0.5) * 5, 1 + 10 * k * Math.random(), (Math.random() - 0.5) * 5)); this.storm.bolt(() => this.tip('L'), () => at, { life: 0.14, w: 0.02 + 0.03 * k, bow: 0.5, hot: 1.1, piece: 0.8 }); }
     this.spell.update(dt, pos, 0, 1); this.ready.update(dt, false, pos, this.eye);
@@ -20,4 +36,29 @@ export class BigHexArt extends HexArt {
   // Where her arm ends once the hand is off, for the water out of it.
   stubAt(_, s) { const at = this.out(this.j['wrist' + s]); return { at, way: dir(at.clone().sub(this.out(this.j['elbow' + s]))) }; }
   held() { return this.tip('L').add(V(0, 0.9, 0)); } // the star is over the hand that raises
+  // Her as she stands now, in two solid pieces: the head with all her hair, and the rest. `sweep`: the way the blades went, which tips the cut a little.
+  halved(sweep) {
+    this.group.updateMatrixWorld(true); const mesh = this.body.mesh, g = mesh.geometry, I = g.attributes.skinIndex, W = g.attributes.skinWeight, C = g.attributes.color, up = V(0, 1, 0).applyQuaternion(this.group.quaternion), at = this.j ? this.out(this.j.neck) : V(), n = up.clone().addScaledVector(sweep, -0.35 * sweep.dot(up)).normalize(), of = [[[], []], [[], []]], v = V(); mesh.skeleton.update();
+    const bone = (i) => { let best = 0, k = 0; for (let q = 0; q < 4; q++) if (W.getComponent(i, q) > best) { best = W.getComponent(i, q); k = I.getComponent(i, q); } return this.names[k]; };
+    for (let i = 0; i < I.count; i += 3) { const b = bone(i), side = /^(head|hair)/.test(b) ? 0 : b === 'neck' ? null : 1, tri = [0, 1, 2].map((k) => mesh.getVertexPosition(i + k, V()).applyMatrix4(mesh.matrixWorld)), s = side ?? (v.copy(tri[0]).add(tri[1]).add(tri[2]).divideScalar(3).sub(at).dot(n) > 0 ? 0 : 1); if (tri[0].distanceToSquared(tri[1]) < 1e-9) continue; tri.forEach((q, k) => { of[s][0].push(q.x, q.y, q.z); of[s][1].push(C.getX(i + k), C.getY(i + k), C.getZ(i + k)); }); }
+    const [head, body] = of.map(([pos, col]) => { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.computeVertexNormals(); o.computeBoundingSphere(); return { geometry: o, material: plainIce, matrix: new THREE.Matrix4() }; }); return { head, body, n, at };
+  }
+  // Her head, handed back to be thrown. Her body hangs there a moment, then goes down.
+  behead(sweep, along) {
+    const { head, body, n, at } = this.halved(sweep), face = through(this.body.mesh, n, n.dot(at)).filter((c) => c.at.distanceTo(at) < 0.12 * this.size).slice(0, 1).map((c) => ({ geometry: c.face, material: CLEAN }));
+    const top = this.out(V(0, 1.62, 0)); this.star.update(0, at, 0); this.flakes.visible = this.body.mesh.visible = this.first.visible = false; this.storm.clear();
+    const m = new THREE.Group(), mid = this.out(V(0, 0.95, 0)); for (const o of [body, ...face]) { const q = new THREE.Mesh(o.geometry, o.material); q.position.copy(mid).negate(); q.castShadow = q.receiveShadow = true; m.add(q); } m.position.copy(mid); this.scene.add(m);
+    this.death = { age: 0, body: m, geometry: body.geometry, v: along.clone(), axis: V(along.z, 0, -along.x).lengthSq() > 0.01 ? V(along.z, 0, -along.x).normalize() : V(1, 0, 0).applyQuaternion(this.group.quaternion), low: 0.42 * this.size, faces: face.map((f) => f.geometry) }; return { ...head, center: top, r: 0.13 * this.size, face };
+  }
+  fall(dt) {
+    const d = this.death; if (!d || dt <= 0) return; d.age += dt; const m = d.body, k = clamp01((d.age - 0.25) / FALL.time); if (d.age > 0.25) d.v.y -= FALL.drop * dt; m.position.addScaledVector(d.v, dt); m.quaternion.setFromAxisAngle(d.axis, FALL.lean * smooth(k)); if (m.position.y > d.low && d.age < FALL.time + 0.25) return;
+    const at = m.position.clone(), pieces = this.lumps(d); this.clearDeath(); this.broken = true; if (this.onBreak) this.onBreak(pieces, at, 'cut');
+  }
+  lumps(d) {
+    d.body.updateMatrixWorld(true); const P = d.geometry.attributes.position, C = d.geometry.attributes.color, M = d.body.children[0].matrixWorld, out = [], few = (a, b) => a + (b - a) * Math.random(), mid = d.body.position;
+    for (const [i, [many, lo, hi]] of [[14, 0.7, 1.1], [26, 0.4, 0.65], [30, 0.18, 0.34]].entries()) for (let k = 0; k < many; k++) { const q = Math.floor((k + Math.random()) / many * P.count), p = V().fromBufferAttribute(P, q).applyMatrix4(M), tone = new THREE.Color(clamp01(C.getX(q)), clamp01(C.getY(q)), clamp01(C.getZ(q))); if (i < 2) p.lerp(V(mid.x, p.y, mid.z), 0.2); const way = p.clone().sub(mid).normalize(); out.push({ p, v: V(d.v.x, d.v.y * 0.2, d.v.z).addScaledVector(way, few(2, 8)).add(V(few(-4, 4), few(0, 5), few(-4, 4))), r: few(lo, hi), i, fall: 36, color: new THREE.Color([0xa9e2f8, 0x8fd0ee, 0xc9effc, 0x7cc3e6][k % 4]).lerp(tone, 0.45), core: i === 2 ? null : tone, spin: few(2, 8) }); }
+    return out;
+  }
+  clearDeath() { const d = this.death; if (!d) return; this.scene.remove(d.body); d.geometry.dispose(); d.faces.forEach((g) => g.dispose()); this.death = null; }
+  dispose() { super.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
 }

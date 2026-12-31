@@ -1,5 +1,6 @@
 // The big witch's rules, rough: as tall as a giant, slow, and she has a spell in each hand. Mike: "more and stronger spells. Left hand one spell right hand another. And she covers her neck with a two handed spell when you get close so you have to chop hands".
 // Left hand: she raises the dead. She spins away and turns up by where a giant died, holds that hand up for a long, loud while, and he puts himself back together. Mike: she "would have to teleport or fly over", "a long animation so you could kill her while she's doing it", "it needs to have a sound".
+// Only taking her head off kills her. Mike: "shouldn't be a one-hit kill, should be a decapitation kill". A slash on the rest of her does nothing, and a star that hits her opens her guard.
 // Right hand: nothing yet (`SPELLS.R`). A hand that's cut stays off, and its spell with it. Her neck kills her.
 // Kept with the giants. `perched` keeps her out of the count of those in the streets, and `grand` tells her from the laser giants. How she looks is in art/bighex.js, and what's left of the dead in art/remains.js.
 import { V, clamp01, dir, flat } from './math.js';
@@ -9,13 +10,13 @@ import { Witch } from './witch.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.44, 0), OUT = 0.15; // where her neck is, in her own measure (she's 1.8 tall), and how far from the middle of it a hand over it is
 // Where a hand is, for her right side, and which way its fingers go.
-const HOLD = { rest: { hand: V(0.42, 1.06, -0.16), way: V(0.7, -0.5, -0.5) }, raise: { hand: V(0.36, 1.78, -0.16), way: V(0.15, 1, -0.2) } };
+const HOLD = { rest: { hand: V(0.42, 1.06, -0.16), way: V(0.7, -0.5, -0.5) }, raise: { hand: V(0.36, 1.78, -0.16), way: V(0.15, 1, -0.2) }, open: { hand: V(0.46, 1.5, 0.12), way: V(1, 0.5, 0.3) } };
 // What each hand can do. `ready(t)`: whether it could now. A spell for the right hand goes here, with a stage of its own in `cast`.
 export const SPELLS = { L: { stage: 'raise', ready: (t) => !!t.dead1() }, R: null };
 
 export class BigWitch extends Giant {
   constructor(city, at, yaw = 0, rand = Math.random, graves = []) {
-    super(city, at, yaw, rand, false); this.perched = this.grand = true; this.alert = 100; this.graves = graves; this.grave = null; this.here = 0; this.vel = V(); this.cover = 0; this.hush = 0; this.faced = V(0, 0, -1); this.turned = 0; this.busy = GRAND.first; this.crowd = 0; this.fed = 0;
+    super(city, at, yaw, rand, false); this.perched = this.grand = true; this.alert = 100; this.graves = graves; this.grave = null; this.here = 0; this.vel = V(); this.cover = 0; this.hush = 0; this.faced = V(0, 0, -1); this.turned = 0; this.busy = GRAND.first; this.crowd = 0; this.fed = 0; this.opened = 0;
     this.hands = {}; for (const [s, k] of SIDES) this.hands[s] = { at: HOLD.rest.hand.clone().setX(k * HOLD.rest.hand.x), way: HOLD.rest.way.clone().setX(k * HOLD.rest.way.x) }; this.next('come', GRAND.fade); this.shift();
   }
   refresh() { if (this.hands) this.shift(); else super.refresh(); }
@@ -54,7 +55,7 @@ export class BigWitch extends Giant {
   wary(p, dt) {
     const d = p ? this.throat.distanceTo(p.pos) : Infinity, deep = this.stage === 'raise', near = !!p && !this.buried && d < (deep ? GRAND.deep : Math.max(GRAND.near, p.vel.length() * GRAND.soon)); this.close = near; this.fed = near ? this.fed + dt : 0;
     if (near) { const want = dir(flat(p.pos.clone().sub(this.throat))), a = Math.atan2(this.faced.x, this.faced.z), b = Math.atan2(want.x, want.z), off = Math.atan2(Math.sin(b - a), Math.cos(b - a)), go = a + Math.sign(off) * Math.min(Math.abs(off), GRAND.follow * dt); this.faced.set(Math.sin(go), 0, Math.cos(go)); }
-    this.cover = clamp01(this.cover + (near && this.live.length ? 1 : -1) * dt / GRAND.covers);
+    this.opened = Math.max(0, this.opened - dt); this.cover = clamp01(this.cover + (near && this.live.length && !this.opened ? 1 : -1) * dt / GRAND.covers);
   }
   float(p, dt) {
     if (p) { const v = (this.stage === 'raise' && this.grave ? this.grave.at : p.pos).clone().sub(this.pos), off = Math.atan2(-v.x, -v.z) - this.yaw, turn = Math.atan2(Math.sin(off), Math.cos(off)); this.yaw += Math.sign(turn) * Math.min(Math.abs(turn), GRAND.turn * dt); }
@@ -80,7 +81,7 @@ export class BigWitch extends Giant {
   arms(dt) {
     const k = 1 - Math.exp(-dt * GRAND.quick), face = this.in(this.pos.clone().add(this.faced)), aside = V(-face.z, 0, face.x), u = this.cover;
     for (const [s, x] of SIDES) {
-      const h = this.hands[s], P = s === 'L' && this.stage === 'raise' ? HOLD.raise : HOLD.rest, at = V(x * P.hand.x, P.hand.y, P.hand.z), way = V(x * P.way.x, P.way.y, P.way.z);
+      const h = this.hands[s], P = this.opened > 0 ? HOLD.open : s === 'L' && this.stage === 'raise' ? HOLD.raise : HOLD.rest, at = V(x * P.hand.x, P.hand.y, P.hand.z), way = V(x * P.way.x, P.way.y, P.way.z);
       if (u > 0.05) { const by = aside.dot(V(x, 0, 0)) < 0 ? -1 : 1, m = u * u * (3 - 2 * u), over = NECK.clone().addScaledVector(face, OUT).addScaledVector(aside, by * (this.live.length > 1 ? 0.07 : 0)); over.y -= 0.06; at.lerp(over, m); way.lerp(aside.clone().multiplyScalar(-by * 0.6).setY(1), m); } // crossed over it, fingers up
       h.at.lerp(at, k); h.way.lerp(way, k);
     }
@@ -97,6 +98,8 @@ export class BigWitch extends Giant {
   // --- being cut -------------------------------------------------------------------------------
   settle() {}
   hurtHand(s) { this.injured[s] = Infinity; this.severed[s] = true; if (s === 'L') { this.stop(); if (this.stage === 'raise') this.next('wait', GRAND.rest); } }
+  // A star got to her, sent back or one that strayed: her arms fly open and whatever she was doing stops.
+  knockOpen(way) { this.opened = GRAND.open; this.cover = 0; this.vel.addScaledVector(way, 5); if (this.stage === 'raise') { this.stop(); this.next('wait', GRAND.rest); } this.emit('opened', { point: this.point('chest') }); }
   hurtKnee() { return false; }
   kill() { this.stop(); this.dead = true; this.go('dead'); this.emit('death'); }
 }
