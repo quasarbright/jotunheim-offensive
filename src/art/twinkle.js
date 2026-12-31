@@ -28,6 +28,6 @@ export class Glint {
   }
   // `face` turns a flat thing toward the camera, as for the halo.
   update(left, face, blade) {
-    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (1 - left) * 0.8); for (const m of this.parts) { m.visible = left > 0; if (!m.visible) continue; m.scale.setScalar(m.userData.k * 0.72 * Math.sqrt(left)); m.quaternion.copy(blade.quaternion).invert().multiply(face).multiply(turn); }
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (1 - left) * 0.8); for (const m of this.parts) { m.visible = left > 0; if (!m.visible) continue; m.scale.setScalar(m.userData.k * 0.5 * Math.sqrt(left)); m.quaternion.copy(blade.quaternion).invert().multiply(face).multiply(turn); }
   }
 }

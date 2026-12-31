@@ -10,7 +10,7 @@ const spin = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * 
 // and the other leg long and straight under him. Then the same from the other side, nearly a third of his height further up: "Each stride of climbing should be much bigger".
 // `off`: how far the middle of him is from the wall. `wide`, `apart`: how far out his hands and feet hold. `up`: how far over his hips the high hand holds, with that arm nearly straight. `low`: how far under them the foot of the straight leg is.
 // `step`, `beat`: meters and seconds for a stride with each side. `limp`: the same with no feet, on his arms alone. `shift`: how far his hips go over toward the high hand, or with a minus over the straight leg. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall.
-export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 1.9, look: { side: 1.8, trunk: 0.66, down: 1.05, up: 0.9 } };
+export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 2.6, look: { side: 1.8, trunk: 0.66, down: 1.05, up: 0.9 } };
 const HOLD = -(CLIMB.off - 0.5), TOE = -(CLIMB.off - 1.75);
 
 // Where his hands, feet and hips are after `n` strides (a whole one is both sides), from the height `from` his hips had. At 0 his left hand is the high one and his left foot the high one, at a half it's the right ones.
@@ -74,5 +74,17 @@ export function blend(a, b, k) { const j = {}; for (const n in b) if (a[n] || k 
   // Halfway between two poses the arms and legs would be too short, so elbows and knees are put where their bones reach.
   for (const [s, i] of SIDES) for (const [r, m, e, ends, way] of [['hip', 'knee', 'ankle', ['heel', 'toe'], V(i * 0.5, 0.9, -0.8)], ['shoulder', 'elbow', 'wrist', ['fingers'], V(i, -0.5, 0.5)]]) {
     const at = j[r + s], to = j[e + s], bulge = m === 'knee' && j['calf' + s] ? j['calf' + s].clone().sub(j[m + s].clone().lerp(to, 0.7)) : null, line = dir(to.clone().sub(at)), mid = j[m + s].clone().sub(at), out = mid.addScaledVector(line, -mid.dot(line)), l = reach(at, to, b[r + s].distanceTo(b[m + s]), b[m + s].distanceTo(b[e + s]), out.addScaledVector(way, 4.8 * k * (1 - k)), 0.02), by = l.end.clone().sub(to); j[m + s] = l.mid; j[e + s] = l.end; for (const n of ends) if (j[n + s]) j[n + s].add(by); if (bulge) j['calf' + s] = l.mid.clone().lerp(l.end, 0.7).add(bulge.clampLength(0, 0.5)); if (m === 'elbow') j['hinge' + s] = dir(l.mid.clone().sub(at).cross(l.end.clone().sub(l.mid)));
+  }
+  return j; }
+
+// He turns round on his feet, not on a turntable: three steps with each, one foot planted while the other is in the air. `u` is how far he is through the turn, `body` how far his trunk has come (radians) and `all` where it ends.
+const STEPS = 6, HIGH = 0.5;
+export function round(j, u, body, all) {
+  for (const [s, i] of SIDES) {
+    let at = 0, up = 0; for (let n = i < 0 ? 0 : 1; n < STEPS; n += 2) { const k = clamp01(u * STEPS - n); at = mix(at, n + 2 >= STEPS ? 1 : smooth((n + 1.5) / STEPS), smooth(k)); up += Math.sin(Math.PI * k) * HIGH; }
+    const by = at * all - body, hip = j['hip' + s], knee = j['knee' + s], long = [hip.distanceTo(knee), knee.distanceTo(j['ankle' + s])], was = j['ankle' + s].clone(), to = rotY(was, by).add(V(0, up, 0)), pole = knee.clone().sub(hip.clone().add(was).multiplyScalar(0.5)), l = reach(hip, to, long[0], long[1], rotY(pole, by * 0.4).add(V(i * 0.8, 2.2, -1.2).multiplyScalar(Math.min(1, 6 * u * (1 - u)))), 0.02);
+    for (const n of ['heel', 'toe']) if (j[n + s]) j[n + s] = l.end.clone().add(rotY(j[n + s].clone().sub(was), by));
+    if (j['calf' + s]) { const bulge = rotY(j['calf' + s].clone().sub(knee.clone().lerp(was, 0.7)), by * 0.6); j['calf' + s] = l.mid.clone().lerp(l.end, 0.7).add(bulge); }
+    j['knee' + s] = l.mid; j['ankle' + s] = l.end;
   }
   return j; }

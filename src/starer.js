@@ -4,7 +4,7 @@
 import { V, clamp, clamp01, dir } from './math.js';
 import { Giant, BUILDS, reach, restPose, rotY, solvePose, toFace } from './giant.js';
 import { closestOnSegment } from './world.js';
-import { CLIMB, blend, dangle, fallTime, falling, gait, onWall, over, EAVE } from './climb.js';
+import { CLIMB, blend, dangle, fallTime, falling, gait, onWall, over, round, EAVE } from './climb.js';
 import { RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK } from './layout.js';
 import { GIANT, HEAD, STARE, TICK, PARRY } from './config.js';
 
@@ -126,7 +126,7 @@ export class Starer extends Giant {
     else if (w.stage === 'turn') this.about(dt);
   }
   // On the ridge: up onto his feet, round to face the street, and down on it.
-  about() { const w = this.wall, u = clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 0.9)); w.end ||= { yaw: this.yaw, pos: this.pos.clone(), from: this.local }; if (u >= 1) { const s = w.seat; this.wall = null; this.slope = s.slope; this.yaw = this.prevYaw = s.yaw; this.pos.copy(sitsAt(s)); this.prevPos.copy(this.pos); this.left = 0.8; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.lean = 0; this.emit('seated', { point: this.point('pelvis') }); } }
+  about() { const w = this.wall, u = clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 1.6)); w.end ||= { yaw: this.yaw, pos: this.pos.clone(), from: this.local }; if (u >= 1) { const s = w.seat; this.wall = null; this.slope = s.slope; this.yaw = this.prevYaw = s.yaw; this.pos.copy(sitsAt(s)); this.prevPos.copy(this.pos); this.left = 0.8; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.lean = 0; this.emit('seated', { point: this.point('pelvis') }); } }
   // Where he is now, in the wall's frame.
   cling(dt) {
     const w = this.wall, B = this.build, legs = { L: !this.footless.L, R: !this.footless.R }, look = this.target && this.stage !== 'rest' ? rotY(this.target.clone().sub(this.joints.eyes), -this.yaw) : null, L = CLIMB.look; let want = { yaw: 0, up: w.stage === 'climb' && !w.wait ? 0.55 : 0.2 };
@@ -138,15 +138,15 @@ export class Starer extends Giant {
     else if (w.stage === 'hang') j = dangle(B, w.held, w.at, w.t, face, { legs });
     else if (w.stage === 'fall' || w.stage === 'lie') j = falling(B, w.h, w.t, w.turn);
     else if (w.stage === 'over') j = over(B, w.h, w.seat.top, w.seat.slope, w.seat.run, clamp01(w.t / CLIMB.over), this.time, this.short ? null : gait(w.from, w.n, w.limp, this.stride));
-    else if (w.stage === 'turn') j = this.turning(clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 0.9)));
+    else if (w.stage === 'turn') j = this.turning(clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 1.6)));
     if (w.mix) j = blend(w.mix.from, j, smooth(w.mix.t / w.mix.time)); this.local = j; for (const n of ['gripL', 'gripR', 'flatL', 'flatR']) this.pose[n] = 0; this.refresh();
   }
   turning(u) {
     const w = this.wall, s = w.seat; w.end ||= { yaw: this.yaw, pos: this.pos.clone(), from: this.local }; if (!w.sat) { const t = new Starer(this.city, s.at, s.yaw, () => 0.5, s.slope); w.sat = t.local; w.up = (() => { const p = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; p.pelvisY = 8.62 + 5.4; p.pitch = 0.65; p.headPitch = -0.2; for (const [q, i] of [['L', -1], ['R', 1]]) { p['foot' + q].set(i * 2, 8.62 + (s.slope ? -0.6 : 0.6), 0.3 * i); p['hand' + q].set(i * 3.6, 8.62 + 5.6, -2.4); } return solvePose(p); })(); if (!s.slope) w.out = (() => { const p = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; p.pelvisY = 9.1; p.pitch = 0.15; p.headPitch = 0.2; for (const [q, i] of [['L', -1], ['R', 1]]) { p['foot' + q].set(i * 1.7, 8.7, -5.6 - 0.5 * i); p['hand' + q].set(i * 3.4, 7.95, 1.1); } return solvePose(p); })(); }
     // The first half in the wall's frame, moved to the ridge, then the seat's own.
-    const flat = !s.slope, sit = sitsAt(s), ridge = flat ? sit.clone().addScaledVector(V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), 1.6).setY(WALL_HEIGHT - 8.62) : s.at.clone().setY(s.at.y - 8.62), yaw = w.end.yaw + Math.PI * smooth(flat ? (u - 0.06) / 0.4 : (u - 0.12) / 0.76), c = Math.cos(w.end.yaw), n = Math.sin(w.end.yaw), d = ridge.clone().sub(w.end.pos), off = V(d.x * c - d.z * n, d.y, d.x * n + d.z * c), first = {}; for (const k in w.end.from) first[k] = /^hinge/.test(k) ? w.end.from[k] : w.end.from[k].clone().sub(off);
-    this.yaw = yaw; this.pos.copy(ridge); if (flat) { this.pos.lerp(sit, smooth((u - 0.4) / 0.35)); return u < 0.4 ? blend(first, w.up, smooth(u / 0.4)) : u < 0.75 ? blend(w.up, w.out, smooth((u - 0.4) / 0.35)) : blend(w.out, w.sat, smooth((u - 0.75) / 0.25)); } // on the town wall he sits down on its edge and swings his legs over it
-    this.pos.y += ROOF.sits * smooth((u - 0.5) * 2); return u < 0.45 ? blend(first, w.up, smooth(u / 0.45)) : blend(w.up, w.sat, smooth((u - 0.45) / 0.55));
+    const flat = !s.slope, sit = sitsAt(s), ridge = flat ? sit.clone().addScaledVector(V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), 1.6).setY(WALL_HEIGHT - 8.62) : s.at.clone().setY(s.at.y - 8.62), part = flat ? (u - 0.12) / 0.42 : (u - 0.18) / 0.72, come = Math.PI * smooth(part), yaw = w.end.yaw + come, feet = (j) => (part > 0 && part < 1 ? round(j, part, come, Math.PI) : j), c = Math.cos(w.end.yaw), n = Math.sin(w.end.yaw), d = ridge.clone().sub(w.end.pos), off = V(d.x * c - d.z * n, d.y, d.x * n + d.z * c), first = {}; for (const k in w.end.from) first[k] = /^hinge/.test(k) ? w.end.from[k] : w.end.from[k].clone().sub(off);
+    this.yaw = yaw; this.pos.copy(ridge); if (flat) { this.pos.lerp(sit, smooth((u - 0.54) / 0.26)); return u < 0.54 ? feet(blend(first, w.up, smooth(u / 0.3))) : u < 0.8 ? blend(w.up, w.out, smooth((u - 0.54) / 0.26)) : blend(w.out, w.sat, smooth((u - 0.8) / 0.2)); } // on the town wall he sits down on its edge and swings his legs over it
+    this.pos.y += ROOF.sits * smooth((u - 0.5) * 2); return feet(u < 0.45 ? blend(first, w.up, smooth(u / 0.32)) : blend(w.up, w.sat, smooth((u - 0.45) / 0.55)));
   }
 
   // --- body ------------------------------------------------------------------------------------

@@ -92,6 +92,7 @@ function placeArm(k, hand, hint, skull, was, grip) {
 const WRIST = 1.7, HAT = 0.17;
 const COCK = { time: 0.13, back: 0.07, up: 0.02 }; // the tug as an axe gets ready: how long, and how far back along the axe and up (m)
 const STRAIN = { from: 0.45, most: 0.022 }; // the last seconds of a held slash, and how far her hands shake at the very end (m)
+const AGAIN = 0.28; // seconds to bring the axes back up when the button is still held after a cut
 const LINGER = { time: 0.36, hold: 0.6, sink: 0.08 }; // seconds she stays in the end of a cut, how much of that before she starts back, and how much deeper she sinks into it (radians)
 function haft(d, grip, fore, skull) {
   const bent = (most) => { const bend = d.angleTo(fore); if (bend > most) d.applyAxisAngle(dir(d.clone().cross(fore)), bend - most); }; d = dir(d.clone()); bent(WRIST);
@@ -418,7 +419,7 @@ const EMPTY = new THREE.BufferGeometry();
 const mix = (q, u, k) => { for (const n in u) if (u[n] && u[n].isVector3) q[n].lerp(u[n], k); else if (typeof u[n] === 'number') q[n] = lerp(q[n] || 0, u[n], k); };
 export class PlayerArt {
   constructor(scene) {
-    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0, grip: {}, rate: null }; this.pose = rest(); this.phase = 0; this.windup = 0; this.cocked = [-1, -1]; this.strained = 0; this.ready = false; this.swing = -1; this.turn = 1;
+    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0, grip: {}, rate: null }; this.pose = rest(); this.phase = 0; this.windup = 0; this.again = 0; this.cocked = [-1, -1]; this.strained = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades);
     this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
@@ -734,7 +735,7 @@ export class PlayerArt {
     if (p.evade && !hung) { q.pitch = 0.4; q.twist = p.evade.t * 6.28; q.hips = 1; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) q[n].applyAxisAngle(V(0, 1, 0), q.twist); }
     // The swing is over, but its weight isn't: the axes stay where they ended up, sink a little further, and only then come back. Only her chest and arms, and only until you do something else. Mike: "after an attack the animation should linger a little longer on the recovery to make it feel heavier".
     let stay = 0; if (cutting) { this.end = copy(q); this.linger = LINGER.time; } else if (this.linger > 0) {
-      if (p.primed || held || p.grabbed || p.evade || p.burst || flipping >= 0) this.linger = 0; else { this.linger -= dt; const u = 1 - Math.max(0, this.linger) / LINGER.time; stay = 1 - smooth((u - LINGER.hold) / (1 - LINGER.hold)); const sink = LINGER.sink * smooth(u / LINGER.hold), e = this.end;
+      if (p.primed) this.again = AGAIN; if (p.primed || held || p.grabbed || p.evade || p.burst || flipping >= 0) this.linger = 0; else { this.linger -= dt; const u = 1 - Math.max(0, this.linger) / LINGER.time; stay = 1 - smooth((u - LINGER.hold) / (1 - LINGER.hold)); const sink = LINGER.sink * smooth(u / LINGER.hold), e = this.end;
         for (const n of ['pitch', 'twist', 'roll', 'head']) q[n] = lerp(q[n], e[n] + (n === 'pitch' ? sink : n === 'twist' ? sink * 0.4 : 0), stay * (p.sliding ? 0.5 : 1)); for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'elbowL', 'elbowR']) q[n].lerp(e[n], stay); for (const n of ['handL', 'handR']) q[n].y -= sink * 0.35 * stay; if (u < LINGER.hold) { this.settle = 0.4; rate = Math.min(rate, 16); } }
     }
     if (cutting) this.settle = 0.4; else if (stay < 1 && this.settle > 0 && !p.primed && !held && !p.grabbed) { this.settle -= dt; const s = 1 - this.settle / 0.4; rate = Math.min(rate, lerp(4, rate, s)); fast = Math.min(fast, lerp(4, fast, s)); feet = Math.min(feet, lerp(6, feet, s)); { const m = (1 - smooth(s * 1.4 - 0.2)) * (1 - this.brace.k); fast = Math.max(fast, 7); for (const [n, x] of [['L', -1], ['R', 1]]) { q['hand' + n].lerp(p.sliding ? V(x * 0.62, 0.1, -0.3) : V(x * 0.5, 0.12, x < 0 ? -0.6 : -0.45), m); q['blade' + n].lerp(p.sliding ? V(x * 0.75, 0.35, -0.55) : V(x * 0.3, -0.05, -1), m); } } } // eases back out of the follow-through
@@ -757,6 +758,7 @@ export class PlayerArt {
       q.y = lerp(q.y, -0.16 * (1 - go), w); q.pitch = lerp(q.pitch, lerp(0.55, 0.05, go), w); q.toe = lerp(q.toe, go, w); q.footL.lerp(V(-0.12, lerp(-0.6, -1.03, go), lerp(-0.12, 0.16, go)), w); q.footR.lerp(V(0.13, lerp(-0.66, -0.5, go), lerp(0, -0.34, go)), w);
       if (!busy) { q.handL.lerp(V(-0.42, lerp(-0.2, 0.5, go), lerp(0.12, -0.2, go)), w); q.handR.lerp(V(0.44, lerp(-0.2, 0.42, go), lerp(0.16, -0.06, go)), w); }
     }
+    if (cutting || !p.primed) this.again = 0; else if (this.again > 0) { this.again -= dt; const most = lerp(26, 7, this.again / AGAIN); fast = Math.min(fast, most); rate = Math.min(rate, most); } // still held after a cut, she carries the axes back for the next one, she doesn't snap there
     const o = this.pose, k = (r) => 1 - Math.exp(-r * hers);
     for (const n of ['y', 'pitch', 'twist', 'roll', 'head', 'look', 'cock', 'hips', 'toe', 'sole', 'tuck']) o[n] = lerp(o[n], q[n], k(rate));
     if (p.evade && !hung) { o.twist = q.twist; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) o[n].copy(q[n]); }
