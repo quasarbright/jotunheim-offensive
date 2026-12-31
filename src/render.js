@@ -79,7 +79,7 @@ class Wisps {
 }
 
 // The slash: a solid crescent swept by the blade, smooth along its edge and thinning to nothing at the tail.
-const TRAIL = SWINGS.gold ? { axe: [0xff7a1f, 0xffb52e], air: [0xffd21f, 0xffe95c] } : { axe: [0xbfe3f5, 0xffffff], air: [0xdff2fb, 0xffffff] }; // what the axes leave behind, and the wider sweep that shows how far a slash reaches
+const TRAIL = SWINGS.gold ? { axe: [0xff7a1f, 0xffb52e], air: [0xffd21f, 0xffe95c] } : { axe: [0xffffff, 0xffffff], air: [0xffffff, 0xffffff] }; // what the axes leave behind, and the wider sweep that shows how far a slash reaches
 class Ribbon {
   constructor(scene, n, color, life, moon = false, smooth = 4) {
     this.n = n * smooth; this.smooth = smooth; this.life = life; this.moon = moon; this.points = []; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
@@ -316,11 +316,11 @@ export class View {
     if (!dead) this.scuff(p, dt); if (!dead && (p.wallSlide || p.wallRun && p.wallRun.braking)) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
-    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && p.attacking && p.cutHands[i] && p.slash <= 0.2 || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], wide = on && !p.evade && !chop; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
+    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && p.attacking && p.cutHands[i] && p.slash <= 0.2 || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], wide = on && !p.evade && !chop; t.update(dt, on && SWINGS.gold ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
       // Every slash sweeps a blade of air past the axes along the same path, one for each axe that's cutting. Its edge is as far out as the cut really reaches.
       const out = tip.clone().sub(spot), far = out.length(), { tilt, pitch, side } = p.slice, ahead = V(0, Math.sin(pitch), -Math.cos(pitch)).applyQuaternion(p.rot), over = V(-side * Math.cos(tilt), Math.sin(tilt), 0).applyQuaternion(p.rot);
       const off = ahead.cross(over).normalize(); out.addScaledVector(off, -out.dot(off) * 0.55 * (1 - this.player.steeped)).normalize(); // a level or slanted one stays in the plane of the slice, wherever the axe was held
-      const edge = Math.max(far + 0.12, game.cutReach), from = wide && far > 0.5 && out.dot(ahead) > 0; this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * 0.7)) : null, spot.clone().addScaledVector(out, edge), carry); });
+      const edge = Math.max(far + 0.12, game.cutReach), from = wide && far > 0.5 && out.dot(ahead) > 0; this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * (SWINGS.gold ? 0.7 : 0.9))) : null, spot.clone().addScaledVector(out, edge), carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt));
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.under(game, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     this.camera.updateMatrixWorld();
