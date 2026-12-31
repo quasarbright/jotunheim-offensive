@@ -86,14 +86,16 @@ export class Starer extends Giant {
   // --- being cut -------------------------------------------------------------------------------
   // A cut hand, or a chip out of his neck, makes him shut the eye and start over.
   settle() { if (this.stage !== 'rest') { this.rest(); this.left = STARE.hurt; } }
-  hurtHand(side) { this.injured[side] = GIANT.handHeals; this.severed[side] ||= true; this.settle(); if (this.climbing) return this.loose(side); if (!this.wall) this.tip ||= { side, a: 0, v: 0.5, hits: 0, up: 0 }; }
-  // His hands are all that keeps him upright. Losing one tips him over onto that side, and he lies there, eye shut, until both are back. Mike: "Losing just one hand should make him fall over onto that side."
+  // With one hand left he still sits up again. With none he lies there for good.
+  get crippled() { return this.injured.L === Infinity && this.injured.R === Infinity; }
+  hurtHand(side) { this.injured[side] = this.lasts('hands', GIANT.handHeals); this.severed[side] ||= true; this.settle(); if (this.climbing) return this.loose(side); if (!this.wall) { this.tip ||= { side, a: 0, v: 0.5, hits: 0, up: 0 }; this.tip.lies = STARE.tip.lies; } }
+  // His hands are all that keeps him upright. Losing one tips him over onto that side, and he lies there, eye shut, for `STARE.tip.lies` seconds before he pushes himself up with the other. Mike: "Losing just one hand should make him fall over onto that side."
   topple(dt) {
     const d = this.tip, T = STARE.tip; if (!d || this.dead || this.wall) return; const s = d.side; this.stage = 'rest'; this.left = Math.max(this.left, STARE.first);
-    if (this.injured.L > 0 || this.injured.R > 0) { if (d.up) Object.assign(d, { up: 0, v: 0 }); d.v += T.pull * Math.sin(d.a + 0.25) * dt; d.a += d.v * dt; if (d.a >= T.to) { d.a = T.to; if (d.v > 0.3) { d.hits++; if (d.hits === 1) this.emit('drop', { points: ['shoulder' + s, 'headTop'].map((n) => this.out(this.local[n]).setY(this.pos.y + 8.62 - 1.1)), k: T.thud, fall: true }); } d.v = d.v > 0.6 ? -0.16 * d.v : 0; } }
+    d.lies = (d.lies || 0) - dt; if (this.crippled || (this.injured.L > 0 || this.injured.R > 0) && d.lies > 0) { if (d.up) Object.assign(d, { up: 0, v: 0 }); d.v += T.pull * Math.sin(d.a + 0.25) * dt; d.a += d.v * dt; if (d.a >= T.to) { d.a = T.to; if (d.v > 0.3) { d.hits++; if (d.hits === 1) this.emit('drop', { points: ['shoulder' + s, 'headTop'].map((n) => this.out(this.local[n]).setY(this.pos.y + 8.62 - 1.1)), k: T.thud, fall: true }); } d.v = d.v > 0.6 ? -0.16 * d.v : 0; } }
     else { d.from ??= d.a; d.up = Math.min(1, d.up + dt / T.up); d.a = d.from * (1 - smooth(d.up)); if (d.up >= 1) this.tip = null; }
   }
-  hurtKnee(side) { if (!this.climbing) return false; const off = (side === 'both' ? ['L', 'R'] : [side]).filter((s) => !this.footless[s]); if (!off.length) return false; for (const s of off) this.cutLegs[s] = this.footless[s] = true; this.injured.knee = GIANT.kneeHeals; this.settle(); this.mixIn(0.5); return true; }
+  hurtKnee(side) { if (!this.climbing) return false; const off = (side === 'both' ? ['L', 'R'] : [side]).filter((s) => !this.footless[s]); if (!off.length) return false; for (const s of off) this.cutLegs[s] = this.footless[s] = true; this.injured.knee = this.lasts('legs', GIANT.kneeHeals); this.settle(); this.mixIn(0.5); return true; }
   hurtEyes() { return false; }
   chip(from) { const was = super.chip(from); this.settle(); return was; }
   kill() { this.dead = true; this.eye.open = this.eye.power = 0; this.aim = this.fire = 0; this.end = null; this.emit('death'); }

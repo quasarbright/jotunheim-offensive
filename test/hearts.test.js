@@ -27,8 +27,9 @@ test('A warrior pays more, and so does a giant that never knew she was there', (
 test('Cutting the eyes of a giant on his back finishes him as Tortured, not as a jump of Berserk’s lightning', () => {
   const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 60), 0); t.downAs = 'back'; g.swing = { full: true }; g.passes = []; g.cut(t, 'eyes', 0, 20); const e = g.events.find((x) => x.type === 'kill'); assert.ok(e); assert.equal(e.rank, 'tortured'); assert.ok(!e.from && !e.chained); assert.equal(e.points, SCORE.tortured);
 });
-test('Every way to die has its own word, and being hauled in by a rope says so', () => {
-  assert.deepEqual(['eaten', 'stomped', 'beaten', 'frozen'].map(diedAs), ['Eaten', 'Stomped', 'Beaten', 'Frozen']); const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), ways = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8').matchAll(/die\('(\w+)', [\w.]+(?:, '(\w+)')?\)/g); let n = 0; for (const [, how, by] of ways) { n++; if (by === 'crashed') continue; /* Mike had that tip taken out */ assert.match(main, new RegExp(`[{ ]${by || how}: ['\`]`), by || how); } assert.ok(n >= 5);
+test('Every way to die has its own word, and nothing on the screen gives tips', () => {
+  assert.deepEqual(['eaten', 'stomped', 'beaten', 'frozen'].map(diedAs), ['Eaten', 'Stomped', 'Beaten', 'Frozen']); // Mike, of the tips there: "Get rid of that"
+  assert.doesNotMatch(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /overTip|id="tip"/);
 });
 test('The Gallery’s timeline has a label for everything new a scene is about', () => {
   const gym = readFileSync(new URL('../src/gym.js', import.meta.url), 'utf8').match(/const MARKS = \{(.*)\}/)[1]; for (const s of SCENES) for (const e of s.events || []) if (['helmet', 'armor', 'hurt', 'healed', 'alerted', 'call', 'ropegrab', 'flat', 'propup', 'getup'].includes(e)) assert.match(gym, new RegExp(`[ ]${e}: '`), `${s.id}: ${e}`);

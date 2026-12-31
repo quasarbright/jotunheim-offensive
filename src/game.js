@@ -84,9 +84,9 @@ export class Game {
 
   // --- arrivals --------------------------------------------------------------------------------
   spawn() {
-    const p = this.player.pos, alive = this.giants.filter((t) => !t.dead && !t.perched && !t.beast).length, now = arrivals(this.time), d = (n) => Math.hypot(n.x - p.x, n.z - p.z);
+    const p = this.player.pos, out = this.giants.filter((t) => !t.dead && !t.perched && !t.beast), alive = out.length - Math.min(SPAWN.cripples, out.filter((t) => t.crippled).length), now = arrivals(this.time), d = (n) => Math.hypot(n.x - p.x, n.z - p.z);
     const add = (n) => { const t = this.addGiant(V(n.x, 0, n.z), n.yaw ?? Math.atan2(p.x - n.x, p.z - n.z), this.warriorNext()); if (t.warrior) this.dress(t); this.spawned++; this.spawnIn = now.wait; return t; };
-    const only = !this.kills && this.time < SPAWN.alone ? this.giants.reduce((a, t) => (!t.dead && !t.perched && !t.beast && (!a || d(t.pos) < d(a.pos)) ? t : a), null) : null; for (const t of this.giants) t.lure = only && t !== only ? null : p;
+    const only = !this.kills && this.time < SPAWN.alone ? this.giants.reduce((a, t) => (!t.dead && !t.crippled && !t.perched && !t.beast && (!a || d(t.pos) < d(a.pos)) ? t : a), null) : null; for (const t of this.giants) t.lure = only && t !== only ? null : p;
     if (!this.spawned) { // the first few are already in town with their backs to you, so a run starts quickly
       for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > 120 + 40 * i && d(n) < 190 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }
       if (this.spawned) return;
@@ -94,7 +94,7 @@ export class Game {
     now.alive = this.most(now.alive); if (this.kills > 2) now.few = Math.max(now.few, 2); now.few = Math.min(now.few, now.alive);
     if (this.kills > this.killsSeen) { this.killsSeen = this.kills; if (alive < now.alive) this.spawnIn = Math.min(this.spawnIn, SPAWN.soon); }
     if (alive < now.few) this.spawnIn = Math.min(this.spawnIn, SPAWN.soon);
-    const none = !this.giants.some((t) => !t.dead); if (none) this.spawnIn = 0; // Mike: "an enemy should spawn in if there are no more enemies"
+    const none = !this.giants.some((t) => !t.dead && !t.crippled); if (none) this.spawnIn = 0; // Mike: "an enemy should spawn in if there are no more enemies"
     if (alive >= now.alive || (this.spawnIn -= TICK) > 0 || now.breather && !none) return;
     // Up out of the snow in a street, near enough that you see him rise and can be on him in seconds: one you're looking at if there is one. Else in at the furthest gate.
     const open = (list) => list.filter((n) => !this.crowded(n, 9)), [from, to] = SPAWN.ring, ring = open(this.city.nodes).filter((n) => d(n) > from && d(n) < to), seen = ring.filter((n) => this.sees(n)), list = seen.length ? seen : ring;
@@ -104,7 +104,7 @@ export class Game {
   }
   // Laser giants take their seats on the wall or, about half the time, on a roof, where she isn't looking. Mike: "We should have laser guys spawn on rooftops as well".
   seat() {
-    const p = this.player.pos, up = this.giants.filter((t) => t.perched && !t.aloft && !t.dead), most = STARE.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up.length >= most || (this.gazeIn -= TICK) > 0) return; this.gazeIn = 1;
+    const p = this.player.pos, up = this.giants.filter((t) => t.perched && !t.aloft && !t.dead && !t.crippled), most = STARE.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up.length >= most || (this.gazeIn -= TICK) > 0) return; this.gazeIn = 1;
     const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, open = (list) => list.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < STARE.apart) && !this.sees({ ...s.at, y: s.at.y || WALL_HEIGHT })), roofs = open(roofSeats(this.city)), wall = open(SEATS), free = roofs.length && (!wall.length || this.rand() < STARE.roof) ? roofs : wall; if (!free.length) return;
     this.addStarer(free[Math.floor(this.rand() * free.length)]); this.gazeIn = STARE.every;
   }

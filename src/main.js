@@ -125,7 +125,7 @@ function feelPanel() {
       parts.push(() => { e.value = Math.round(FEEL[key] * 100); o.textContent = e.value + '%'; }); l.append(name, e, o); box.append(l);
     }
   }
-  addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
+  addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.note(f.name); } }); set({});
 }
 function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); RICH.value = pace.now.glass ? 1 : 0; if (view.look) { view.look.bloom = pace.now.bloom !== false; view.look.glow.samples = pace.now.samples; } if (screen === 'pause' || screen === 'taught') view.render(); }
 
@@ -142,7 +142,7 @@ async function capture(then, now = false) { // `now`: nobody has clicked here ye
 }
 const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
-function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
+function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
 function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); if (!tutorial) game.meets = params.get('meet'); if (game.meets === 'wolf') game.wolfIn = 3; view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.72 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
@@ -157,11 +157,9 @@ function record(e) {
   const run = store.get('topstreak', 0); if (e.streak > 1 && e.streak > run) { store.set('topstreak', e.streak); e.long = run > 0; }
 }
 function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
-const tapName = () => (document.body.classList.contains('touch') ? 'Slash' : keyName('slash')); // what frees you from a hand
 
 function finish() {
   clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), game.over.by === 'wolf' ? 'A Wolf|Got You' : { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', blasted: 'A Laser Giant|Blew You Up', frozen: 'A Witch|Froze You' }[game.over.how] || 'A Giant|Ate You'); settle();
-  $('overTip').innerHTML = game.over.by === 'wolf' ? 'His neck is open while he jumps at you.<br>Go past beside his jaws and slash.' : { stomped: 'A dark shadow around you is its foot coming down.', beaten: 'A kick takes two hearts, a swinging arm or a grab one.<br>Every kill gives one back.', blasted: `When the light on you grows, hide, or fly so fast that it goes faint.<br>Slash as it fires and the beam goes where you aim.`, frozen: 'Her spell hunts you and only gets faster.<br>Slash it and it goes where you aim.', bitten: 'It bites when you fly close to its mouth.', roped: 'A warrior grabs a rope that stays on him too long.<br>Let go of him sooner, or cut the hand that holds it.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how] || '';
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;

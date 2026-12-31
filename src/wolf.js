@@ -36,7 +36,9 @@ export class Wolf extends Giant {
   get teeth() { return !this.dead && !this.bitten && (this.act === 'leap' && this.left > -0.12 || this.act === 'land' && this.t < 0.06 || this.act === 'skid' && this.t < 0.16 || this.act === 'bite' && Math.abs(this.t - POSE.bite.shut) < 0.09 || this.act === 'side' && this.floored && this.t % 1.1 > 0.88 && this.t % 1.1 < 1); }
   // While he knows you're there his teeth come first: a slash at his neck from in front of his face never lands, and he bites. In a leap his neck is bare, so only one straight into his jaws fails: pass beside them and slash. Mike: "it's completely trivial to just go up to him and chop his face off". Open from anywhere: right after a miss, dazed, down, landing, or before he has noticed you.
   get wary() { return !this.dead && !this.floored && (this.hunting && ['run', 'crouch', 'bite', 'leap'].includes(this.act) && !(this.act === 'leap' && this.left < -0.12) || this.act === 'howl'); }
-  fends(from) { const { head, mouth } = this.joints; return this.wary && dir(mouth.clone().sub(head)).angleTo(dir(from.clone().sub(head))) < WOLF.face[this.act === 'leap' ? 1 : 0]; }
+  get upright() { return this.act === 'crouch' && this.t >= POSE.crouch.rear; }
+  snap() { this.bitten = false; this.go('bite'); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); }
+  fends(from) { const { head, mouth } = this.joints; return this.wary && dir(mouth.clone().sub(head)).angleTo(dir(from.clone().sub(head))) < WOLF.face[this.act === 'leap' || this.upright ? 1 : 0]; }
   go(act) { this.act = act; this.t = 0; }
 
   tick(player, others, dt = TICK) {
@@ -63,12 +65,14 @@ export class Wolf extends Giant {
     else if (a === 'howl') { this.slow(dt, 40); if (p) this.steer(p.pos.clone().sub(this.pos), 3, dt);
       if (!this.called && this.t >= POSE.howl.from) { this.called = true; this.emit('howl', { point: this.joints.mouth.clone() }); for (const o of others) if (o !== this && !o.dead && !o.aggro && !o.aloft && !o.perched && o.pos.distanceTo(this.pos) < WOLF.calls) { o.alert = 100; o.angry = true; o.emit('alerted', { by: this }); } }
       const near = p && this.called && this.joints.mouth.distanceTo(p.pos) < WOLF.bites * 1.6; if (near || this.t >= POSE.howl.time) { this.hunting = true; this.lost = 0; this.cool = near ? 0 : 0.1; this.go('run'); if (near) this.hunt(p, dt); } }
-    else if (a === 'crouch') { if (S) { this.slow(dt, 14); if (p) this.steer(this.lead(p, 0.4).sub(this.pos), 6, dt); if (this.t >= POSE.crouch.time) { if (p) this.leap(p); else this.go('run'); } } }
-    else if (a === 'bite') { if (this.t < POSE.bite.shut) { this.speed = Math.max(this.speed, WOLF.snaps); if (p) this.speed = Math.min(this.speed, p.speed + this.joints.mouth.distanceTo(p.pos) / Math.max(0.06, POSE.bite.shut - this.t)); if (p) this.steer(p.pos.clone().sub(this.pos), 9, dt); } if (this.t >= POSE.bite.time) { this.cool = this.bitten ? WOLF.fed : WOLF.rest; this.go('run'); } }
+    // He growls, rears up and only then jumps. Come straight at his teeth and he bites; once he's up, his neck is open from the sides. Mike: "he growls, and then like rears up for a pounce and then jumps. Because right now it feels like it just comes out of nowhere"
+    else if (a === 'crouch') { if (S) { this.slow(dt, WOLF.plants); if (p) this.steer(this.lead(p, 0.2).sub(this.pos), 6, dt);
+      if (p && this.fends(p.pos) && this.joints.mouth.distanceTo(p.pos) < WOLF.bites) this.snap(); else if (this.t >= POSE.crouch.time) { if (p) this.leap(p); else this.go('run'); if (this.act === 'leap') this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); } } }
+    else if (a === 'bite') { if (this.t >= POSE.bite.shut && this.t - dt < POSE.bite.shut && !this.bitten) this.emit('jaws', { point: this.joints.mouth.clone() }); if (this.t < POSE.bite.shut) { this.speed = Math.max(this.speed, WOLF.snaps); if (p) this.speed = Math.min(this.speed, p.speed + this.joints.mouth.distanceTo(p.pos) / Math.max(0.06, POSE.bite.shut - this.t)); if (p) this.steer(p.pos.clone().sub(this.pos), 9, dt); } if (this.t >= POSE.bite.time) { this.cool = this.bitten ? WOLF.fed : WOLF.rest; this.go('run'); } }
     else if (a === 'land') { if (this.t >= POSE.land.time) this.go('run'); }
     else if (a === 'skid') { this.slow(dt, WOLF.skids); if (this.bitten && this.t > 0.16) this.go('land'); else if (this.t >= POSE.skid.time) { this.cool = 0.1; this.go('run'); } }
     else if (a === 'stun') { if (S) this.speed = 0; if (this.t >= POSE.stun.time && S) { this.cool = 0.1; this.go('run'); } }
-    else if (a === 'side') { this.slow(dt, 26); if (this.floored) { if (this.t % 1.1 < dt) this.bitten = false; } else if (this.t >= POSE.side.time && S) { this.cool = 0.1; this.go('run'); } }
+    else if (a === 'side') { this.slow(dt, WOLF.tumbles); if (this.floored) { if (this.t % 1.1 < dt) this.bitten = false; if (this.t % 1.1 >= 0.95 && this.t % 1.1 - dt < 0.95) this.emit('jaws', { point: this.joints.mouth.clone() }); } else if (this.t >= POSE.side.time && S) { this.cool = 0.1; this.go('run'); } }
     else if (a === 'run' && S) { if (this.hunting && p) this.hunt(p, dt); else this.prowl(dt); }
   }
   slow(dt, by) { if (!this.air) this.speed = Math.max(0, this.speed - by * dt); }
@@ -82,8 +86,8 @@ export class Wolf extends Giant {
     const to = p.pos.clone().sub(this.pos), d = to.length(), close = d < WOLF.round, off = this.steer(this.lead(p, close ? 0.1 : Math.min(0.5, d / 90)).sub(this.pos), close ? Math.max(WOLF.spins, this.agile) : this.agile, dt), top = WOLF.top * WOLF.legs[this.lame], want = clamp(p.speed + (d - WOLF.near) * WOLF.gains, WOLF.least, WOLF.top) * WOLF.legs[this.lame] * (off > 1 ? (close ? 0.15 : 0.55) : 1); // right by you he turns on the spot, or he'd circle you for good
     this.speed += clamp(Math.min(top, want) - this.speed, -WOLF.brakes * dt, WOLF.spurt * dt); this.growl = (this.growl || 0) - dt; if (this.growl <= 0) { this.growl = 3 + 2 * this.rand(); if (d < 60) this.emit('snarl', { point: this.joints.mouth.clone(), k: 0.5 }); }
     if (this.cool > 0 || p.grabbed || p.stun || p.frozen) return; const m = this.joints.mouth.distanceTo(p.pos), closing = p.vel.clone().sub(this.vel).dot(dir(this.joints.mouth.clone().sub(p.pos)));
-    if (off < 1.6 && (m < WOLF.bites || closing > 0 && m < WOLF.meets + closing * POSE.bite.shut)) { this.bitten = false; this.go('bite'); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); return; }
-    if (m > WOLF.leaps[0] && (off < 0.9 || this.up.y < 0.5) && this.reaches(p) && !this.world.blocked(this.joints.head, p.pos)) { this.go('crouch'); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); }
+    if (off < 1.6 && (m < WOLF.bites || closing > 0 && m < WOLF.meets + closing * POSE.bite.shut)) return this.snap();
+    if (m > WOLF.leaps[0] && (off < 0.9 || this.up.y < 0.5) && this.reaches(p) && !this.world.blocked(this.joints.head, p.pos)) { this.go('crouch'); this.emit('snarl', { point: this.joints.mouth.clone(), k: 2 }); }
   }
   // The jump that gets to where you'll be if you go on like this: { vel, t }, or null when it's too far or too high.
   jump(p) {
@@ -94,7 +98,7 @@ export class Wolf extends Giant {
   reaches(p) { if (this.grounds > 0) return false; const j = this.jump(p); return !!j && j.far < 1.15; }
   // What you do after he has left the ground is mostly up to you: he can only bend his way a little.
   leap(p) {
-    const j = this.jump(p); if (!j) return this.go('run'); this.vel.copy(j.vel); const v = flat(this.vel).length(), most = Math.max(WOLF.flies, Math.min(WOLF.top, this.speed * 1.1)); if (v > most) { this.vel.x *= most / v; this.vel.z *= most / v; } this.vel.y = Math.min(this.vel.y, WOLF.hop);
+    const j = this.jump(p); if (!j || j.far > 1.5) { this.grounds = 1.5; return this.go('run'); } this.vel.copy(j.vel); const v = flat(this.vel).length(), most = Math.max(WOLF.flies, Math.min(WOLF.top, this.speed * 1.1)); if (v > most) { this.vel.x *= most / v; this.vel.z *= most / v; } this.vel.y = Math.min(this.vel.y, WOLF.hop);
     this.left = j.t; this.bitten = false; this.grounds = WOLF.between * (1 + this.rand() / 3); this.off(); this.go('leap');
   }
   off() { this.air = true; this.up = Y.clone(); const f = flat(this.vel); if (f.lengthSq() > 1) this.h = dir(f); }
@@ -123,7 +127,7 @@ export class Wolf extends Giant {
     if (floor && floor.normal.y > -0.2) { if (floor.normal.dot(this.up) < 0.999) this.onto(floor.point, floor.normal); else this.at.copy(floor.point); }
     else { // over an edge: up a wall and onto the top of it, or off a roof into the air
       const face = this.up.y < 0.9 && W.raycast(this.at.clone().addScaledVector(this.up, -0.8).addScaledVector(this.h, 1.5), this.h.clone().negate(), 4);
-      if (face && face.normal.y > 0.3) this.onto(face.point, face.normal); else { this.vel.copy(this.h).multiplyScalar(Math.max(this.speed, 4)); if (this.up.y > 0.6) { /* he just drops off it */ } else this.vel.addScaledVector(this.up, 3); this.off(); if (['run', 'crouch', 'skid', 'land'].includes(this.act)) { const p = this.prey; if (this.hunting && p && !this.cool && !p.stun && this.reaches(p)) { this.air = false; this.leap(p); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); } else { this.left = 0; this.bitten = true; this.go('leap'); } } }
+      if (face && face.normal.y > 0.3) this.onto(face.point, face.normal); else { this.vel.copy(this.h).multiplyScalar(Math.max(this.speed, 4)); if (this.up.y > 0.6) { /* he just drops off it */ } else this.vel.addScaledVector(this.up, 3); this.off(); if (['run', 'crouch', 'skid', 'land'].includes(this.act)) { this.left = 0; this.bitten = true; this.go('leap'); /* only a drop, which hurts nobody: every pounce has its growl first */ } }
       return;
     }
     W.collideSphere(this.at.clone().addScaledVector(this.up, 1.7), 1.1, (n, deep) => { const side = along(n, this.up); if (side.lengthSq() > 0.25) this.at.addScaledVector(side.normalize(), Math.min(deep, 6 * dt + 0.02)); });

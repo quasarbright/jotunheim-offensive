@@ -388,13 +388,13 @@ export class View {
     }
     const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(s.shown, k); const to = c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.shown, s.look, UP)); c.quaternion.copy(from).slerp(to, k);
   }
-  // Cut ice bleeds water: eyes cry hard until they heal, and a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
+  // Cut ice bleeds water: eyes cry hard, and a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
   weep(t, a, dt) {
-    const wet = a.wet || (a.wet = {}), since = (k, hurt) => (wet[k] = hurt ? (wet[k] || 0) + dt : 0), ease = (at, k, low) => low + (1 - low) * clamp01((at - k) / -0.6), beat = 0.88 + 0.12 * Math.sin(this.beat * 9);
+    const wet = a.wet || (a.wet = {}), since = (k, hurt) => (wet[k] = hurt ? (wet[k] || 0) + dt : 0), ease = (at, k, low) => (low + (1 - low) * clamp01((at - k) / -0.6)) * (1 - 0.8 * clamp01((at - 8) / 6)) /* a cut is for good, so after a while it only drips */, beat = 0.88 + 0.12 * Math.sin(this.beat * 9);
     const run = (name, at, way, speed, k, wide = 1) => { const spot = this.wounds.gush(t.id + name, at, way, speed, k * beat, dt, wide); if (Math.random() < dt * 20) this.snow.stamp(spot, spot, 0.7 + 0.5 * k, 0.75); };
     if (since('eyes', t.blind > 0 && !t.perched)) { // (the laser giant shuts his own eyes to fire: nothing's cut, so no tears)
       const k = ease(wet.eyes, 3, 0.7); const front = a.world(a.face).setY(0), held = t.state === 'clutch'; a.eyeSpots().forEach(({ at, side }, i) => (held ? run('eye' + i, at.clone().addScaledVector(front, 0.95).add(V(0, -1.35, 0)), dir(front.clone().multiplyScalar(0.5).add(V(0, -1, 0)).addScaledVector(side, 0.3)), 2.5, 0.7, 0.5) : run('eye' + i, at, dir(front.clone().setY(0.5).addScaledVector(side, 0.22)), 5.5 * (0.55 + 0.45 * k), k, 0.58))); } // while it holds its face, it runs out from under the hands
-    for (const s of ['L', 'R']) if (since('knee' + s, t.injured.knee > 0 && t.cutLegs[s])) { // down for good, it pours the whole time
+    for (const s of ['L', 'R']) if (since('knee' + s, t.injured.knee > 0 && t.cutLegs[s])) { 
       const k = ease(wet['knee' + s], 2.2, 0.7), { at, way } = a.stubAt('foot', s); run('knee' + s, at, dir(way.setY(Math.max(way.y, 0) + 0.75)), 9.5 * (0.35 + 0.65 * k), k, 1.6);
     }
     for (const s of ['L', 'R']) if (since(s, t.injured[s] > 0)) { const k = ease(wet[s], 2.2, 0.6), off = t.severed[s] && a.stubAt('hand', s), at = off ? off.at : a.spotNow('hand' + s); run('hand' + s, at, off ? off.way : dir(at.clone().sub(t.point('chest')).setY(1.4 * k)), 7 * (0.25 + 0.75 * k), k, off ? 1.5 : 1); } // off at the wrist, it pours straight out of the stump

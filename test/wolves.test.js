@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, run, has, input } from './help.js';
 import { plainWall } from '../src/wallrun.js';
-import { WOLF, HEARTS } from '../src/config.js'; import { Game } from '../src/game.js'; import { Wolf } from '../src/wolf.js'; import { rng } from '../src/math.js';
+import { WOLF, HEARTS } from '../src/config.js'; import { Game } from '../src/game.js'; import { Wolf } from '../src/wolf.js'; import { WOLF as POSE } from '../src/wolf-pose.js'; import { rng } from '../src/math.js';
 const wall = plainWall(city), wolf = (g, at, yaw = Math.PI, hunting = true) => { const t = g.addWolf(at, yaw); t.hunting = hunting; g.events.length = 0; return t; };
 const street = (z = 150) => { const g = fresh(V(0, 1.03, z)); g.player.grounded = true; return g; };
 const yawTo = (d) => Math.atan2(-d.x, -d.z);
@@ -26,16 +26,16 @@ test('Every wolf stays in the town, on something solid, however you fly', () => 
     for (const t of all) { assert.ok(Number.isFinite(t.pos.x + t.pos.y + t.pos.z + t.yaw)); assert.ok(t.pos.y > -4 && t.pos.y < 90, `${t.pos.y}`); assert.ok(t.pos.distanceTo(t.prevPos) < 2.2, `${t.act} ${t.pos.distanceTo(t.prevPos)}`); } }
 });
 // Mike: "The wolf doesn't even attack you", "it should like try to bite you a lot. It should be able to like kind of jump at you too."
-test('He keeps coming at someone flying fast through the town: eight tries a minute at least, jumps and bites', () => {
+test('He keeps coming at someone flying fast through the town: five tries a minute at least, jumps and bites', () => {
   let tries = 0, ticks = 0; for (const seed of [1, 2, 3]) { const g = fresh(V(0, 25, 100)), t = wolf(g, V(0, 0, 60)); g.hurt = () => {}; let was = '';
     for (let i = 0; i < 1500; i++) { const a = (i * 0.0075 + seed) * (seed % 2 ? 1 : -1), p = g.player, at = V(75 * Math.sin(a), 20 + 12 * Math.sin(a * 5), 90 + 75 * Math.cos(a)), v = at.clone().sub(p.pos).multiplyScalar(50); p.reset(at); if (v.length() < 90) p.vel.copy(v); run(g, 1); if (t.act !== was && ['bite', 'leap'].includes(t.act) && !t.bitten) tries++; was = t.act; ticks++; } }
-  assert.ok(tries / (ticks / 3000) >= 8, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
+  assert.ok(tries / (ticks / 3000) >= 5, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
 });
 // Mike: "it's completely trivial to just go up to him and chop his face off."
 test('Straight at his face with a slash and he bites first; dazed or down, his neck is open', () => {
-  const at = (set, speed, y) => { const g = fresh(V(0, y, 148)), p = g.player, t = wolf(g, V(0, 0, 120)); set(t); for (let i = 0; i < 150; i++) { const to = t.point('neckSpot', p.pos).sub(p.pos), d = to.length(), look = to.normalize(); if (i < 60 && !p.stun) p.vel.copy(look).multiplyScalar(speed); const log = run(g, 1, () => ({ look, eye: p.pos.clone(), y: 1, slash: d >= 4 + speed * 0.06 })); if (has(log, 'hurt')) return 'bitten'; if (has(log, 'kill')) return 'kill'; } return 'none'; };
-  let bitten = 0, all = 0; for (const v of [8, 14, 20, 28, 35, 45, 55]) for (const y of [1.03, 6]) { all++; bitten += at(() => {}, v, y) === 'bitten'; } assert.ok(bitten / all >= 0.85, `${bitten} of ${all}`);
-  for (const v of [20, 28, 35]) assert.equal(at((t) => t.lose('FL'), v, 6), 'kill', `down, ${v} m/s`);
+  const at = (set, speed, y) => { const g = fresh(V(0, y, 148)), p = g.player, t = wolf(g, V(0, 0, 120)); set(t); let missed = false; for (let i = 0; i < 220; i++) { const to = t.point('neckSpot', p.pos).sub(p.pos), d = to.length(), look = to.normalize(); if (i < 60 && !p.stun) p.vel.copy(look).multiplyScalar(speed); const log = run(g, 1, () => ({ look, eye: p.pos.clone(), y: 1, slash: d >= 4 + speed * 0.06 })); if (has(log, 'hurt')) return 'bitten'; if (has(log, 'kill')) return missed ? 'when he was open' : 'kill'; missed = ['skid', 'land', 'side'].includes(t.act); } return 'none'; };
+  let bitten = 0, all = 0; const ends = {}; for (const v of [8, 14, 20, 28, 35, 45, 55]) for (const y of [1.03, 6]) { all++; const end = at(() => {}, v, y); ends[end] = (ends[end] || 0) + 1; bitten += end === 'bitten'; } assert.ok(!ends.kill && bitten / all >= 0.6, JSON.stringify(ends)); // slow, she can still take a leg as he leaps, or his neck once he has missed
+  for (const v of [20, 28, 35]) assert.equal(at((t) => t.lose('FL'), v, 6), 'when he was open', `down, ${v} m/s`);
 });
 test('Slip past beside his jaws as he leaps and slash, and his head comes off', () => {
   let dead = 0, n = 0; for (const speed of [15, 25, 35, 45]) for (const side of [6, 10]) for (const y of [6, 14, 22]) {
@@ -56,4 +56,11 @@ test('Once he’s down from a leap he stays on his feet a good while before the 
   const g = new Game(city, { giants: false, seed: 2 }), p = g.player, w = new Wolf(city, V(0, 0, 100), Math.PI, rng(2)); g.giants = [w]; w.hunting = true; p.reset(V(0, 1.03, 130)); const at = []; let was = '', bites = 0;
   for (let i = 0; i < 1500; i++) { p.safeUntil = Infinity; g.over = null; g.tick(input(p, { look: V(0, 0, -1), eye: p.pos.clone(), y: 1 })); if (w.act === 'leap' && was !== 'leap' && w.left > 0) at.push(i / 50); if (w.act === 'bite' && was !== 'bite') bites++; was = w.act; g.events.length = 0; }
   assert.ok(at.length < 8, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= WOLF.between, at.join()); assert.ok(bites > 5, `${bites} bites`);
+});
+// Mike: "he growls, and then like rears up for a pounce and then jumps. Because right now it feels like it just comes out of nowhere".
+test('He growls and rears up before every pounce, and off an edge he only drops', () => {
+  let pounces = 0; for (let seed = 1; seed <= 3; seed++) { const g = new Game(city, { giants: false, seed }), p = g.player, w = new Wolf(city, V(0, 0, 60), 0, rng(seed)); g.giants = [w]; w.hunting = true; let growl = -9, was = '';
+    for (let i = 0; i < 3000; i++) { g.hearts = 3; p.pos.set(40 * Math.sin(i / 90), 8 + 6 * Math.sin(i / 40), 60 + 50 * Math.cos(i / 130)); g.tick(input(p, { eye: p.pos.clone() })); for (const e of g.events) if (e.type === 'snarl' && e.k === 2) growl = i; g.events.length = 0;
+      if (w.act === 'leap' && was !== 'leap' && !w.bitten) { pounces++; assert.ok(i - growl >= POSE.crouch.time * 50 - 2 && i - growl < 80, `${i - growl} steps after his growl`); } was = w.act; } }
+  assert.ok(pounces >= 3, `${pounces}`);
 });

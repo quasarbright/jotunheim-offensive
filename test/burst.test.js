@@ -38,7 +38,7 @@ const caught = (side, face = 1) => { const g = fresh(V(0, 11, 78)), t = g.addGia
 test('Breaking out of a hand takes it off at the wrist, then throws you clear', () => { for (const side of ['L', 'R']) {
   const { g, t, p } = caught(side); let log = run(g, 1, () => ({ slashTap: true })); assert.ok(has(log, 'escape') && !has(log, 'sever') && p.grabbed && !t.severed[side]);
   log = run(g, Math.round(CHOP.hit / TICK) + 1); const cut = log.find((e) => e.type === 'sever'); assert.ok(cut && t.severed[side] && t.injured[side] > 10 && !t.severed[side === 'L' ? 'R' : 'L']); assert.ok(cut.dir.y < -0.8 && cut.point.distanceTo(t.point('wrist' + side)) < 0.5);
-  const from = p.pos.clone(); log = run(g, 40); assert.ok(!p.grabbed && p.pos.distanceTo(from) > 6 && !has(log, 'grabbed')); while (t.injured[side] > 0) t.tick(p, [t]); assert.ok(!t.severed[side], 'it grows back'); } });
+  const from = p.pos.clone(); log = run(g, 40); assert.ok(!p.grabbed && p.pos.distanceTo(from) > 6 && !has(log, 'grabbed')); for (let i = 0; i < 50 * 40; i++) t.tick(p, [t]); assert.ok(t.severed[side], 'it stays off'); } });
 test('Nothing can eat you once the hand is open', () => { const { g, t, p } = caught('R'); g.grabTime = t.eatAt - 0.03; run(g, 1, () => ({ slashTap: true })); const log = run(g, 60); assert.ok(has(log, 'sever') && !p.dead); });
 test('In the fist you look into the palm or out at the world, whichever way you were caught', () => { const ways = [1, -1].map((f) => { const { p } = caught('R', f); return p.forward.clone(); }); assert.ok(Math.abs(ways[0].y) < 0.1); });
 

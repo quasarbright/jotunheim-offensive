@@ -65,7 +65,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.runes = null; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = this.safeUntil = -9; this.tap = { key: null, at: -9 };
-    this.goOn = this.lip = this.faced = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.goOn = this.lip = this.faced = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.whipped = 0; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = false; this.winds = [null, null]; this.waited = 0; this.frozen = null; this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -703,7 +703,7 @@ export class Player {
   reelProjection() {
     if (this.burst || this.slack || this.rest || this.wallRun && !onRope(this) || this.lip || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
     const steer = this.steerDirection();
-    if (this.whip) { const v = this.vel.length(), d = this.vel.clone().divideScalar(v), to = steer.clone().addScaledVector(this.whip, 1.2); to.addScaledVector(d, -to.dot(d)); if (to.lengthSq() > 1e-4) this.vel.copy(rotateTowards(d, dir(to), RUNWALL.whip * this.dt)).multiplyScalar(v); return; }
+    if (this.whip) { const v = this.vel.length(), d = this.vel.clone().divideScalar(v), away = 1.2 * clamp01(1 - (this.whipped += this.dt) / RUNWALL.whips), to = steer.clone().addScaledVector(this.whip, away); to.addScaledVector(d, -to.dot(d)); if (to.lengthSq() > 1e-4) this.vel.copy(rotateTowards(d, dir(to), RUNWALL.whip * this.dt)).multiplyScalar(v); return; }
     const away = Math.max(90, angle(flat(this.vel), flat(steer))) / 90 - 1;
     const along = project(this.vel, steer);
     let across = this.vel.clone().sub(along);

@@ -127,7 +127,7 @@ function overTop(p, w) {
 export function tickWallRun(p) {
   if (popOver(p) || p.vault) { tickPop(p); return false; }
   const { input } = p; if (p.slack) p.slack = p.grounded || !rope(p) || p.slack - TICK < 1e-6 ? 0 : p.slack - TICK;
-  if (p.whip && !p.slack && (p.grounded || p.wallRun || p.burst || !towed(p) || p.vel.dot(p.hookDirection()) > -0.2 * p.speed)) p.whip = null;
+  if (p.whip && !p.slack && (p.grounded || p.wallRun || p.burst || !towed(p) || p.vel.dot(p.hookDirection()) > -0.2 * p.speed || p.whipped > 3 * R.whips)) p.whip = null; // it always ends. Mike: "I was going to the right, but it kept pushing me to the left"
   if (p.grounded) { p.wallUsed = null; p.leftWall = null; } // a new hook landing also gives you the wall back, see moveHooks
   // A backflip is over at once when you do something else: slash, hook or burst.
   if (p.flip && ((p.flip.t += TICK) > p.flip.time || p.grounded || p.primed || p.attacking || p.burst && p.burst.key !== 'flip' || hookedAnew(p, p.flip))) p.flip = null;
@@ -346,7 +346,7 @@ export const pace = (w, speed) => { const k = w.way ? clamp01((w.way.y - 0.3) / 
 const passed = (p, w) => p.hooks.map((_, i) => i).filter((i) => p.hooks[i].state === 'attached' && p.hooks[i].target.clone().sub(p.pos).dot(w.kind === 'up' ? UP : w.heading) < 0);
 const used = (p, w) => { p.wallUsed = { giant: w.on && w.on.giant, at: p.time, n: w.n, gone: w.gone || 0, up: w.kind === 'up' || !!(p.wallUsed && p.wallUsed.up && p.wallUsed.n.dot(w.n) > 0.9) }; };
 // The rope hangs loose for a moment, and then swings her round toward `to`.
-function slacken(p, to) { p.slack = R.slack; p.whip = to.clone(); }
+function slacken(p, to) { p.slack = R.slack; p.whipped = 0; p.whip = to.clone(); }
 // Hardly a run: it's over almost at once, and the keys still point the way she came.
 function brief(p, w) { const want = wish(p); return w.kind === 'side' && !!w.from && !p.hooked && w.t < R.graze.short && !!want && want.dot(w.from) > R.graze.held; }
 function leave(p, over = false) {

@@ -14,8 +14,8 @@ test('The first slash at a warrior’s neck breaks his helmet, and the second ki
 test('A giant with no helmet dies from the first', () => {
   { const [g, t] = above(false); assert.ok(!t.helmet && has(cut(g, t), 'kill')); }
 });
-test('With both feet and both hands gone he drops onto his back, one hand back props him up, and he only stands with all four', () => {
-  const g = fresh(V(0, 1.03, 40)), t = g.addGiant(V(0, 0, 0)); t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); assert.equal(t.downAs, 'sit');
+test('One whose limbs grow back: with both feet and both hands gone he drops onto his back, one hand back props him up, and he only stands with all four', () => {
+  const g = fresh(V(0, 1.03, 40)), t = g.addGiant(V(0, 0, 0)); t.heals = true; t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); assert.equal(t.downAs, 'sit');
   g.cutHand(t, 'L'); assert.equal(t.downAs, 'sit'); run(g, 160); g.cutHand(t, 'R'); assert.equal(t.downAs, 'back'); run(g, 120);
   assert.ok(t.local.neckSpot.y < 2.5 && t.local.pelvis.y < 2, 'flat on the ground'); assert.ok(t.local.eyes.y > t.local.neck.y + 0.5, 'face up');
   while (t.injured.L > 0) { assert.equal(t.downAs, 'back'); run(g, 1); } run(g, 100); assert.equal(t.downAs, 'sit', 'propped on the hand that came back'); assert.ok(t.injured.R > 0 && t.state === 'kneel' && t.local.neck.y > 4);

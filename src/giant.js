@@ -118,7 +118,7 @@ export class Giant {
     this.warrior = warrior; this.helmet = warrior; this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(kind, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.sting = 0; this.heals = false; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.pitch = 0.88 + 0.22 * (this.sway * 7.31 % 1); this.voiceIn = GIANT.groan[1] * (0.2 + 0.8 * (this.sway * 3.77 % 1)); this.roarIn = 0; this.angry = false; // each has a voice of its own
     if (this.build.out) { const p = this.pose, q = restPose(this.build); q.pitch = 0.05; this.slouch(q, 0, 0); for (const n in q) if (q[n].isVector3) p[n].copy(q[n]); else if (typeof q[n] === 'number') p[n] = q[n]; this.local = this.prevLocal = solvePose(p); } // it's already standing at ease when it turns up
@@ -162,13 +162,18 @@ export class Giant {
   turnOf(bone) { return new THREE.Quaternion().setFromRotationMatrix(this.boneFrame(bone)); }
   toWorld(bone, p) { return p.clone().applyMatrix4(this.boneFrame(bone)); }
 
+  // How long a cut lasts: for good. Mike: "I actually think limbs maybe shouldn't grow back". Only Beli's kind (`plates`) and the ones made to (`heals`: the tutorial's, some Gallery scenes) get theirs back.
+  // `part`: hands, legs or eyes, each with its own switch in `GIANT.forGood`.
+  lasts(part, time) { return this.heals || this.plates || !GIANT.forGood[part] ? time : Infinity; }
+  // Never coming after her again: down on a knee or worse, or blind, for good. He still fights where he is, but others come in his place.
+  get crippled() { return this.injured.knee === Infinity || this.blind === Infinity; }
   get whole() { return this.injured.knee <= 0 && this.injured.L <= 0 && this.injured.R <= 0; } // both feet and both hands back: only then does it get up again after losing both feet
   // What it goes back to when it's done with something: hurt parts come first.
   settle() {
     this.attack = null; this.swipe = null;
     if (this.downAs && this.down) { if (!this.whole) this.go('kneel'); else { this.down = false; this.cutLegs = { L: false, R: false }; this.goneDown.from = caught(this.pose); this.goneDown.landed = 0; this.go('rise'); this.emit('getup'); } return; } // it needs its hands to hold itself up, blind or not
     if (this.state === 'rise') this.downAs = null; if (this.injured.knee <= 0) this.cutLegs = { L: false, R: false };
-    if (this.blind > GIANT.flail) this.go('clutch'); else if (this.blind > 0) { this.swipeIn = 0.2 + this.rand() * 0.6; this.lurch = 0; this.go('flail'); }
+    if (this.blind > GIANT.flail && this.sting > 0) this.go('clutch'); else if (this.blind > 0) { this.swipeIn = 0.2 + this.rand() * 0.6; this.lurch = 0; this.go('flail'); }
     else if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
   }
   emit(type, data = {}) { this.events.push({ type, giant: this, ...data }); }
@@ -186,14 +191,14 @@ export class Giant {
       this.speakUp(dt);
       const alive = player && !player.dead;
       if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
-      this.blind = Math.max(0, this.blind - dt);
+      this.blind = Math.max(0, this.blind - dt); this.sting = Math.max(0, this.sting - dt);
       this.feel(alive ? player : null, dt); if (this.warrior) { this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
       switch (this.state) {
         case 'fall': this.speed = 0; if (this.t > (this.downAs ? this.goneDown.time ?? DOWN.fall[this.downAs] : 1)) this.settle(); break;
         case 'kneel':
           if (this.downAs === 'back' && (this.injured.L <= 0 || this.injured.R <= 0)) this.propUp(this.injured.L <= 0 ? 'L' : 'R'); else if (this.downAs ? this.whole : this.injured.knee <= 0) this.settle(); else if (alive) { if (!this.tryBite(player) && !this.downAs) this.tryAttack(player); }
           break;
-        case 'clutch': this.speed = lerp(this.speed, 0, 0.1); if (this.blind <= GIANT.flail) { this.swipeIn = 0.2 + this.rand() * 0.5; this.lurch = 0; this.go('flail'); } break;
+        case 'clutch': this.speed = lerp(this.speed, 0, 0.1); if (this.blind <= GIANT.flail || this.sting <= 0) { this.swipeIn = 0.2 + this.rand() * 0.5; this.lurch = 0; this.go('flail'); } break;
         case 'flail': this.tickFlail(others, dt); break;
         case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
@@ -516,7 +521,7 @@ export class Giant {
   }
   hold(player, side) { this.eatAt = GIANT.eatTime; this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
-  hurtHand(side) { this.injured[side] = GIANT.handHeals; this.severed[side] ||= true; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } this.fallBack(); }
+  hurtHand(side) { this.injured[side] = this.lasts('hands', GIANT.handHeals); this.severed[side] ||= true; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } this.fallBack(); }
   sever(side) { this.hurtHand(side); this.severed[side] = 'held'; } // every cut takes the hand off until it heals. This one was holding you
   // One light cut to the neck, from wherever `from` is: it takes a piece out that never grows back, and the neck locks. A second one kills it, and that's for the rules.
   chip(from) {
@@ -559,7 +564,7 @@ export class Giant {
   // `side` is L, R, or both at once. One leg puts it on a knee. Both, or the other leg while it's on that knee, sit it down with its neck open from behind.
   hurtKnee(side) {
     if (this.downAs && this.downAs !== 'snow' && !this.dead) { // sat or lying down, a foot that grew back can come off again. As it gets up, that sits it down again
-      const off = (side === 'both' ? ['L', 'R'] : [side]).filter((s) => !this.footless[s]); if (!off.length) return false; for (const s of off) this.cutLegs[s] = this.footless[s] = true; this.injured.knee = GIANT.kneeHeals; const { k, a, both } = this.goneDown.way;
+      const off = (side === 'both' ? ['L', 'R'] : [side]).filter((s) => !this.footless[s]); if (!off.length) return false; for (const s of off) this.cutLegs[s] = this.footless[s] = true; this.injured.knee = this.lasts('legs', GIANT.kneeHeals); const { k, a, both } = this.goneDown.way;
       if (this.state === 'rise') { this.down = true; this.goneDown = { ...this.goneDown, from: caught(this.pose), fall: again(k, a, both), landed: 0, time: undefined }; this.at = 0; this.go('fall'); } return true;
     }
     const second = this.down && this.injured.knee > 0 && !this.downAs && !this.dead, other = this.cutLegs.L ? 'R' : 'L';
@@ -567,7 +572,7 @@ export class Giant {
     if (second) side = other; const as = second || side === 'both' ? 'sit' : null;
     if (side === 'both') this.cutLegs = { L: true, R: true }; else { this.cutLegs[side] = true; this.kneeSide = side; }
     if (side === 'both') this.kneeSide = 'L'; for (const s of side === 'both' ? ['L', 'R'] : [side]) this.footless[s] = true; // off at the ankle
-    this.injured.knee = GIANT.kneeHeals; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.downAs = as;
+    this.injured.knee = this.lasts('legs', GIANT.kneeHeals); this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.downAs = as;
     if (as) { const k = side === 'L' ? -1 : 1, both = side === 'both', a = this.roomFor(as, k, both); this.goneDown = { from: caught(this.pose), ...plan(as, a.k, a.turn, both), way: { k: a.k, a: a.turn, both }, landed: 0 }; }
     this.go('fall'); return true;
   }
@@ -589,7 +594,7 @@ export class Giant {
   }
   hurtEyes() {
     if (this.blind > 0) return false;
-    this.blind = GIANT.clutch + GIANT.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall' && !this.downAs) this.go('clutch'); else if (this.state === 'attack' || this.state === 'eat') this.settle(); return true; // cut in the middle of a bite from the ground, the bite is over
+    this.blind = this.lasts('eyes', GIANT.clutch + GIANT.flail); this.sting = GIANT.clutch; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall' && !this.downAs) this.go('clutch'); else if (this.state === 'attack' || this.state === 'eat') this.settle(); return true; // cut in the middle of a bite from the ground, the bite is over
   }
   kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
   tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.84) { this.thud = true; this.emit('step', { heavy: true }); } }
