@@ -23,11 +23,11 @@ export function gait(from, n, limp = false, S = limp ? CLIMB.limp.step : CLIMB.s
 }
 // His legs, knees out to the sides so they never go into the wall. `flat`: 1 when a foot's toes dig in, 0 when it dangles.
 function leg(j, s, k, foot, B, dug, turn = null) {
-  const pole = turn ? turn(V(k * 0.35, 0, -1)) : V(k, 0.75, -0.3), l = reach(j['hip' + s], foot, B.thigh, B.shin, pole, 0.12), end = l.end, way = turn ? turn : (v) => v; j['knee' + s] = l.mid; j['ankle' + s] = end; j['calf' + s] = l.mid.clone().lerp(end, 0.7).add(way(V(0, 0, 0.45)));
-  j['heel' + s] = end.clone().add(way(V(0, mix(0.35, -0.25, dug), mix(0.35, 0.5, dug)))); j['toe' + s] = end.clone().add(way(V(k * 0.35, mix(-1.35, 0.1, dug), mix(-0.75, -1.35, dug))));
+  const high = clamp01((foot.y - j['hip' + s].y + 7.6) / 3), pole = turn ? turn(V(k * 0.35, 0, -1)) : V(k, 0.75 * high, mix(-1, -0.45, high)), l = reach(j['hip' + s], foot, B.thigh, B.shin, pole, 0.12), end = l.end, way = turn ? turn : (v) => v; j['knee' + s] = l.mid; j['ankle' + s] = end; j['calf' + s] = l.mid.clone().lerp(end, 0.7).add(way(V(0, 0, 0.45)));
+  j['heel' + s] = end.clone().add(way(V(0, mix(0.35, -0.25, dug), mix(0.35, 0.5, dug)))); j['toe' + s] = end.clone().add(way(turn ? V(k * 0.35, mix(-1.35, 0.1, dug), mix(-0.75, -1.35, dug)) : V(k * mix(0.35, mix(0.6, 0.95, high), dug), mix(-1.35, 0.1, dug), mix(-0.75, mix(-1.2, -0.95, high), dug)))); // the toes turn out with the knee
 }
 // A hand lies up the wall with its fingers dug in. `off`: 1 while it's on its way.
-const hold = (j, s, B, off = 0) => { j['fingers' + s] = j['wrist' + s].clone().addScaledVector(dir(V(0, 1, mix(-0.55, 0.1, clamp01(off)))), B.hand); };
+const hold = (j, s, B, off = 0) => { j['fingers' + s] = j['wrist' + s].clone().addScaledVector(dir(V(0, 1, mix(-0.55, 0.1, clamp01(off)))), B.hand); j['palm' + s] = V(0, 0, -1); };
 const start = (build) => ({ ...restPose(build), arms: { L: null, R: null }, brow: 2.62, pelvisX: 0, pelvisZ: 0, roll: 0, twist: 0, headYaw: 0, headPitch: 0, headRoll: 0, curl: 0.25 });
 // `look`: { yaw, up, roll } of his face, from straight at the wall. His trunk comes round a little with it.
 function face(p, look) { p.twist = clamp(look.yaw * 0.36, -CLIMB.look.trunk, CLIMB.look.trunk); p.headYaw = look.yaw - p.twist; p.headPitch = -look.up - p.pitch * 0.55; p.headRoll = look.roll - p.roll * 0.5; }
@@ -57,7 +57,7 @@ export function falling(build, h, t, k = 1) {
   for (const [s, i] of SIDES) { const reachUp = V(i * 2.7, 7.4 + 0.3 * wave * i, -2.2), flung = V(i * 3.4, 4.6 + 0.8 * wave * i, -4.6), flat = V(i * 6.4, 2.6 + i * 0.5, 0.2); p['hand' + s].copy(reachUp).lerp(flung, fling).lerp(flat, rest); }
   const j = solvePose(p); for (const [s, i] of SIDES) { const hung = V(i * 1.3, -7.8, 0.2), kick = V(i * 1.7, -5.4 + 0.6 * wave * i, -4.2 - 0.6 * wave * i), out = V(i * 1.9, -8, -0.1); leg(j, s, i, hung.lerp(kick, fling).lerp(out, rest), B, 0, (v) => v); }
   const turn = k * 0.4 * Math.sin(air * Math.PI) , yaw = k * 0.22 * smooth(air), y = Math.max(1.45, h - 0.4 * slip - 0.5 * CLIMB.gee * u * u) + bounce, z = 0.5 * slip + CLIMB.away * Math.min(u, down) + 0.7 * smooth(hit * 3);
-  for (const n in j) { const v = back(spin(j[n], turn * 0.35), a); if (/^hinge/.test(n)) { j[n].copy(rotY(v, yaw)); continue; } const q = rotY(v, yaw); j[n].set(q.x, Math.max(0.35, q.y + y), q.z + z); } return j;
+  for (const n in j) { const v = back(spin(j[n], turn * 0.35), a); if (/^(hinge|palm)/.test(n)) { j[n].copy(rotY(v, yaw)); continue; } const q = rotY(v, yaw); j[n].set(q.x, Math.max(0.35, q.y + y), q.z + z); } return j;
 }
 // Over the edge and up the roof, `t` from 0 to 1. `top`: the edge's height. `slope`: how steep the roof is. `ridge`: how far in it is. He gets both hands over, pushes himself up on straight arms, brings a knee over and goes up the roof on hands and feet.
 export const EAVE = { out: 0.9 }; // how far the eaves stand out from the wall
