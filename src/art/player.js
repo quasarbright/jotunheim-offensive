@@ -292,7 +292,7 @@ const swooping = (tilt, x) => smooth((Math.abs(tilt) - 0.3) / 0.45) * (1 - x); /
 // A swing aimed steeply up or down levels out once it's past the middle, so it ends out in front and never wraps back over or under you.
 const STEEP = 0.9, CHEST = 0.3, SHOULDER = 0.36, Z = V(0, 0, 1), X = V(1, 0, 0);
 // The X is for steep flying. In between she's never held half in one and half in the other: past this slant the arms go over to the X in a moment, and back again a little below it.
-const STEEPER = { on: 1.15, off: 1.0, time: 0.42 };
+const STEEPER = { on: 1.15, off: 1.0, time: 0.24 };
 const swivel = (a, b, k) => { a = dir(a.clone()); b = dir(b.clone()); return a.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(a, b), k)); }; // turns one way into another at an even pace
 function arc(e, tilt, aim, torso, level = 0, x = 0) {
   tilt -= 0.3 * Math.exp(-((tilt / 0.3) ** 2)); // a level cut still comes down a little, so you see the flat of the blades and it crosses the middle of what it cuts

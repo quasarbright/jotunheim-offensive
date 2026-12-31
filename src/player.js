@@ -546,12 +546,20 @@ export class Player {
       const aim = hand || (t && t.point), off = aim ? Math.abs(aim.clone().sub(this.pos).dot(rightOf(this.landDir))) : 0; this.crossing = off < SLASH.slideSide + (this.crossing ? 0.2 : 0);
       return { side: this.slashSide, tilt: this.crossing ? 0 : clamp(tilt * 0.3 - 0.15, -0.47, 0), pitch: at.pitch, yaw: at.yaw, cross: +this.crossing };
     }
-    return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw, cross: 0 };
+    return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : this.withTravel(spot, at.yaw, tilt), pitch: at.pitch, yaw: at.yaw, cross: 0 };
   }
-  // Running on a wall the legs go on running, and only the chest and arms go for it: down past her feet at what's under her, up over her head at what's above, whichever way she runs. Mike: "some kind of animation for wall running and slicing something below you ... Same thing for above you, for legs."
+  // The axes meet what she's passing while they move the way she's going, never on their way back: something over her is cut from above, down through it, and something under her from below, up through it. Beside her the side she winds up on does that already.
+  // Mike: "you want a slash generally to be going towards the direction that you're traveling in". The further off her path it is, the more this decides. What she flies straight at keeps `tilt`, which follows how steeply she flies.
+  withTravel(spot, yaw, tilt) {
+    const v = this.vel, speed = v.length(); if (!spot || speed < SLASH.tiltSpeed[0]) return tilt;
+    const way = v.clone().divideScalar(speed), to = spot.clone().sub(this.pos), along = to.dot(way), miss = to.clone().addScaledVector(way, -along).length(), d = dir(to.addScaledVector(way, -Math.max(0, along - Math.sqrt(Math.max(0, SLASH.blade ** 2 - miss ** 2))))); // where it is as the axes get to it
+    const axis = d.cross(way), off = ratio(axis.length(), 0.3, 0.65) * ratio(speed, ...SLASH.tiltSpeed); axis.applyAxisAngle(UP, -yaw); // what the axes have to turn about, as her body stands
+    return lerp(tilt, clamp(Math.atan2(axis.x + way.y * Math.abs(axis.z), Math.abs(axis.y)), -SLASH.steepest, SLASH.steepest), off);
+  }
+  // Running on a wall the legs go on running, and only the chest and arms go for it: she bends down past her feet to what's under her and stretches up to what's above, whichever way she runs. Mike: "some kind of animation for wall running and slicing something below you ... Same thing for above you, for legs."
   sliceOnWall() {
     const hand = this.reachingHand(), t = this.slashTarget, spot = hand || (t && t.dist < Math.max(SLASH.near, this.speed * 0.6) ? t.point : null), at = this.pointAt(spot), far = Math.sign(at.rise) * ratio(Math.abs(at.rise), 0.12, 0.7);
-    return { side: this.slashSide, tilt: far * 1.35, pitch: at.pitch, yaw: this.slice.yaw, cross: 0, over: far };
+    return { side: this.slashSide, tilt: this.withTravel(spot, Math.atan2(-this.forward.x, -this.forward.z), far * SLASH.steepest), pitch: at.pitch, yaw: this.slice.yaw, cross: 0, over: far };
   }
   // Turned toward a spot, or left as you are with none. Always out ahead of the camera, never back toward it.
   pointAt(spot) {

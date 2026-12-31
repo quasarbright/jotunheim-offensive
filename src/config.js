@@ -138,7 +138,7 @@ export const SLASH = {
   lands: 0.04,             // what a cut hits is settled when you let go, and it breaks this much later, as the blades get there
   range: 30,
   ahead: 0.7, look: 0.1,   // a full charge goes for the neck if her flight comes close enough to it within this long (s), checked this often
-  tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
+  tilt: [6, 62], tiltSpeed: [4, 13], steepest: 1.4, follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
 // Chopping a pine, which takes one slash: how far from its bark a swing reaches. `low` is the lowest cut, just over the
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
