@@ -27,6 +27,7 @@ export class BigHexArt extends HexArt {
     if (this.death || this.broken) { for (const n of ['neckSpot', 'handL', 'handR']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
     const h = smooth(t.here), gone = 1 - h, k = t.raising, pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5); this.off = SIDES.map((s) => t.injured[s] > 0);
     WitchArt.prototype.update.call(this, dt, { pos: pos.add(V(0, 0.5 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: t.hands, charge: 0.9 * smooth(k * 3), look: -0.3, spin: SPIN * gone ** 1.2, turn: -SPIN * GRAND.fade * gone ** 2.2 / 2.2, here: h }, this.eye);
+    { const c = t.claw, up = c ? smooth(c.t / 0.25) * (1 - smooth((c.t - GRAND.claw.wind - GRAND.claw.sweep) / GRAND.claw.done)) : 0; if (up > 0) this.body.bones['hand' + c.side].matrix.multiply(new THREE.Matrix4().makeScale(1 + 0.5 * up, 1 + 0.9 * up, 1 + 0.9 * up)); } // her fingers grow into claws
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
     this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); this.halos.set('neckSpot', this.out(this.j.neck), null, 4, 0.85 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 3, this.off[i] ? 0 : 0.6 * h));
     // Light runs from her raised hand down to the one she's raising.
