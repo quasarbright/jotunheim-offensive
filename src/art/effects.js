@@ -20,10 +20,7 @@ function splinter() {
 // A drop: a little round gem, light on top.
 function drop() { const g = new THREE.IcosahedronGeometry(0.5, 1), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3; c.fill(0.9 + 0.35 * y - 0.25 * x, i * 3, i * 3 + 9); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
 const BREAKS = 6; // a chunk that comes down faster than this breaks on the ground too. Slower ones settle in the snow
-export const EFFECT = 0.5; // drawn after the town and before the red shapes, so those show through it (seen.js)
-// How far `p` is from the line from `eye` to `to`, or Infinity if it's behind either end.
-const off = (p, eye, to) => { const x = to.x - eye.x, y = to.y - eye.y, z = to.z - eye.z, a = p.x - eye.x, b = p.y - eye.y, c = p.z - eye.z, k = (a * x + b * y + c * z) / Math.max(x * x + y * y + z * z, 1e-6); return k <= 0 || k > 0.97 ? Infinity : Math.hypot(a - x * k, b - y * k, c - z * k); };
-export const covers = (p, r, eye, to) => off(p, eye, to) < r;
+export const EFFECT = 0.5; // drawn after the town. No enemy shows through anything (Mike: "I still see red wall hacks after a kill")
 const SNOWTOP = 0.44; // small things come to rest on top of the snow
 const DROP = drop(), BLOCK = chunk(), SPLINTER = splinter(), UP = V(0, 1, 0);
 
@@ -73,7 +70,6 @@ export class Slabs {
     this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }
   // Whether a piece hides `to` from `eye`.
-  hides(eye, to) { return this.list.some((o) => covers(o.g.position, o.r * 0.8, eye, to)); }
   update(dt, eye) {
     flicker(dt, eye); if (this.first.parent && (this.age += dt) > 0.5) this.scene.remove(this.first); for (const o of this.list) {
       o.life -= dt; o.age += dt; if (o.lit) { o.lit.material.opacity = 1 - clamp01((o.age - FLASH.full) / FLASH.fade); if (o.lit.material.opacity <= 0) { o.g.remove(o.lit); o.lit.material.dispose(); o.lit = null; } } if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle

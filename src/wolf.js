@@ -57,6 +57,7 @@ export class Wolf extends Giant {
   sniff() { this.go('sniff'); this.emit('sniff', { point: this.joints.mouth.clone() }); }
   wake() { this.go('howl'); this.called = false; this.emit('alerted'); }
   think(p, others, dt) {
+    if (!this.air) this.grounds = Math.max(0, (this.grounds || 0) - dt);
     const a = this.act, S = this.air ? 0 : 1;
     if (a === 'sniff') { this.slow(dt, 30); if (p && this.t > 0.5 && this.spots(p)) this.wake(); else if (this.t >= POSE.sniff.time) { if (p && this.smells(p)) this.wake(); else { this.sniffed = WOLF.again; this.go('run'); } } }
     else if (a === 'howl') { this.slow(dt, 40); if (p) this.steer(p.pos.clone().sub(this.pos), 3, dt);
@@ -90,11 +91,11 @@ export class Wolf extends Giant {
     const aim = this.lead(p, t); aim.y = p.grounded || aim.y < 3 ? from.y + p.pos.y - 1 - this.at.y : aim.y; // at someone on their feet he comes down on top of them
     const vel = aim.sub(from).divideScalar(t); vel.y += WOLF.pull * t / 2; return { vel, t, far: Math.max(flat(vel).length() / WOLF.flies, vel.y / WOLF.hop) };
   }
-  reaches(p) { const j = this.jump(p); return !!j && j.far < 1.15; }
+  reaches(p) { if (this.grounds > 0) return false; const j = this.jump(p); return !!j && j.far < 1.15; }
   // What you do after he has left the ground is mostly up to you: he can only bend his way a little.
   leap(p) {
     const j = this.jump(p); if (!j) return this.go('run'); this.vel.copy(j.vel); const v = flat(this.vel).length(), most = Math.max(WOLF.flies, Math.min(WOLF.top, this.speed * 1.1)); if (v > most) { this.vel.x *= most / v; this.vel.z *= most / v; } this.vel.y = Math.min(this.vel.y, WOLF.hop);
-    this.left = j.t; this.bitten = false; this.off(); this.go('leap');
+    this.left = j.t; this.bitten = false; this.grounds = WOLF.between * (1 + this.rand() / 3); this.off(); this.go('leap');
   }
   off() { this.air = true; this.up = Y.clone(); const f = flat(this.vel); if (f.lengthSq() > 1) this.h = dir(f); }
 
@@ -122,7 +123,7 @@ export class Wolf extends Giant {
     if (floor && floor.normal.y > -0.2) { if (floor.normal.dot(this.up) < 0.999) this.onto(floor.point, floor.normal); else this.at.copy(floor.point); }
     else { // over an edge: up a wall and onto the top of it, or off a roof into the air
       const face = this.up.y < 0.9 && W.raycast(this.at.clone().addScaledVector(this.up, -0.8).addScaledVector(this.h, 1.5), this.h.clone().negate(), 4);
-      if (face && face.normal.y > 0.3) this.onto(face.point, face.normal); else { this.vel.copy(this.h).multiplyScalar(Math.max(this.speed, 4)); if (this.up.y > 0.6) this.vel.y += 3; else this.vel.addScaledVector(this.up, 3); this.off(); if (['run', 'crouch', 'skid', 'land'].includes(this.act)) { const p = this.prey; if (this.hunting && p && !this.cool && !p.stun && this.reaches(p)) { this.air = false; this.leap(p); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); } else { this.left = 0; this.bitten = true; this.go('leap'); } } }
+      if (face && face.normal.y > 0.3) this.onto(face.point, face.normal); else { this.vel.copy(this.h).multiplyScalar(Math.max(this.speed, 4)); if (this.up.y > 0.6) { /* he just drops off it */ } else this.vel.addScaledVector(this.up, 3); this.off(); if (['run', 'crouch', 'skid', 'land'].includes(this.act)) { const p = this.prey; if (this.hunting && p && !this.cool && !p.stun && this.reaches(p)) { this.air = false; this.leap(p); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); } else { this.left = 0; this.bitten = true; this.go('leap'); } } }
       return;
     }
     W.collideSphere(this.at.clone().addScaledVector(this.up, 1.7), 1.1, (n, deep) => { const side = along(n, this.up); if (side.lengthSq() > 0.25) this.at.addScaledVector(side.normalize(), Math.min(deep, 6 * dt + 0.02)); });

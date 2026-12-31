@@ -26,10 +26,10 @@ test('Every wolf stays in the town, on something solid, however you fly', () => 
     for (const t of all) { assert.ok(Number.isFinite(t.pos.x + t.pos.y + t.pos.z + t.yaw)); assert.ok(t.pos.y > -4 && t.pos.y < 90, `${t.pos.y}`); assert.ok(t.pos.distanceTo(t.prevPos) < 2.2, `${t.act} ${t.pos.distanceTo(t.prevPos)}`); } }
 });
 // Mike: "The wolf doesn't even attack you", "it should like try to bite you a lot. It should be able to like kind of jump at you too."
-test('He keeps coming at someone flying fast through the town: ten tries a minute at least, and most of them jumps', () => {
+test('He keeps coming at someone flying fast through the town: eight tries a minute at least, jumps and bites', () => {
   let tries = 0, ticks = 0; for (const seed of [1, 2, 3]) { const g = fresh(V(0, 25, 100)), t = wolf(g, V(0, 0, 60)); g.hurt = () => {}; let was = '';
     for (let i = 0; i < 1500; i++) { const a = (i * 0.0075 + seed) * (seed % 2 ? 1 : -1), p = g.player, at = V(75 * Math.sin(a), 20 + 12 * Math.sin(a * 5), 90 + 75 * Math.cos(a)), v = at.clone().sub(p.pos).multiplyScalar(50); p.reset(at); if (v.length() < 90) p.vel.copy(v); run(g, 1); if (t.act !== was && ['bite', 'leap'].includes(t.act) && !t.bitten) tries++; was = t.act; ticks++; } }
-  assert.ok(tries / (ticks / 3000) > 10, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
+  assert.ok(tries / (ticks / 3000) >= 8, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
 });
 // Mike: "it's completely trivial to just go up to him and chop his face off."
 test('Straight at his face with a slash and he bites first; dazed or down, his neck is open', () => {
@@ -50,4 +50,10 @@ test('Slip past beside his jaws as he leaps and slash, and his head comes off', 
 test('Whoever he runs or leaps into is hurt, also without a bite; beside him she isn’t', () => {
   for (const [act, x, hurt] of [['run', 0, true], ['leap', 0, true], ['run', 1.8, false], ['leap', 1.8, false]]) {
     const g = street(150), t = wolf(g, V(0, 0, 120)), p = g.player; t.act = act; t.speed = 25; t.settled(0); t.h = V(0, 0, 1); if (act === 'leap') { t.air = true; t.left = -0.2; t.vel = V(0, 0, 25); } p.pos.copy(t.joints.chest).add(V(x, 0, 1.6)); assert.equal(t.plows(p), hurt, `${act} ${x}`); t.speed = 5; t.vel = V(0, 0, 5); assert.ok(!t.plows(p)); }
+});
+// Mike: "he jumps and then he lands and he jumps again. It's too much".
+test('Once he’s down from a leap he stays on his feet a good while before the next, and still bites', () => {
+  const g = new Game(city, { giants: false, seed: 2 }), p = g.player, w = new Wolf(city, V(0, 0, 100), Math.PI, rng(2)); g.giants = [w]; w.hunting = true; p.reset(V(0, 1.03, 130)); const at = []; let was = '', bites = 0;
+  for (let i = 0; i < 1500; i++) { p.safeUntil = Infinity; g.over = null; g.tick(input(p, { look: V(0, 0, -1), eye: p.pos.clone(), y: 1 })); if (w.act === 'leap' && was !== 'leap' && w.left > 0) at.push(i / 50); if (w.act === 'bite' && was !== 'bite') bites++; was = w.act; g.events.length = 0; }
+  assert.ok(at.length < 8, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= WOLF.between, at.join()); assert.ok(bites > 5, `${bites} bites`);
 });
