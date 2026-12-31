@@ -15,7 +15,7 @@ const bent = (s) => {
   for (let f = 0; f < Math.min(s.time || 6, 16) * 50; f++) {
     g.tick({ eye: g.player.pos.clone().add(V(0, 1, 6)), ...(s.act ? s.act(g, {}) : {}) }); g.events.length = 0;
     for (const t of g.giants) {
-      if (t.aloft || !t.local?.kneeL || t.dead) continue; if (!arts.has(t)) arts.set(t, t.perched ? new StarerArt(new THREE.Scene(), t.id) : new GiantArt(new THREE.Scene(), t.kind ?? t.id, t.warrior));
+      if (t.aloft || t.grand || !t.local?.kneeL || t.dead) continue; if (!arts.has(t)) arts.set(t, t.perched ? new StarerArt(new THREE.Scene(), t.id) : new GiantArt(new THREE.Scene(), t.kind ?? t.id, t.warrior));
       const a = arts.get(t); a.update(t, 1, 0.02); if (f % 3) continue; const turn = (b) => new THREE.Quaternion().setFromRotationMatrix(a.body.bones[b].matrix), palms = {};
       for (const q of ['L', 'R']) if (!(t.injured[q] > 0)) palms[q] = a.bind['palm' + q].out.clone().negate().applyQuaternion(turn('hand' + q));
       for (const [n, v, by] of over(measure(t.local, palms, { pelvis: turn('pelvis'), chest: turn('chest'), head: turn('head') }))) if (by > 3 && !FREE[s.id]?.test(n)) { const o = out.get(n) || { n: 0, v }; o.n++; if (Math.abs(v) > Math.abs(o.v)) o.v = v; o.at ??= (f * 0.02).toFixed(2); out.set(n, o); }

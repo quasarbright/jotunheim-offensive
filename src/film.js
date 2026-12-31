@@ -9,6 +9,7 @@ import { Starer } from './starer.js';
 import { Witch } from './witch.js';
 import { Wolf } from './wolf.js';
 import { Valkyrie } from './valkyrie.js';
+import { BigWitch } from './bigwitch.js';
 import { asked, TURN } from './record.js';
 import { buildCity } from './city.js';
 import { TICK } from './config.js';
@@ -20,7 +21,7 @@ const LASTS = 1000; // steps the hole a giant climbs out of stays
 const [UNDEF, NULL, NO, YES, NUM, ZERO, INF, LOW, NAN, TEXT, VEC, QUAT, LIST, THING, SAME, PLACE, MAP, SET] = Array(K).keys();
 // What is never written: the town, what follows from the rest, and what's only passing through.
 const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal'], Trees: ['city', 'world', 'were'] };
-SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
 
 // Everything in the town that never changes, in a fixed order, so a step can point at a wall or a street corner by number.
 const places = new WeakMap();
@@ -143,6 +144,7 @@ function blank(kind, city) {
   if (kind === 'Witch') return new Witch(city, V(0, 30, 0), 0, () => 0.5);
   if (kind === 'Wolf') return new Wolf(city, V(), 0, () => 0.5);
   if (kind === 'Valkyrie') return new Valkyrie(city, V(0, 30, 0), 0, () => 0.5);
+  if (kind === 'BigWitch') return new BigWitch(city, V(0, 30, 0), 0, () => 0.5);
   if (kind === 'Giant') return new Giant(city, V(0, -99, 0), 0, () => (made = (made + 0.37) % 1));
   if (kind === 'Trees') return Object.assign(Object.create(Trees.prototype), { city, world: city.world, cut: [], passed: null, were: new Map(), shook: new Map() }); return Object.create(KINDS[kind].prototype);
 }

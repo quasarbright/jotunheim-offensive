@@ -1,0 +1,21 @@
+// What's left of the dead while the big witch is about: a low heap of ice where each of them fell. As she raises one, his pieces lift off the snow and find their places, till he stands there.
+import { THREE, V, clamp01, rng } from '../math.js';
+import { restPose, solvePose } from '../giant.js';
+import { GRAND } from '../config.js';
+
+const EACH = 46, LIMBS = [['pelvis', 'waist', 8, 1.15], ['waist', 'chest', 8, 1.2], ['neck', 'headTop', 6, 0.9], ...['L', 'R'].flatMap((s) => [['shoulder' + s, 'elbow' + s, 3, 0.65], ['elbow' + s, 'wrist' + s, 3, 0.6], ['hip' + s, 'knee' + s, 3, 0.85], ['knee' + s, 'ankle' + s, 3, 0.75]])];
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
+export class Remains {
+  constructor(scene) {
+    const r = rng(5), j = solvePose(restPose()); this.lumps = LIMBS.flatMap(([a, b, n, wide]) => Array.from({ length: n }, (_, i) => { const way = r() * 6.283, far = 0.6 + 3.6 * Math.sqrt(r()); return { up: j[a].clone().lerp(j[b], (i + 0.5) / n).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(wide)), down: V(Math.cos(way) * far, 0.15 + 0.5 * r() * (1 - far / 5), Math.sin(way) * far), size: V(wide * (0.6 + 0.4 * r()), wide * (0.6 + 0.4 * r()), wide * (0.6 + 0.4 * r())), turn: new THREE.Quaternion().setFromAxisAngle(V(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), r() * 6), late: r() }; }));
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x7fb4d6, emissive: 0x16364c, flatShading: true }), EACH * GRAND.keeps); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.count = 0; scene.add(this.mesh); this.shown = 0;
+  }
+  update(game, dt) {
+    const by = game.giants.find((t) => t.grand && !t.dead), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0); this.shown = clamp01(this.shown + (by ? dt : -dt) / 0.8); let n = 0; this.mesh.visible = this.shown > 0; if (!this.shown) { this.mesh.count = 0; return; }
+    for (const g of game.graves.slice(0, GRAND.keeps)) {
+      const k = by && by.grave === g ? by.raising : 0; q.setFromAxisAngle(up, g.yaw); const small = this.shown * clamp01(g.left / 3);
+      for (const l of this.lumps) { const u = smooth(k * 1.35 - 0.35 * l.late), at = l.down.clone().lerp(l.up, u); if (u > 0 && u < 1) { const a = (1 - u) * 5 + l.late * 6, w = 2.2 * Math.sin(Math.PI * u); at.x += Math.cos(a) * w; at.z += Math.sin(a) * w; } at.applyQuaternion(q).add(g.at); this.mesh.setMatrixAt(n++, m.compose(at, q.clone().multiply(l.turn), l.size.clone().multiplyScalar(Math.max(1e-3, small * (0.62 + 0.38 * u))))); }
+    }
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
