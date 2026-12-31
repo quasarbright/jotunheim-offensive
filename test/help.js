@@ -2,7 +2,6 @@
 import { buildCity } from '../src/city.js';
 import { Game } from '../src/game.js';
 import { V } from '../src/math.js';
-import { SLASH } from '../src/config.js';
 export { V };
 export const city = buildCity();
 export const FORWARD = V(0, 0, -1);
@@ -12,7 +11,7 @@ export function fresh(pos) { const g = new Game(city, { seed: 7, giants: false }
 // Runs the game and returns everything that happened. `how(i, player)` gives the held keys.
 export function run(g, ticks, how = () => ({})) { const log = []; for (let i = 0; i < ticks; i++) { g.tick(input(g.player, how(i, g.player))); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return log; }
 // Both axes ready, as if slash had been held long enough already.
-export const charge = (p) => Object.assign(p, { primed: true, winds: [1, 1], holds: SLASH.holds });
+export const charge = (p) => Object.assign(p, { primed: true, winds: [1, 1] });
 export const has = (log, type) => log.some((e) => e.type === type);
 // Flies at a giant's neck from behind, letting go of slash `frames` 60ths of a second before contact.
 export function pass({ speed = 40, frames = 4, dx = 0, dy = 0, part = 'neckSpot', tap = false, full = !tap }) {

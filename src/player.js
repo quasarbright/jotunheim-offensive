@@ -66,7 +66,7 @@ export class Player {
     this.tank = BURST.tank; this.runes = null; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = this.safeUntil = -9; this.tap = { key: null, at: -9 };
     this.goOn = this.lip = this.faced = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.slowed = 0; this.pace = 99; this.winds = [null, null]; this.holds = 0; this.waited = 0; this.frozen = null; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.slowed = 0; this.pace = 99; this.winds = [null, null]; this.waited = 0; this.frozen = null; this.focus = this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.sprung = -9; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -467,16 +467,15 @@ export class Player {
   checkSlash() {
     const { input } = this, dt = this.dt * this.own; if (this.slowed > 0 && (this.slowed -= this.dt) < 1e-6) this.slowed = 0;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = (this.wall !== WALL.stop || this.slammed && (this.primed || this.focusing('jump'))) && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
-    this.heldSlash = !!input.slash && !this.waitSlash; if (!this.primed) { this.winds = [null, null]; this.holds = 0; }
+    this.heldSlash = !!input.slash && !this.waitSlash; if (!this.primed) this.winds = [null, null];
     if (this.slash >= 0) { this.slash += Math.min(dt, this.dt * this.pace); if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.emit('slashed'); } else return; }
-    // Every slash winds up first, each hand for itself, and one let go sooner still finishes that. Held for `holds` seconds, she swings by herself.
-    // Mike: "there's a bit of a startup time on all slashes"; "when you release [the hook] your other hand has to do the same charge time to get the two-handed"; "swing by itself after 2s".
+    // Every slash winds up first, each hand for itself, and one let go sooner still finishes that. A ready one waits for as long as Slash is held.
+    // Mike: "there's a bit of a startup time on all slashes"; "when you release [the hook] your other hand has to do the same charge time to get the two-handed".
     if (can && (input.slash || input.slashTap && !this.primed || this.primed && !this.hits)) {
-      const fresh = !this.primed; if (fresh) { this.primed = true; this.holds = SLASH.holds; this.waited = 0; this.emit('ready'); }
+      const fresh = !this.primed; if (fresh) { this.primed = true; this.waited = 0; this.emit('ready'); }
       for (const i of [0, 1]) { const was = this.winds[i], now = this.free(i) ? Math.min(1, (was || 0) + dt / SLASH.windup + 1e-9) : null; this.winds[i] = now; if (now >= 1 && !(was >= 1)) { this.winds[i] = 1; this.emit('windready', { hand: i }); } }
       this.waited = input.slash ? 0 : this.waited + dt; // a tap, and one let go a bit early, is judged from when you let go
       this.slashTarget = this.nearestGiant(); this.pickSide(fresh);
-      if (input.slash && (this.holds -= dt) < 1e-6 && this.hits) { this.holds = 0; this.emit('selfswing'); this.releaseSlash(); this.primed = false; this.waitSlash = true; }
     } else if (this.primed) {
       if (can) this.releaseSlash();
       this.primed = false;

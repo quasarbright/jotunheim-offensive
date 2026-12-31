@@ -90,7 +90,6 @@ function placeArm(k, hand, hint, skull, was, grip) {
 // Which way an axe really points: a wrist only bends so far from the forearm, and the haft goes past the head, not into it.
 const WRIST = 1.7, HAT = 0.17;
 const COCK = { time: 0.13, back: 0.07, up: 0.02 }; // the tug as an axe gets ready: how long, and how far back along the axe and up (m)
-const STRAIN = { from: 0.45, most: 0.022 }; // the last seconds of a held slash, and how far her hands shake at the very end (m)
 const LINGER = { time: 0.36, hold: 0.6, sink: 0.08 }; // seconds she stays in the end of a cut, how much of that before she starts back, and how much deeper she sinks into it (radians)
 function haft(d, grip, fore, skull) {
   const bent = (most) => { const bend = d.angleTo(fore); if (bend > most) d.applyAxisAngle(dir(d.clone().cross(fore)), bend - most); }; d = dir(d.clone()); bent(WRIST);
@@ -260,11 +259,11 @@ export class Glow {
     this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); halo.material.userData.shine = false; lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo, star: new Glint(b), t: 9, w: 0, k: 0, on: false }; });
   }
   // `ready` says for each hand whether its axe would cut if she let go now, or is cutting. It stays a little warm for as long as that lasts.
-  update(dt, ready, face, strain = 0, seen = true) {
+  update(dt, ready, face, seen = true) {
     this.age += dt; const breath = 0.92 + 0.08 * Math.sin(this.age * 9);
     this.parts.forEach((o, i) => {
       const on = !!ready[i]; if (on && !o.on) o.t = 0; o.on = on; o.t += dt; const { b, lit, halo, t, star } = o, k = o.k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2;
-      o.w = lerp(o.w, on ? 1 : 0, 1 - Math.exp(-(on ? 16 : 7) * dt)); const low = o.w * lerp(breath, 1.25 + 0.75 * Math.sin(this.age * 60), strain), at = Math.max(k * o.w, low * 0.5), shown = at > 0.003; lit.visible = halo.visible = shown; star.update(on && seen && t < GLINT ? 1 - t / GLINT : 0, face, b); if (!shown) return;
+      o.w = lerp(o.w, on ? 1 : 0, 1 - Math.exp(-(on ? 16 : 7) * dt)); const low = o.w * breath, at = Math.max(k * o.w, low * 0.5), shown = at > 0.003; lit.visible = halo.visible = shown; star.update(on && seen && t < GLINT ? 1 - t / GLINT : 0, face, b); if (!shown) return;
       lit.material.opacity = 0.95 * at; halo.material.opacity = 0.8 * Math.max(k * o.w, low * 0.42); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4))); halo.quaternion.copy(b.quaternion).invert().multiply(face);
     });
   }
@@ -412,7 +411,7 @@ const EMPTY = new THREE.BufferGeometry();
 const mix = (q, u, k) => { for (const n in u) if (u[n] && u[n].isVector3) q[n].lerp(u[n], k); else if (typeof u[n] === 'number') q[n] = lerp(q[n] || 0, u[n], k); };
 export class PlayerArt {
   constructor(scene) {
-    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0, grip: {}, rate: null }; this.pose = rest(); this.phase = 0; this.windup = 0; this.cocked = [-1, -1]; this.strained = 0; this.ready = false; this.swing = -1; this.turn = 1;
+    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0, grip: {}, rate: null }; this.pose = rest(); this.phase = 0; this.windup = 0; this.cocked = [-1, -1]; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades);
     this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
@@ -710,17 +709,15 @@ export class PlayerArt {
         const c = this.cocked[i] = wound[i] >= 1 ? this.cocked[i] + hers : -1, snap = c < 0 ? 0 : Math.sin(Math.PI * clamp01(c / COCK.time)) * (1 - x), back = q['blade' + s]; if (snap) q['hand' + s].addScaledVector(back, COCK.back * snap).y += COCK.up * snap; // a short tug further back as it locks in
       }
       if (!cutting) {
-        const most = smooth(Math.max(...wound)), left = p.primed && p.holds > 0 ? clamp01(1 - p.holds / STRAIN.from) : 0; q.twist *= lerp(0.35, 1, most); q.roll *= lerp(0.5, 1, most);
-        if (left > 0) { const t = this.strain = (this.strain || 0) + hers, k = STRAIN.most * left; for (const [s, i] of [['L', 0], ['R', 1]]) { q['hand' + s].add(V(Math.sin(t * 71 + i * 2), Math.sin(t * 83 + i), Math.sin(t * 64 + i * 3)).multiplyScalar(k)); q['blade' + s].add(V(Math.sin(t * 77 + i), Math.sin(t * 69 + i * 2), 0).multiplyScalar(k * 2.5)); } q.twist += Math.sin(t * 58) * k; q.roll += Math.sin(t * 47) * k * 0.7; } // she can't hold it any longer: she shakes, harder and harder, and then swings by herself
-        this.strained = left;
-      } else { this.cocked = [-1, -1]; this.strained = 0; }
+        const most = smooth(Math.max(...wound)); q.twist *= lerp(0.35, 1, most); q.roll *= lerp(0.5, 1, most);
+      } else { this.cocked = [-1, -1]; }
       if (slid) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.hips = 0.1; } // the knees and the lean stay as they are, only the arms and chest swing
       if (p.grounded && !still && !slid) { // her legs go on running under it. Only a slow walk plants its foot for the cut
         const lead = side > 0 ? ['footL', 'footR'] : ['footR', 'footL'], swing = cutting ? smooth(since / 0.07) * (1 - smooth((since - 0.24) / 0.08)) : 0, plant = swing * (1 - smooth((run - 0.3) / 0.4)); q.footL.copy(legs[0]).lerp(V(-0.2, -1, lead[0] === 'footL' ? -0.52 : 0.5), plant); q.footR.copy(legs[1]).lerp(V(0.2, -1, lead[0] === 'footR' ? -0.52 : 0.5), plant); q.y -= 0.16 * plant + 0.05 * (swing - plant); }
       if (onWall) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.y = low.y; q.sole = low.sole; q.toe = low.toe; q.roll = lerp(q.roll, low.roll, 0.6); q.hips = 0.12; // for something under her she bends right down past her knees and out from the wall, and for something over her she stretches up at it
         const over = p.wallRun ? between('over') : 0, down = Math.max(0, -over), rise = Math.max(0, over), hit = cutting ? smooth(since / 0.12) : 0.35; if (over) { q.pitch += (0.5 * down - 0.4 * rise) * lerp(0.4, 1, hit) * (1 - climb); q.roll += -side * 0.4 * down * hit * (1 - climb) + 0.55 * down * hit * climb * (this.turn < 0 ? -1 : 1); q.twist += 0.5 * down * hit * climb * (this.turn < 0 ? -1 : 1); q.y += (-0.16 * down + 0.1 * rise) * hit; q.head = lerp(q.head, 0.35 * down - 0.35 * rise, 0.8); } } // on a wall too: only the arms and chest are the slash's
-      if (cutting) { fast = 90; rate = 60; feet = onWall ? low.feet : p.grounded && run > 0.3 ? 26 : 16; } else { fast = this.turn === before ? (short || this.strained ? 45 : Math.min(...wound) < 1 ? 38 : 26) : 45; rate = this.turn === before ? 16 : 30; }
-    } else { this.windup = 0; this.cocked = [-1, -1]; this.strained = 0; }
+      if (cutting) { fast = 90; rate = 60; feet = onWall ? low.feet : p.grounded && run > 0.3 ? 26 : 16; } else { fast = this.turn === before ? (short ? 45 : Math.min(...wound) < 1 ? 38 : 26) : 45; rate = this.turn === before ? 16 : 30; }
+    } else { this.windup = 0; this.cocked = [-1, -1]; }
     // With a hand on a rope the chest can't wind up quite so far, or that arm would have to go through her.
     if (hung && (p.primed || cutting || held)) { let worst = 0; roped.forEach((on, i) => { if (on) worst = Math.max(worst, strain(i ? 1 : -1, wayTo(i).applyQuaternion(this.hang.clone().invert()).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-q.pitch, q.twist, q.roll, 'YXZ')).invert()))); }); q.twist *= lerp(1, 0.3, smooth((worst - 55) / 60)); }
     { const long = this.tumble ? Math.max(this.spun, smooth(this.tumble.left / 1.2)) : hung && !cutting ? this.spun : 0; if (long > 0.01) { q.footL.lerp(V(-0.15, -0.9, 0.16), 0.75 * long); q.footR.lerp(V(0.13, -0.96, 0.02), 0.75 * long); } } // flung out long behind the turn
@@ -820,7 +817,7 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, p.attacking ? p.cutHands : p.primed ? p.winds.map((w) => w >= 1) : [false, false], rot.clone().invert().multiply(this.eye || rot), p.primed ? this.strained : 0, p.primed); // the halo faces the camera
+    this.glow.update(dt, p.attacking ? p.cutHands : p.primed ? p.winds.map((w) => w >= 1) : [false, false], rot.clone().invert().multiply(this.eye || rot), p.primed); // the halo faces the camera
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt }); this.ghost.update({ focus: p.focus, big: !!(p.flip && p.flip.slam || p.dash && p.dash.focus), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);

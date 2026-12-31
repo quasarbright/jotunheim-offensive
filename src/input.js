@@ -11,7 +11,7 @@ export const controls = () => {
     { keys: [keyName('hook')], does: 'Shoot your hook (hold). It reels you in' },
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to dash up' },
-    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash. After 2 seconds they swing by themselves' },
+    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to dash that way. Each one uses a rune' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];

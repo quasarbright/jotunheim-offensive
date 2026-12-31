@@ -126,7 +126,7 @@ export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2
 export const SLASH = {
   dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts
-  windup: 0.3, holds: 2, // every slash winds up this long, each hand for itself, and held this long she swings by herself. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes", "swing by itself after 2s"
+  windup: 0.3, // every slash winds up this long, each hand for itself, and then waits as long as it's held. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes"
   one: 1.2, wide: 1.5, // how much further than REACH a slash with one axe cuts, and one with both
   blade: 1.6, thick: 1.4, across: 0.12, // what the axes go through (`brush` in game.js): how far out they reach from her middle (m, measured on the figure), how far off the plane of the swing still counts, and how long (s) they take to cross in front of her
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
