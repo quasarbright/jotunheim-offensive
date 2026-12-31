@@ -54,3 +54,15 @@ test('Sliding up a steep roof and off over its ridge she stays in the picture', 
   for (let i = 0; i < 150; i++) { s.tick(); c.draw(p, p.pos, 1, TICK); const l = c.look, to = p.pos.clone().sub(c.position), f = to.dot(l), up = l.clone().cross(V(0, 1, 0)).normalize().cross(l), y = to.dot(up) / f / Math.tan(c.fov * Math.PI / 360); if (p.sliding) slid++; assert.ok(f > 0.9 && y > -0.75, `${i}: ${y.toFixed(2)}, ${f.toFixed(1)} m ahead`); }
   assert.ok(slid > 3);
 });
+test('A post that stays right behind her brings the camera in front of it, never just behind it', () => {
+  for (const at of [2.2, 2.6, 3]) { const world = new World([prism({ x: 0.3, z: at, w: 1.5, d: 1.5, y1: 40 })], []), c = new ChaseCamera(world), p = { pos: V(0, 20, 0), vel: V(), speed: 0, speedXZ: 0, grounded: true, grabbed: null, hooks: [] }; c.reset(p.pos, 0, 0); for (let i = 0; i < 80; i++) c.tick(p); c.draw(p, p.pos, 1, TICK); assert.ok(c.position.z > 0.3 && c.position.z < at - 0.75, `${at}: ${c.position.z}`); }
+});
+test('With her back flat against a ship, a house or the wall the camera is never inside it', () => {
+  for (const [x, z, yaw, pitch] of [[83.42, 85.89, 3.23, -0.04], [92.16, 41.31, 1.37, 0.1], [-27.98, 178.77, 1.12, 0.08], [16.41, 204.45, 5.78, 0.15]]) { const p = fresh(V(x, 1.03, z)).player, c = new ChaseCamera(city.world); p.grounded = true; c.reset(p.pos, yaw, pitch); for (let i = 0; i < 80; i++) c.tick(p); c.draw(p, p.pos, 1, TICK);
+    city.world.collideSphere(c.position, 0.05, (n, deep, s) => assert.ok(!s?.planes, `inside ${s?.kind} at ${x}, ${z}`)); assert.ok(c.position.distanceTo(p.pos.clone().setY(p.pos.y + 0.6)) > 0.5, 'inside her head'); }
+});
+test('The camera is never inside a warrior’s helmet or shoulders', () => {
+  const g = fresh(V(0, 60, 180)), t = g.addGiant(V(0, 0, 100), 0, true), p = g.player, c = new ChaseCamera(g.world), boxes = g.world.decks = t.decks(), out = (at, b) => Math.max(...b.planes.map((q) => q.n.dot(at) - q.d)); let n = 0;
+  for (let a = 0; a < 6.3; a += 0.4) for (const y of [10, 11.5, 13]) for (const r of [2.6, 3.6]) for (const turn of [0, 0.6, 3.1]) { const at = V(Math.sin(a) * r, y, 100 + Math.cos(a) * r); if (boxes.some((b) => out(at, b) < 0.55)) continue; p.reset(at); c.reset(at, a + Math.PI + turn, 0); for (let i = 0; i < 50; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); c.tick(p); } c.draw(p, p.pos, 1, TICK); n++; for (const b of boxes) assert.ok(out(c.position, b) > 0, `in his ${b.bone} at ${a.toFixed(1)}, ${y}, ${r}`); }
+  assert.ok(n > 100);
+});

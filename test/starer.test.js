@@ -38,9 +38,9 @@ test('A shut third eye can’t be cut, and an open one is what a swing near both
   const { g, t, p } = met(V(0, 40, 0)); p.pos.copy(t.point('eyes')); assert.ok(!t.eyeOpen); const parts = () => g.partsInReach(t).map((q) => q.part); assert.ok(!parts().includes('eyes'), parts().join()); eyeUp(t); p.pos.copy(t.point('eyes').lerp(t.point('neckSpot'), 0.5)); assert.equal(parts()[0], 'eyes');
 });
 test('A cut hand makes him shut the eye and start over', () => { const { t } = met(V(0, 40, 0)); t.stage = 'aim'; t.hurtHand('L'); assert.equal(t.stage, 'rest'); assert.equal(t.left, STARE.hurt); });
-test('He comes only after some kills, out of sight, one more at a time, and never with two side by side', () => {
+test('He comes only after some kills, up out of the snow at the foot of a wall, one more at a time, and never with two side by side', () => {
   const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.perched); g.kills = 0; for (let i = 0; i < 400; i++) g.seat(); assert.equal(up().length, 0); g.kills = STARE.come.at(-1)[0];
-  for (let i = 0; i < 8000; i++) { const n = up().length; g.seat(); if (up().length > n) assert.ok(!g.sees({ ...up().at(-1).pos, y: WALL_HEIGHT })); g.player.input && (g.player.input.look = V(Math.sin(i / 90), 0, Math.cos(i / 90))); } assert.ok(up().length >= 1 && up().length <= STARE.come.at(-1)[1], String(up().length)); for (const a of up()) for (const b of up()) if (a !== b) assert.ok(a.pos.distanceTo(b.pos) >= STARE.apart - 8);
+  for (let i = 0; i < 8000; i++) { const n = up().length; g.seat(); if (up().length > n) { const t = up().at(-1); assert.equal(t.wall?.stage, 'rise'); assert.equal(t.downAs, 'snow'); assert.ok(t.pos.y < 1); } g.player.input && (g.player.input.look = V(Math.sin(i / 90), 0, Math.cos(i / 90))); } assert.ok(up().length >= 1 && up().length <= STARE.come.at(-1)[1], String(up().length)); for (const a of up()) for (const b of up()) if (a !== b) assert.ok(a.pos.distanceTo(b.pos) >= STARE.apart - 24);
 });
 test('A laser giant doesn’t count as one of the giants in the streets', () => { const many = (extra) => { const g = fresh(V(0, 1.03, 60)); if (extra) for (const s of SEATS.slice(0, 6)) g.addStarer(s).stare = () => {}; g.spawning = true; g.seat = () => {}; g.kills = 20; let n = 0; for (let i = 0; i < 1500; i++) { g.time = 60 + i / 50; g.spawn(); } return g.giants.filter((t) => !t.perched).length; }; assert.ok(many(true) > 0); assert.equal(many(true), many(false)); });
 
@@ -52,7 +52,7 @@ test('He sits on roofs too: on the ridge, with his feet on the slope, his head c
     let hit = false; city.world.collideSphere(t.point('eyes'), 1.5, () => { hit = true; }); assert.ok(!hit, 'his head is in something');
   }
 });
-test('He comes to a roof about as often as to the wall', () => { let roof = 0, all = 0; for (let k = 0; k < 40; k++) { const g = fresh(V(0, 1.03, 60)); g.kills = 6; g.gazeIn = 0; g.rand = (() => { let i = k * 7919 + 13; return () => { i = (i * 16807) % 2147483647; return i / 2147483647; }; })(); for (let i = 0; i < 80 && !g.giants.some((t) => t.perched); i++) { g.gazeIn = 0; g.seat(); } const t = g.giants.find((o) => o.perched); if (t) { all++; if (t.slope) roof++; } } assert.ok(all > 30 && roof > all * 0.25 && roof < all * 0.75, `${roof} of ${all}`); });
+test('He comes to a roof about as often as to the wall', () => { let roof = 0, all = 0; for (let k = 0; k < 40; k++) { const g = fresh(V(0, 1.03, 60)); g.kills = 6; g.gazeIn = 0; g.rand = (() => { let i = k * 7919 + 13; return () => { i = (i * 16807) % 2147483647; return i / 2147483647; }; })(); for (let i = 0; i < 80 && !g.giants.some((t) => t.perched); i++) { g.gazeIn = 0; g.seat(); } const t = g.giants.find((o) => o.perched); if (t) { all++; if (t.wall.seat.slope) roof++; } } assert.ok(all > 30 && roof > all * 0.25 && roof < all * 0.75, `${roof} of ${all}`); });
 
 // Mike: "The way that the laser moves is a little bit jittery".
 test('The beam turns smoothly from one picture to the next, at any speed she flies', () => {

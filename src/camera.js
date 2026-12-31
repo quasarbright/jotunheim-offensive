@@ -7,7 +7,7 @@ import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConv
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
 // shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. So does a giant, after a little longer. Thin things may pass in between.
 // Where only its edge touches something, it moves over a little instead. Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
-const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, giant: 0.45, body: 0.5, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8 };
+const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, thin: 0.5, giant: 0.45, body: 0.5, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8, see: [0.7, 0.1, -0.4] };
 const ROUND = { own: 0.35, time: 0.6, in: 0.15, pull: 0.16 }; // turning it more than `own` radians yourself stops it, and it goes on `time` seconds after she lets go
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
@@ -79,6 +79,7 @@ export class ChaseCamera {
     now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? (below ? 0.45 : 0.16) : 0.05, dt)); target.add(now.aside);
     const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
     let room = this.openTo(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
+    this.front = false; const thin = this.thinBehind(player.pos, target, back, this.openTo(target, back, d)); this.veiled = thin === null ? Math.max(0, (this.veiled || 0) - 2 * dt) : Math.min(ARM.thin + 0.1, (this.veiled || 0) + dt); this.front = this.veiled >= ARM.thin && thin !== null; if (this.front) room = Math.min(room, Math.max(ARM.least, thin - ARM.ball)); // even a post, once she has stayed behind it
     const giant = this.giantBehind(player.pos, target, back, d); this.big = giant === null ? Math.max(0, (this.big || 0) - 2 * dt) : Math.min(ARM.giant + 0.1, (this.big || 0) + dt); if (this.big >= ARM.giant && giant !== null) room = Math.min(room, Math.max(ARM.least, giant - ARM.ball));
     let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.openTo(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
     const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.openTo(target, back, eased);
@@ -90,20 +91,27 @@ export class ChaseCamera {
   // The first big, still thing between her and the end of the arm.
   // The wolf never pushes the camera in: he's too quick, and he turns see-through right in front of it.
   behind(target, back, dist) { return this.world.raycast(target, back, dist + ARM.ball, OBSTACLE, slim); }
+  // How far along the arm something thin hides all of her, head to hips, or null.
+  thinBehind(at, target, back, dist) {
+    const end = target.clone().addScaledVector(back, dist); let near = null; for (const y of ARM.see) { const from = at.clone().setY(at.y + y), way = end.clone().sub(from), l = way.length(), h = this.world.raycast(from, way.divideScalar(l), l, OBSTACLE); if (!h) return null; near = Math.min(near ?? dist, h.dist * dist / l); } return near;
+  }
   // How far along the arm a giant stands between it and her, or null. The arm starts over her shoulder, so he's looked for from there and from her chest.
   giantBehind(at, target, back, dist) {
     const chest = at.clone().setY(at.y + 0.3), way = target.clone().addScaledVector(back, dist).sub(chest), l = way.length(); way.divideScalar(l); let near = null; if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && !g.beast && Math.hypot(g.pos.x - target.x, g.pos.z - target.z) < 14) for (const s of g.capsules()) { if (s.r < ARM.body) continue; const t = rayCapsule(target, back, dist, s.a, s.b, s.r), u = rayCapsule(chest, way, l, s.a, s.b, s.r); if (t !== null && t > 0) near = Math.min(near ?? dist, t); if (u !== null && u > 0) near = Math.min(near ?? dist, u * dist / l); }
+    if (this.mask & GIANT) for (const b of this.world.decks || NONE) { const t = rayConvex(target, back, dist, b), u = rayConvex(chest, way, l, b); if (t) near = Math.min(near ?? dist, t.dist); if (u) near = Math.min(near ?? dist, u.dist * dist / l); } // his helmet and shoulders stand out from that
     return near;
   }
+  // The boxes round a giant's head, shoulders and chest that a ball touches, how deep, and which way out.
+  boxes(at, r, hit) { if (this.mask & GIANT) for (const b of this.world.decks || NONE) { let best = -Infinity, n = null; for (const q of b.planes) { const s = q.n.dot(at) - q.d; if (s > best) { best = s; n = q.n; } if (s > r) break; } if (best < r) hit(n, r - best, b); } }
   // The furthest the ball can sit, no further than `dist`, without being in anything. A thin thing it ends up in may leave it just behind instead.
   openTo(target, back, dist, nudge = true) {
     const r = ARM.ball - 0.01, touching = (d) => { const at = target.clone().addScaledVector(back, d), all = [];
-      this.world.collideSphere(at, r, (n, deep, c) => { if (c && c.planes) all.push(c); });
+      this.world.collideSphere(at, r, (n, deep, c) => { if (c && c.planes) all.push(c); }); this.boxes(at, r, (n, deep, b) => all.push(b));
       if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && !g.beast && Math.hypot(g.pos.x - at.x, g.pos.z - at.z) < 14) for (const s of g.capsules()) if (at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + r) all.push(s);
       return all; };
     for (let n = 0; n < 6 && dist > ARM.least; n++) {
       const all = touching(dist); if (!all.length || nudge && this.nudged(target.clone().addScaledVector(back, dist))) break; let to = dist;
-      if (all.length === 1 && all[0].planes && slim(all[0])) { const from = dist + 2.2, h = rayConvex(target.clone().addScaledVector(back, from), back.clone().negate(), 2.2, all[0]), past = h ? from - h.dist + ARM.ball / Math.max(0.3, back.dot(h.normal)) : dist + 0.3; if (past - dist < 2 && !touching(past).length) return past; }
+      if (!this.front && all.length === 1 && all[0].planes && !all[0].giant && slim(all[0])) { const from = dist + 2.2, h = rayConvex(target.clone().addScaledVector(back, from), back.clone().negate(), 2.2, all[0]), past = h ? from - h.dist + ARM.ball / Math.max(0.3, back.dot(h.normal)) : dist + 0.3; if (past - dist < 2 && !touching(past).length) return past; }
       for (const c of all) if (c.planes) { const h = rayConvex(target, back, dist + ARM.ball, c); to = Math.min(to, h ? h.dist - ARM.ball / Math.max(0.3, -back.dot(h.normal)) : dist - 0.3); } else { const t = rayCapsule(target, back, dist + 1, c.a, c.b, c.r + ARM.ball); to = Math.min(to, t === null ? dist - 0.3 : t - 0.02); }
       dist = Math.max(ARM.least, Math.min(to, dist - 0.02));
     }
@@ -111,7 +119,7 @@ export class ChaseCamera {
   }
   // That spot, moved out of whatever its edge is in, or null if it would have to go too far.
   nudged(at) {
-    const p = at.clone(), r = ARM.ball - 0.01, out = () => { let n = 0; this.world.collideSphere(p, r, (v, deep) => { if (deep > 1e-4) { p.addScaledVector(v, deep + 0.002); n++; } });
+    const p = at.clone(), r = ARM.ball - 0.01, out = () => { let n = 0; const off = (v, deep) => { if (deep > 1e-4) { p.addScaledVector(v, deep + 0.002); n++; } }; this.world.collideSphere(p, r, off); this.boxes(p, r, off);
       if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && !g.beast && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 14) for (const s of g.capsules()) { const v = p.clone().sub(closestOnSegment(p, s.a, s.b)), l = v.length(); if (l < s.r + r - 1e-4 && l > 1e-4) { p.addScaledVector(v, (s.r + r - l + 0.002) / l); n++; } } return n; };
     for (let i = 0; i < 4; i++) if (!out()) return p.distanceTo(at) <= ARM.nudge ? p : null; return null;
   }
@@ -121,7 +129,11 @@ export class ChaseCamera {
       const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.7) at.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
     }
     const face = pos.clone().add(V(0, 0.6, 0)), d = at.distanceTo(face); if (d < ARM.head && d > 0.01) { const q = this.nudged(at.clone().sub(face).setLength(ARM.head).add(face)); if (q) return q; } // nor inside her head
-    const p = this.nudged(at); return p || (lift > 0 ? this.place(player, target, look, dist, 0, pos) : at);
+    const p = this.nudged(at); return p || (lift > 0 ? this.place(player, target, look, dist, 0, pos) : this.beside(at, face));
+  }
+  // Her back flat against something, with no room behind her: up past her head instead, never into it.
+  beside(at, face) {
+    const p = at.clone(), r = ARM.ball - 0.01, n = V(); for (let i = 0; i < 12; i++) { let deep = 0; const out = (v, by) => { if (by > 1e-4) { p.addScaledVector(v, by + 0.002); n.copy(v); deep = by; } }; this.world.collideSphere(p, r, out); this.boxes(p, r, out); const off = p.clone().sub(face), l = off.length(); if (!deep && l >= ARM.head - 0.02) break; if (l < ARM.head) { off.addScaledVector(n, -off.dot(n)); off.y = Math.abs(off.y) + 0.2; p.add(off.setLength(ARM.head - l + 0.02)); } } return p;
   }
   // The picture: between the last two steps, `part` of the way, looking where the mouse points right now.
   draw(player, pos, part, dt) {

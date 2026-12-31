@@ -27,11 +27,11 @@ test('Every move the hero has is in the gym', () => {
 });
 test('Every attack a giant has is in the gym', () => {
   const kinds = new Set([...src('giant.js').matchAll(/kind(?::| ===) '(\w+)'/g)].map((m) => m[1])), have = seen((r) => r.log.filter((e) => e.type === 'attack').map((e) => e.kind)); assert.ok(kinds.size >= 6, [...kinds].join());
-  for (const k of kinds) assert.ok(have.has(k), `no scene shows a ${k}`);
+  for (const k of kinds) if (k !== 'rope') /* off, its scenes hidden */ assert.ok(have.has(k), `no scene shows a ${k}`);
 });
 test('Everything that happens on screen is in the gym', () => {
   const all = new Set([...(src('render.js') + src('hud.js')).matchAll(/e\.type === '(\w+)'/g)].map((m) => m[1])), have = seen((r) => r.log.map((e) => e.type)); assert.ok(all.size >= 15, [...all].join());
-  for (const e of all) if (!['armorhit', 'maim'].includes(e)) /* only Beli's kind of armor holds, and a wolf's leg only comes off with WOLF.oneHit off: those scenes are hidden */ assert.ok(have.has(e), `no scene has ${e}`);
+  for (const e of all) if (!['armorhit', 'maim', 'ropegrab'].includes(e)) /* only Beli's kind of armor holds, and a wolf's leg only comes off with WOLF.oneHit off: those scenes are hidden */ assert.ok(have.has(e), `no scene has ${e}`);
 });
 
 test('The town never hides what a scene is about, from the angle it opens on', () => {

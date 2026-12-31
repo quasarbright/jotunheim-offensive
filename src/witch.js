@@ -96,7 +96,7 @@ export class Witch extends Giant {
   // Whether it passed through her this step, counting how she moved too.
   touches(p) { const s = this.spell, a = s.was.clone().sub(p.prevPos), b = s.pos.clone().sub(p.pos); return this.coming && closestOnSegment(V(), a, b).length() < HEX.hit; }
   // Hit back: off along `way`, and after `goal` ({ giant, part }) if there is one.
-  parry(way = dir(this.point('neckSpot').sub(this.spell.pos)), goal = null) { const s = this.spell; s.back = true; s.age = 0; s.goal = goal; s.vel.copy(way).multiplyScalar(HUNT.back.speed); }
+  parry(way = dir(this.point('neckSpot').sub(this.spell.pos)), goal = null) { const s = this.spell; s.close = this.point('neckSpot').distanceTo(s.pos) < PARRY.close; s.back = true; s.age = 0; s.goal = goal; s.vel.copy(way).multiplyScalar(HUNT.back.speed); }
 
   // --- being cut -------------------------------------------------------------------------------
   settle() {}

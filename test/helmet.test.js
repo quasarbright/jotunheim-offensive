@@ -1,8 +1,8 @@
 // A warrior's helmet covers his neck: the first slash only breaks it, and then the neck can be cut like any other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GIANT } from '../src/config.js';
-import { V, fresh, run, charge, has } from './help.js';
+import { GIANT, HEARTS } from '../src/config.js'; import { Game } from '../src/game.js';
+import { V, city, input, fresh, run, charge, has } from './help.js';
 
 const above = (warrior) => { const g = fresh(V(0, 20, 30)), t = g.addGiant(V(0, 0, 0), 0, warrior); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; return [g, t]; };
 // Each one is a slash of its own.
@@ -94,10 +94,17 @@ test('With one hand on his neck he goes for her with the other, the guard stays 
   }
 });
 // Mike: "if he's aware of you and then you hook him and the hook is on for like half a second, then he should reach for it."
-test('A warrior who has seen her reaches for a rope that has been in him for half a second, has it within about a second, and one who hasn’t seen her doesn’t', () => {
+test('A warrior who has seen her reaches for a rope that has been in him for half a second, has it within about a second, and one who hasn’t seen her doesn’t', (c) => { GIANT.rope.on = true; c.after(() => { GIANT.rope.on = false; });
   for (const seen of [true, false]) for (const guard of [false, true]) {
     const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player, h = p.hooks[0]; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; t.notice = () => {}; t.roam = () => {}; t.alert = seen ? 100 : 0; t.angry = seen; if (guard) { t.often = 1; t.helmet = false; t.coverNeck(9, p); }
     let reach = 0, got = 0; for (let i = 1; i < 90 && !got; i++) { run(g, 1, () => { p.pos.set(0, 13, 66); p.vel.set(0, 0, 0); return { look: t.point('chest').sub(p.pos).normalize(), hooks: [true] }; }).forEach((e) => { if (e.type === 'attack') reach = i; if (e.type === 'ropegrab') got = i; }); }
     if (!seen) { assert.ok(!reach); continue; } assert.ok(reach / 50 > GIANT.rope.after && reach / 50 < GIANT.rope.after + 0.5, `reaches at ${reach / 50}`); assert.ok(got && (got - reach) / 50 < GIANT.rope.close + GIANT.rope.late, `has it ${(got - reach) / 50} s later`); if (guard && seen) assert.notEqual(t.attack.side, t.cover?.side);
   }
+});
+// Mike: "The grab the hook thing usually doesn't actually do anything. I think we could disable that for now. And the warriors should more just like try to grab you", "I think grab might be the best thing for Warrior".
+test('A warrior leaves the rope alone and goes for her as she flies by: caught when slow, knocked away for a heart when too fast to hold', () => {
+  const pass = (v, seed) => { const g = new Game(city, { giants: false, seed }), t = g.addGiant(V(0, 0, 100), 0, true), p = g.player, x = (seed % 2 ? 1 : -1) * (2.5 + seed % 3), way = V(0, 0, 1); t.often = 0; t.alert = 100; t.tryBite = () => false; p.reset(V(x, 12, 98 - v * 1.6)); let end = ''; for (let i = 0; i < 130 && !end; i++) { if (!p.stun && !p.grabbed) p.vel.set(0, 0.13, v); g.tick(input(p, { look: way, eye: p.pos.clone() })); for (const e of g.events) if (e.type === 'grabbed' || e.type === 'stun') { end = e.kind || e.type; }  g.events.length = 0; } if (end) { const more = run(g, 40); assert.ok(g.hearts === HEARTS.full - 1 && !(end === 'swat' && has(more, 'grabbed')), 'one heart, once'); } return end; };
+  const count = (v) => { const n = {}; for (let s = 1; s <= 12; s++) { const e = pass(v, s); n[e] = (n[e] || 0) + 1; } return n; };
+  const slow = count(28), fast = count(48); assert.ok(slow.grabbed >= 6 && !slow.swat, JSON.stringify(slow)); assert.ok(fast.swat >= 5 && !fast.grabbed, JSON.stringify(fast));
+  const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; t.roam = () => {}; t.alert = 100; const log = run(g, 90, () => { p.pos.set(0, 13, 66); p.vel.set(0, 0, 0); return { look: t.point('chest').sub(p.pos).normalize(), hooks: [true] }; }); assert.ok(!log.some((e) => e.type === 'attack'));
 });

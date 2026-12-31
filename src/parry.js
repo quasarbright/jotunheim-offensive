@@ -76,7 +76,7 @@ export function sendSpell(game, t) { delete t.spell.met; const p = game.player, 
 // On its way out: it lands on who it's after, or on anybody it passes through. With nobody left to chase it flies straight on.
 export function flySpell(game, t) {
   const s = t.spell, g = s.goal; if (g && g.giant.dead) s.goal = null; const near = (o, part) => { const at = o.point(part, s.pos); return closestOnSegment(at, s.was, s.pos).distanceTo(at); };
-  const land = (o, part) => { const way = dir(s.vel); t.spell = null; if (o !== t) game.emit('spellbreak', { giant: t, point: s.pos.clone(), sent: true }); game.sentCut(o, part, way, t); };
+  const land = (o, part) => { const way = dir(s.vel); t.spell = null; if (o !== t) game.emit('spellbreak', { giant: t, point: s.pos.clone(), sent: true }); if (o === t && s.close) game.killGiant(t, game.player.speed, 0); else game.sentCut(o, part, way, t); };
   if (s.goal) { if (near(g.giant, g.part) < PARRY.hits) land(g.giant, g.part); return; }
   let best = null; for (const o of game.giants) for (const part of partsOf(o)) { const d = near(o, part); if (d < PARRY.hits && (!best || d < best.d)) best = { o, part, d }; } if (best) land(best.o, best.part);
 }

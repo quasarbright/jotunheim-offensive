@@ -1,6 +1,7 @@
 // Giants: a 15 meter body posed from joints, and the brain that walks it around and reaches for you.
 // The joints are the truth for hooks, collisions and cuts. The mesh is drawn from the same joints.
 // Local space: forward is -Z, right is +X, feet on y = 0.
+import { sound } from './limits.js';
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
 import { TICK, GIANT, SLASH, WATCH, HEAD, DECKS } from './config.js';
 import { obb, closestOnSegment } from './world.js';
@@ -71,7 +72,8 @@ export function solvePose(p) {
   const torso = (v) => rotY(rotZ(rotX(v, -p.pitch), p.roll), p.twist).add(j.pelvis);
   j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4 + turn * 0.6).add(j.pelvis);
   j.chest = torso(V(0, B.spine, 0));
-  const head = (v) => rotY(rotZ(rotX(p.headTurn ? rotY(v, p.headTurn) : v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
+  const nod = p.brow || p.headTurn ? p.pitch * 0.55 + p.headPitch : Math.max(p.pitch * 0.55 + p.headPitch, p.pitch - 1.3 + 1.1 * Math.min(1, Math.abs(p.headYaw))); // thrown back only as far as a neck goes, and less when it's turned
+  const head = (v) => rotY(rotZ(rotX(p.headTurn ? rotY(v, p.headTurn) : v, -nod), p.roll + clamp(p.headRoll - p.roll * 0.5, -0.82, 0.82)), p.twist + p.headYaw).add(j.chest); // no further over to one side than a neck goes
   j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.45));
   j.mouth = head(V(0, B.neck + 0.42 - 0.48 * gapes(p.jaw), -1.45)); /* the middle of the gap: it goes down with the jaw */ j.face = head(V(0, B.neck + 1.45, -1.75));
   j.eyes = head(V(0, B.neck + (p.brow || 1.47), -1.4)); // `brow`: the laser giant's one that counts is in his forehead
@@ -96,7 +98,7 @@ export function solvePose(p) {
       j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand); j['hinge' + s] = dir(arm.mid.clone().sub(sh).cross(arm.end.clone().sub(arm.mid)));
     }
     const hip = j['hip' + s] = rotY(V(k * B.hip, -0.3, 0), p.twist * 0.3 + turn * 0.7).add(j.pelvis), toes = p['toes' + s] || 0, round = (v) => rotY(v, turn);
-    const foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, round(V(k * 0.12, toes, toes - 1)));
+    const foot = p['foot' + s], up = clamp01((foot.y + B.ankle - hip.y + 4.5) / 3.5) /* a knee points up once the foot is up in front of him */, leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, round(V(k * (0.12 + 0.2 * up), toes + 1.3 * up, toes - 1)));
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
     j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(round(V(0, -0.4 * toes, 0.45 * (1 - toes))));
     const drop = foot.y > 0.1 ? -0.25 : -0.22;
@@ -127,9 +129,10 @@ export class Giant {
 
   // --- shape --------------------------------------------------------------------------------
   refresh() {
+    if (this.sounded !== this.local) sound(this.sounded = this.local);
     this.cos = Math.cos(this.yaw); this.sin = Math.sin(this.yaw);
     this.joints = {};
-    for (const k in this.local) if (!/^hinge/.test(k)) this.joints[k] = this.out(this.local[k]);
+    for (const k in this.local) if (!/^(hinge|palm)/.test(k)) this.joints[k] = this.out(this.local[k]);
     this.shape = PARTS.map(([bone, a, b, r]) => ({ bone, a: this.joints[a], b: this.joints[b], r }));
   }
   out(v) { return V(v.x * this.cos + v.z * this.sin + this.pos.x, v.y + this.pos.y, -v.x * this.sin + v.z * this.cos + this.pos.z); }
@@ -192,7 +195,7 @@ export class Giant {
       this.speakUp(dt);
       const alive = player && !player.dead;
       if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
-      this.feel(alive ? player : null, dt); if (this.warrior) { this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
+      this.feel(alive ? player : null, dt); if (this.warrior) { this.lookAhead(alive ? player : null, dt); this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
       switch (this.state) {
         case 'fall': this.speed = 0; if (this.t > (this.downAs ? this.goneDown.time ?? DOWN.fall[this.downAs] : 1)) this.settle(); break;
         case 'kneel':
@@ -227,6 +230,7 @@ export class Giant {
   }
   // A rope that's been on him too long: he goes for it.
   feelRope(player, dt) {
+    if (!GIANT.rope.on && !this.takesRopes) return; // `takesRopes`: for its scenes in the Gallery
     const h = player && player.hooks && player.hooks[0], on = !!h && h.state === 'attached' && h.giant === this; this.roped = on ? (this.roped || 0) + dt : 0; if (!on || !this.aggro || this.roped < GIANT.rope.after || player.grabbed || !['idle', 'turn', 'kneel'].includes(this.state)) return;
     const at = this.in(this.ropeAt(player, 'L')), near = at.x < 0 ? 'L' : 'R', side = this.freeHand(near); if (!side) return;
     this.attack = { kind: 'rope', side, aim: this.in(this.ropeAt(player, side)), hit: false }; this.go('attack'); this.emit('attack', { kind: 'rope', side });
@@ -416,14 +420,19 @@ export class Giant {
 
   // --- reaching for you --------------------------------------------------------------------------
   // Where you'll be when the hand gets there.
-  predict(player) {
+  predict(player, soon = GIANT.lead) {
     if (player.grounded) return player.pos.clone();
-    return player.pos.clone().addScaledVector(player.vel, GIANT.lead);
+    const at = player.pos.clone().addScaledVector(player.vel, soon); if (this.bend) at.addScaledVector(this.bend, soon * soon / 2); return at;
   }
-  tryAttack(player) {
+  // How she's curving, on her rope or falling, so a warrior reaches for where she really goes.
+  lookAhead(player, dt) {
+    if (!player || !this.aggro) { this.bend = this.wasVel = null; return; } const v = player.vel, was = this.wasVel; this.wasVel = v.clone(); if (!was) return; const now = v.clone().sub(was).divideScalar(dt); if (now.length() > 90) return; (this.bend ||= V()).lerp(now, 0.3);
+  }
+  tryAttack(player, soon) {
     if (this.clock.attack > 0 || this.ouch || this.saving || player.grabbed || player.evade) return false;
     const R = GIANT.reach, kneeling = this.state === 'kneel';
-    const world = this.predict(player), p = this.in(world), now = this.in(player.pos);
+    if (this.warrior && soon === undefined) return GIANT.sooner.some((s) => this.tryAttack(player, s));
+    const world = this.predict(player, soon), p = this.in(world), now = this.in(player.pos);
     const hips = V(0, this.local.pelvis.y, 0), chest = V(0, this.local.shoulderL.y / 2 + this.local.shoulderR.y / 2, 0), neckSpot = this.local.neckSpot;
     const front = p.z < 0, both = this.injured.L > 0 && this.injured.R > 0;
     let kind = null;
@@ -445,7 +454,7 @@ export class Giant {
     if (!kind) return false;
     let side = p.x < 0 ? 'L' : 'R';
     if (kind === 'stomp' || kind === 'kick') p.copy(now); else if (this.freeHand(side) !== side) { if (Math.abs(p.x) > (this.injured[side] > 0 ? 2 : GIANT.cover.across)) return false; side = this.freeHand(side); if (!side) return false; }
-    this.attack = { kind, side, aim: p, hit: false, kneeling };
+    this.attack = { kind, side, aim: p, hit: false, kneeling, soon };
     this.go('attack'); this.emit('attack', { kind });
     return true;
   }
@@ -462,7 +471,7 @@ export class Giant {
   get backAt() { return this.t / GIANT.back; } // 0 to 1 over a reach behind it
   get handOut() { const a = this.attack; return this.state === 'attack' && !['bite', 'stomp', 'kick', 'rope'].includes(a.kind) && this.injured[a.side] <= 0; }
   get activeHand() {
-    const a = this.attack; if (!this.handOut) return null;
+    const a = this.attack; if (!this.handOut || a.spent) return null; /* `spent`: it has knocked her away, and doesn't also catch her */
     if (a.kind === 'back') return this.backAt >= GIANT.backGrab[0] && this.backAt <= GIANT.backGrab[1] ? a.side : null;
     return this.swingTime > 0.3 && this.swingTime <= 0.67 ? a.side : null;
   }
@@ -486,8 +495,8 @@ export class Giant {
       if (a.kind === 'back' && !gone && !late && this.joints.chest.distanceTo(player.pos) > 11) { this.clock.attack = 0.5; this.settle(); return; } // you got away in time
       if (a.kind === 'back' ? this.backAt >= 1 : this.t > GIANT.kickEnd + 0.55) { this.clock.attack = GIANT.attackCooldown; this.settle(); } return;
     }
-    if (player && !player.dead && !player.grabbed && this.t < GIANT.commit) { // follows you until it commits
-      const want = this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0.1 : Math.max(0.08, GIANT.lead - this.t)));
+    if (player && !player.dead && !player.grabbed && this.t < (this.warrior && a.kind !== 'bite' ? GIANT.late : GIANT.commit)) { // follows you until it commits
+      const want = this.in(this.predict(player, player.grounded ? 0.1 : Math.max(0.08, (a.soon || GIANT.lead) - this.t)));
       if (a.kind === 'bite') { want.copy(this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0 : Math.max(0, GIANT.biteWindup + 0.08 - this.t)))); want.z = Math.min(want.z, this.local.mouth.z - 0.4); } // never a spot behind its face
       a.aim.lerp(want, 1 - Math.pow(0.9, dt * 60)); a.spot = this.out(a.aim);
     } else if (a.spot) a.aim.copy(this.in(a.spot)); // then goes for that place, even while the body still slides

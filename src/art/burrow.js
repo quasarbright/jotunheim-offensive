@@ -2,6 +2,7 @@
 // and they lie round a rough hole for a while before the hole fills in. Everything is worked out from how long ago it began, so it never drifts from the giant.
 import { THREE, V, rng, clamp01, lerp } from '../math.js';
 import { RISE } from './falls.js';
+import { poly } from './look.js';
 
 const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 const RINGS = [0, 1.5, 2.9, 4.1], PER = [5, 9, 11], HIGH = 1.55, STAYS = 16; // how wide the rings of slabs are, how many are in each, how high it swells, and how many seconds the hole stays
@@ -10,7 +11,7 @@ const dome = (r) => HIGH * Math.max(0, 1 - (r / 4.25) ** 2) ** 1.2;
 
 export class Burrow {
   constructor(scene, giant) {
-    const r = rng(giant.id * 7 + 3); this.scene = scene; this.giant = giant; this.age = 0; this.group = new THREE.Group(); this.group.position.copy(giant.pos); this.group.rotation.y = giant.yaw; scene.add(this.group); this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const r = rng(giant.id * 7 + 3); this.scene = scene; this.giant = giant; this.age = 0; this.group = new THREE.Group(); this.group.position.copy(giant.pos); this.group.rotation.y = giant.yaw; scene.add(this.group); this.mat = poly({ rim: 0, near: true }); this.mat.userData.near.value = 2.4; // a slab flying past the lens would hide everything
     // Corners are shared, so the slabs fit together until something moves them.
     const cuts = PER.map((n) => { const off = r() * 6.28; return Array.from({ length: n }, (_, i) => off + (i + (r() - 0.5) * 0.45) / n * 6.2832); }), out = RINGS.map((q, i) => (a) => (i === 3 ? q * (1 + 0.09 * Math.sin(a * 5 + 1) + 0.06 * Math.sin(a * 9)) : q * (1 + 0.1 * Math.sin(a * 3 + i * 2))));
     this.slabs = [];
