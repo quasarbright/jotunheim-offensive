@@ -12,7 +12,7 @@ import { PlayerArt } from './art/player.js';
 import { YmirArt } from './art/ymir.js';
 import { Timber } from './art/timber.js';
 import { onFoot } from './player.js';
-import { Wounds, Snowfall } from './art/effects.js';
+import { Wounds, Snowfall, LANES, aside } from './art/effects.js';
 import { Burrow } from './art/burrow.js';
 import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
@@ -48,10 +48,10 @@ class Puffs {
     this.mesh.frustumCulled = false; this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color();
   }
   add(p, v, { size = 0.3, grow = 1, life = 0.6, color = 0xffffff, alpha = 0.8, drop = 0, drag = 2, puff = false }) { const o = this.list[this.i = (this.i + 1) % this.n]; Object.assign(o, { p: p.clone(), v: v.clone(), size, grow, life, max: life, color, alpha, drop, drag, puff, spin: Math.random() * 6 }); }
-  update(dt, eye) {
+  update(dt, eye, lanes = []) {
     this.list.forEach((o, i) => {
       if (o.life > 0) { o.life -= dt; o.v.multiplyScalar(Math.exp(-o.drag * dt)); o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.05) { o.p.y = 0.05; o.v.set(0, 0, 0); } }
-      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life <= 0 ? 0 : Math.min(o.p.distanceTo(eye) * 0.075, near * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t)); // small enough on screen never to hide the view
+      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life <= 0 ? 0 : Math.min(o.p.distanceTo(eye) * 0.075, near * (lanes.length && o.life > 0 ? aside(o.p, eye, lanes, 0.6, 0.35) : 1) * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t)); // small enough on screen never to hide the view
       this.q.setFromAxisAngle(V(0.6, 0.8, 0), (o.spin || 0) + t); this.m.compose(o.p || V(), this.q, V(s, s, s)); this.mesh.setMatrixAt(i, this.m); this.fade.array[i] = o.life > 0 ? (o.puff ? o.alpha : o.alpha * (1 - t)) : 0; if (o.color !== undefined) this.mesh.setColorAt(i, this.c.set(o.color));
     });
     this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
@@ -288,6 +288,12 @@ export class View {
     for (let i = 0; i < 20 * k * few; i++) w.chip(feet, back.clone().multiplyScalar((4 + Math.random() * 9) * big).addScaledVector(n, 2 + Math.random() * 5).addScaledVector(rand(), 4).add(V(0, 1.5, 0)), (on === 'ice' ? 0.07 : 0.05) + Math.random() * 0.12, { color: bits[i % 3], life: 0.6 + Math.random() * 0.5 });
     if (on === 'snow') w.ring(feet, 3.2 * big, 0.35);
   }
+  // `real`: the real seconds this picture took, where `dt` is less in slow motion.
+  // The lines from the camera to the giants still alive ahead of it, the nearest first, which effects keep out of (LANES in effects.js).
+  lanes(game) {
+    const eye = this.camera.position, look = this.camera.getWorldDirection(V()), all = []; for (const t of game.giants) { if (t.dead) continue; const d = t.point('chest').sub(eye), far = d.length(); if (far < LANES.far && d.dot(look) > far * 0.3) all.push([far, t]); }
+    return all.sort((a, b) => a[0] - b[0]).slice(0, LANES.most).map(([, t]) => ['headTop', 'chest', 'pelvis'].map((k) => t.point(k)));
+  }
   smash(art, t) { art.broken = true; const weak = art.rank === 'killed'; this.wounds.shatter(art.slabs(), t.pos.clone().addScaledVector(t.forward, 6 * t.pose.fall), weak ? { out: 2, lift: 1.2 } : { out: 5, lift: 4 }); this.wounds.ring(t.pos.clone().addScaledVector(t.forward, 7), 9, 0.5); }
 
   update(game, chase, alpha, dt) {
@@ -311,7 +317,7 @@ export class View {
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     this.stares(game, alpha, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
-    this.seen.update(this.scene, game.giants.some((t) => t.aloft) ? new Map([...this.giants].filter(([t]) => !t.aloft)) : this.giants, !dead && (!!this.slow || p.focus?.left > 0), dt, this.camera.position, game.world); if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
+    this.seen.update(this.scene, game.giants.some((t) => t.aloft) ? new Map([...this.giants].filter(([t]) => !t.aloft)) : this.giants, !dead && (!!this.slow || p.focus?.left > 0), this.real ?? dt, this.camera.position, game.world, dead ? null : this.wounds.slabs); if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
     this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke
@@ -327,7 +333,7 @@ export class View {
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.under(game, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     this.camera.updateMatrixWorld();
     if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.still ? 0.3 : t.dead && !chase.free && !['shattered', 'tortured', 'pulverized'].includes(a.rank) ? 8.7 * clamp01((t.deadFor - (a.rank !== 'killed' ? 0.2 : 0)) / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
-    this.heap.update(dt, this.camera.position); if (this.nudge) { chase.punch(this.nudge.punch); chase.jolt(this.nudge.jolt); this.nudge = null; } this.rubble.update(dt, this.camera.position); if (dead && p.frozen) p.frozen.bits = this.rubble.middle(); this.wounds.update(dt, this.camera.position, game.world); if (raging(game) && !dead && (this.leap = (this.leap ?? 0.2) - dt) < 0) { this.leap = 0.12 + Math.random() * 0.4; this.storm.paint(true); this.storm.bolt(() => this.player.tips[0], () => this.player.tips[1], { w: 0.014, bow: 0.5, life: 0.09 }); } /* now and then it jumps from one axe to the other */ this.storm.update(dt, this.camera.position, this.player.group.position); if (this.look) { const light = this.still ? 0 : glareNow(); this.look.strike(Math.max(this.storm.flash, light), this.storm.flash > light && this.storm.red); }; this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); const windy = p.outside > 0 && !dead && this.gale || null; this.gust.update(dt, windy, this.player.group.position, this.camera.position); this.snowfall.update(this.camera.position, dt, p.outside > 0 && !dead && this.gale ? this.gale.clone().multiplyScalar(55) : null);
+    this.heap.update(dt, this.camera.position); if (this.nudge) { chase.punch(this.nudge.punch); chase.jolt(this.nudge.jolt); this.nudge = null; } this.rubble.update(dt, this.camera.position); if (dead && p.frozen) p.frozen.bits = this.rubble.middle(); const lanes = dead ? [] : this.lanes(game), real = this.real ?? dt; this.wounds.update(dt, this.camera.position, game.world, lanes, real); if (raging(game) && !dead && (this.leap = (this.leap ?? 0.2) - dt) < 0) { this.leap = 0.12 + Math.random() * 0.4; this.storm.paint(true); this.storm.bolt(() => this.player.tips[0], () => this.player.tips[1], { w: 0.014, bow: 0.5, life: 0.09 }); } /* now and then it jumps from one axe to the other */ this.storm.update(dt, this.camera.position, this.player.group.position); if (this.look) { const light = this.still ? 0 : glareNow(); this.look.strike(Math.max(this.storm.flash, light), this.storm.flash > light && this.storm.red); }; this.sparks.update(dt); this.puffs.update(dt, this.camera.position, lanes); this.wisps.update(dt); const windy = p.outside > 0 && !dead && this.gale || null; this.gust.update(dt, windy, this.player.group.position, this.camera.position); this.snowfall.update(this.camera.position, dt, p.outside > 0 && !dead && this.gale ? this.gale.clone().multiplyScalar(55) : null);
     const f = this.camera.position; follow(this.sun, SUN, f.x + chase.look.x * 32, f.z + chase.look.z * 32);
   }
   // Sliding on a wall: her arm and her boots rub off a little dust and snow, and now and then a splinter. Braking there, a lot more.

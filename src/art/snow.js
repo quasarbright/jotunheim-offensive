@@ -68,7 +68,7 @@ export class Snow {
     const wide = CELL * TILE, g = new THREE.PlaneGeometry(wide, wide, TILE, TILE).rotateX(-Math.PI / 2), patch = this.patch = new THREE.Group(), fine = patch.material = this.material('patch', `vec2 wander = hash(floor(vAt / ${CELL.toFixed(2)} + 0.5)) - 0.5; transformed.xz += wander * ${(CELL * 0.75).toFixed(3)}; vAt += wander * ${(CELL * 0.75).toFixed(3)}; float here = 1.0 - smoothstep(${FULL.toFixed(1)}, ${FLAT.toFixed(1)}, distance(vAt, uEye)), k = pressed(vAt).r * here; transformed.y += ${DEEP.toFixed(3)} * (1.0 - 0.9 * sunk(k)) + 0.1 * lip(k) * lumps(vAt) - 0.07 * here * nick(pressed(vAt).g, k);`, top, true);
     g.computeBoundingSphere(); g.boundingSphere.radius += 1; for (let i = 0; i < TILES * TILES; i++) { const t = new THREE.Mesh(g, fine); t.position.set((i % TILES + 0.5) * wide - NEAR, 0, (Math.floor(i / TILES) + 0.5) * wide - NEAR); t.receiveShadow = true; patch.add(t); }
     sheet.frustumCulled = false; sheet.receiveShadow = true; scene.add(sheet, patch);
-    const snowy = this.material('roof', `float k = pressed(vAt).g;  transformed += fall * (0.1 * lip(k) * lumps(vAt) - sunk(k));`, 'vec4 laid = pressed(vAt); float press = laid.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), nick(laid.r, press)) * mix(vec3(1.0), vec3(0.72, 0.8, 0.95), sunk(press)) * (1.0 - vec3(0.32, 0.26, 0.15) * lean(vAt, vec4(0.0, 1.0, 0.0, 0.0)));', true, true);
+    const snowy = this.material('roof', `float k = pressed(vAt + aside).g; if (aside != vec2(0.0)) k = smoothstep(0.2, 0.3, k); transformed += fall * (0.1 * lip(k) * lumps(vAt) - sunk(k));`, 'vec4 laid = pressed(vAt); float press = laid.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), nick(laid.r, press)) * mix(vec3(1.0), vec3(0.72, 0.8, 0.95), sunk(press)) * (1.0 - vec3(0.32, 0.26, 0.15) * lean(vAt, vec4(0.0, 1.0, 0.0, 0.0)));', true, true);
     this.roofs = roofs.map(({ fine, plain, at }) => { const [f, p] = [fine, plain].map((q) => { const m = new THREE.Mesh(q, snowy); m.receiveShadow = true; m.castShadow = q === plain; scene.add(m); return m; }); return { fine: f, plain: p, at }; });
 
     // Piled snow, by walls and along the harbor: it sinks by the same marks as the ground, down to the same floor. Near you it's finely cut up, and from FLAT on it's plain.
@@ -99,7 +99,7 @@ export class Snow {
   }
   material(name, vertex, fragment, flat = false, colored = false) {
     const m = new THREE.MeshLambertMaterial({ flatShading: flat, vertexColors: colored });
-    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.uniforms); s.vertexShader = MAP + `uniform vec3 uWin; uniform vec2 uEye; ${colored ? 'attribute vec3 fall;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vAt = (modelMatrix * vec4(position, 1.0)).xz; vLay = normalMatrix * normal; ${vertex}`); s.fragmentShader = MAP + 'uniform sampler2D uColor; uniform vec3 uWin; uniform vec2 uEye;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n ${flat ? 'normal = normalize(mix(normal, vLay, 0.5));' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n ${fragment}`); };
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.uniforms); s.vertexShader = MAP + `uniform vec3 uWin; uniform vec2 uEye; ${colored ? 'attribute vec3 fall; attribute vec2 aside;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vAt = (modelMatrix * vec4(position, 1.0)).xz; vLay = normalMatrix * normal; ${vertex}`); s.fragmentShader = MAP + 'uniform sampler2D uColor; uniform vec3 uWin; uniform vec2 uEye;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n ${flat ? 'normal = normalize(mix(normal, vLay, 0.5));' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n ${fragment}`); };
     m.customProgramCacheKey = () => 'snow' + name; return m;
   }
   into(target, mesh) { const r = this.renderer, was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(mesh, this.eye); r.setRenderTarget(was); r.autoClear = auto; }
@@ -162,28 +162,32 @@ export function piled(tris, B = 24, FINE = 0.4) {
 export function litBy(g, uvs) { const out = []; for (const { k, order, N } of g.userData.cut) { const [a, b, c] = order.map((i) => uvs[k][i]); if (N === 1) out.push(...a, ...b, ...c); else for (let i = 0; i <= N; i++) for (let j = 0; j <= i; j++) { const [u, v, w] = cutAt(k, N, i, j); out.push(a[0] * u + b[0] * v + c[0] * w, a[1] * u + b[1] * v + c[1] * w); } } g.setAttribute('lit', new THREE.Float32BufferAttribute(out, 2)); }
 
 // Collects the snow on roofs and walls as sheets, by the block of town they're in: fine ones that feet can sink into, and plain ones for far away.
+const GABLE = 0.75, TRACK = 0.4; // meters in from a gable's edge: how far the beam under the snow reaches, and where the track is read
 export class RoofSnow {
   constructor() { this.blocks = new Map(); }
   // A four-cornered sheet lying on a, b, c, d: a and b along the bottom, c above b, d above a. n: which way it's thick. deep: how thick, one for all or one per corner.
   // rows: the same for strips side by side, so their edges meet. ends: which open edges get a side face ('low', 'left', 'right', 'top'). fast: the top edge never sinks, for a ridge.
   sheet(a, b, c, d, n, color, k, { rows = 0, deep = ROOF_DEEP, ends = [], side = color, fast = false } = {}) {
-    const B = 40, X = Math.round((a.x + c.x) / 2 / B), Z = Math.round((a.z + c.z) / 2 / B), key = X + ',' + Z, empty = () => ({ pos: [], nrm: [], col: [], idx: [], fall: [] }); if (!this.blocks.has(key)) this.blocks.set(key, { at: V(X * B, 0, Z * B), fine: empty(), plain: empty() });
+    const B = 40, X = Math.round((a.x + c.x) / 2 / B), Z = Math.round((a.z + c.z) / 2 / B), key = X + ',' + Z, empty = () => ({ pos: [], nrm: [], col: [], idx: [], fall: [], aside: [] }); if (!this.blocks.has(key)) this.blocks.set(key, { at: V(X * B, 0, Z * B), fine: empty(), plain: empty() });
     const thick = Array.isArray(deep) ? deep : [deep, deep, deep, deep], ground = (x, y) => a.clone().lerp(b, x).lerp(d.clone().lerp(c, x), y), depth = (x, y) => (thick[0] * (1 - x) + thick[1] * x) * (1 - y) + (thick[3] * (1 - x) + thick[2] * x) * y;
-    const put = (o, p, m, tint, t, sink) => { o.pos.push(p.x, p.y, p.z); o.nrm.push(m.x, m.y, m.z); o.col.push(tint.r * t, tint.g * t, tint.b * t); o.fall.push(n.x * sink, n.y * sink, n.z * sink); };
+    const wide = a.distanceTo(b), across = b.clone().sub(a).normalize();
+    // Over the beam along a gable it gives way across its whole width at once, by how deep the track beside the edge is. Half sunk, the snow and the beam lay at the same height and cut each other into slivers.
+    const aside = (x) => { const [near, way] = ends.includes('left') && x * wide < GABLE ? [x * wide, 1] : ends.includes('right') && (1 - x) * wide < GABLE ? [(1 - x) * wide, -1] : [TRACK, 0], k = way * (TRACK - near || 1e-4); return [across.x * k, across.z * k]; };
+    const put = (o, p, m, tint, t, sink, x) => { o.aside.push(...aside(x)); o.pos.push(p.x, p.y, p.z); o.nrm.push(m.x, m.y, m.z); o.col.push(tint.r * t, tint.g * t, tint.b * t); o.fall.push(n.x * sink, n.y * sink, n.z * sink); };
     const add = (o, u, v) => {
       const soft = SNOW && o === this.blocks.get(key).fine, side_ = b.clone().sub(a).normalize(), up_ = d.clone().sub(a).normalize(); // its open edges are rounded, like snow that has settled
       const lip = (x, y) => (!soft ? 0 : ends.includes('low') && y === 0 ? 1 : ends.includes('left') && x === 0 || ends.includes('right') && x === 1 ? 0.8 : 0), bend = (x, y) => { if (!lip(x, y)) return n; const m = n.clone(); if (ends.includes('low') && y === 0) m.addScaledVector(up_, -1); if (ends.includes('left') && x === 0) m.addScaledVector(side_, -0.8); if (ends.includes('right') && x === 1) m.addScaledVector(side_, 0.8); return m.normalize(); }, tall = (x, y) => depth(x, y) * (1 - 0.42 * lip(x, y));
       const from = o.pos.length / 3, w = u + 1, sink = (x, y) => (fast && y === 1 ? 0 : Math.max(0, tall(x, y) - THIN));
-      for (let j = 0; j <= v; j++) for (let i = 0; i <= u; i++) { const r = i && i < u && j && j < v ? 0.7 : 0, x = (i + (Math.random() - 0.5) * r) / u, y = (j + (Math.random() - 0.5) * r) / v; put(o, ground(x, y).addScaledVector(n, tall(x, y)), bend(x, y), color, k, sink(x, y)); }
+      for (let j = 0; j <= v; j++) for (let i = 0; i <= u; i++) { const r = i && i < u && j && j < v ? 0.7 : 0, x = (i + (Math.random() - 0.5) * r) / u, y = (j + (Math.random() - 0.5) * r) / v; put(o, ground(x, y).addScaledVector(n, tall(x, y)), bend(x, y), color, k, sink(x, y), x); }
       for (let j = 0; j < v; j++) for (let i = 0; i < u; i++) { const q = from + j * w + i; o.idx.push(q, q + 1, q + w + 1, q, q + w + 1, q + w); }
       for (const e of ends) { // its cut side, in the same steps as the edge above it so the two sink together
         const m = e === 'low' || e === 'top' ? u : v, at = { low: (t) => [t, 0], right: (t) => [1, t], top: (t) => [1 - t, 1], left: (t) => [0, 1 - t] }[e], p = [0, 1].map((t) => ground(...at(t))), out = p[1].clone().sub(p[0]).cross(n).normalize(), start = o.pos.length / 3;
-        for (let i = 0; i <= m; i++) { const q = at(i / m), g = ground(...q); put(o, g, out, side, 0.88, 0); put(o, g.clone().addScaledVector(n, tall(...q)), out, side, 0.94, sink(...q)); }
+        for (let i = 0; i <= m; i++) { const q = at(i / m), g = ground(...q); put(o, g, out, side, 0.88, 0, q[0]); put(o, g.clone().addScaledVector(n, tall(...q)), out, side, 0.94, sink(...q), q[0]); }
         for (let i = 0; i < m; i++) { const q = start + i * 2; o.idx.push(q, q + 2, q + 3, q, q + 3, q + 1); }
       } };
     const o = this.blocks.get(key), cells = (l) => Math.max(1, Math.ceil(l / 0.36)); add(o.fine, cells(a.distanceTo(b)), rows || cells(Math.max(a.distanceTo(d), b.distanceTo(c)))); add(o.plain, 1, 1);
   }
-  geometry() { return [...this.blocks.values()].map(({ at, fine, plain }) => { const [f, p] = [fine, plain].map((o) => { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', o.pos], ['normal', o.nrm], ['color', o.col], ['fall', o.fall]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(o.idx); return g; }); return { at, fine: f, plain: p }; }); }
+  geometry() { return [...this.blocks.values()].map(({ at, fine, plain }) => { const [f, p] = [fine, plain].map((o) => { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', o.pos], ['normal', o.nrm], ['color', o.col], ['fall', o.fall], ['aside', o.aside]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, k === 'aside' ? 2 : 3)); g.setIndex(o.idx); return g; }); return { at, fine: f, plain: p }; }); }
 }
 
 // Snow that lies on ledges, beams, eaves and against walls. It's never solid: the bit you touch breaks off and falls, and new snow settles there long after you've gone.

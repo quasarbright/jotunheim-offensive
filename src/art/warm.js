@@ -17,7 +17,7 @@ export function warm(view, city, end) {
     for (const o of hid) o.visible = false; for (const o of culled) o.frustumCulled = true;
   };
   view.reset(); for (let i = 0; i < 3; i++) game.addGiant(V(0, 0, 60)); /* the warriors are the same stuff, and still being carved */ game.addWitch(V(0, 20, 60)); game.addStarer(SEATS[0]);
-  for (const t of game.giants) view.giants.set(t, view.drawn(t)); const pieces = new THREE.Group(); for (const [t, a] of view.giants) if (!t.aloft) for (const s of a.slabs()) pieces.add(new THREE.Mesh(s.geometry, s.material)); for (const m of [view.wounds.rim, view.wounds.pool]) pieces.add(new THREE.Mesh(new THREE.CircleGeometry(1, 5), m)); scene.add(pieces); const beam = new Stare(scene); view.ice ||= new IceBlock(scene); if (view.player.body && !view.fire.rims) view.fire.outline(view.player); once(); beam.dispose(); scene.remove(pieces);
+  for (const t of game.giants) view.giants.set(t, view.drawn(t)); view.seen.add([...view.giants.values()][0]); /* its red shape */ const pieces = new THREE.Group(); for (const [t, a] of view.giants) if (!t.aloft) for (const s of a.slabs()) pieces.add(new THREE.Mesh(s.geometry, s.material)); for (const m of [view.wounds.rim, view.wounds.pool]) pieces.add(new THREE.Mesh(new THREE.CircleGeometry(1, 5), m)); scene.add(pieces); const beam = new Stare(scene); view.ice ||= new IceBlock(scene); if (view.player.body && !view.fire.rims) view.fire.outline(view.player); once(); beam.dispose(); scene.remove(pieces);
   if (end) { end.enter(view, [['Score', '0', ''], ['Kills', '0', ''], ['Time', '0:00', '']]); once(); end.leave(); }
   view.reset(); for (const m of kept) delete m.dispose;
 }

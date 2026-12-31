@@ -81,14 +81,14 @@ const lastTick = () => Math.round(scene.time * 50);
 function draw(dt, real) {
   const g = stage.game, p = g.player, chase = stage.chase, a = playing ? clock.part : 1, game = inGame(), cam = view.camera; document.body.classList.toggle('ingame', game); document.body.classList.toggle('over', !!g.over); document.body.dataset.screen = game ? 'play' : 'gym';
   chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); if (!game) focusOn(real); else if (cam.near !== 0.2) { cam.near = 0.2; cam.updateProjectionMatrix(); }
-  view.slow = clock.focus; view.update(g, game ? chase : orbit, a, playing ? clock.moved(dt) : dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) { sound.update(p, !!g.over); sound.time(clock); } else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
+  view.slow = clock.focus; view.real = dt; view.update(g, game ? chase : orbit, a, playing ? clock.moved(dt) : dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) { sound.update(p, !!g.over); sound.time(clock); } else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
 }
 // The subject sits a little above the middle, clear of the controls. The game's camera keeps to the middle, where its crosshair is.
 function centerPicture() { const cam = view.camera, w = innerWidth - side, h = innerHeight, up = orbit.lift = inGame() ? 0 : w > 700 && h > 600 ? 45 : 30; if (up) cam.setViewOffset(w, h, 0, up, w, h); else cam.clearViewOffset(); }
 // Goes to a moment. Going back means playing it again from the start, without the sound.
 function seek(tick) {
   tick = clamp(tick, 0, lastTick()); if (tick < stage.ticks) restart(); clock.reset(); const from = stage.ticks;
-  let owed = 0; while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if (++owed < 3 && stage.ticks < tick) continue; const dt = owed * TICK; owed = 0; focusOn(dt); stage.chase.draw(stage.game.player, stage.game.player.pos, 1, dt); view.update(stage.game, inGame() ? stage.chase : orbit, 1, dt); windAnimations(); } // the last few ticks too, or a small step would leave her pose behind
+  let owed = 0; while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if (++owed < 3 && stage.ticks < tick) continue; const dt = owed * TICK; owed = 0; focusOn(dt); view.real = dt; stage.chase.draw(stage.game.player, stage.game.player.pos, 1, dt); view.update(stage.game, inGame() ? stage.chase : orbit, 1, dt); windAnimations(); } // the last few ticks too, or a small step would leave her pose behind
   clockTime = stage.ticks * TICK; dirty = true;
 }
 function loop(now) {

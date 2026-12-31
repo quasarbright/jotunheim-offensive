@@ -20,6 +20,15 @@ function splinter() {
 // A drop: a little round gem, light on top.
 function drop() { const g = new THREE.IcosahedronGeometry(0.5, 1), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3; c.fill(0.9 + 0.35 * y - 0.25 * x, i * 3, i * 3 + 9); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
 const BREAKS = 6; // a chunk that comes down faster than this breaks on the ground too. Slower ones settle in the snow
+// What a kill throws about must not hide the next giant. Mike: "sometimes it's hard to see enemies through the kill effects", "the explosions end up cluttering the screen sometimes".
+// A `lane` runs from the camera to a giant that's still alive: once the burst has had its moment, small bits in one shrink and big pieces melt away. All in real seconds, or slow motion would keep them there.
+export const LANES = { most: 5, far: 90, moment: 0.22, melt: 0.28, big: 0.3, under: 0.65 }; // big: a piece this wide for how far it is fills too much of the view wherever it is, after `under` seconds
+export const EFFECT = 0.5; // drawn after the town and before the red shapes, so those show through it (seen.js)
+// How far `p` is from the line from `eye` to `to`, or Infinity if it's behind either end.
+const off = (p, eye, to) => { const x = to.x - eye.x, y = to.y - eye.y, z = to.z - eye.z, a = p.x - eye.x, b = p.y - eye.y, c = p.z - eye.z, k = (a * x + b * y + c * z) / Math.max(x * x + y * y + z * z, 1e-6); return k <= 0 || k > 0.97 ? Infinity : Math.hypot(a - x * k, b - y * k, c - z * k); };
+export const covers = (p, r, eye, to) => off(p, eye, to) < r;
+// 1 clear of every lane, down to `least` in the middle of one.
+export const aside = (p, eye, lanes, r, least = 0.12) => { let k = 1; for (const l of lanes) for (const to of l) k = Math.min(k, least + (1 - least) * clamp01((off(p, eye, to) - r) / 1.6)); return k; };
 const SNOWTOP = 0.44; // small things come to rest on top of the snow
 const DROP = drop(), BLOCK = chunk(), SPLINTER = splinter(), UP = V(0, 1, 0);
 
@@ -27,21 +36,22 @@ export class Pieces {
   // wet: drops that stretch as they fly and flatten where they land. Otherwise solid blocks.
   constructor(scene, n, wet, shape = BLOCK) {
     this.n = n; this.i = 0; this.wet = wet; this.list = Array.from({ length: n }, () => ({ life: 0 })); this.mesh = new THREE.InstancedMesh(shape, wet ? new THREE.MeshBasicMaterial({ vertexColors: true }) : poly({ rim: 0.5, near: true }), n); if (!wet) this.mesh.material.userData.near.value = 2.4; /* a chip right at the lens would cover her */;
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.mesh.frustumCulled = false; this.mesh.castShadow = !wet; this.mesh.receiveShadow = !wet; this.mesh.count = 0; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color(); this.from = V(); this.bump = null;
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.mesh.frustumCulled = false; this.mesh.castShadow = !wet; this.mesh.receiveShadow = !wet; this.mesh.count = 0; this.mesh.renderOrder = EFFECT; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color(); this.from = V(); this.bump = null;
   }
   // Solid ice breaks on whatever it hits: `broke(point, normal, v, size)`.
   breaks(bump, broke) { this.bump = bump; this.broke = broke; return this; }
-  add(p, v, { size = V(0.3, 0.3, 0.3), life = 2, color = 0xffffff, drop = 22, spin = 8, bounce = 0.32, carry = null, grow = 0, aim = null, bit = false }) { const r = () => Math.random() - 0.5; Object.assign(this.list[this.i = (this.i + 1) % this.n], { p: p.clone(), v: v.clone(), size: size.clone(), life, max: life, color, drop, bounce, carry: carry && carry.clone(), axis: V(r(), r(), r() + 0.01).normalize(), angle: Math.random() * 6, spin: (0.4 + Math.random()) * spin, down: false, bit, grow, age: 0, aim: aim && aim.clone(), root: p.clone() }); }
+  add(p, v, { size = V(0.3, 0.3, 0.3), life = 2, color = 0xffffff, drop = 22, spin = 8, bounce = 0.32, carry = null, grow = 0, aim = null, bit = false }) { const r = () => Math.random() - 0.5; Object.assign(this.list[this.i = (this.i + 1) % this.n], { p: p.clone(), v: v.clone(), size: size.clone(), life, max: life, color, drop, bounce, carry: carry && carry.clone(), axis: V(r(), r(), r() + 0.01).normalize(), angle: Math.random() * 6, spin: (0.4 + Math.random()) * spin, down: false, bit, grow, age: 0, seen: 0, aim: aim && aim.clone(), root: p.clone() }); }
   // `carry` is speed kept from you, so those pieces stay around you. `grow` pieces first shoot out along `aim` like crystals.
-  update(dt, eye) {
+  update(dt, eye, lanes = [], real = dt) {
     let live = 0;
     for (const o of this.list) {
-      if (o.life <= 0) continue; o.life -= dt; o.age += dt; if (o.life <= 0) continue;
-      if (o.age < o.grow) { const g = 1 - (1 - clamp01(o.age / 0.09)) ** 3; this.q.setFromUnitVectors(UP, o.aim); const far = clamp01((o.root.distanceTo(eye) - 3) / 9), l = o.size.y * far * g; this.m.compose(o.p.copy(o.root).addScaledVector(o.aim, l * 0.45), this.q, V(o.size.x * far, Math.max(0.01, l), o.size.z * far)); /* small near the lens, so the star never hides what is ahead */ this.mesh.setMatrixAt(live, this.m); this.mesh.setColorAt(live, this.c.set(o.color)); live++; continue; }
+      if (o.life <= 0) continue; o.life -= dt; o.age += dt; o.seen += real; if (o.life <= 0) continue;
+      const clear = lanes.length && o.seen > LANES.moment ? 1 + (aside(o.p, eye, lanes, 0.5) - 1) * clamp01((o.seen - LANES.moment) / LANES.melt) : 1;
+      if (o.age < o.grow) { const g = 1 - (1 - clamp01(o.age / 0.09)) ** 3; this.q.setFromUnitVectors(UP, o.aim); const far = clear * clamp01((o.root.distanceTo(eye) - 3) / 9), l = o.size.y * far * g; this.m.compose(o.p.copy(o.root).addScaledVector(o.aim, l * 0.45), this.q, V(o.size.x * far, Math.max(0.01, l), o.size.z * far)); /* small near the lens, so the star never hides what is ahead */ this.mesh.setMatrixAt(live, this.m); this.mesh.setColorAt(live, this.c.set(o.color)); live++; continue; }
       const rest = SNOWTOP + (this.wet ? 0.03 : Math.min(o.size.x, o.size.y, o.size.z) * 0.42);
       const from = this.bump && !o.down && !o.bit ? this.from.copy(o.p) : null;
       if (!o.down) { o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.carry) o.p.addScaledVector(o.carry.multiplyScalar(Math.exp(-0.9 * dt)), dt); o.angle += o.spin * dt; if (from) { const met = o.p.y < rest && o.v.y < -BREAKS ? { point: o.p.clone().setY(rest), normal: UP } : this.bump.hit(from, o.p); if (met) { o.life = 0; this.broke(met.point, met.normal, o.v, Math.cbrt(o.size.x * o.size.y * o.size.z)); continue; } } if (o.p.y < rest) { o.p.y = rest; if (this.wet || Math.abs(o.v.y) < 2.2) { o.down = true; if (this.wet) o.life = Math.min(o.life, 1.1); } else { o.v.y *= -o.bounce; o.v.x *= 0.6; o.v.z *= 0.6; o.spin *= 0.5; } } }
-      const end = clamp01(o.life / (this.wet ? 0.7 : 1)), s = o.size.clone().multiplyScalar(o.down ? 1 : 0.02 + 0.98 * clamp01((o.p.distanceTo(eye) - 1.5) / 4.5)); // never a block in your face
+      const end = clamp01(o.life / (this.wet ? 0.7 : 1)), s = o.size.clone().multiplyScalar(clear * (o.down ? 1 : 0.02 + 0.98 * clamp01((o.p.distanceTo(eye) - 1.5) / 4.5))); // never a block in your face
       if (this.wet && o.down) { this.q.setFromAxisAngle(UP, o.angle); this.m.compose(o.p, this.q, V(s.x * 2.6 * end, 0.04, s.x * 2.2 * end)); }
       else if (this.wet) { const l = o.v.length(); this.q.setFromUnitVectors(UP, o.v.clone().divideScalar(l || 1)); this.m.compose(o.p, this.q, V(s.x * end, s.y * (1 + l * 0.05), s.x * end)); }
       else { this.q.setFromAxisAngle(o.axis, o.angle); this.m.compose(o.p.clone().add(V(0, -(1 - end) * s.y * 0.9, 0)), this.q, s); } // sinks into the snow
@@ -64,13 +74,17 @@ const white = () => {
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; this.to = V(); this.first = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([V(), V(), V()]), white()); this.first.frustumCulled = false; scene.add(this.first); this.age = 0; } // the white is drawn once at the start, unseen, so the first armor to break doesn't make the game wait for it
   add({ geometry, material, matrix, center, r, cap }, v, spin, life = 4.6, more = {}) {
-    const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; g.add(m); if (cap) { const q = new THREE.Mesh(cap.geometry, cap.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrix); g.add(q); } this.scene.add(g);
+    const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; m.renderOrder = EFFECT; g.add(m); if (cap) { const q = new THREE.Mesh(cap.geometry, cap.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrix); q.renderOrder = EFFECT; g.add(q); } this.scene.add(g);
     if (more.flash) { more.lit = new THREE.Mesh(geometry, white()); more.lit.matrixAutoUpdate = false; more.lit.matrix.copy(m.matrix); g.add(more.lit); } // armor just hit: white, then black again as it flies
-    this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
+    this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, seen: 0, gone: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }
-  update(dt, eye) {
+  // Whether a piece hides `to` from `eye`.
+  hides(eye, to) { return this.list.some((o) => o.gone < 0.6 && covers(o.g.position, o.r * 0.8 * (1 - o.gone), eye, to)); }
+  update(dt, eye, lanes = [], real = dt) {
     flicker(dt, eye); if (this.first.parent && (this.age += dt) > 0.5) this.scene.remove(this.first); for (const o of this.list) {
-      o.life -= dt; o.age += dt; if (o.lit) { o.lit.material.opacity = 1 - clamp01((o.age - FLASH.full) / FLASH.fade); if (o.lit.material.opacity <= 0) { o.g.remove(o.lit); o.lit.material.dispose(); o.lit = null; } } if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
+      o.life -= dt; o.age += dt; o.seen += real; const p = o.g.position;
+      if (o.gone || (o.seen > LANES.moment && lanes.some((l) => l.some((to) => covers(p, o.r * 0.8 + 0.6, eye, to)))) || (o.seen > LANES.under && !o.down && o.r / Math.max(p.distanceTo(eye), 0.1) > LANES.big)) { o.gone += real / LANES.melt; if (o.gone >= 1) { o.life = 0; this.scene.remove(o.g); continue; } }
+      if (o.lit) { o.lit.material.opacity = 1 - clamp01((o.age - FLASH.full) / FLASH.fade); if (o.lit.material.opacity <= 0) { o.g.remove(o.lit); o.lit.material.dispose(); o.lit = null; } } if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar((0.25 + 0.75 * k) * (1 - o.gone * o.gone)); } if (o.gone && !o.melt) o.g.scale.setScalar(1 - o.gone * o.gone); const rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
       if (o.slides && o.slides.left > 0) { o.slides.left -= dt; p.addScaledVector(o.slides.v, dt); o.g.visible = p.distanceTo(eye) > o.r + 0.7; continue; }
       if (o.jolt) { const k = Math.min(o.jolt.left, dt); o.jolt.left -= k; p.addScaledVector(o.jolt.v, k); if (o.jolt.left <= 0) o.jolt = null; } if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.pool) { o.pool(p); o.pool = null; } if (o.breaks) { o.life = 0; this.scene.remove(o.g); o.then(p.clone(), o.v); continue; } if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
       if (o.life < 1.3) p.y -= o.r * 1.5 * dt; if (o.hot) halo(o, eye); o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
@@ -205,11 +219,11 @@ export class Wounds {
   spray(at, k) { const n = Math.round(16 * k * this.few); for (let i = 0; i < n; i++) { const a = i / n * 6.28 + Math.random() * 0.3, v = (1.6 + Math.random() * 1.8) * k; this.puffs.add(V(at.x + Math.cos(a) * 0.5, at.y + 0.1, at.z + Math.sin(a) * 0.5), V(Math.cos(a) * v, (2.4 + Math.random() * 2.6) * k, Math.sin(a) * v), { size: 0.12, grow: 0.25, life: 0.45 + Math.random() * 0.35, color: i % 3 ? 0xffffff : 0xd3e2f4, alpha: 0.75, puff: true, drag: 2.2 }); } }
   snow(at, n, r) { this.wisps?.round(V(at.x, Math.min(at.y, 0.6), at.z), Math.round(n * 0.4 * this.few), r * 1.2, 0.2); }
   breath(at, way) { this.puffs.add(at.clone().addScaledVector(jit(), 0.7), way.clone().multiplyScalar(7 + Math.random() * 5).addScaledVector(jit(), 2.5), { size: 0.18, grow: 0.95, life: 0.9, color: 0xf4faff, alpha: 0.6, puff: true, drag: 1.6 }); }
-  update(dt, eye, world = null) {
+  update(dt, eye, world = null, lanes = [], real = dt) {
     this.eye = eye.clone(); this.dust = 14; if (world) { this.bump.use(world); this.slabs.wall(this.bump, dt, (at, n, v, r) => { this.dust = Math.max(this.dust, 1); this.broke(at, n, v, r * 1.6); this.burstOn(at, n, v, r); }); }
     for (const j of this.jets) { j.left -= dt; j.due += dt * 90 * this.few * (0.35 + 0.65 * Math.abs(Math.sin(j.left * 11))) * clamp01(j.left / j.time + 0.15); const w = j.where(); while (w && j.due > 1) { j.due--; const s = 0.09 + Math.random() * 0.16; this.water.add(w.at.clone().addScaledVector(jit(), 0.35), w.way.clone().multiplyScalar(5 + Math.random() * 6).addScaledVector(jit(), 3.5), { size: V(s, s, s), life: 2, color: any(MELT), drop: 18 }); } }
     for (const [key, s] of this.streams) if (!s.fed) { s.dispose(); this.streams.delete(key); } else s.fed = false;
-    this.jets = this.jets.filter((j) => j.left > 0); for (const l of [this.ice, this.shards, this.water, this.slabs]) l.update(dt, eye);
+    this.jets = this.jets.filter((j) => j.left > 0); for (const l of [this.ice, this.shards, this.water, this.slabs]) l.update(dt, eye, lanes, real);
     for (const p of this.flats) { p.age += dt; p.m.scale.set(...p.size(p.age).map((n) => Math.max(n, 1e-3))); if (p.age >= p.life) this.scene.remove(p.m); } this.flats = this.flats.filter((p) => p.age < p.life);
     this.flashT = Math.max(0, (this.flashT || 0) - dt); const f = this.flashT / 0.13; this.flash.visible = f > 0; if (f > 0) { const l = Math.min(this.flashLen, this.flash.position.distanceTo(eye) * 0.45); this.flash.scale.set(l * (1.25 - f * 0.5), l * 0.03 * f + 0.02, l * 0.03 * f + 0.02); this.flash2.scale.copy(this.flash.scale); } this.flash2.visible = this.flash.visible && !!this.crossed;
   }

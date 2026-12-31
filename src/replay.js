@@ -47,7 +47,7 @@ export class Replay {
   // Her aim never waits for a step, in slow motion or while a hit holds the picture, so it goes on from this step's to where the mouse had it by the next one: `u` of the way.
   draw(dt, a = 1, u = 0) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, { yaw, pitch } = aimed(this.look, this.clip.keys?.[this.i], u); c.yaw = yaw; c.pitch = pitch;
-    c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = clock.focus; view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
+    c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = clock.focus; view.real = dt; view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
   }
   // Goes to a step. A little further on it just plays there, unseen. Anywhere else it starts from what stood a moment before.
   seek(to, rough = false) {
