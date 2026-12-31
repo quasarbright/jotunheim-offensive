@@ -26,7 +26,6 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 .top-left { left: 28px; } .top-right { right: 28px; }
 .thin { position: absolute; left: 0; right: 0; bottom: -7px; height: 5px; background: var(--navy); box-shadow: 0 0 0 2px var(--navy); opacity: 0; } .thin.on { opacity: 1; }
 .thin i { display: block; height: 100%; background: var(--ember); transform-origin: left; }
-#hud { --low: max(142px, 18.5vh); --mid: 316px; } /* how much of the bottom the kill words get, on both sides of the runes. Mike: "kill shit blocks the screen sometimes", "move runes up and keep that stuff below" */
 #hud .veiled { filter: opacity(.3); } #hud #tip.veiled { filter: opacity(.8); }
 /* Her six runes in a row, low in the middle, so nothing below you is covered. */
 #burst { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 5px; line-height: 42px; font-weight: 700; }
@@ -135,8 +134,8 @@ body.calm #grip kbd { animation: none; }
 .going { display: block; width: 180px; height: 8px; margin-top: 14px; background: var(--navy); overflow: hidden; box-shadow: 0 0 0 3px var(--rim); } .going::before { content: ''; display: block; width: 60px; height: 100%; background: #7fdcf5; animation: going 1.1s linear infinite; } @keyframes going { from { transform: translateX(-60px); } to { transform: translateX(180px); } } #reload { margin-top: 26px; }
 mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !important; color: #fff !important; background: #14263df2 !important; opacity: 1 !important; width: max-content !important; border-radius: 0 !important; } mike-footer a { color: #ffc27a !important; }
 
-@media (min-height: 1100px) and (min-width: 1800px) { #hud { --mid: 470px; } #hud .tally, #burst, #hint, #note, #tip, #taps, #grip div { zoom: 1.5; } #cross { width: 56px; height: 56px; margin: -28px; } .mark, .target { width: 134px; height: 134px; margin: -67px; } #finder { width: 36px; margin: -18px; } #shout span { font-size: 32px; } mike-footer { zoom: 1.3; } }
-@media (max-width: 1100px), (max-height: 700px) { #hud .tally, #burst { zoom: .8; } #hud { --mid: 254px; } .tally { top: 18px; } .top-left { left: 18px; } .top-right { right: 18px; } #hint, #note, #tip { font-size: 18px; max-width: calc(100vw - 370px); } }
+@media (min-height: 1100px) and (min-width: 1800px) { #hud .tally, #burst, #hint, #note, #tip, #taps, #grip div { zoom: 1.5; } #cross { width: 56px; height: 56px; margin: -28px; } .mark, .target { width: 134px; height: 134px; margin: -67px; } #finder { width: 36px; margin: -18px; } #shout span { font-size: 32px; } mike-footer { zoom: 1.3; } }
+@media (max-width: 1100px), (max-height: 700px) { #hud .tally, #burst { zoom: .8; } .tally { top: 18px; } .top-left { left: 18px; } .top-right { right: 18px; } #hint, #note, #tip { font-size: 18px; max-width: calc(100vw - 370px); } }
 @media (min-width: 761px) and (max-width: 960px) { #hud :is(#hint, #tip) { max-width: calc(100vw - 340px); } }
 @media (max-width: 960px) { #hint, #tip { top: 124px; max-width: 92vw; } #note { top: 180px; } #shout { top: 124px; } #shout.quiet b { font-size: 28px; } #hud:has(#shout.on) #hint { opacity: 0; } }
 @media (max-height: 800px) { .keys .key { height: 38px; } .bursts { margin-top: 10px; padding-top: 12px; } .panel.wide { padding-top: 24px; padding-bottom: 20px; } }
