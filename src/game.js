@@ -4,7 +4,7 @@ import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, 
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
-import { Valkyrie, checkRides, unhorse } from './valkyrie.js';
+import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
 import { BigWitch, bury, wake } from './bigwitch.js';
 import { Wolf } from './wolf.js';
@@ -241,7 +241,7 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
-    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.mounted || t.aloft && !t.rides) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else if (t.grand) this.emit('graze', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); /* nothing, and nothing that sounds like a hit */ else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
+    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.aloft) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else if (t.grand) this.emit('graze', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); /* nothing, and nothing that sounds like a hit */ else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // Whether a warrior's hand takes this cut instead of his neck: when it was in between as she got to it, also if she let go a little late. Past it, or round the side it isn't on, the neck is open.
@@ -295,12 +295,13 @@ export class Game {
   cut(t, part, speed, off = null, more = false) { // `more`: another giant in the same swing, so she keeps looking at the first, and the swing on it
     const p = this.player, other = part === 'calfL' ? 'calfR' : 'calfL', heels = /^calf/.test(part) && (!t.down && this.passes.some((w) => w.t === t && w.part === other && this.time - w.at <= SLASH.late) ? [part, other] : null) || [part]; // a slash that reaches both heels takes both
     if (t.beast && part !== 'neckSpot') { if (!more) p.aimSlice(t.point(part)); return this.maim(t, part, more); }
-    const hit = /^wrist/.test(part) ? [part] : heels.filter((k) => this.take(t, k)); if (!hit.length) return; t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
+    if (t.rides && !this.swing.sent && !this.took(t, part) && spearMet(t, p)) return parrySpear(this, t); // her spear is there first
+    const hit = /^wrist/.test(part) ? [part] : heels.filter((k) => this.take(t, k)); if (!hit.length) { if (t.rides) t.contact = 0; return; } t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
     if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(t.point(part)); // the axes go through whatever broke
     if (/^wrist/.test(part)) return this.cutHand(t, part.slice(5), more);
     if (part === 'neckSpot' && this.settle(t) && t.coverSide) return this.cutHand(t, t.coverSide, more); // his hand is in the way
     if (part === 'neckSpot' && t.helmet) return this.hitArmor(t, 'helmet', t.point('neckSpot', p.pos), more);
-    if (t.mounted) return unhorse(this, t); // the horse, or her on it: one slash breaks the horse, and she lives
+    if (t.mounted && !this.swing.sent && !this.onRider(t)) { this.swing.broke = t; return unhorse(this, t); } // only the horse: it breaks, and she lives
     if (part === 'neckSpot') return this.killGiant(t, speed, off, false, more, null, !!t.limbless); // `limbless`: all four limbs first, then the neck: Tortured. And on a bare neck any hit kills, and so does one anywhere on the witch
     if (part === 'eyes') return this.killGiant(t, speed, off, false, more, null, false, true); // the open third eye: that's the end of him, however light the cut
     const hard = hit.filter((k) => t.armor['leg' + k.slice(-1)]); if (hard.length) { for (const k of hard) this.hitArmor(t, 'leg' + k.slice(-1), t.point(k), more); return; }
@@ -335,11 +336,17 @@ export class Game {
     const p = this.player, s = this.swing; if (!s || !p.attacking || p.grabbed || p.slash > SLASH.across) return; const done = s.brushed ||= new Set(), mine = (t, part) => s.landing && s.landing[0] === t && s.landing[1] === part;
     for (const t of this.giants) {
       if (t.beast) { if (!t.dead && WOLF.oneHit) { if (!mine(t, 'neckSpot') && t.capsules().some((c) => this.bladeOn(c.a, c.b, c.r))) this.maim(t, this.met(t), true); } else if (!t.dead) for (const k of t.parts) if (k !== 'neckSpot' && !mine(t, k) && this.bladeOn(...t.limb(k), 0.5)) this.maim(t, k, true); continue; }
+      if (t.rides && !t.dead) { if (!mine(t, 'neckSpot') || s.landed) { const on = t.capsules().filter((c) => this.bladeOn(c.a, c.b, c.r)); if (on.length && !this.took(t, 'neckSpot')) this.cut(t, 'neckSpot', p.speed, null, true); else if (s.broke === t && on.some((c) => !c.horse)) this.killGiant(t, p.speed, 0, false, true); /* through the horse and on into her */ } continue; }
       if (t.dead || t.buried || t.aloft || Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) continue; const blocks = this.settle(t), cover = t.covered && (blocks || this.behind(t) || this.passes.some((w) => w.t === t && w.part === 'neckSpot' && this.time - w.seen < 0.3)) ? t.coverSide : null; // the hand at his neck is only ever hit from its own side: never through the neck, or when the neck is open
       for (const k of ['L', 'R']) if (!(t.injured[k] > 0) && k !== cover && !mine(t, 'wrist' + k) && !done.has(t.id + 'h' + k) && this.bladeOn(t.point('wrist' + k), t.point('fingers' + k), 0.45)) { done.add(t.id + 'h' + k); const was = t.contact; this.cutHand(t, k, true); t.contact = was; }
       if (t.perched && !t.legsOpen) continue;
       for (const k of ['L', 'R']) if (!t.footless[k] && !t.cutLegs[k] && !(t.injured.knee > 0) && !t.down && !mine(t, 'calf' + k) && !done.has(t.id + 'l' + k) && this.bladeOn(t.point('knee' + k), t.point('heel' + k), 0.55)) { done.add(t.id + 'l' + k); const was = t.contact; this.cutLeg(t, k); t.contact = was; }
     }
+  }
+  // Whether this slash meets the valkyrie herself and not only her horse: now, or in the moment it takes the blades to cross, the way the two of them are going.
+  onRider(t) {
+    const p = this.player, long = SLASH.blade * this.swing.big, to = p.pos.clone().addScaledVector(p.vel.clone().sub(t.vel), SLASH.across); if (t.stage === 'reel' || !t.nearest(p.pos).horse) return true; // reeling she's open: her horse's head is in front of her then, and going in for the kill has to be one
+    return t.capsules().some((c) => !c.horse && (this.bladeOn(c.a, c.b, c.r) || [0, 0.25, 0.5, 0.75, 1].some((k) => { const q = c.a.clone().lerp(c.b, k); return closestOnSegment(q, p.pos, to).distanceTo(q) < long * 0.8 + c.r; })));
   }
   // What of the wolf her blades are nearest to: his neck or a leg.
   met(t) { const p = this.player.pos; return t.parts.map((k) => ({ k, d: t.point(k, p).distanceTo(p) })).reduce((a, b) => (b.d < a.d ? b : a)).k; }

@@ -2,7 +2,7 @@
 // Left hand: she raises the dead. She spins away and turns up by where a giant died, holds that hand up for a long, loud while, and he puts himself back together. Mike: she "would have to teleport or fly over", "a long animation so you could kill her while she's doing it", "it needs to have a sound".
 // Only taking her head off kills her. Mike: "shouldn't be a one-hit kill, should be a decapitation kill". A slash on the rest of her does nothing, and a star that hits her stuns her.
 // Come close and she claws at you with either hand she still has. Mike: "the witch blocking her neck is kind of boring. Instead, it should like claw at you or something", "shouldn't be parryable, it should just destroy her hand if you time it".
-// Right hand: nothing yet (`SPELLS.R`). A hand that's cut stays off, and its spell with it. Her neck kills her.
+// Her right hand has no spell, only claws. Mike turned the big freezing star down on 12-31. A hand that's cut stays off, and its spell with it. Her neck kills her.
 // Kept with the giants. `perched` keeps her out of the count of those in the streets, and `grand` tells her from the laser giants. How she looks is in art/bighex.js, and what's left of the dead in art/remains.js.
 import { V, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';

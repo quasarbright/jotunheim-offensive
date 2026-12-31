@@ -1,4 +1,4 @@
-// The ice valkyrie: she rides at your speed, cries out, charges, and a slash takes the horse from under her. Then she comes on foot, and her neck ends it.
+// The ice valkyrie: she rides at your speed, cries out, charges, and and one slash anywhere on her kills her. One on the horse alone breaks it, and then she comes on foot. Meeting her spear stuns her.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
@@ -26,32 +26,56 @@ test('Turning hard in the last moment gets you out of its way, and turning early
   const run = (when) => { const m = met(); let gone = false; const log = play(m, 500, { move: (p) => { if (p.stun) return; const t = m.t, due = t.stage === 'charge' ? (p.pos.distanceTo(t.hand) - 2.45 * RIDE.size) / RIDE.close : 9; if (due < when) gone = true; if (!gone) still(OPEN)(p); else p.vel.set(30, 0, 0); }, done: (l) => saw('stun')(l) || m.t.stage === 'away' }); return saw('stun')(log); };
   assert.equal(run(RIDE.lock - 0.02), false, 'a late turn should be clear of it'); assert.equal(run(0.65), true, 'she follows an early one');
 });
-test('A slash in time with the spear knocks her off, costs nothing and kills nobody', () => {
-  for (const both of [true, false]) { const m = met(), log = play(m, 500, { move: (p) => { still(OPEN)(p); if (m.t.stage === 'charge' && !(p.slash > 0) && (p.pos.distanceTo(m.t.hand) - 2.45 * RIDE.size) / RIDE.close < 0.1) swing(p, both); }, done: saw('unhorse') }), e = log.find((q) => q.type === 'unhorse'); assert.ok(e, 'she stayed on'); assert.ok(e.parried && log.some((q) => q.type === 'parry')); assert.equal(m.g.hearts, HEARTS.full); assert.equal(m.g.kills, 0); assert.ok(!m.t.dead && !m.t.mounted); assert.ok(m.g.score > 0); }
+// Mike: "Parry in the sky should also just stun her. So she just like reels back a little bit and then you can go in for the kill."
+const meet = (p, m) => { if (m.t.charging && !(p.slash > 0) && m.t.comes(p).due < 0.1) swing(p); };
+test('A slash in time with the spear stuns her, riding or on foot, costs nothing, and does nothing else', () => {
+  for (const foot of [false, true]) { const m = foot ? onFoot(STREET, V(0, 0, -28)) : met(), at = foot ? STREET : OPEN, log = play(m, 500, { move: (p) => { still(at)(p); meet(p, m); }, done: saw('parry') }); assert.ok(saw('parry')(log), 'never met'); log.push(...play(m, 20, { move: still(at) })); assert.ok(!saw('unhorse')(log) && !saw('kill')(log) && !saw('speared')(log), log.map((e) => e.type).join()); assert.equal(m.t.stage, 'reel'); assert.equal(m.t.mounted, !foot); assert.equal(m.g.hearts, HEARTS.full); const from = m.t.pos.distanceTo(at); play(m, 40, { move: still(at) }); const far = m.t.pos.distanceTo(at); assert.ok(far > from && far < 16, `${far} m off`); play(m, 60, { move: still(at) }); assert.notEqual(m.t.stage, 'reel'); }
 });
-// Mike: "The horse is just like a one-hit kill thing, like the small witch."
-test('One slash anywhere on the horse breaks it, and she lives', () => {
-  for (const off of [V(0, 1, 2.6), V(3.5, 4.2, 0), V(0, 3, -2.2)]) { const m = met(); m.t.next('ride', 99); m.t.soar = () => {}; const at = m.t.pos.clone().add(off.clone()).add(dir(off).multiplyScalar(1.2)); play(m, 12, { move: (p, i) => { still(at)(p); if (i === 1) swing(p); } }); assert.ok(!m.t.mounted, `missed at ${off.toArray()}`); assert.ok(!m.t.dead); assert.equal(m.g.kills, 0); }
+test('While she reels, one slash ends it', () => { for (const foot of [false, true]) { const m = foot ? onFoot(STREET, V(0, 0, -20)) : met(); m.t.way = V(0, 0, 1); m.t.reel(m.p); play(m, 25, { move: still(foot ? STREET : OPEN) }); assert.equal(m.t.stage, 'reel'); const log = play(m, 14, { move: (p, i) => { still(m.t.nearest(p.pos).at.clone().add(V(0, 0.3, 1)))(p); if (i === 1) swing(p); } }); assert.ok(m.t.dead, `foot ${foot}`); assert.ok(saw('kill')(log)); } });
+// Mike: "don't give her any weak spots. Make her a one-shot slice in half kind of character."
+const STATES = { ride: (t) => t.next('ride', 99), cry: (t) => t.next('cry', 9), away: (t) => t.next('away', 9), charge: (t) => t.next('charge', 9), reel: (t, p) => { t.reel(p); }, hunt: (t) => t.next('hunt', 9), rush: (t) => t.next('rush', 9), down: (t) => { t.dazed = 1; t.next('down', 9); }, 'foot reel': (t, p) => { t.reel(p); } };
+test('Wherever a slash touches her or her horse, from any side and whatever she is doing, it does something, and on her it always kills', () => {
+  let n = 0; const bad = [], seen = { kill: 0, unhorse: 0 };
+  for (const k in STATES) { const foot = ['hunt', 'rush', 'down', 'foot reel'].includes(k), parts = (foot ? onFoot(STREET, V(0, 0, -20)) : met()).t.capsules().length;
+    for (let c = 0; c < parts; c++) for (const way of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1), V(0, 1, 0), V(0, -1, 0)]) {
+      const m = foot ? onFoot(STREET, V(0, 0, -20)) : met(), { t, p } = m; STATES[k](t, p); for (let i = 0; i < 30; i++) { t.tick(null, []); if (!foot && k !== 'reel') { t.vel.set(0, 0, 0); } } t.tick = () => { t.contact = 0; t.prevPos.copy(t.pos); if (t.dead) return; t.shift(); }; const s = t.capsules()[c]; if (!s) continue; const at = s.a.clone().lerp(s.b, 0.5).addScaledVector(way, s.r + 0.7); if (at.y < 0.6) continue; n++; const own = t.nearest(at).horse, look = way.clone().negate(), log = [];
+      for (let i = 0; i < 14; i++) { still(at)(p); if (i === 1) swing(p); p.input = null; m.g.tick(input(p, { look: Math.abs(look.y) > 0.9 ? V(0.1, look.y, 0).normalize() : look })); log.push(...m.g.events.map((e) => e.type)); m.g.events.length = 0; }
+      const did = log.includes('kill') ? 'kill' : log.includes('unhorse') ? 'unhorse' : log.includes('parry') ? 'parry' : null; if (!did || !own && did !== 'kill' && did !== 'parry' || did === 'parry' && !t.charging || log.includes('dull')) bad.push(`${k} ${c} ${way.toArray()} ${did}`); else seen[did] = (seen[did] || 0) + 1; } }
+  assert.equal(bad.length, 0, `${bad.length} of ${n}: ${bad.slice(0, 6).join(' | ')}`); assert.ok(seen.unhorse > 20 && seen.kill > 100, JSON.stringify(seen));
 });
-test('Off the horse she falls to the snow, lies there, and lies longer after a parry', () => {
-  const down = [false, true].map((parried) => { const m = met(V(0, 40, 170), V(0, 0, -20)); m.t.unseat(V(0, 0, 0), parried); let n = 0; play(m, 600, { move: still(V(0, 60, 170)), done: () => { if (m.t.stage === 'down') n++; return m.t.stage === 'hunt'; } }); assert.equal(m.t.stage, 'hunt'); assert.ok(m.t.pos.y < 30); return n * TICK; }); assert.ok(down[1] > down[0] + 1, down.join());
+test('Flying past her or her horse at any speed, one swing that gets there is never wasted', () => {
+  const r = rng(5); let wasted = 0, n = 0, kills = 0; for (let k = 0; k < 150; k++) { const m = met(), { g, t, p } = m, v = 15 + r() * 55, a = r() * 6.28, way = V(Math.cos(a), (r() - 0.5) * 0.6, Math.sin(a)).normalize(); t.next('ride', 99); t.soar = () => {}; for (let i = 0; i < 5; i++) t.tick(null, []); const c = t.capsules()[Math.floor(r() * t.capsules().length)], to = c.a.clone().lerp(c.b, r()).addScaledVector(V(-way.z, 0, way.x).normalize(), (r() < 0.5 ? -1 : 1) * (c.r + 0.6)), log = []; p.pos.copy(to).addScaledVector(way, -v * 0.12); p.prevPos.copy(p.pos); swing(p);
+    for (let i = 0; i < 20; i++) { p.vel.copy(way).multiplyScalar(v); g.tick(input(p, { look: way })); log.push(...g.events.map((e) => e.type)); g.events.length = 0; } n++; if (log.includes('kill')) kills++; if (!log.includes('kill') && !log.includes('unhorse') || log.includes('dull')) wasted++; }
+  assert.equal(wasted, 0, `${wasted} of ${n}`); assert.ok(kills > n * 0.3 && kills < n, `${kills} kills of ${n}`);
 });
+// Mike: "it should be a little bit easier to dodge the attack. Like, her tracking is a little bit too good".
+test('In the sky a dash to the side in the last half second gets you clear, and flying straight on never does', () => {
+  for (const v of [0, 25, 45]) for (const side of [1, -1]) for (const when of [0.5, 0.4, 0.3, 0.2, 0]) { const m = met(V(0, 60, 120)); let gone = 0; const log = play(m, 500, { move: (p) => { const t = m.t, due = t.stage === 'charge' ? (p.pos.distanceTo(t.hand) - 2.45 * RIDE.size) / RIDE.close : 9; if (!p.stun) p.vel.set(due < when || gone ? 16 * side : 0, 0, -v); if (due < when) gone = 1; }, done: (l) => saw('speared')(l) || m.t.stage === 'away' }); assert.equal(saw('speared')(log), !when, `${v} m/s, ${when} s before`); }
+});
+test('After a parry a dash or a hook at her gets there while she still reels', () => {
+  for (const v of [0, 20, 40]) for (const how of ['dash', 'hook']) { const m = met(V(0, 60, 120)), { g, t, p } = m; let n = -1; for (let i = 0; i < 700 && !t.dead && (n < 0 || t.stage === 'reel'); i++) { const o = {}; if (n < 0) { p.vel.set(0, 0, -v); p.pos.y = 60; meet(p, m); } else { const k = n - 15, to = t.point('body', p.pos).sub(p.pos), d = to.length(); Object.assign(o, { look: dir(to), y: 1, slash: k > -1 && k < 16 || d > 3.2 }); if (k >= 0 && how === 'dash') o.taps = k === 0 || k === 4 ? ['w'] : k === 2 ? ['W'] : []; if (k >= 0 && how === 'hook') Object.assign(o, { hooks: [true], reel: true }); n++; } g.tick(input(p, o)); if (n < 0 && g.events.some((e) => e.type === 'parry')) n = 0; g.events.length = 0; } assert.ok(t.dead && t.mounted, `${how} at ${v}`); }
+});
+test('A slash on the horse alone breaks it and she lives, and killed in the saddle she never leaves it', () => {
+  const horse = met(); horse.t.next('ride', 99); horse.t.soar = () => {}; const wing = horse.t.capsules().filter((c) => c.horse).pop().b.clone(); play(horse, 14, { move: (p, i) => { still(wing.clone().add(V(0.8, 0.8, 0)))(p); if (i === 1) swing(p); } }); assert.ok(!horse.t.mounted && !horse.t.dead); assert.equal(horse.g.kills, 0);
+  const own = met(); own.t.next('ride', 99); own.t.soar = () => {}; const crown = own.t.capsules().filter((c) => !c.horse)[2].b.clone(); const log = play(own, 14, { move: (p, i) => { still(crown.clone().add(V(0, 1.2, 0.8)))(p); if (i === 1) swing(p); } }); assert.ok(own.t.dead && own.t.mounted); assert.ok(!saw('unhorse')(log)); assert.equal(own.g.kills, 1);
+});
+test('Off the horse she falls to the snow, lies there a moment, and gets up', () => { const m = met(V(0, 40, 170), V(0, 0, -20)); m.t.unseat(V()); let n = 0; play(m, 600, { move: still(V(0, 60, 170)), done: () => { if (m.t.stage === 'down') n++; return m.t.stage === 'hunt'; } }); assert.equal(m.t.stage, 'hunt'); assert.ok(m.t.pos.y < 30); assert.ok(Math.abs(n * TICK - RIDE.downed) < 0.1); });
 test('On foot she runs at you, slower, cries out, charges, and it costs a heart', () => {
   assert.ok(RIDE.rush < RIDE.close); const m = onFoot(STREET, V(0, 0, -45)), log = play(m, 700, { move: still(STREET), done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('battlecry') < at('charge') && at('charge') < at('stun')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spear); assert.ok(m.t.pos.y < 1.5);
 });
-test('A slash in time with it throws her on her back', () => {
-  const m = onFoot(STREET, V(0, 0, -28)), log = play(m, 400, { move: (p) => { still(STREET)(p); if (m.t.stage === 'rush' && !(p.slash > 0) && m.t.comes(p).due < 0.1) swing(p); }, done: saw('parry') }); assert.ok(saw('parry')(log)); assert.equal(m.g.hearts, HEARTS.full); play(m, 60, { move: still(V(0, 30, 170)) }); assert.equal(m.t.stage, 'down');
-});
-test('Her neck ends it, and it says Valkyrie', () => {
+test('A kill says Valkyrie', () => {
   const m = onFoot(STREET, V(0, 0, -20)); m.t.next('down', 9); let at; const log = play(m, 14, { move: (p, i) => { at = m.t.point('neckSpot').clone().add(V(1.4, 0.3, 0)); still(at)(p); if (i === 1) swing(p); } }), e = log.find((q) => q.type === 'kill'); assert.ok(e && m.t.dead); assert.equal(e.bonuses.ride, SCORE.ride); assert.ok(!e.bonuses.hex); assert.equal(m.g.kills, 1);
 });
-test('The swing that breaks the horse never takes her neck too', () => { const m = met(); m.t.next('ride', 99); m.t.soar = () => {}; const at = m.t.pos.clone().add(V(0, 5.2, 1)); play(m, 14, { move: (p, i) => { still(at)(p); if (i === 1) swing(p); m.t.vel.set(0, 0, 0); } }); assert.ok(!m.t.mounted && !m.t.dead); });
 test('A dash goes through the spear, and she never charges at someone who is down', () => {
   const m = met(); play(m, 500, { move: (p) => { still(OPEN)(p); if (m.t.charging) p.safeUntil = p.time + 0.1; }, done: () => m.t.stage === 'away' }); assert.equal(m.g.hearts, HEARTS.full);
   const o = met(); play(o, 100, { move: (p) => { still(OPEN)(p); p.stun = { kind: 'kick', t: 0, time: 9, down: true, air: 0 }; } }); assert.ok(!o.t.casting);
 });
-test('A hook in her brings on the charge, and on her way out of one you catch her', () => {
-  const held = (m) => Object.create(m.p, { hooks: { value: [{ state: 'attached', giant: m.t }] } }), m = met(); m.t.left = 9; m.p.pos.copy(OPEN); for (let i = 0; i < 3; i++) m.t.tick(held(m), []); assert.ok(m.t.casting);
+// Mike: "There should be a longer cooldown between how often the Valkyrie could charge."
+test('After every charge comes a real rest, a hook in her never cuts it short, and two of them share it', () => {
+  for (const two of [false, true]) { const m = met(V(0, 60, 60)); const all = [m.t]; if (two) all.push(m.g.addValkyrie(V(14, 60, 12))); let end = null, was = false, least = 99, n = 0; for (let i = 0; i < 2000; i++) { m.g.hearts = 3; m.p.stun = null; still(OPEN)(m.p); m.g.tick(input(m.p)); m.g.events.length = 0; const on = all.some((t) => t.charging), cry = all.some((t) => t.stage === 'cry'); if (was && !on) end = i; if (cry && end !== null) { least = Math.min(least, (i - end) * TICK); end = null; n++; } was = on; } assert.ok(n >= 2, `${n} charges`); assert.ok(least > 10.4 && least < 13, `${least} s with ${all.length}`); }
+});
+test('A hook in her doesn’t hurry her, and on her way out of a charge you catch her', () => {
+  const held = (m) => Object.create(m.p, { hooks: { value: [{ state: 'attached', giant: m.t }] } }), m = met(); m.t.left = 9; m.p.pos.copy(OPEN); for (let i = 0; i < 100; i++) m.t.tick(held(m), []); assert.ok(!m.t.casting); assert.ok(m.t.vel.length() < RIDE.towed * 1.3);
   const o = met(); o.t.next('away', 1); o.t.vel.set(0, 0, -50); for (let i = 0; i < 80; i++) o.t.tick(held(o), []); assert.equal(o.t.stage, 'away'); assert.ok(o.t.vel.length() < RIDE.towed * 1.3, String(o.t.vel.length()));
 });
 test('She waits her turn: never with a spell on its way, and the witch waits for her', () => {
@@ -62,7 +86,7 @@ test('They turn up after a few kills where you are looking, and leave the witche
 });
 // Whatever she's doing, she never ends up inside a house.
 test('Over a real run through the town she stays out of the walls', () => {
-  const r = rng(3); let bad = 0, n = 0; for (let run = 0; run < 4; run++) { const m = met(V(0, 20, 150 - 60 * run), V(10, 10, -50)), way = V(); play(m, 1500, { move: (p, i) => { if (i % 60 === 0) way.set(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(40); if (!p.stun) { p.vel.copy(way); if (p.pos.y < 14) p.vel.y = 9; } if (i === 700 && m.t.mounted) m.t.unseat(V(), false); const c = m.t.pos.clone().setY(m.t.pos.y + 2.4); n++; let out = false; city.world.collideSphere(c, 0.3, () => { out = true; }); if (out) bad++; assert.ok(Number.isFinite(m.t.pos.x + m.t.pos.y + m.t.pos.z)); } }); } assert.ok(bad < n * 0.02, `${bad} of ${n} steps inside something`);
+  const r = rng(3); let bad = 0, n = 0; for (let run = 0; run < 4; run++) { const m = met(V(0, 20, 150 - 60 * run), V(10, 10, -50)), way = V(); play(m, 1500, { move: (p, i) => { if (i % 60 === 0) way.set(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(40); if (!p.stun) { p.vel.copy(way); if (p.pos.y < 14) p.vel.y = 9; } if (i === 700 && m.t.mounted) m.t.unseat(V()); const c = m.t.pos.clone().setY(m.t.pos.y + 2.4); n++; let out = false; city.world.collideSphere(c, 0.3, () => { out = true; }); if (out) bad++; assert.ok(Number.isFinite(m.t.pos.x + m.t.pos.y + m.t.pos.z)); } }); } assert.ok(bad < n * 0.02, `${bad} of ${n} steps inside something`);
 });
 test('Two of them never cry out together, even on the same step', () => {
   const m = met(), b = m.g.addValkyrie(OPEN.clone().add(V(8, 0, -46))); for (const t of [m.t, b]) { t.left = 0; t.seen = 9; } let both = 0; play(m, 400, { move: (p) => { still(OPEN)(p); if (m.t.casting && b.casting) both++; } }); assert.equal(both, 0);
