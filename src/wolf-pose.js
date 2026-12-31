@@ -3,6 +3,7 @@
 // Inside, he's one unit tall at the shoulder and faces -z, like the model.
 import { THREE, V, clamp, clamp01, dir, lerp } from './math.js';
 import { REST, joints } from './art/wolf.js';
+import { prints } from './prints.js';
 
 // Seconds each act takes, and the moments in it that count.
 export const WOLF = {
@@ -92,7 +93,7 @@ export function rolled(p) { return new THREE.Matrix4().makeTranslation(0, p.lie 
 
 export function moveWolf(w, dt) {
   w.clock = (w.clock || 0) + dt; w.phase = (w.phase || 0) + (w.speed || 0) * dt / strideOf(w.speed || 0); w.lean ||= (w.up || Y).clone(); w.lean.lerp(w.up || Y, 1 - Math.exp(-dt * 14)).normalize(); if (w.lean.lengthSq() < 0.5) w.lean.copy(w.up || Y);
-  const q = pose(w); w.pose = w.pose ? ease(w.pose, q, Math.max(1 - Math.exp(-dt * q.rate), q.exact || 0)) : q; if (Math.abs(w.pose.roll) > 5.5 && !q.whole) w.pose.roll -= Math.sign(w.pose.roll) * TAU; w.prevLocal = w.local || null; w.local = solveWolf(w.pose); w.joints = wolfJoints(w); return w;
+  const q = pose(w); w.pose = w.pose ? ease(w.pose, q, Math.max(1 - Math.exp(-dt * q.rate), q.exact || 0)) : q; if (Math.abs(w.pose.roll) > 5.5 && !q.whole) w.pose.roll -= Math.sign(w.pose.roll) * TAU; w.prevLocal = w.local || null; w.local = solveWolf(w.pose); w.joints = wolfJoints(w); w.prints = prints(w, LEGS.filter((n) => !w.cut?.[n]).map((n) => 'toe' + n), 1.1, 0.4); return w;
 }
 // Every joint out in the world. The ones the rules want: neckCut (where his head comes off), mouth, tailCut, cutFL and so on.
 export function wolfJoints(w) {
