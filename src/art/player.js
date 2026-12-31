@@ -113,7 +113,7 @@ function hold(was, fore, hinge, d, edge, rate) {
 
 // Her hips come round with her chest once her waist has turned as far as it goes, and her face with her neck.
 const seat = (p) => p.twist - clamp(p.twist * (1 - p.hips), -0.85, 0.85), face = (p) => p.twist + clamp(p.look - p.twist, -1.42, 1.42);
-const SOLE = { down: 0.28, up: 1.95, lying: 0.5 };
+const SOLE = { down: 0.28, up: 2.1, lying: 0.5 };
 // Knees only fold back, and no tighter than heel to seat. A thigh goes a third of the way back behind you, and only so far out to the side.
 export const LEG = { fold: 2.5, back: 0.62, out: 0.95 };
 function solveLeg(k, hip, foot, turn) {
