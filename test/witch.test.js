@@ -6,6 +6,7 @@ import { Witch, hunt } from '../src/witch.js';
 import { HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
+import { inView } from '../src/hud.js';
 
 const OPEN = V(0, 60, 60); // over the roofs, with nothing in the way
 const met = (pos = OPEN, off = V(0, 0, -50)) => { const g = fresh(pos.clone()), t = g.addWitch(pos.clone().add(off)); t.here = 1; t.next('wait', 0.05); t.away = 99; return { g, t, p: g.player }; };
@@ -78,3 +79,6 @@ test('However fast or wide you go by, the blades are on her when a cut lands', (
     assert.ok(gap !== null, `missed at ${speed}, ${wide} wide`); assert.ok(gap < HEX.arm + 0.3 + speed * 0.01, `${gap.toFixed(1)} m off at ${speed}, ${wide} wide`);
   }
 });
+
+test('A spell on its way only gets a mark while it’s off the screen, and one right at the edge doesn’t flicker', () => {
+  const at = (x, y, z = 0.9) => V(x, y, z); for (const q of [at(0, 0), at(0.9, -0.9)]) assert.ok(inView(q)); for (const q of [at(1.1, 0), at(0, -1.2), at(0, 0, 1.4)]) assert.ok(!inView(q)); assert.ok(!inView(at(1, 0))); assert.ok(inView(at(1, 0), true)); });

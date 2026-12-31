@@ -53,6 +53,8 @@ const STONE = '<i class="rune"><canvas></canvas><canvas class="part"></canvas><c
 const put = (canvas, picture) => { canvas.width = picture.width; canvas.height = picture.height; canvas.getContext('2d').drawImage(picture, 0, 0); };
 // The mark for a spell on its way: how far out it sits, of the shorter side of the screen, and from how many meters off it grows.
 const INCOMING = { ring: 0.38, near: 8, far: 90 };
+// Whether a point is on the screen, from where the camera puts it. `was`: one that just was has to go a little past the edge, so nothing flickers there.
+export const inView = (q, was) => q.z < 1 && Math.max(Math.abs(q.x), Math.abs(q.y)) < (was ? 1.03 : 0.98);
 // Which way round the crosshair something is, 0 straight up and clockwise, from where the camera sees it. Behind you counts as down. When it's right ahead there's no way to tell, so it keeps the last one and moves off it slowly.
 export function around(v, was) { const flat = Math.hypot(v.x, v.y, v.z) || 1, x = v.x / flat, y = (v.y - Math.max(0, v.z)) / flat, want = Math.atan2(x, y); if (was === null) return Math.hypot(x, y) < 0.02 ? 0 : want; const off = Math.atan2(Math.sin(want - was), Math.cos(want - was)); return was + off * clamp01(Math.hypot(x, y) * 4) * 0.35; }
 // The jewel breaks into splinters that fly out of its setting.
@@ -161,7 +163,7 @@ export class Hud {
   // Mike: "I think we only need the warning thing when something is off screen", and the first one "takes up a lot of space... get rid of the red octagon around it and make the red chevron smaller".
   coming(alive, p, cam, w, h, game) {
     const box = $('coming'), marks = this.chevrons ||= new Map(), near = (t) => 1 - clamp01((t.spell.pos.distanceTo(p.pos) - INCOMING.near) / (INCOMING.far - INCOMING.near)), all = [];
-    if (!game.over && !p.frozen && !p.grabbed) for (const t of alive) if (t.coming) { const q = this.v.copy(t.spell.pos).project(cam), edge = marks.get(t)?.seen ? 1.03 : 0.98, seen = q.z < 1 && Math.abs(q.x) < edge && Math.abs(q.y) < edge; if (!seen) all.push(t); else if (marks.has(t)) marks.get(t).seen = true; }
+    if (!game.over && !p.frozen && !p.grabbed) for (const t of alive) if (t.coming) { if (!inView(this.v.copy(t.spell.pos).project(cam), marks.get(t)?.seen)) all.push(t); else if (marks.has(t)) marks.get(t).seen = true; }
     const big = w >= 1800 && h >= 1100 ? 1.5 : clamp(Math.min(w, h) / 700, 0.75, 1), R = Math.min(w, h) * INCOMING.ring, tall = w <= 760 && h > w, set = [];
     const dt = clamp(game.time - (this.cameAt ?? game.time), 0, 0.1); this.cameAt = game.time; for (const [t, m] of marks) if (!all.includes(t)) { m.shown -= dt / 0.12; if (m.shown <= 0) { m.e.remove(); marks.delete(t); } else m.e.style.opacity = m.shown; }
     const walls = !all.length ? [] : [...(thumbs() ? this.thumbs(w, h) : []), this.runesAt(w, h), this.statsAt(w, h), ...['hint', 'tip'].filter((id) => $(id).classList.contains('on')).map((id) => $(id).getBoundingClientRect()), ...this.wordsAt()].filter((r) => r.width); // what it never sits on: buttons, runes, counts, tips, a kill's name and what it paid
