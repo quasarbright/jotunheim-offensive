@@ -7,6 +7,7 @@ import { Player } from './player.js';
 import { Giant, solvePose } from './giant.js';
 import { Starer } from './starer.js';
 import { Witch } from './witch.js';
+import { Wolf } from './wolf.js';
 import { asked, TURN } from './record.js';
 import { buildCity } from './city.js';
 import { TICK } from './config.js';
@@ -18,7 +19,7 @@ const LASTS = 1000; // steps the hole a giant climbs out of stays
 const [UNDEF, NULL, NO, YES, NUM, ZERO, INF, LOW, NAN, TEXT, VEC, QUAT, LIST, THING, SAME, PLACE, MAP, SET] = Array(K).keys();
 // What is never written: the town, what follows from the rest, and what's only passing through.
 const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal'], Trees: ['city', 'world', 'were'] };
-SKIP.Starer = SKIP.Witch = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Wolf }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
 
 // Everything in the town that never changes, in a fixed order, so a step can point at a wall or a street corner by number.
 const places = new WeakMap();
@@ -94,7 +95,7 @@ export class Projector {
   show(i, exact = false) {
     const s = this.clip.steps[i], on = i === this.at + 1 && this.at >= 0; this.k = s.kinds; this.n = exact && s.exact || s.nums; this.ki = this.ni = 0; this.on = on; this.at = i; const g = this.game;
     this.root = g; this.read(); g.player = this.read(); g.giants = this.read(); g.trees = this.read(); this.more = this.read(); this.extra = this.read() || []; this.ki++; this.rand = this.n[this.ni++];
-    for (const o of this.things.values()) if (o instanceof Giant) { const was = on && o.shown === i - 1 && o.local; o.local = solvePose(o.pose); o.prevLocal = was || o.local; o.shown = i; o.refresh(); } if (!on) g.player.prevPos = g.player.pos.clone();
+    for (const o of this.things.values()) if (o instanceof Giant) { const was = on && o.shown === i - 1 && o.local; if (o.beast) o.reshape(); else o.local = solvePose(o.pose); o.prevLocal = was || o.local; o.shown = i; o.refresh(); } if (!on) g.player.prevPos = g.player.pos.clone();
     if (this.things.size > 4000) { const live = new Set(); for (const [id, o] of this.things) if (g.giants.includes(o) || o === g.player || o === g.trees) live.add(id); for (const id of this.things.keys()) if (!live.has(id)) this.things.delete(id); }
     return this.more;
   }
@@ -139,6 +140,7 @@ function blank(kind, city) {
   if (kind === 'Player') return new Player(city.world, city.playerSpawn, 0);
   if (kind === 'Starer') return new Starer(city, V(), 0, () => 0.5);
   if (kind === 'Witch') return new Witch(city, V(0, 30, 0), 0, () => 0.5);
+  if (kind === 'Wolf') return new Wolf(city, V(), 0, () => 0.5);
   if (kind === 'Giant') return new Giant(city, V(0, -99, 0), 0, () => (made = (made + 0.37) % 1));
   if (kind === 'Trees') return Object.assign(Object.create(Trees.prototype), { city, world: city.world, cut: [], passed: null, were: new Map(), shook: new Map() }); return Object.create(KINDS[kind].prototype);
 }

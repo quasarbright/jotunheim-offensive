@@ -146,7 +146,7 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
   knock: { shake: 3, hit: 7, fall: 5, push: 0.45 }, burn: { from: 0.5, wide: 0.3 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
+export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, wolf: 0.9, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
 
 // The Super Jump: after a hard landing or a wall slam, till she can move again and at least `time` seconds, longer from `speed`, Space is a big jump that gives back all her speed. Time runs on as ever. Mike: "Let's keep super jump, but no slow-mo. And no blue aura."
 // How long (s) she has for it, by how fast she came in (m/s): the first up to the first speed, the second from the second.
@@ -165,7 +165,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Super Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
   friendly: 600, // for getting the laser giant to burn another enemy. Mike: "you could trick him into lasering people"
-  hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
+  wolf: 400, hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
   gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
   warrior: 300, stealth: 200, camped: 200, // `camped`: still climbing out of the ground, in place of stealth. Mike: "spawn camped". The others are for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
@@ -175,6 +175,8 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
+  // How hard a kill hits the camera: `zoom` in degrees, `yank` how far it's dragged along with the axes, `shake`. Mike: "Kills feel a little bit unsatisfying". Every kill gets a real one, since without the old charge's points most hooked kills are Melted.
+  hit: { killed: { zoom: 3, yank: 1.4, shake: 0.6 }, melted: { zoom: 5, yank: 2, shake: 0.9 }, iced: { zoom: 6, yank: 2.3, shake: 1.1 }, shattered: { zoom: 8, yank: 2.6, shake: 1.3 }, pulverized: { zoom: 9, yank: 2.6, shake: 1.4 } },
   hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ blasts: 2, /* how many pieces go off, and his head with them. Every piece was too much. Mike: "the pulverized effect where you have the million explosions was too much" */ pop: 2, /* how hard they go off: 1 is strong, 2 is the wilder one, which Mike picked */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 8 * level, ice: (level) => 8 + 3 * level }; // `level`: how many hearts were gone when it got her. Mike: "the lower your health is, the harder it is to mash out of stuff"
@@ -192,7 +194,7 @@ export const CAMERA = {
 export const HEAD = { turn: 1.75, nod: 1.4, roll: 1.2, start: 11, far: 1.25, up: 1.05, down: 0.75, tilt: 0.62, lean: 0.16 };
 export const WATCH = { sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
-export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, crash: 1, arm: 1, grab: 1, kill: 1 };
+export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, crash: 1, arm: 1, wolf: 1, grab: 1, kill: 1 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
@@ -228,6 +230,13 @@ export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, r
 // `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that.
 // `hold`: how far from her body you hang on it. `arm`: how close a cut on her carries you in, at `lunge` m/s.
+// The frost wolf (src/wolf.js). Meters, seconds, m/s, radians.
+// `eyes`, `view`: how far he sees and how wide (a cosine), `keeps`: how far once he's after you, `nose`: how near he smells you, unless you're `high` over him. `again`: how long till he sniffs again when you got away, `forgets`: how long he hunts without seeing or smelling you, `calls`: how far his howl wakes giants.
+// `prowl`: his trot. Hunting he goes as fast as you, and `gains` faster for each meter past `near`, between `least` and `top`, with `legs` of that when that many are off. `turn`, over 1 + speed / `stiff`: how fast he turns, and `noTail` of it without his tail.
+// `leaps`: from how near and how far he jumps at you, up to `jump` over him, at `flies` m/s and at most `hop` upward. `bites`: near enough to snap instead, lunging at `snaps`, `jaws`: how near his teeth have to get, `rest`: till the next one.
+// `ram`: into a wall this fast while you're more than `fooled` off to the side, and he's stunned and thrown `back`. `nosed`: how near a wall he goes up it.
+export const WOLF = { eyes: 75, view: 0.45, keeps: 130, nose: 34, high: 15, again: 5, forgets: 6, calls: 90, prowl: 9, near: 9, gains: 0.55, least: 14, top: 52, legs: [1, 0.72, 0.5, 0.3, 0.2], spurt: 20, brakes: 20, turn: 3.4, stiff: 22, noTail: 0.45, leaps: [7, 22], jump: 14, flies: 34, hop: 26, bites: 5, snaps: 13, jaws: 2.1, rest: 1.8, ram: 17, skids: 32, fooled: 0.7, back: 16, nosed: { ram: 4.6, climb: 3.2, turn: 1.4 },
+  soon: 45, every: 30, come: [[0, 0], [2, 1], [10, 2]] }; // the first comes this long into a run at the soonest and after this many kills, and the next this long after
 export const HEX = { size: 2.2, room: 3.7, middles: [0, 1, 1.9], fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, arm: 1.7, hold: 2.2, lunge: 36, hit: 1.4, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
 // How her spell hunts. One speed all the way. It heads for where she'll be, up to `lead` seconds on, and turns slowly (`turn`, radians a second): fly at a wall, turn away late, and it smashes into the wall. Mike: "it can't turn that fast, so it just hits the wall". `back`: once it's sent back to her.
 // `view`: she only starts a spell when you're looking her way (the cosine of how far off), and after `lost` seconds of not being seen she turns up where you are looking.

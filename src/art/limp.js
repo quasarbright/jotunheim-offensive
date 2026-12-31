@@ -46,4 +46,4 @@ export class Limp {
   }
 }
 // How far she is into getting up, 0 to 1.
-export const rising = (st) => { const k = clamp01((st.t - (st.time - LIMP.up)) / (LIMP.up - 0.02)); return st.last && !st.down ? 0 : k * k * (3 - 2 * k); };
+export const rising = (st) => { const k = clamp01((st.t - (st.time - LIMP.up)) / (LIMP.up - 0.02)); return st.last ? 0 : k * k * (3 - 2 * k); };

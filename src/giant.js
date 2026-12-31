@@ -404,7 +404,7 @@ export class Giant {
       if (!this.target) this.target = from;
       else {
         const f = this.forward, options = from.links.filter((n) => n !== this.lastNode);
-        const score = (n) => dir(flat(n.pos.clone().sub(from.pos))).dot(f) + this.rand() * 1.1 + (this.lure ? dir(flat(n.pos.clone().sub(from.pos))).dot(dir(flat(this.lure.clone().sub(from.pos)))) * 1.1 : 0);
+        const score = (n) => dir(flat(n.pos.clone().sub(from.pos))).dot(f) + this.rand() * 1.1 + (this.lure ? dir(flat(n.pos.clone().sub(from.pos))).dot(dir(flat(this.lure.clone().sub(from.pos)))) * (this.beast ? 3.5 : 1.1) : 0);
         this.lastNode = from; this.target = (options.length ? options : from.links).reduce((a, n) => (score(n) > score(a) ? n : a));
       }
     }

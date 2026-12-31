@@ -7,5 +7,8 @@ const { chromium } = require('playwright'); (async () => {
     if (path.startsWith('index')) await p.waitForFunction(() => window.jotun, null, { timeout: 60000, polling: 200 }).catch(() => errors.push(`${path}: never started`)); else await p.waitForTimeout(5000);
     if (!errors.length) console.log(path, await p.evaluate(go)); await p.close();
   }
+  // On a touch screen the clock has to run too: once it threw on every frame and nobody saw.
+  const c = await b.newContext({ viewport: { width: 871, height: 553 }, isMobile: true, hasTouch: true }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(`touch: ${e.message}`)); await p.goto(at('index.html?dev')); await p.waitForFunction(() => window.jotun, null, { timeout: 60000, polling: 200 }).catch(() => {});
+  await p.evaluate(() => document.getElementById('play').click()); await p.waitForFunction(() => jotun.game.time > 0.3, null, { timeout: 30000, polling: 300 }).then(() => console.log('touch runs'), () => errors.push('touch: the clock never moved'));
   await b.close(); if (errors.length) { console.log(errors.join('\n')); process.exit(1); } console.log('both pages start');
 })();

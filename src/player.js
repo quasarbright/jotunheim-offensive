@@ -585,6 +585,7 @@ export class Player {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const giant of this.world.giants) {
       if (giant.dead || giant.aloft && giant.buried) continue;
+      if (giant.beast) { for (const part of giant.parts) { const point = giant.point(part, this.pos), to = point.clone().sub(this.pos), d = to.length(); if (d >= SLASH.range) continue; const c = { giant, part, dist: d, rank: d * (2 - dir(to).dot(this.input ? this.input.look : this.forward)) * (part === 'neckSpot' ? 0.6 : 1), point, side: this.side.dot(to) < 0 ? -1 : 1 }; if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c; } continue; }
       const mine = held && held.giant === giant ? held.part : null, front = giant.downAs === 'back' || giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
@@ -611,7 +612,7 @@ export class Player {
     for (const giant of this.world.giants) {
       if (giant.dead || giant.pos.distanceTo(eye) > range + 14) continue;
       if (giant.perched && giant.eyeOpen) { const third = reach(giant, giant.point('eyes'), SNAP.neckMost, SNAP.neck, true); if (third && (!best || !best.neck || third.off < best.off)) { best = { ...third, neck: true }; continue; } } // the laser giant's open third eye
-      const neck = (giant.aloft || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
+      const neck = (giant.aloft || giant.beast || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
       if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
       if (straight && straight.giant || best && best.neck) continue; // already on a giant
       for (const c of giant.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface
@@ -889,7 +890,7 @@ export class Player {
   // One clock for all of it, in the air and on the ground, so a long fall can end with her in control again before she lands. Mike: "a concept of total stun time". Only the blow that ends the run (`last`) holds her till she's down.
   tickStun(input) {
     const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); if (s.time - s.t > 0.3) this.emit('dazed', { time: s.time - s.t }); } }
-    if (s.t >= s.time && (s.down || !s.last)) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
+    if (s.t >= s.time && !s.last) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
     if (s.down) this.runSpeed *= 0.85; this.heldHooks = [...input.hooks];
     return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };
   }

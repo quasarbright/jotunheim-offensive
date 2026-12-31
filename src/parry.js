@@ -11,7 +11,7 @@ export const parries = (p) => p.attacking;
 // Whether a slash let go now, or tapped now, is going at some moment of a window that opens in `due` seconds (it's open already below 0).
 export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + SLASH.releaseTime * 0.85; };
 // What can be cut off him from afar. His head goes for his neck.
-const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
+const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft || t.beast ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });
 // Every part of every giant, by how far off her aim it is. The neck counts for the whole head, and as a little nearer than it is.
 function spots(game, far) {
