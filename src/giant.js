@@ -1,6 +1,7 @@
 // Giants: a 15 meter body posed from joints, and the brain that walks it around and reaches for you.
 // The joints are the truth for hooks, collisions and cuts. The mesh is drawn from the same joints.
 // Local space: forward is -Z, right is +X, feet on y = 0.
+import { sound } from './limits.js';
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
 import { TICK, GIANT, SLASH, WATCH, HEAD, DECKS } from './config.js';
 import { obb, closestOnSegment } from './world.js';
@@ -127,9 +128,10 @@ export class Giant {
 
   // --- shape --------------------------------------------------------------------------------
   refresh() {
+    if (this.sounded !== this.local) sound(this.sounded = this.local);
     this.cos = Math.cos(this.yaw); this.sin = Math.sin(this.yaw);
     this.joints = {};
-    for (const k in this.local) if (!/^hinge/.test(k)) this.joints[k] = this.out(this.local[k]);
+    for (const k in this.local) if (!/^(hinge|palm)/.test(k)) this.joints[k] = this.out(this.local[k]);
     this.shape = PARTS.map(([bone, a, b, r]) => ({ bone, a: this.joints[a], b: this.joints[b], r }));
   }
   out(v) { return V(v.x * this.cos + v.z * this.sin + this.pos.x, v.y + this.pos.y, -v.x * this.sin + v.z * this.cos + this.pos.z); }

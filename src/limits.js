@@ -1,0 +1,32 @@
+// The last word on every giant's pose: no elbow, knee or wrist goes where a person's can't. Mike: "joints bending the wrong way and twisting the wrong way."
+// Hands and feet stay where they were put. Only the way the elbow or knee points is turned, by as little as it takes. test/anatomy.js measures the same thing on what's drawn.
+import { THREE, V, dir } from './math.js';
+
+const flat = (v, n) => v.clone().addScaledVector(n, -v.dot(n)), Q = new THREE.Quaternion(), DOWN = V(0, -1, 0);
+const about = (n, a, b) => { const p = flat(a, n), q = flat(b, n); return Math.atan2(p.clone().cross(q).dot(n), p.dot(q)); };
+const axes = (x, up) => { const y = dir(up), X = dir(flat(x, y)); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, y, X.clone().cross(y))).invert(); };
+// How far (radians) an upper arm or thigh `u` is turned about itself, outward from hanging straight down, when the part under it goes along `f`. `side`: which way the hinge lies when it hangs.
+const turned = (u, f, side, k) => { Q.setFromUnitVectors(DOWN, u); return k * about(u, V(side, 0, 0).applyQuaternion(Q), u.clone().cross(f)); };
+const past = (a, lo, hi) => Math.max(0, lo - a, a - hi);
+const LEG = { in: 0.87, out: 0.92, wide: 0.73 }, ARM = 1.66, WRIST = 1.36, FOOT = { down: 0.54, up: 2.2, lying: 0.75 }, smooth = (u) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
+const high = (u) => 0.9 * smooth((u.y - 0.4) / 0.45); // with the arm up over the head the forearm can go nearly any way
+const legOff = (t, c, k) => past(turned(t, c, -1, k), -LEG.in, LEG.out + LEG.wide * Math.max(0, t.x * k)), armOff = (u, f, k) => (u.y > 0.9 ? 0 : past(turned(u, f, 1, k), -ARM - high(u), ARM + high(u))) + Math.max(0, u.y < 0.5 ? u.z - 0.86 : 0) + Math.max(0, -u.x * k - 0.83);
+
+// Turns the joint between `a` and `c` round the line through them until `off` says it's right, the short way.
+function swing(a, b, c, frame, off, k) {
+  const line = c.clone().sub(a), L = line.length(); if (L < 1e-3) return null; line.divideScalar(L); const out = flat(b.clone().sub(a), line); if (out.length() < 0.12) return null; const mid = a.clone().addScaledVector(line, b.clone().sub(a).dot(line));
+  const at = (w) => mid.clone().add(out.clone().applyAxisAngle(line, w)), bad = (w) => { const m = at(w); return off(dir(m.clone().sub(a)).applyQuaternion(frame), dir(c.clone().sub(m)).applyQuaternion(frame), k); };
+  let least = bad(0); if (least <= 0) return null; let best = 0; for (let w = 0.1; w <= 3.15; w += 0.1) for (const s of [w, -w]) { const b2 = bad(s); if (b2 < least - 0.02) { least = b2; best = s; } if (b2 <= 0) { let lo = s - 0.1 * Math.sign(s), hi = s; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (bad(m) > 0) lo = m; else hi = m; } return at(hi); } }
+  return best ? at(best) : null;
+}
+export function sound(j) {
+  const chest = axes(j.shoulderR.clone().sub(j.shoulderL), j.chest.clone().sub(j.pelvis)), hips = axes(j.hipR.clone().sub(j.hipL), j.waist.clone().sub(j.pelvis));
+  for (const [s, k] of [['L', -1], ['R', 1]]) {
+    const sh = j['shoulder' + s], wr = j['wrist' + s], elbow = swing(sh, j['elbow' + s], wr, chest, armOff, k); if (elbow) { j['elbow' + s] = elbow; j['hinge' + s] = dir(elbow.clone().sub(sh).cross(wr.clone().sub(elbow))); }
+    const fore = dir(wr.clone().sub(j['elbow' + s])), hand = j['fingers' + s].clone().sub(wr), a = fore.angleTo(hand); if (a > WRIST) { const n = fore.clone().cross(hand); if (n.lengthSq() > 1e-6) j['fingers' + s] = wr.clone().add(hand.applyAxisAngle(n.normalize(), WRIST - a)); }
+    const knee = swing(j['hip' + s], j['knee' + s], j['ankle' + s], hips, legOff, k); if (knee) { j['calf' + s]?.add(knee.clone().sub(j['knee' + s]).multiplyScalar(0.3)); j['knee' + s] = knee; }
+    // A foot follows its shin: bent up no further than it goes, and with the shin lying back, as when he kneels, it lies back too.
+    if (j['toe' + s] && j['heel' + s]) { const at = j['ankle' + s], c = dir(at.clone().sub(j['knee' + s])), foot = j['toe' + s].clone().sub(j['heel' + s]), a = c.angleTo(foot), back = c.clone().applyQuaternion(hips).z, most = FOOT.up - (FOOT.up - FOOT.lying) * smooth((back - 0.72) / 0.23), to = Math.min(Math.max(a, FOOT.down), most); if (Math.abs(to - a) > 1e-3) { const n = c.clone().cross(foot); if (n.lengthSq() > 1e-4) for (const q of ['toe', 'heel']) j[q + s] = at.clone().add(j[q + s].clone().sub(at).applyAxisAngle(n.normalize(), to - a)); } }
+  }
+  return j;
+}
