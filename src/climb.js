@@ -10,7 +10,7 @@ const spin = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * 
 // and the other leg long and straight under him. Then the same from the other side, nearly a third of his height further up: "Each stride of climbing should be much bigger".
 // `off`: how far the middle of him is from the wall. `wide`, `apart`: how far out his hands and feet hold. `up`: how far over his hips the high hand holds, with that arm nearly straight. `low`: how far under them the foot of the straight leg is.
 // `step`, `beat`: meters and seconds for a stride with each side. `limp`: the same with no feet, on his arms alone. `shift`: how far his hips go over toward the high hand, or with a minus over the straight leg. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall.
-export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 1.9, look: { side: 1.95, down: 1.05, up: 0.9 } };
+export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 1.9, look: { side: 1.8, trunk: 0.66, down: 1.05, up: 0.9 } };
 const HOLD = -(CLIMB.off - 0.5), TOE = -(CLIMB.off - 1.75);
 
 // Where his hands, feet and hips are after `n` strides (a whole one is both sides), from the height `from` his hips had. At 0 his left hand is the high one and his left foot the high one, at a half it's the right ones.
@@ -30,12 +30,14 @@ function leg(j, s, k, foot, B, dug, turn = null) {
 const hold = (j, s, B, off = 0) => { j['fingers' + s] = j['wrist' + s].clone().addScaledVector(dir(V(0, 1, mix(-0.55, 0.1, clamp01(off)))), B.hand); };
 const start = (build) => ({ ...restPose(build), arms: { L: null, R: null }, brow: 2.62, pelvisX: 0, pelvisZ: 0, roll: 0, twist: 0, headYaw: 0, headPitch: 0, headRoll: 0, curl: 0.25 });
 // `look`: { yaw, up, roll } of his face, from straight at the wall. His trunk comes round a little with it.
-function face(p, look) { p.twist = clamp(look.yaw * 0.22, -0.4, 0.4); p.headYaw = look.yaw - p.twist; p.headPitch = -look.up - p.pitch * 0.55; p.headRoll = look.roll - p.roll * 0.5; }
+function face(p, look) { p.twist = clamp(look.yaw * 0.36, -CLIMB.look.trunk, CLIMB.look.trunk); p.headYaw = look.yaw - p.twist; p.headPitch = -look.up - p.pitch * 0.55; p.headRoll = look.roll - p.roll * 0.5; }
 
 // On the wall with both hands: `g` is what gait() says. `legs` false: his feet are gone, and what's left of his legs hangs.
 export function onWall(build, g, look, { legs = { L: true, R: true }, time = 0, effort = 0, sag = 0 } = {}) {
-  const p = start(build), B = build.BODY, breath = Math.sin(time * 1.5), feet = legs.L || legs.R; p.pelvisY = g.h - sag + 0.06 * breath; p.pelvisX = g.lean * CLIMB.shift; p.pelvisZ = feet ? -0.55 : -0.25; p.pitch = feet ? -0.05 + 0.13 * effort : 0.04 + 0.05 * effort; p.roll = -g.lean * 0.1; face(p, look); p.twist = p.twist * 0.9 + (feet ? g.lean * 0.1 : 0); // hips in, back a little arched
-  for (const [s, k] of SIDES) p['hand' + s].set(k * CLIMB.wide, g[s].y, HOLD + g[s].out); const j = solvePose(p); for (const [s, k] of SIDES) { bend(j, s, k, B); hold(j, s, B, g[s].out / 1.3); }
+  const p = start(build), B = build.BODY, breath = Math.sin(time * 1.5), feet = legs.L || legs.R; p.pelvisY = g.h - sag + 0.06 * breath; p.pelvisX = g.lean * CLIMB.shift; p.pelvisZ = feet ? -0.55 : -0.25; p.pitch = feet ? -0.05 + 0.13 * effort : 0.04 + 0.05 * effort; p.roll = -g.lean * 0.1; face(p, look); if (feet) { p.twist += g.lean * 0.1; p.headYaw -= g.lean * 0.1; } // hips in, back a little arched
+  for (const [s, k] of SIDES) p['hand' + s].set(k * CLIMB.wide, g[s].y, HOLD + g[s].out);
+  let j = solvePose(p); const far = B.upperArm + B.foreArm - 0.12; for (let i = 0; i < 4; i++) { const pull = V(); for (const [s] of SIDES) { const d = p['hand' + s].clone().sub(j['shoulder' + s]), over = d.length() - far; if (over > 0) pull.add(d.setLength(over)); } if (pull.length() < 0.01) break; p.pelvisX += pull.x; p.pelvisY += pull.y; p.pelvisZ += pull.z; j = solvePose(p); } // with his chest turned away he hangs a little closer to a hand that's far off, so it never leaves the wall
+  for (const [s, k] of SIDES) { bend(j, s, k, B); hold(j, s, B, g[s].out / 1.3); }
   for (const [s, k] of SIDES) { const f = g[s.toLowerCase()], hang = Math.sin(time * 1.5 + k) * 0.18; leg(j, s, k, legs[s] ? V(k * CLIMB.apart, f.y, TOE + f.out) : j['hip' + s].clone().add(V(k * 0.25 + hang * 0.6, -7.6, -0.2 + hang)), B, legs[s] ? 1 : 0); } return j;
 }
 // The elbow of a hand that holds at shoulder height or under it points out and down. One that holds far up goes out to the side, only a little bent.
