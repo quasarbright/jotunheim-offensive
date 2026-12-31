@@ -17,7 +17,7 @@ import { Wounds, Snowfall } from './art/effects.js';
 import { Burrow } from './art/burrow.js';
 import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
-import { CHOP, GIANT, TICK, HANDS, HOOK, RANK, STARE } from './config.js';
+import { CHOP, GIANT, TICK, HANDS, HOOK, RANK, STARE, SWINGS } from './config.js';
 import { ARMOR } from './art/armor.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, Clods, stoodIn, DEEP, ROOF_DEEP } from './art/snow.js';
@@ -79,7 +79,7 @@ class Wisps {
 }
 
 // The slash: a solid crescent swept by the blade, smooth along its edge and thinning to nothing at the tail.
-const TRAIL = { axe: [0xff7a1f, 0xffb52e], air: [0xffd21f, 0xffe95c] }; // what the axes leave behind, and the wider sweep that shows how far a slash reaches
+const TRAIL = SWINGS.gold ? { axe: [0xff7a1f, 0xffb52e], air: [0xffd21f, 0xffe95c] } : { axe: [0xbfe3f5, 0xffffff], air: [0xdff2fb, 0xffffff] }; // what the axes leave behind, and the wider sweep that shows how far a slash reaches
 class Ribbon {
   constructor(scene, n, color, life, moon = false, smooth = 4) {
     this.n = n * smooth; this.smooth = smooth; this.life = life; this.moon = moon; this.points = []; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
