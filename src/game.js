@@ -285,14 +285,14 @@ export class Game {
   }
   // Her slash meets the wolf's teeth, and he has her unless she's just dashing.
   fend(t) {
-    const p = this.player; this.swing.hit = true; t.contact = 0.4; for (const w of this.passes) if (w.t === t) w.used = true; this.emit('dull', { giant: t, point: t.joints.mouth.clone(), dir: dir(p.vel) }); if (t.act !== 'bite' && !t.air) { t.bitten = false; t.go('bite'); } this.emit('snarl', { point: t.joints.mouth.clone(), k: 1 });
+    const p = this.player; this.swing.hit = true; this.swing.fended = t; t.contact = 0.4; for (const w of this.passes) if (w.t === t) w.used = true; this.emit('dull', { giant: t, point: t.joints.mouth.clone(), dir: dir(p.vel) }); if (t.act !== 'bite' && !t.air) { t.bitten = false; t.go('bite'); } this.emit('snarl', { point: t.joints.mouth.clone(), k: 1 });
     if (!p.safe && p.canStun) this.bitten(t);
   }
   bitten(t) { const p = this.player; t.bitten = true; t.cool = WOLF.fed; this.emit('wolfbite', { giant: t, point: p.pos.clone() }); this.knock('wolf', t, aside(t, p)); }
   // Any speed cuts. Speed only counts toward the score.
   cut(t, part, speed, off = null, more = false) { // `more`: another giant in the same swing, so she keeps looking at the first, and the swing on it
     const p = this.player, other = part === 'calfL' ? 'calfR' : 'calfL', heels = /^calf/.test(part) && (!t.down && this.passes.some((w) => w.t === t && w.part === other && this.time - w.at <= SLASH.late) ? [part, other] : null) || [part]; // a slash that reaches both heels takes both
-    if (t.beast && part === 'neckSpot' && t.fends(p.pos)) return this.fend(t);
+    if (t.beast && this.swing.fended === t) return; if (t.beast && part === 'neckSpot' && t.fends(p.pos)) return this.fend(t);
     if (t.beast && part !== 'neckSpot') { if (!more) p.aimSlice(t.point(part)); return this.maim(t, part, more); }
     const hit = /^wrist/.test(part) ? [part] : heels.filter((k) => this.take(t, k)); if (!hit.length) return; t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
     if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(t.point(part)); // the axes go through whatever broke
@@ -333,15 +333,18 @@ export class Game {
   brush() {
     const p = this.player, s = this.swing; if (!s || !p.attacking || p.grabbed || p.slash > SLASH.across) return; const done = s.brushed ||= new Set(), mine = (t, part) => s.landing && s.landing[0] === t && s.landing[1] === part;
     for (const t of this.giants) {
-      if (t.beast) { if (!t.dead) for (const k of t.parts) if (k !== 'neckSpot' && !mine(t, k) && this.bladeOn(...t.limb(k), 0.5)) this.maim(t, k, true); continue; }
+      if (t.beast) { if (!t.dead && WOLF.oneHit) { if (!mine(t, 'neckSpot') && t.capsules().some((c) => this.bladeOn(c.a, c.b, c.r))) this.maim(t, this.met(t), true); } else if (!t.dead) for (const k of t.parts) if (k !== 'neckSpot' && !mine(t, k) && this.bladeOn(...t.limb(k), 0.5)) this.maim(t, k, true); continue; }
       if (t.dead || t.buried || t.aloft || Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) continue; const blocks = this.settle(t), cover = t.covered && (blocks || this.behind(t) || this.passes.some((w) => w.t === t && w.part === 'neckSpot' && this.time - w.seen < 0.3)) ? t.coverSide : null; // the hand at his neck is only ever hit from its own side: never through the neck, or when the neck is open
       for (const k of ['L', 'R']) if (!(t.injured[k] > 0) && k !== cover && !mine(t, 'wrist' + k) && !done.has(t.id + 'h' + k) && this.bladeOn(t.point('wrist' + k), t.point('fingers' + k), 0.45)) { done.add(t.id + 'h' + k); const was = t.contact; this.cutHand(t, k, true); t.contact = was; }
       if (t.perched && !t.climbing) continue;
       for (const k of ['L', 'R']) if (!t.footless[k] && !t.cutLegs[k] && !(t.injured.knee > 0) && !t.down && !mine(t, 'calf' + k) && !done.has(t.id + 'l' + k) && this.bladeOn(t.point('knee' + k), t.point('heel' + k), 0.55)) { done.add(t.id + 'l' + k); const was = t.contact; this.cutLeg(t, k); t.contact = was; }
     }
   }
+  // What of the wolf her blades are nearest to: his neck or a leg.
+  met(t) { const p = this.player.pos; return t.parts.map((k) => ({ k, d: t.point(k, p).distanceTo(p) })).reduce((a, b) => (b.d < a.d ? b : a)).k; }
   // A wolf's leg or tail comes off.
-  maim(t, part, more = false) { if (t.fends(this.player.pos)) return this.fend(t); /* nor his legs, past his teeth */ if (t.dead || t.cut[part] || !this.take(t, part)) return; const point = t.point(part), points = this.payCut(point, t); this.swing.hit = true; for (const w of this.passes) if (w.t === t && w.part === part) w.used = true; t.contact = Math.max(t.contact, 0.3); this.unhook(t, part); t.lose(part); this.player.earnRunes(); this.emit('maim', { more, part, points, giant: t, point, dir: dir(this.player.vel) }); }
+  // With `WOLF.oneHit` it kills him instead, wherever it lands, and what it met is what comes off. Mike: "Maybe we should just make the wolf a one-hit kill like the witch."
+  maim(t, part, more = false) { if (t.dead) return; const s = this.swing; if (s.fended === t) return; /* he had this one in his teeth */ if (t.fends(this.player.pos)) return this.fend(t); /* nor his legs, past his teeth */ if (WOLF.oneHit) { if (t.fronts(this.player.pos)) return; s.hit = true; for (const w of this.passes) if (w.t === t) w.used = true; t.slain = part; return this.killGiant(t, this.player.speed, 0, false, more && !!s.paid); } if (t.cut[part] || !this.take(t, part)) return; const point = t.point(part), points = this.payCut(point, t); this.swing.hit = true; for (const w of this.passes) if (w.t === t && w.part === part) w.used = true; t.contact = Math.max(t.contact, 0.3); this.unhook(t, part); t.lose(part); this.player.earnRunes(); this.emit('maim', { more, part, points, giant: t, point, dir: dir(this.player.vel) }); }
   // A hook in something that isn't there any more lets go.
   unhook(t, part) { const h = this.player.hooks[0]; if (h.giant === t && (part === 'neckSpot' || h.bone === 'paw' + part)) this.player.releaseHook(0); }
   behind(t) { const from = this.player.pos, n = t.throat; return t.hand(t.coverSide).sub(n).dot(from.clone().sub(n)) < 0; } // whether his neck is nearer to her than the hand at it
@@ -373,10 +376,10 @@ export class Game {
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : rankOf(own * times);
-    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
+    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, friendly: t.returned === 'friend' }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t);
     this.heal(); t.kill(); t.rank = rank; if ((t.aloft || t.beast) && this.player.hooks[0].giant === t) this.player.releaseHook(0); if (!more && !sent) this.shove(); // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, light, sent, more: more || !!from, hands: sent ? [true, true] : [...this.player.cutHands], streak: this.streak, times, point: t.point(unfocused ? 'eyes' : 'neckSpot', this.player.pos), dir: sent && t.sentWay ? t.sentWay.clone() : dir(this.player.vel), speed });
+    this.emit('kill', { giant: t, points, rank, great, bonuses, light, sent, more: more || !!from, hands: sent ? [true, true] : [...this.player.cutHands], streak: this.streak, times, point: t.point(unfocused ? 'eyes' : t.slain || 'neckSpot', this.player.pos), part: t.slain, dir: sent && t.sentWay ? t.sentWay.clone() : dir(this.player.vel), speed });
   }
 
   // --- being hit -------------------------------------------------------------------------------------

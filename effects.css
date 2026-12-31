@@ -47,7 +47,7 @@
 @media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { --u: clamp(.5px, .13vw, 1.1px); } }
 /* Hook brackets on a neck sit outside the ring drawn there. */
 /* Stunned stays up until you can move again. */
-#shout.on.held { animation: held .18s both; } @keyframes held { 0% { opacity: 0; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
+#shout.on.leaves { animation: leaves 1.5s forwards; } @keyframes leaves { 70% { opacity: 1; } 0% { opacity: 1; } 100% { opacity: 0; } } #shout.on.held { animation: held .18s both; } @keyframes held { 0% { opacity: 0; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
 /* The neck ring passes behind the gas bar. */
 #burst { z-index: 1; }
 /* Once you're dead only the counts stay up. In a lesson the words fade while you hold a slash, so they never hide the ring. */

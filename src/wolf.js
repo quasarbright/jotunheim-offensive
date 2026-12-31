@@ -38,6 +38,8 @@ export class Wolf extends Giant {
   get wary() { return !this.dead && !this.floored && (this.hunting && ['run', 'crouch', 'bite', 'leap'].includes(this.act) && !(this.act === 'leap' && this.left < -0.12) || this.act === 'howl'); }
   get upright() { return this.act === 'crouch' && this.t >= POSE.crouch.rear; }
   snap() { this.bitten = false; this.go('bite'); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); }
+  // From the front only his neck can be got at past his teeth, in a leap or reared up: the rest of him is behind them.
+  fronts(from) { const { head, mouth } = this.joints; return this.wary && dir(mouth.clone().sub(head)).angleTo(dir(from.clone().sub(head))) < WOLF.face[0]; }
   fends(from) { const { head, mouth } = this.joints; return this.wary && dir(mouth.clone().sub(head)).angleTo(dir(from.clone().sub(head))) < WOLF.face[this.act === 'leap' || this.upright ? 1 : 0]; }
   go(act) { this.act = act; this.t = 0; }
 
@@ -151,10 +153,10 @@ export class Wolf extends Giant {
 
   // --- being cut ---------------------------------------------------------------------------------
   settle() {}
-  hurtHand() {} hurtKnee() { return false; } hurtEyes() { return false; }
+  hurtHand() {} hurtKnee() { return false; }
   // A leg off and he falls on that side, and gets up on three. With two off he's down for good, and only snaps at what's in front of his mouth. Mike: "when you chop off the legs, it should just fall over on its side".
   lose(part) { this.cut[part] = true; this.fell = part[1]; this.hunting = true; this.lost = 0; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(5); this.off(); } if (this.lame > 1) this.floored = true; this.go('side'); }
-  kill() { this.dead = true; this.cut.head = true; this.hunting = false; this.look = null; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(4); this.off(); } this.go('dead'); this.emit('death'); }
+  kill() { this.dead = true; this.cut[LEGS.includes(this.slain) ? this.slain : 'head'] = true; this.hunting = false; this.look = null; if (this.up.y < 0.6) { this.vel.copy(this.up).multiplyScalar(4); this.off(); } this.go('dead'); this.emit('death'); }
   // Whether his teeth went through her this step, counting how both moved.
   // Running at you or in the middle of a leap, his whole front hits you, not only his teeth. Beside him and behind him you're fine. Mike: "they just damage you if they're pouncing or whatever, or if they're running at you".
   plows(p) {
