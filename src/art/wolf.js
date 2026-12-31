@@ -10,10 +10,10 @@ const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), mix = (a, b, t) =>
 const SIDES = [-1, 1], INLAY = [C(0xd8f3ff), C(0xa5dcf2)], GLOW = spotColor('neckSpot', 1), LIT = spotColor('neckSpot', 0.75), EYE = new THREE.Color(1.7, 2.8, 2.9), DARK = C(0x0d1730);
 
 // `spine`: middle of the body from the root of the tail to the front of the chest. Legs: joints from the top to the toes, as [x, y, z].
-export const HUNT = { spine: [[0.82, 0.62], [0.8, 0.42], [0.78, 0.16], [0.82, -0.1], [0.86, -0.34], [0.8, -0.56]], neck: [[0.82, -0.5], [0.84, -0.72], [0.85, -0.92]], head: [0.86, -0.96], aim: -0.3, jaw: 0.2,
+export const HUNT = { spine: [[0.82, 0.62], [0.8, 0.42], [0.78, 0.16], [0.82, -0.1], [0.86, -0.34], [0.8, -0.56]], neck: [[0.82, -0.46], [0.84, -0.6], [0.85, -0.76]], head: [0.85, -0.8], aim: -0.3, jaw: 0.2,
   fore: [[[0.14, 0.76, -0.42], [0.18, 0.5, -0.5], [0.17, 0.37, -0.8], [0.17, 0.27, -1.02], [0.17, 0.2, -1.1], -0.25], [[0.14, 0.76, -0.34], [0.2, 0.5, -0.22], [0.19, 0.3, -0.34], [0.19, 0.1, -0.41], [0.19, 0, -0.5], 0]],
   hind: [[[0.1, 0.74, 0.42], [0.16, 0.47, 0.16], [0.14, 0.29, 0.4], [0.14, 0.09, 0.27], [0.14, 0, 0.18], 0], [[0.1, 0.74, 0.44], [0.17, 0.46, 0.36], [0.15, 0.33, 0.74], [0.15, 0.1, 0.72], [0.15, 0, 0.63], 0]], tail: [[0.84, 0.62], [0.79, 0.82], [0.76, 1.04], [0.86, 1.3], [1.02, 1.5]] };
-export const PROWL = { spine: [[0.8, 0.6], [0.8, 0.42], [0.79, 0.16], [0.83, -0.1], [0.88, -0.32], [0.84, -0.52]], neck: [[0.86, -0.46], [0.91, -0.68], [0.95, -0.87]], head: [0.96, -0.91], aim: -0.3, jaw: 0.04,
+export const PROWL = { spine: [[0.8, 0.6], [0.8, 0.42], [0.79, 0.16], [0.83, -0.1], [0.88, -0.32], [0.84, -0.52]], neck: [[0.86, -0.42], [0.9, -0.56], [0.93, -0.71]], head: [0.93, -0.75], aim: -0.3, jaw: 0.04,
   fore: [[[0.14, 0.76, -0.36], [0.19, 0.5, -0.36], [0.18, 0.3, -0.5], [0.18, 0.1, -0.56], [0.18, 0, -0.65], 0], [[0.14, 0.76, -0.36], [0.19, 0.5, -0.2], [0.18, 0.3, -0.25], [0.18, 0.1, -0.23], [0.18, 0, -0.32], 0]],
   hind: [[[0.1, 0.74, 0.42], [0.16, 0.47, 0.28], [0.14, 0.31, 0.56], [0.14, 0.1, 0.49], [0.14, 0, 0.4], 0], [[0.1, 0.74, 0.42], [0.17, 0.47, 0.4], [0.15, 0.33, 0.74], [0.15, 0.1, 0.71], [0.15, 0, 0.62], 0]], tail: [[0.82, 0.6], [0.76, 0.8], [0.66, 0.98], [0.6, 1.18], [0.68, 1.4]] };
 
@@ -34,7 +34,7 @@ export function strand(s, o, d, to, len, wide, thick, face, color, tip = 0.02, n
 }
 export const shard = (s, o, aim, len, wide, thick, low, high, flat = X) => { const d = dir(aim), x = dir(d.clone().cross(flat)), y = x.clone().cross(d), ring = (t, r) => ({ w: W, pts: Array.from({ length: 6 }, (_, i) => o.clone().addScaledVector(d, len * t).addScaledVector(x, Math.cos(i / 6 * TAU) * wide * r).addScaledVector(y, Math.sin(i / 6 * TAU) * thick * r)) }); s.loft([ring(-0.1, 0.6), ring(0.25, 1), ring(1, 0.02)], (i, q) => (i ? mix(high, low, (q % 3) * 0.3) : mix(low, high, (q % 2) * 0.4))); };
 
-export const KINDS = { frost: { fur: [C(0xc3dbe8), C(0x7fb0cf), C(0x3a76b4), C(0x173a86)], leg: 1.12, neck: 0.135, snout: 0.7 } };
+export const KINDS = { frost: { fur: [C(0xc3dbe8), C(0x7fb0cf), C(0x3a76b4), C(0x173a86)], leg: 1.12, neck: 0.16, snout: 0.7 } };
 
 export function wolf(kind = 'frost', P = PROWL) {
   const K = KINDS[kind], fur = new Skin(['a']), hard = new Skin(['a']), rand = rng(5), [PALE, LIGHT, MID, DEEP] = K.fur, at = (q) => V(0, q[0], q[1]);
@@ -50,7 +50,7 @@ export function wolf(kind = 'frost', P = PROWL) {
 
   // Neck: bare ice with the light in it. It shows between the mane and the back of his skull.
   const nk = P.neck.map(at), way = dir(nk[2].clone().sub(nk[0])), up = dir(way.clone().cross(X)).multiplyScalar(-1); if (up.y < 0) up.negate();
-  pipe(hard, [nk[0], nk[1], nk[2], nk[2].clone().addScaledVector(way, 0.05)], table([[K.neck * 0.95, K.neck, K.neck * 1.1], [K.neck, K.neck, K.neck * 1.15], [K.neck, K.neck, K.neck * 1.05], [K.neck * 0.8, K.neck * 0.8, K.neck * 0.8]]), 12, 8, (i, k) => (k % 2 ? GLOW : LIT));
+  pipe(hard, [nk[0], nk[1], nk[2], nk[2].clone().addScaledVector(way, 0.05)], table([[K.neck * 0.95, K.neck, K.neck * 1.1], [K.neck, K.neck, K.neck * 1.15], [K.neck, K.neck * 0.82, K.neck * 1.05], [K.neck * 0.8, K.neck * 0.6, K.neck * 0.8]]), 12, 8, (i, k) => (k % 2 ? GLOW : LIT));
 
   // Coat: short and flat behind, longer over the ribs.
   for (const [t, n, len, lift] of [[0.03, 11, 0.22, 0.42], [0.12, 13, 0.25, 0.42], [0.21, 14, 0.27, 0.4], [0.3, 15, 0.28, 0.4], [0.39, 15, 0.3, 0.4], [0.48, 16, 0.32, 0.42], [0.57, 17, 0.35, 0.45]]) for (let i = 0; i < n; i++) { const a = (i + (Math.round(t * 9) % 2) * 0.5) / n * TAU, c = Math.cos(a), q = skinAt(t + (rand() - 0.5) * 0.05, a), low = Math.max(0, -c); spike(q.p.addScaledVector(q.out, -0.012), q.along.clone().negate().addScaledVector(q.out, lift + rand() * 0.15), V(0, 0.1 * c - low * 0.6, 1), len * (0.8 + rand() * 0.4) * (1 - low * 0.2), 0.05, q.out, lock(streak(t, a), 0.35 + rand() * 0.4)); }
@@ -94,9 +94,9 @@ function head(K, P, { fur, hard, rand, lock, spike }) {
   body.loft([[tipZ - 0.04, 0.045, 0.044, 0.0], [tipZ + 0.01, 0.042, 0.04, -0.006], [tipZ + 0.022, 0.026, 0.026, 0.004]].map(([z, w, t, b]) => ({ w: W, pts: [at(-w, t, -z), at(w, t, -z), at(w * 0.7, b, -z), at(-w * 0.7, b, -z)] })), () => DARK);
   const J = (x, y, f) => { const a = open * 1.6, z = f - 0.02; return at(x * n, -0.066 + y * 1 - Math.sin(a) * z, -(0.02 + Math.cos(a) * z)); }; body.loft([[0.03, 0.135, 0.03, -0.095], [0.13, 0.1, 0.012, -0.068], [0.14 + 0.13 * S, 0.072, 0.012, -0.05], [0.14 + 0.225 * S, 0.05, 0.01, -0.034]].map(([z, w, t, b]) => ({ w: W, pts: [J(-w, t, z), J(w, t, z), J(w * 0.75, b, z), J(-w * 0.75, b, z)] })), (i, k) => (k === 0 ? DARK : PALE));
   for (const k of SIDES) { const icy = [C(0x9fdcf2), C(0xf4fdff)], z = 0.17 + 0.19 * S; shard(hard, at(k * 0.058 * n, -0.045, -z), V(k * 0.05, -1, 0.1), 0.082, 0.013, 0.012, ...icy); if (open > 0.1) for (let i = 0; i < 4; i++) shard(hard, at(k * (0.072 + i * 0.006) * n, -0.052, -(z - 0.035 - i * 0.03)), V(0, -1, 0), open > 0.1 ? 0.034 : 0.022, 0.011, 0.009, ...icy); if (open > 0.1) { shard(hard, J(k * 0.044, 0.005, 0.13 + 0.21 * S), UP, 0.058, 0.011, 0.01, ...icy); for (let i = 0; i < 4; i++) shard(hard, J(k * 0.06, 0.004, 0.13 + 0.16 * S - i * 0.028), UP, 0.026, 0.01, 0.008, ...icy); } }
-  for (const k of SIDES) { // eyes: a slit of light in a dark socket, under a heavy brow
-    const inside = at(0, 0, -0.05), e = (pts, c, lift, s) => s.patch(pts.map(([x, y, z]) => at(k * (x * 1.2 + lift), y + 0.008 + lift * 0.4, -(z - 0.012 + lift * 1.2))), W, c, inside); e([[0.05, 0.03, 0.165], [0.088, 0.018, 0.14], [0.128, 0.052, 0.085], [0.112, 0.078, 0.1], [0.07, 0.066, 0.155]], DARK, 0.007, fur); e([[0.066, 0.036, 0.158], [0.094, 0.034, 0.132], [0.118, 0.06, 0.095], [0.092, 0.05, 0.132]], EYE, 0.013, hard);
-    body.loft([[0.028, 0.056, 0.178], [0.078, 0.07, 0.15], [0.128, 0.084, 0.085], [0.126, 0.08, 0.03]].map(([x, y, z]) => ({ w: W, pts: [at(k * x * 1.22, y - 0.008, -z), at(k * (x * 1.22 + 0.018), y + 0.008, -z - 0.008), at(k * (x * 1.22 - 0.006), y + 0.032, -z + 0.016), at(k * (x * 1.22 - 0.04), y + 0.012, -z + 0.035)] })), () => DEEP);
+  for (const k of SIDES) { // eyes: an almond of light in a dark socket, turned to the front, under a heavy brow
+    const inside = at(0, 0, -0.05), e = (pts, c, lift, s) => s.patch(pts.map(([x, y, z]) => at(k * (x * 1.02 + lift), y + 0.008 + lift * 0.4, -(z - 0.012 + lift * 1.2))), W, c, inside); e([[0.034, 0.036, 0.176], [0.07, 0.022, 0.162], [0.108, 0.026, 0.128], [0.136, 0.054, 0.085], [0.11, 0.08, 0.1], [0.06, 0.07, 0.155]], DARK, 0.007, fur); e([[0.053, 0.037, 0.169], [0.078, 0.033, 0.157], [0.102, 0.039, 0.133], [0.118, 0.053, 0.108], [0.097, 0.057, 0.131], [0.072, 0.05, 0.157]], EYE, 0.013, hard);
+    body.loft([[0.026, 0.06, 0.182], [0.076, 0.074, 0.156], [0.128, 0.084, 0.088], [0.126, 0.08, 0.03]].map(([x, y, z]) => ({ w: W, pts: [at(k * x * 1.06, y - 0.008, -z), at(k * (x * 1.06 + 0.018), y + 0.008, -z - 0.008), at(k * (x * 1.06 - 0.006), y + 0.032, -z + 0.016), at(k * (x * 1.06 - 0.04), y + 0.012, -z + 0.035)] })), () => DEEP);
     const tall = 0.115, E = (x, y, z) => at(k * x * n, y, -z), sweep = P.jaw > 0.1 ? 0.12 : 0.02; body.spike([E(0.045, 0.105, 0.02), E(0.105, 0.1, 0.045), E(0.17, 0.05, -0.01), E(0.1, 0.09, -0.075)], E(0.145, 0.1 + tall, -0.04 - sweep), W, mix(MID, DEEP, 0.4)); fur.patch([E(0.07, 0.115, 0.042), E(0.14, 0.085, 0.026), E(0.142, 0.075 + tall, -0.03 - sweep)], W, DARK, E(0.1, 0.1, -0.1));
     for (let i = 0; i < 8; i++) { const a = i / 7; spike(at(k * (0.155 - a * 0.075), 0.055 - a * 0.19, 0.0), dir(V(k * (0.75 - a * 0.45), 0.2 - a * 0.75, 0.7)), V(k * 0.1, -0.35, 0.8), 0.17 + (i % 2) * 0.05, 0.045, V(k, 0, -0.3), lock(i === 2 ? 0.7 : 0.05, 0.5 + a * 0.4)); } } // cheek fur
 }
