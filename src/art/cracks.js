@@ -1,4 +1,4 @@
-// Black armor split by glowing white cracks. Every pattern here is drawn by hand: it starts where something hit, one or two thick cracks run out from there and branch
+// Black armor, split by glowing white cracks once it's been hit. Every pattern here is drawn by hand: it starts where something hit, one or two thick cracks run out from there and branch
 // into thin ones, and big parts of the black stay calm. No two pieces of one warrior wear the same one.
 import { THREE, V, dir, lerp } from '../math.js';
 import { Skin } from './body.js';
@@ -80,6 +80,12 @@ const weighed = (list) => list.map(([w, ...p], i) => [w * (i ? 0.72 : 1.15), ...
 export function walk([wide, ...pts], rand, put, fine = 1) {
   const line = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], k = (rand() - 0.5) * 0.22 * fine, m = 0.35 + rand() * 0.3; line.push([lerp(a[0], b[0], m) + (b[1] - a[1]) * k * 0.5, lerp(a[1], b[1], m) - (b[0] - a[0]) * k], b); }
   const n = line.length - 1; for (let i = 0; i < n; i++) { const w = (k) => wide * (1 - k / n) ** 0.75 * (0.85 + 0.3 * ((k * 7) % 3) / 2); put(line[i], line[i + 1], w(i), i + 1 === n ? 0 : w(i + 1)); }
+}
+
+// A piece before anything has hit it: the same shape without its cracks. Mike: "armor not chipped at all initially. And then it's chipped if you hit it once".
+export function whole(part) {
+  if (part.whole) return part.whole; const g = part.whole = new THREE.BufferGeometry(), { position, color } = part.geometry.attributes, keep = []; for (const k in part.geometry.attributes) g.setAttribute(k, part.geometry.attributes[k]);
+  for (let i = 0; i < position.count; i += 3) if (color.getY(i) >= 0) keep.push(i, i + 1, i + 2); g.setIndex(keep); return g;
 }
 
 // What all of it is built with. `piece` keeps one loose piece and adds it to the whole. `plate` is a sheet of black ice: at(u, r, up) is the place `u` columns across, `r` rows down and `up` off its surface.

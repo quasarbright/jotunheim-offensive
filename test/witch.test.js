@@ -18,7 +18,7 @@ test('She gathers for a while where you can hear it, throws, and the spell costs
   const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), when = (k) => log.findIndex((e) => e.type === k); assert.ok(when('gather') >= 0 && when('gather') < when('throw') && when('throw') < when('spellhit')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spell); assert.ok(log.filter((e) => e.type === 'seek').length > 3); assert.ok(!m.p.stun && m.p.iced, 'it turns her to ice'); assert.equal(m.t.spell, null);
 });
 test('Her spell only gets faster, and catches anyone who just flies away from it', () => {
-  const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.start), run = V(0, 60, 40); let was = 0, hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 30 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(vel.length() >= was - 1e-9); was = vel.length(); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 8, String(hit));
+  const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.speed), run = V(0, 60, 40); let hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 30 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(Math.abs(vel.length() - HUNT.speed) < 1e-6); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 8, String(hit));
 });
 test('It breaks on something solid put in its way, and dies out by itself after a while', () => {
   const m = thrown(met()); m.t.spell.pos.set(0, 60, 40); m.t.world = { ...city.world, raycast: () => ({ dist: 0, normal: V(0, 1, 0), point: V(0, 60, 40) }), blocked: () => false }; hold(m, OPEN, 1); assert.equal(m.t.spell, null);

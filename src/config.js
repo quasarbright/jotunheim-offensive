@@ -84,6 +84,7 @@ export const DRAG = { near: 1.15, lose: 1.35, slow: 3, up: 2 };
 // A corner she'd clear by moving out at most `most` m doesn't stop her: she moves round it, starting `ahead` seconds before and done `clear` m short of it. `body` is how wide she is, `speed` the least she must be flying at.
 export const CORNER = { most: 0.65, ahead: 0.2, clear: 1.6, body: 0.32, speed: 8 };
 
+export const SWINGS = { gold: true }; // axes and their trails shine gold in a swing, and only then: nothing shows that one is ready. `gold: false` leaves plain steel and white trails
 export const HOOK = { speed: 250, sweep: { gap: 0.12, at: 30, most: 40 } }; // `sweep`: held with nothing caught yet, the crosshair is checked every `gap` meters of the way it went since the last step, a turn counted at `at` meters off, in no more than `most` places
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
@@ -150,7 +151,7 @@ export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7
 // The Super Jump: for a moment after a hard landing or a wall slam, Space is a big jump that gives back all her speed. Time runs on as ever. Mike: "Let's keep super jump, but no slow-mo. And no blue aura."
 // How long (s) she has for it, by how fast she came in (m/s): the first up to the first speed, the second from the second.
 export const SUPER = { time: [0.6, 0.85], speed: [40, 70], lasts(speed) { return this.time[0] + (this.time[1] - this.time[0]) * Math.min(1, Math.max(0, (speed - this.speed[0]) / (this.speed[1] - this.speed[0]))); } };
-// Hits that a warrior's armor takes, each piece for itself. A slash has one for each axe in it. Mike: two-handed "maybe counts as 2 hits".
+// Slashes that a warrior's armor takes, each piece for itself, one axe or two. It starts whole, and the first one cracks it. Mike: "armor not chipped at all initially. And then it's chipped if you hit it once".
 export const ARMOR = { hits: 2 };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
@@ -207,7 +208,7 @@ export const GIANT = {
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
   rope: { after: 3, look: 0.5, close: 2.3, late: 0.7, haul: 1.7, dangle: 2.4, bite: 5.2 }, // a warrior: a rope on him this long and he goes for it. He looks at it, his hand gets there at `close` (or up to `late` after), and he hauls you to his mouth over `haul`, where you dangle this far off his hand, and he eats you from this close
   ouch: { time: 0.65, leg: 0.9, arm: 0.12, attack: 0.25 }, // arm or leg armor breaks: how long it flinches, how fast the arm jerks back, and how soon after that it can come for you again
-  cover: { first: 3, on: 3.6, rest: 1, off: 2.6, near: 34, hand: 2.4, wide: 1.55, react: 0.7 }, // a warrior with a bare neck keeps a hand over the side she's on: straight after the helmet breaks, then on and off while she's about, longer off after a cut. A cut that passes within `wide` m of the hand on its way to the neck takes the hand. He sees that she's gone round every `react` seconds
+  cover: { first: 3, on: 3.6, rest: 1, off: 2.6, near: 34, soon: 1, hand: 2.4, wide: 1.55, react: 0.7 }, // a warrior with a bare neck keeps a hand over the side she's on: straight after the helmet breaks, then on and off while she's within `near` m or `soon` seconds of him, so it's up in time however fast she comes, longer off after a cut. A cut that passes within `wide` m of the hand on its way to the neck takes the hand. He sees that she's gone round every `react` seconds
   call: { far: 55, at: 0.55, time: 1.6 }, // a warrior who sees you roars, and every giant this near has seen you too
   chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
@@ -232,11 +233,11 @@ export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, r
 // `view`: she only starts a spell when you're looking her way (the cosine of how far off), and after `lost` seconds of not being seen she turns up where you are looking.
 // She and the laser giants take turns, so "hide or go fast" and "stand and hit it back" never come at once. `turn`: how long one kind waits before the other kind holds off for it.
 export const TURN = 4;
-export const HUNT = { start: 20, gain: 7.5, most: 70, turn: 2.6, more: 0.9, life: 9, back: { speed: 320, turn: 26 } };
+export const HUNT = { speed: 40, turn: 2.6, more: 0.9, life: 9, back: { speed: 320, turn: 26 } };
 // Sending things back (src/parry.js). Her spell goes after whoever is within `off` degrees of her aim, up to `far` meters off. The beam goes straight, to a part within `off` degrees or `near` meters of her aim. `neck`: the neck counts as this much nearer to her aim than it is.
 // `reach`: how near his beam has to be (m), `late`: how long after the slash it still counts, `lasts`: how long the beam then goes on at least (s). `hits`: how near the spell has to get (m), `tires`: when it stops missing him (s), `gone`: when one with nobody to chase is over (s).
 // `window`: a slash has to be going at some moment of this long (s), from when the laser comes out of his eye, or up to when her spell gets to you. The same for both and for every slash. Mike: "Laser parry window should be same size as other. All windows same size". `meets`: at most this long for a spell to reach the blades, `blade` meters out. `strike`: how far into a slash (s) her axes are out in front, so that's when they meet it. `after`: how long after that the beam goes back out. `freeze`: how long the picture stops as they meet, and nothing runs slow after it. Mike: "parry should have a very short freeze frame no slow mo".
-export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, window: 0.15, meets: 0.06, blade: 2.2, strike: 0.05, after: 0.04, freeze: 0.1, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 2, body: 0.4 }, tires: 2.5, gone: 4 };
+export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, window: 0.15, meets: 0.06, blade: 2.2, strike: 0.05, after: 0.04, freeze: 0.2, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 1.2, body: 0.4 }, tires: 2.5, gone: 4 };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
 // A block of ice she can tap her way out of takes `STRUGGLE.ice` taps, fewer than a hand, because she's falling meanwhile. It melts by itself after `melts` seconds. `crash`: a hit that takes more speed than this (m/s) breaks it and costs `HEARTS.crash`.
 // In a giant's hand the ice comes first, and his clock runs at `held` of its speed meanwhile. `safe`: a moment after breaking out when nothing gets her.

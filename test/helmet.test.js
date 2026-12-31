@@ -1,16 +1,17 @@
-// A warrior's helmet covers his neck: the first cut only breaks it, and then the neck can be cut like any other.
+// A warrior's helmet covers his neck: the first slash cracks it, the second breaks it, and then the neck can be cut like any other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, charge, has } from './help.js';
 
 const above = (warrior) => { const g = fresh(V(0, 20, 30)), t = g.addGiant(V(0, 0, 0), 0, warrior); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; return [g, t]; };
-const cut = (g, t, hits = 2) => { charge(g.player); g.swing = { ...g.swing, hits, both: hits > 1, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, 'neckSpot', 30); return g.events.slice(); };
+// Each one is a slash of its own, with one axe or both.
+const cut = (g, t, axes = 2) => { charge(g.player); g.swing = { both: axes > 1, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, 'neckSpot', 30); return g.events.slice(); };
 
-test('The first cut on a warrior’s neck breaks his helmet, and the second kills him', () => {
-  const [g, t] = above(true); assert.ok(t.helmet); let log = cut(g, t); assert.ok(has(log, 'helmet') && !has(log, 'kill') && !t.dead && !t.helmet); assert.ok(t.contact > 0, 'one swing can’t do both'); log = cut(g, t); assert.ok(has(log, 'kill') && t.dead);
+test('The first slash at a warrior’s neck cracks his helmet, the second breaks it, and the third kills him', () => {
+  const [g, t] = above(true); assert.ok(t.helmet && !t.worn?.helmet, 'it starts whole'); let log = cut(g, t); assert.ok(has(log, 'armorhit') && t.helmet && t.worn.helmet); log = cut(g, t); assert.ok(has(log, 'helmet') && !has(log, 'kill') && !t.dead && !t.helmet); assert.ok(t.contact > 0, 'one swing can’t do both'); log = cut(g, t); assert.ok(has(log, 'kill') && t.dead);
 });
 test('A giant with no helmet dies from the first', () => {
-  for (const hits of [1, 2]) { const [g, t] = above(false); assert.ok(!t.helmet && has(cut(g, t, hits), 'kill')); }
+  for (const axes of [1, 2]) { const [g, t] = above(false); assert.ok(!t.helmet && has(cut(g, t, axes), 'kill')); }
 });
 test('With both feet and both hands gone he drops onto his back, one hand back props him up, and he only stands with all four', () => {
   const g = fresh(V(0, 1.03, 40)), t = g.addGiant(V(0, 0, 0)); t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); assert.equal(t.downAs, 'sit');
@@ -22,30 +23,57 @@ test('With both feet and both hands gone he drops onto his back, one hand back p
 test('On his back his head follows her from side to side, unless his neck is chipped', () => {
   for (const chipped of [false, true]) { const g = fresh(V(20, 1.03, 0)), t = g.addGiant(V(0, 0, 0)); t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); g.cutHand(t, 'L'); g.cutHand(t, 'R'); t.chipped = chipped; t.alert = 99; run(g, 150); assert.equal(Math.abs(t.pose.headTurn) > 0.3, !chipped, `turned ${t.pose.headTurn}`); }
 });
-const hit = (g, t, part, { full = false, blue = false } = {}) => { charge(g.player); g.swing = { ...g.swing, full: full || blue, blue, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, part, 30); return g.events.slice(); };
+const hit = (g, t, part) => { charge(g.player); g.swing = { both: true, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, part, 30); return g.events.slice(); };
 test('Leg armor breaks first: he flinches out of a stomp and stays up, and the next cut takes the foot', () => {
-  const [g, t] = above(true); t.attack = { kind: 'stomp', side: 'L', aim: V(0, 0, -3), spot: V(0, 0, -3), hit: false }; t.go('attack'); let log = hit(g, t, 'calfL');
+  const [g, t] = above(true); t.attack = { kind: 'stomp', side: 'L', aim: V(0, 0, -3), spot: V(0, 0, -3), hit: false }; t.go('attack'); let log = hit(g, t, 'calfL'); assert.ok(has(log, 'armorhit') && t.armor.legL && !t.down); log = hit(g, t, 'calfL');
   assert.ok(has(log, 'armor') && !has(log, 'knee')); assert.ok(!t.down && t.state !== 'attack' && t.ouch && !t.armor.legL && t.armor.legR); run(g, 60); assert.ok(!t.ouch && !t.down);
   log = hit(g, t, 'calfL'); assert.ok(has(log, 'knee') && t.down && t.footless.L);
 });
 test('Arm armor breaks first: the hand is still there and works again right away, and it never gets its armor back', () => {
-  const [g, t] = above(true); g.swing = { near: 9 }; g.cutHand(t, 'L'); assert.ok(!t.armor.armL && t.injured.L <= 0 && !t.severed.L); assert.ok(t.clock.attack < 1); t.contact = 0; g.cutHand(t, 'L'); assert.ok(t.injured.L > 0 && t.severed.L); t.injured.L = 0.01; run(g, 60); assert.ok(!t.severed.L && !t.armor.armL);
+  const [g, t] = above(true); const slash = () => { t.contact = 0; g.swing = { near: 9 }; g.cutHand(t, 'L'); }; slash(); assert.ok(t.armor.armL && t.worn.armL); slash(); assert.ok(!t.armor.armL && t.injured.L <= 0 && !t.severed.L); assert.ok(t.clock.attack < 1); slash(); assert.ok(t.injured.L > 0 && t.severed.L); t.injured.L = 0.01; run(g, 60); assert.ok(!t.severed.L && !t.armor.armL);
 });
 test('A helmet covers his eyes, and a giant that isn’t a warrior wears no armor', () => {
-  let [g, t] = above(true), log = hit(g, t, 'eyes'); assert.ok(has(log, 'helmet') && !has(log, 'eyes') && t.blind <= 0); assert.ok(has(hit(g, t, 'eyes'), 'eyes'));
+  let [g, t] = above(true), log = hit(g, t, 'eyes'); assert.ok(has(log, 'armorhit') && !has(log, 'eyes')); log = hit(g, t, 'eyes'); assert.ok(has(log, 'helmet') && !has(log, 'eyes') && t.blind <= 0); assert.ok(has(hit(g, t, 'eyes'), 'eyes'));
   [g, t] = above(false); assert.ok(Object.values(t.armor).every((x) => !x)); assert.ok(has(hit(g, t, 'calfL'), 'knee'));
 });
 // Mike: "if his hand is in between you and the neck, the attack should hit the hand instead of the neck", from the front too.
 const guarded = (from) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player; t.helmet = false; t.alert = 100; t.tryAttack = t.tryBite = () => false; t.roam = () => {}; const n = t.point('neckSpot'), at = n.clone().add(from); run(g, 45, () => { p.pos.copy(at); p.vel.set(0, 0, 0); return { look: n.clone().sub(at).normalize() }; }); return { g, t, p, n, at }; };
 const flyIn = (c, full) => { const { g, t, p } = c, to = t.point('neckSpot', p.pos).sub(p.pos).normalize(); p.vel.copy(to).multiplyScalar(24); if (full) charge(p); let shown = null, go = false; return { log: run(g, 45, (i) => { const m = g.slashTargets()[0]; if (!go) { shown = m && m.part; go = i > 6 && !!(m && m.now); } return { look: to, slash: !go }; }), shown }; };
 test('A bare neck is guarded on the side she’s on, back or front, and the hand takes the cut there, as the mark shows', () => {
-  for (const [x, z] of [[0.3, 9], [6, 6], [-6, 6], [0, -9]]) for (const full of [true, false]) { const c = guarded(V(x, 0, z)); assert.ok(c.t.guards(c.p.pos), `${x},${z}: open`); assert.equal(c.t.cover.front, z < 0); const { log, shown } = flyIn(c, full); assert.match(shown, /^hand/, `${x},${z}: ${shown}`); assert.ok(log.some((e) => e.type === 'armor' || e.type === 'evade'), `${x},${z} ${full}: ${log.map((e) => e.type).join()}`); assert.ok(!c.t.dead); }
+  for (const [x, z] of [[0.3, 9], [6, 6], [-6, 6], [0, -9]]) for (const full of [true, false]) { const c = guarded(V(x, 0, z)); assert.ok(c.t.guards(c.p.pos), `${x},${z}: open`); assert.equal(c.t.cover.front, z < 0); const { log, shown } = flyIn(c, full); assert.match(shown, /^hand/, `${x},${z}: ${shown}`); assert.ok(log.some((e) => ['armorhit', 'armor', 'evade'].includes(e.type)), `${x},${z} ${full}: ${log.map((e) => e.type).join()}`); assert.ok(!c.t.dead); }
 });
 test('From the side his hand isn’t on, a full charge takes the head', () => {
   const c = guarded(V(0, 0, 9)); c.p.pos.copy(c.n).add(V(0, 0, -9)); assert.ok(!c.t.guards(c.p.pos)); const { log, shown } = flyIn(c, true); assert.equal(shown, 'neckSpot'); assert.ok(c.t.dead, log.map((e) => e.type).join());
 });
-// Mike: a slash with both axes counts as two hits, one axe as one.
-test('A piece of armor takes two hits: one slash with both axes, or two with one, and the first of those says it held', () => {
-  const [g, t] = above(true); let log = cut(g, t, 1); assert.ok(has(log, 'armorhit') && !has(log, 'helmet') && t.helmet); log = cut(g, t, 1); assert.ok(has(log, 'helmet') && !t.helmet && !t.dead); assert.ok(has(cut(g, t, 1), 'kill'));
-  const [h, u] = above(true); assert.ok(has(cut(h, u, 2), 'helmet') && !u.dead);
+test('A piece of armor takes two slashes, with one axe or both, and the first says it held', () => {
+  for (const axes of [1, 2]) { const [g, t] = above(true); let log = cut(g, t, axes); assert.ok(has(log, 'armorhit') && !has(log, 'helmet') && t.helmet); log = cut(g, t, axes); assert.ok(has(log, 'helmet') && !t.helmet && !t.dead); assert.ok(has(cut(g, t, axes), 'kill')); }
+});
+// Mike: "I went through a warrior's legs and then did a charged double slice, and somehow his leg ended up getting sliced off ... That shouldn't be possible."
+const past = (g, t, speed, side, slash) => { const p = g.player, z = 14; p.pos.copy(t.point('calfL')).setY(3).add(V(side, 0, z)); p.vel.set(0, 0, -speed); g.events.length = 0; const log = run(g, 60, (i) => { p.vel.set(0, 0, -speed); return { look: V(0, 0, -1), slash: slash(p.pos.z - t.pos.z, i) }; }); return log; };
+const SHIELD = ['armorhit', 'armor', 'knee'];
+test('One slash hits a leg once, however fast she goes and whenever she lets go: his armor cracks, then breaks, and only the third takes the foot', () => {
+  const of = (log) => log.filter((e) => SHIELD.includes(e.type)); let hits = 0; for (const speed of [15, 30, 50]) for (const side of [-1.6, 0, 1.6]) for (const go of [6, 3, 0, -2]) {
+    const [g, t] = above(true); t.turnTo = () => {}; const log = of(past(g, t, speed, side, (z) => z > go)), at = `${speed} ${side} ${go}: ${log.map((e) => e.type + e.part)}`; hits += log.length;
+    assert.ok(log.every((e) => e.type === 'armorhit') && new Set(log.map((e) => e.part)).size === log.length, at); assert.ok(t.armor.legL && t.armor.legR && !t.footless.L && !t.footless.R && !t.down, at);
+  } assert.ok(hits > 12, `only ${hits} hits`);
+});
+test('Flying through his legs without a slash does nothing to them', () => {
+  const [g, t] = above(true); t.turnTo = () => {}; past(g, t, 30, 1.6, () => false); assert.deepEqual(t.worn || {}, {});
+});
+// Mike: "it kind of feels like the hand guarding the neck doesn't do anything ... you usually just end up hitting the neck anyway."
+test('The hand in front of his neck takes the whole slash, at any speed, armored or bare', () => {
+  for (const speed of [24, 41, 60, 88]) for (const bare of [false, true]) for (const from of [V(0.3, 0, 1), V(0, 0, -1)]) {
+    const c = guarded(from.clone().multiplyScalar(9)), { g, t, p } = c; t.feel = () => {}; if (bare) t.armor.armL = t.armor.armR = false; const s = t.coverSide, to = t.point('neckSpot', p.pos).sub(p.pos).normalize();
+    const log = run(g, 40, (i) => { p.vel.copy(to).multiplyScalar(speed); return { look: to, slash: i < 1 }; }).map((e) => e.type); if (speed === 24) assert.ok(log.includes(bare ? 'evade' : 'armorhit'), `${speed} ${bare}: ${log}`); assert.ok(!t.dead, `${speed} ${bare} ${from.z} ${s}: ${log}`);
+  }
+});
+// Mike: "if it's guarding the front of the neck and I'm in the back of the neck, and it somehow hits the hand through the neck ... I don't want it to hit the hand".
+test('Only a hand that’s in between takes the slash: from its own side it always does, and from behind it the neck does, all the way round and at several heights', () => {
+  const hands = new Set(), odd = []; let open = 0, shut = 0;
+  for (let deg = 15; deg < 360; deg += 30) for (const round of [0, 150, 180, 210]) for (const up of [-1.5, 1, 4]) for (const speed of [25, 60]) {
+    const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player, off = (d) => V(Math.sin(d * Math.PI / 180), 0, Math.cos(d * Math.PI / 180)); t.helmet = false; t.armor.armL = t.armor.armR = false; t.alert = 100; t.tryAttack = t.tryBite = () => false; t.roam = t.feel = t.turnTo = () => {};
+    const stay = (d, n) => { const at = t.throat.addScaledVector(off(d), 9).add(V(0, up, 0)); run(g, n, () => { p.pos.copy(at); p.vel.set(0, 0, 0); return { look: off(d).negate() }; }); }; stay(deg, 45); if (!round && !t.guards(p.pos)) continue; hands.add(t.coverSide + t.cover.front); t.coverNeck = () => {}; if (round) { stay(deg + round, 2); if (t.guards(p.pos)) continue; }
+    let go = false; let between = false; const log = run(g, 60, () => { if (!go) between ||= t.guards(p.pos); const to = t.point('neckSpot', p.pos).sub(p.pos); if (!go) { p.vel.copy(to).normalize().multiplyScalar(speed); go = to.length() / speed <= 0.08; } return { look: p.vel.clone().normalize(), slash: !go }; }).map((e) => e.type), name = `${deg}+${round} up ${up} at ${speed}: ${log}`;
+    assert.ok(!(log.includes('evade') && t.dead), `both, ${name}`); if (!round) { shut++; if (t.dead) odd.push(name); } else if (!between) { open++; if (log.includes('evade')) odd.push(name); }
+  } assert.ok(shut > 50, `only ${shut} covered`); assert.equal(hands.size, 4, 'each hand, in front and behind'); assert.deepEqual(odd, [], `${odd.length} of ${shut} and ${open}`);
 });

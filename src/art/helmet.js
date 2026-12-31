@@ -1,5 +1,5 @@
-// A warrior's helmet: all of it black ice split by white cracks, from the dome and the mask to the bell that hangs over the back and the sides of his neck. One cut breaks all of it.
-// Black with white cracks always means it can be broken, and glowing ice always means a weak point. The cracks are where it comes apart, so each piece is built on its own.
+// A warrior's helmet: all of it black ice, from the dome and the mask to the bell that hangs over the back and the sides of his neck. The first hit cracks it (`whole` in cracks.js), the next breaks all of it.
+// Black always means it can be broken, and glowing ice always means a weak point. The cracks are where it comes apart, so each piece is built on its own.
 // It's built like the head: small, round the neck joint. `look.head` is the head's half width and depth.
 import { THREE, V, dir, lerp, rng } from '../math.js';
 import { Skin } from './body.js';

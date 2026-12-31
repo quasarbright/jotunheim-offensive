@@ -1,10 +1,9 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
-import { Glint } from './twinkle.js';
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET, onFoot } from '../player.js';
 import { OBSTACLE, GIANT } from '../world.js';
-import { LAND, SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
+import { LAND, SLASH, TICK, GRAVITY, BURST, CHOP, HANDS, SWINGS } from '../config.js';
 import { pace, sideways } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
@@ -249,20 +248,19 @@ function hatchet() {
   });
 }
 const AXE_ENDS = [[V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)], BLADE.map(([y, z]) => V(0, y, z))]; // the corners of each axe that could touch the ground
-// A pulse of light through an axe the moment it's ready to swing: the steel lights up and a soft halo swells and fades. Each axe has its own.
-const GLINT = 0.24; // seconds a white star flashes on the blade as it gets ready
+// The light on an axe while it swings: the steel lights up and a soft halo swells and fades. Each axe has its own. Nothing shows that an axe is ready. Mike: "the whole yellow thing seems kind of pointless now. And the ding for charged seems kind of pointless. And the little twinkle".
 export class Glow {
   constructor(blades) {
     const g = new THREE.RingGeometry(0, 1, 24, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 3, i * 3, i * 3 + 3); // soft to nothing at the rim
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.age = 0;
-    this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); halo.material.userData.shine = false; lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo, star: new Glint(b), t: 9, w: 0, k: 0, on: false }; });
+    this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); halo.material.userData.shine = false; lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo, t: 9, w: 0, k: 0, on: false }; });
   }
-  // `ready` says for each hand whether its axe would cut if she let go now, or is cutting. It stays a little warm for as long as that lasts.
-  update(dt, ready, face, seen = true) {
+  // `cutting` says for each hand whether its axe is cutting.
+  update(dt, cutting, face) {
     this.age += dt; const breath = 0.92 + 0.08 * Math.sin(this.age * 9);
     this.parts.forEach((o, i) => {
-      const on = !!ready[i]; if (on && !o.on) o.t = 0; o.on = on; o.t += dt; const { b, lit, halo, t, star } = o, k = o.k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2;
-      o.w = lerp(o.w, on ? 1 : 0, 1 - Math.exp(-(on ? 16 : 7) * dt)); const low = o.w * breath, at = Math.max(k * o.w, low * 0.5), shown = at > 0.003; lit.visible = halo.visible = shown; star.update(on && seen && t < GLINT ? 1 - t / GLINT : 0, face, b); if (!shown) return;
+      const on = SWINGS.gold && !!cutting[i]; if (on && !o.on) o.t = 0; o.on = on; o.t += dt; const { b, lit, halo, t } = o, k = o.k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2;
+      o.w = lerp(o.w, on ? 1 : 0, 1 - Math.exp(-(on ? 16 : 7) * dt)); const low = o.w * breath, at = Math.max(k * o.w, low * 0.5), shown = at > 0.003; lit.visible = halo.visible = shown; if (!shown) return;
       lit.material.opacity = 0.95 * at; halo.material.opacity = 0.8 * Math.max(k * o.w, low * 0.42); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4))); halo.quaternion.copy(b.quaternion).invert().multiply(face);
     });
   }
@@ -815,7 +813,7 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, p.attacking ? p.cutHands : p.primed ? p.winds.map((w) => w >= 1) : [false, false], rot.clone().invert().multiply(this.eye || rot), p.primed); // the halo faces the camera
+    this.glow.update(dt, p.attacking ? p.cutHands : [false, false], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt });
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);

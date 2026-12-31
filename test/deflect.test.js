@@ -16,7 +16,7 @@ const starts = (make) => { let n = 0; for (let s = 0; s < 200; s++) { const { g 
 // Mike: "Laser parry window should be same size as other. All windows same size".
 test('The laser and her spell can be sent back for the same time', () => {
   const beam = starts(laser), want = (PARRY.window + SLASH.releaseTime) / TICK; assert.ok(Math.abs(beam - want) <= 2, `${beam} steps, not ${want}`);
-  for (const make of [() => spell(20, 12), () => spell(20, 40)]) { const n = starts(make); assert.ok(Math.abs(n - beam) <= 3, `${n} steps for the spell, ${beam} for the beam`); }
+  for (const make of [() => spell(40, 30), () => spell(40, 60)]) { const n = starts(make); assert.ok(Math.abs(n - beam) <= 3, `${n} steps for the spell, ${beam} for the beam`); }
 });
 test('Once his beam has been out that long, a slash does nothing to it', () => {
   const { g, t } = laser(); let log = go(g, 60, () => t.stage === 'fire' && t.lit >= PARRY.window - 1e-6); t.burned = false; log = go(g, 1, undefined, (i, p) => cut(p)); assert.ok(!has(log, 'parry')); assert.ok(!g.spellMark().length, 'and it isn’t marked');

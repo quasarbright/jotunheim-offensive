@@ -146,7 +146,7 @@ export class Giant {
   point(part, from) {
     if (part === 'body' && from) { let best = null, least = Infinity; for (const c of this.shape) { const q = closestOnSegment(from, c.a, c.b), d = q.distanceTo(from) - c.r; if (d < least) { least = d; best = q.add(dir(from.clone().sub(q)).multiplyScalar(c.r)); } } return best || this.joints.neckSpot.clone(); } // the nearest of all of him
     if (part !== 'neckSpot' || !from) return this.joints[part] && this.joints[part].clone();
-    const { neckSpot, neck } = this.joints, mid = neckSpot.clone().lerp(neck, 0.6).setY(neckSpot.y), out = V(from.x - mid.x, 0, from.z - mid.z), r = Math.max(0.5, Math.hypot(neckSpot.x - mid.x, neckSpot.z - mid.z)); return mid.addScaledVector(dir(out), r);
+    const { neckSpot, neck } = this.joints, mid = this.throat, out = V(from.x - mid.x, 0, from.z - mid.z), r = Math.max(0.5, Math.hypot(neckSpot.x - mid.x, neckSpot.z - mid.z)); return mid.addScaledVector(dir(out), r);
   }
   get forward() { return V(-this.sin, 0, -this.cos); }
   hand(s) { return this.joints['wrist' + s].clone().lerp(this.joints['fingers' + s], 0.6); }
@@ -252,7 +252,7 @@ export class Giant {
   guardNeck(player, dt) {
     const C = GIANT.cover, free = (['idle', 'turn', 'kneel'].includes(this.state) || this.state === 'attack' && this.attack.kind === 'bite') && this.blind <= 0 && !this.downAs; if (this.helmet || !player) { this.cover = null; return; }
     const c = this.cover; if (c) { c.left -= dt; if (!free || this.injured[c.side] > 0) { this.cover = null; this.uncovered = C.off; } else if (c.left <= 0) { this.lowering = c.side; this.cover = null; this.uncovered = C.rest; } else if ((c.look -= dt) <= 0) { c.look = C.react; this.coverNeck(c.left, player); this.cover.look = C.react; } return; }
-    if (this.lowering && !this.covered) this.lowering = null; this.uncovered = Math.max(0, (this.uncovered || 0) - dt); if (!free || this.uncovered > 0 || !this.aggro || this.pos.distanceTo(player.pos) > C.near) return; this.coverNeck(C.on, player);
+    if (this.lowering && !this.covered) this.lowering = null; this.uncovered = Math.max(0, (this.uncovered || 0) - dt); if (!free || this.uncovered > 0 || !this.aggro || this.pos.distanceTo(player.pos) > Math.max(C.near, C.soon * player.vel.length())) return; this.coverNeck(C.on, player);
   }
   // `side`: the hand, the one on her side while he has it. `front`: over his throat instead of the back of his neck.
   coverNeck(time, player = null) {
@@ -262,8 +262,9 @@ export class Giant {
   // The side of the hand that's at his neck. A hand on its way back down still counts while it's in front of it.
   get coverSide() { return this.cover?.side || (this.lowering && !(this.injured[this.lowering] > 0) && !this.ouch ? this.lowering : null); }
   get covered() { const s = this.coverSide; if (!s) return false; const h = this.hand(s); return h.distanceTo(this.point('neckSpot', h)) < GIANT.cover.hand; }
-  // Whether that hand is between `from` and his neck.
-  guards(from) { if (!this.covered) return false; const h = this.hand(this.coverSide), n = this.point('neckSpot', from); return closestOnSegment(h, n, n.clone().addScaledVector(dir(from.clone().sub(n)), 4)).distanceTo(h) < GIANT.cover.wide; }
+  // Whether that hand is between `from` and his neck: on her side of it, and on the line.
+  guards(from) { if (!this.covered) return false; const h = this.hand(this.coverSide), n = this.throat, way = dir(from.clone().sub(n)); return h.clone().sub(n).dot(way) > 0 && closestOnSegment(h, n, n.clone().addScaledVector(way, 5)).distanceTo(h) < GIANT.cover.wide; }
+  get throat() { const { neckSpot, neck } = this.joints; return neckSpot.clone().lerp(neck, 0.6).setY(neckSpot.y); } // the middle of his neck
   get eyeOpen() { return this.blind <= 0; } // whether its eyes can be cut
   get aggro() { return this.alert >= GIANT.alertLimit; }
   // It takes a giant a few seconds to notice you: sooner when you are close, in front of it or hooked

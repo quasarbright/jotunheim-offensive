@@ -1,5 +1,5 @@
-// A warrior's arm and leg armor, in the same black ice with white cracks as his helmet: a sleeve on each forearm with a plate over the hand, and a
-// guard on each shin with a cap over the knee. One cut breaks the whole of one limb's armor, and it never comes back.
+// A warrior's arm and leg armor, in the same black ice as his helmet: a sleeve on each forearm with a plate over the hand, and a
+// guard on each shin with a cap over the knee. The first hit cracks it (`whole` in cracks.js), the next breaks the whole of one limb's armor, and it never comes back.
 import { V, dir, lerp, rng } from '../math.js';
 import { Skin } from './body.js';
 import { BLACK, CRACKS, smith } from './cracks.js';
