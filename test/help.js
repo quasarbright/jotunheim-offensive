@@ -11,8 +11,8 @@ export const input = (p, o = {}) => ({ x: 0, y: 0, reel: false, stop: !o.reel, j
 export function fresh(pos) { const g = new Game(city, { seed: 7, giants: false }); if (pos) g.player.reset(pos); g.events.length = 0; return g; }
 // Runs the game and returns everything that happened. `how(i, player)` gives the held keys.
 export function run(g, ticks, how = () => ({})) { const log = []; for (let i = 0; i < ticks; i++) { g.tick(input(g.player, how(i, g.player))); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return log; }
-// Puts a full charge in her arms, as if slash had been held for half a second already.
-export const charge = (p) => Object.assign(p, { primed: true, charged: true, wound: SLASH.charge });
+// Both axes ready, as if slash had been held long enough already.
+export const charge = (p) => Object.assign(p, { primed: true, winds: [1, 1], holds: SLASH.holds });
 export const has = (log, type) => log.some((e) => e.type === type);
 // Flies at a giant's neck from behind, letting go of slash `frames` 60ths of a second before contact.
 export function pass({ speed = 40, frames = 4, dx = 0, dy = 0, part = 'neckSpot', tap = false, full = !tap }) {

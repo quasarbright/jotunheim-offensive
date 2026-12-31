@@ -1,4 +1,4 @@
-// One fresh press of a direction is a dash in every kind of Focus, wherever she is. Mike: "Sometimes you end up in a focused state, awaiting a dash while you're on the ground. When that happens, the W key should still do the dash", "You should be able to do the regular W jump without space from the wall focus".
+// A dash takes two presses everywhere. Off a wall or the ground, held there by a hard landing, one press is the big jump. Mike: "You should be able to do the regular W jump without space from the wall focus".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
@@ -21,14 +21,12 @@ const PLACES = {
   hooked: { go: () => { const g = place([GROUND, { x: 0, z: 0, w: 4, d: 4, y0: 200, y1: 204 }], V(0, 150, 20), V(0, 0, -10)); hook(g.player, V(0, 200, 0)); return g; }, hold: { hooks: [true] }, there: (p) => p.hooked },
   hanging: { go: () => { const g = place([{ x: 0, z: 0, w: 1, d: 1, y0: 60, y1: 61 }], V(0, 52, 0), V()); hook(g.player, V(0, 60, 0)); return g; }, hold: { hooks: [true], reel: true }, there: (p) => !!p.hang },
 };
-for (const [where, P] of Object.entries(PLACES)) test(`One press dashes in every Focus: ${where}`, () => {
-  for (const k of ['w', 'a', 's', 'd']) {
-    const g = P.go(), p = g.player, say = `${where}, ${k}`; assert.ok(settle(g, P.hold, P.there), `${say}: never got there`); p.tank = BURST.tank; p.startFocus('followup', 30); run(g, 2, () => P.hold);
-    assert.ok(p.focus && p.focus.left > 0, `${say}: no Focus`); assert.equal(p.tank, BURST.tank, `${say}: a held key does nothing`); const log = run(g, 3, (i) => ({ ...P.hold, taps: i ? [] : [k] })); assert.ok(log.some((e) => e.type === 'burst' && e.key === k), `${say}: ${log.map((e) => e.type)}`);
+// Mike: "make dashing in focus still require a double press".
+for (const [where, P] of Object.entries(PLACES)) test(`One press never dashes, not even while time is slow, and two do: ${where}`, () => {
+  for (const k of ['w', 'a', 's', 'd']) for (const slow of [false, true]) {
+    const g = P.go(), p = g.player, say = `${where}, ${k}, ${slow}`; assert.ok(settle(g, P.hold, P.there), `${say}: never got there`); p.tank = BURST.tank; p.slowed = slow ? 2 : 0; const log = run(g, 8, (i) => ({ ...P.hold, taps: i ? [] : [k] })); assert.ok(!has(log, 'burst'), `${say}: one press`); assert.equal(p.tank, BURST.tank);
+    run(g, 20, () => P.hold); if (!P.there(p)) continue; p.slowed = slow ? 2 : 0; assert.ok(run(g, 6, (i) => ({ ...P.hold, taps: i === 0 || i === 4 ? [k] : i === 2 ? [k.toUpperCase()] : [] })).some((e) => e.type === 'burst' && e.key === k), `${say}: two presses`);
   }
-});
-test('With no Focus one press is still only a step, and with no rune it just runs', () => {
-  const g = PLACES.ground.go(), p = g.player; assert.ok(!has(run(g, 10, (i) => ({ y: 1, taps: i ? [] : ['w'] })), 'burst')); p.startFocus('followup', 30); p.tank = 0; const log = run(g, 10, (i) => ({ y: 1, taps: i ? [] : ['w'] })); assert.ok(!has(log, 'burst') && !has(log, 'noburst') && p.speedXZ > 3);
 });
 test('Held against a wall or the ground in Focus, one press is the Focus Jump that way, and Space alone is still the straight one', () => {
   const slam = (o) => { const g = place([GROUND, WALL], V(0, 30, 8), V(0, 3, -30)), p = g.player, look = V(0, 0.2, 1).normalize(); assert.ok(settle(g, { y: 1 }, (q) => q.slammed && q.slammed.t > 0.1)); const held = run(g, 3, () => ({ y: 1, look })); assert.ok(p.slammed && !has(held, 'walljump'), 'a key held since before does nothing'); const log = run(g, 3, (i) => (i ? { look } : { look, ...o })); assert.ok(has(log, 'walljump'), JSON.stringify(o)); assert.ok(p.flip?.slam); return p; };

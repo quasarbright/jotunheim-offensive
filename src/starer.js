@@ -19,7 +19,7 @@ export class Starer extends Giant {
   // `at` is a spot on the wall's middle line, `yaw` the way he faces, into the town. On a roof it's a spot on its ridge, and `slope` how far the roof drops per meter in front of him.
   constructor(city, at, yaw, rand = Math.random, slope = 0) {
     super(city, at, yaw, rand, false); this.perched = true; this.build = BUILDS.kinds[3]; this.pose = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; this.eye = { open: 0, power: 0 }; this.time = 0; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.lean = 0; this.shut = 0;
-    this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false; this.back = null; /* his beam, sent back: { from, to, left }, see parry.js */ this.heldOff = false; this.slip = 0;
+    this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false; this.caught = null; this.back = null; /* his beam, sent back: { from, to, left }, see parry.js */ this.heldOff = false; this.slip = 0;
     this.slope = slope; this.pos.copy(at); if (slope) this.pos.y = at.y + ROOF.sits - 8.62; else { this.pos.addScaledVector(V(-Math.sin(yaw), 0, -Math.cos(yaw)), WALL_THICK / 2 - 2.1); this.pos.y = WALL_HEIGHT + 1.35 - 8.62; } this.prevPos.copy(this.pos); this.refresh(); this.sit(1); this.sit(1); this.prevLocal = this.local;
   }
   // Mike: "maybe the laser guys should actually just spawn like normal and have feet and arms and stuff ... but they try to climb onto roofs". He starts at the foot of the wall under `seat`, a spot from roofSeats() with `climb`, facing it.
@@ -54,34 +54,35 @@ export class Starer extends Giant {
     if (this.dead) { this.deadFor += dt; if (this.deadFor > 9) this.gone = true; this.fire = 0; } else { if (this.wall && !this.climbing) { if (this.stage !== 'rest') this.settle(); this.wake = Math.max(0, this.wake - dt / 0.3); this.fire = this.aim = 0; this.end = null; } else this.stare(player && !player.dead ? player : null, dt); if (this.wall) this.scale(dt); }
     this.topple(dt); this.sit(dt);
   }
-  // Rests, wakes, follows you with a thin light, holds dead still for a moment, burns, and shuts the eye again.
+  // Rests, wakes, follows you with a thin light, falls silent for a moment, burns, and shuts the eye again.
   next(stage) { this.stage = stage; this.left = STARE[stage]; }
   stare(p, dt) {
     this.was = this.end; const see = !!p && this.sees(p); this.left -= dt; this.slip += ((p && p.speed >= STARE.dodge ? 1 : 0) - this.slip) * (1 - Math.exp(-dt * 9)); // while you're too fast for him his light goes faint, so you can tell
-    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = null; if (see && this.heldOff) this.left = 0.2; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
-    if (see) { this.lost = 0; if (this.stage === 'wake' || this.stage === 'aim') this.target = this.target ? this.target.lerp(p.pos, 1 - Math.exp(-dt * STARE.follow)) : p.pos.clone(); } else this.lost += dt;
+    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = this.behind = null; if (see && this.heldOff) this.left = 0.2; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
+    if (see) { this.lost = 0; if (['wake', 'aim', 'hold'].includes(this.stage)) { this.target ||= p.pos.clone(); this.chase(p, see, dt, STARE.track); } } else this.lost += dt;
     if (this.stage === 'wake') { this.wake = clamp01(this.wake + dt / STARE.wake); if (this.left <= 0) { this.next('aim'); this.beats = 0; } }
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone
       this.aim = clamp01(this.aim + (see && this.target && this.turned(p.pos) > STARE.eye ? 0 : see || this.lost < STARE.blink ? 1 : -STARE.fades) * dt / STARE.aim); // while his head is still coming round to you it grows no brighter
       this.beats -= dt; if (this.beats <= 0 && see) { this.beats = 0.62 * (1 - this.aim) ** 1.1 + 0.11; this.emit('lock', { k: this.aim, point: this.source }); }
       if (this.aim >= 1) this.next('hold'); else if (this.aim <= 0 && !see) this.rest();
-    } else if (this.stage === 'hold') { if (this.left <= 0) { this.next('fire'); this.burned = false; this.behind = null; this.emit('beam', { point: this.source }); } }
+    } else if (this.stage === 'hold') { if (this.left <= 0) { this.next('fire'); this.burned = false; this.emit('beam', { point: this.source }); } }
     else if (this.stage === 'fire') { if (!p && this.burned) this.left = Math.min(this.left, 0.22); /* she's in pieces: the light goes, so you see them */ this.fire = clamp01((STARE.fire - this.left) / 0.07) * clamp01(this.left / 0.25); if (p && !this.burned) this.chase(p, see, dt); if (this.left <= 0) { this.emit('rested'); return this.rest(); } }
-    if (this.target) this.end = this.back && p ? this.back.from.clone().addScaledVector(dir(this.source.sub(this.back.from)), 1.7) : this.reachOf(this.target); // sent back, it stops at her blades
+    if (this.target) { const from = this.back ? this.back.from : this.caught && this.caught.met && p ? p.pos : null; this.end = from && p ? from.clone().addScaledVector(dir(this.source.sub(from)), 1.7) : this.reachOf(this.target); } // sent back, it stops at her blades
   }
   rest() { this.next('rest'); this.lost = 0; if (this.wall) this.wall.wait = false; }
-  // The beam sweeps after you, faster than you can run or swing at an easy pace, and always in one smooth line. Going really fast it never gets there: it slides off to burn just behind you.
-  chase(p, see, dt) {
+  // The thin light and the beam both come after you in one smooth line, the light faster, right up to the moment he fires. So what you see while he charges is what you get: if it's on you, he'll hit. Mike: "Laser tracking should be faster on the charge than when he's actually firing".
+  // Going really fast neither gets there: they slide off to just behind you.
+  chase(p, see, dt, most = STARE.sweep) {
     if (!see) return; const from = this.source, way = dir(p.pos.clone().sub(from)), side = p.vel.clone().addScaledVector(way, -p.vel.dot(way)); if (side.lengthSq() < 4) side.set(0, 1, 0).addScaledVector(way, -way.y); // where the light is, seen from his eye
     side.normalize().negate(); this.behind = this.behind ? this.behind.lerp(side, 1 - Math.exp(-dt * STARE.swing)) : side; this.behind.addScaledVector(way, -this.behind.dot(way)); if (this.behind.lengthSq() < 0.01) this.behind.copy(side); this.behind.normalize();
-    const to = p.pos.clone().addScaledVector(this.behind, STARE.miss * this.slip).sub(this.target), step = Math.min(to.length() * (1 - Math.exp(-dt * STARE.hunt)), STARE.sweep * dt); this.target.add(to.setLength(step));
+    const to = p.pos.clone().addScaledVector(this.behind, STARE.miss * this.slip).sub(this.target), step = Math.min(to.length() * (1 - Math.exp(-dt * STARE.hunt)), most * dt); this.target.add(to.setLength(step));
   }
   // Where the light stops: the first solid thing on its way, or far off past what it's aimed at.
   reachOf(at) { const from = this.source, way = this.wayTo(at), out = from.clone().addScaledVector(way, 5), hit = this.world.raycast(out, way, 400, undefined, pine); return hit && !hit.giant ? out.addScaledVector(way, hit.dist) : out.addScaledVector(way, Math.max(hit ? 400 : 0, 400)); }
   // Where it ends in a picture drawn `alpha` of the way from the last step to this one. It turns smoothly even when what it hits jumps from a near roof to a far wall.
   endAt(alpha) { if (!this.end || !this.was) return this.end; const from = this.source, to = this.end.clone().sub(from), was = dir(this.was.clone().sub(from)); return from.addScaledVector(dir(was.lerp(dir(to.clone()), alpha)), to.length()); }
   // Whether the beam is on her right now. It counts from the moment it's at full strength.
-  burns(p) { return this.stage === 'fire' && !this.burned && this.fire >= 1 && this.lit >= PARRY.window && /* not while it can be sent back */ !!this.end && p.speed < STARE.dodge && closestOnSegment(p.pos, this.source, this.end).distanceTo(p.pos) < STARE.width && this.clear(p.pos, true); }
+  burns(p) { return this.stage === 'fire' && !this.burned && !this.caught && this.fire >= 1 && this.lit >= PARRY.window && /* not while it can be sent back */ !!this.end && p.speed < STARE.dodge && closestOnSegment(p.pos, this.source, this.end).distanceTo(p.pos) < STARE.width && this.clear(p.pos, true); }
 
   // --- being cut -------------------------------------------------------------------------------
   // A cut hand, or a chip out of his neck, makes him shut the eye and start over.

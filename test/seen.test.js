@@ -15,8 +15,8 @@ test('The red shapes come and go with Focus, for living giants, over the town an
   run(false, 0.2); assert.deepEqual(shown(), [0, 0]); run(true, 0.2); assert.ok(shown().every((n) => n === 3), `${shown()}`); [...giants.keys()][0].dead = true; run(true, 0.04); assert.deepEqual(shown(), [0, 3]); run(false, 0.3); assert.deepEqual(shown(), [0, 3], 'it holds from one kill to the next'); run(false, 0.4); assert.deepEqual(shown(), [0, 0]); wall = false; run(true, 0.4); assert.deepEqual(shown(), [0, 0], 'in plain sight it stays as it is'); wall = true;
   const [, a] = giants.values(), order = (o) => o.renderOrder; let red = null; a.group.traverse((o) => { if (o.userData.seen) red = o; }); assert.ok(order(town) < order(red) && order(red) < order(a.body.mesh)); assert.equal(red.material.depthFunc, THREE.GreaterDepth); assert.ok(!red.material.transparent && !red.material.depthWrite);
 });
-test('Time slowed for Focus shows them, time slowed for the blades going in does not', () => {
-  const c = new Clock(); assert.ok(!c.focus); focusTime({ type: 'strike' }, c); assert.ok(!c.focus); c.reset(); focusTime({ type: 'focus', how: 'jump', time: 1 }, c); assert.ok(c.focus);
+test('A hard landing slows time, and no cut, kill or parry does', () => {
+  const c = new Clock(); for (const type of ['strike', 'kill', 'parry', 'slash']) { focusTime({ type }, c); assert.equal(c.pace, 1, type); } focusTime({ type: 'focus', how: 'jump', time: 1 }, c); assert.ok(c.remains > 0 && c.pace < 1);
 });
 // Mike: "sometimes it's hard to see enemies through the kill effects. let's treat shit like that as walls", "the explosions end up cluttering the screen sometimes".
 const lump = (at, r = 1.5) => ({ geometry: new THREE.BoxGeometry(r, r, r), material: new THREE.MeshLambertMaterial(), matrix: new THREE.Matrix4().makeTranslation(at.x, at.y, at.z), center: at.clone(), r });

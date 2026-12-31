@@ -42,14 +42,14 @@ export class RuneBelt {
     });
   }
   update({ p, dt }) {
-const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt; this.blaze = lerp(this.blaze || 0, p.endless ? 1 : 0, 1 - Math.exp(-(p.endless ? 14 : 5) * dt)); const hot = this.blaze; // in Berserk the whole belt blazes
+const left = (p.tank ?? BURST.tank) / BURST.cost; this.t = (this.t || 0) + dt; 
     this.buckle.visible = BURST.runes < 6;
     this.stones.forEach((s, i) => {
       if (!(s.g.visible = i < BURST.runes)) return; // only the ones she has
       // Spent, it goes off as a tiny blast, right there on her belt. Coming back is the same blast run backward, and it lights as the last of it lands.
       const look = p.tank === undefined ? { lit: true, fresh: 0, out: null, back: null } : runeLook(p, i), u = look.out !== null ? look.out : look.back !== null ? 1 - look.back : 1, full = clamp01(left - i + 0.01), to = look.lit ? 1 : 0.42 * full; s.flash = Math.max(u < 1 ? (1 - u) ** (look.out !== null ? 4 : 1.6) : 0, look.fresh ** 1.5); /* spent, the stone itself is dark at once and only the bits fly on */ s.on = look.lit && s.back ? 1 : lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 30) * dt)); s.back = look.back !== null;
-      const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash || hot) c.lerp(HOT, Math.max(s.flash, hot * (0.62 + 0.18 * Math.sin(this.t * 17 + i * 2))));
-      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash + hot * (0.8 + 0.2 * Math.sin(this.t * 17 + i * 2)); s.halo.scale.setScalar(0.13 + 0.2 * Math.max(Math.sqrt(s.flash), hot * 0.95)); s.halo.visible = s.halo.material.opacity > 0.01;
+      const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
+      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash; s.halo.scale.setScalar(0.13 + 0.2 * Math.sqrt(s.flash)); s.halo.visible = s.halo.material.opacity > 0.01;
       const far = 1 - (1 - u) ** (look.out !== null ? 2.5 : 1.7), big = look.out !== null ? 0.34 : 0.28; s.pop.visible = u < 1; s.pop.scale.setScalar(0.05 + big * far); s.pop.position.z = 0.05 + 0.12 * far; s.pop.rotation.z = i + 0.25 * u; s.pop.material.opacity = Math.min(1, 2.2 * (1 - u));
     });
   }

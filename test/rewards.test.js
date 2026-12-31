@@ -7,7 +7,7 @@ import { RUNWALL } from '../src/config.js';
 import { fresh, run } from './help.js';
 import { bonusLines } from '../src/hud.js';
 
-const flying = (more) => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: false, speed: 20, vel: V(0, 6, -18), wall: 0, hooks: [], ...more });
+const flying = (more) => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: false, speed: 20, vel: V(0, 6, -18), wall: 0, hooks: [], winds: [1, 1], cutHands: [true, true], ...more });
 test('She vaults an edge on one straight arm, with both legs swung past on the other side', () => {
   for (const side of [1, -1]) {
     const art = new PlayerArt(new THREE.Scene()), p = flying({}), at = V(side * 0.36, -0.5, -0.2); for (let i = 0; i < 30; i++) { p.time += 1 / 60; art.update(p, 1, 1 / 60); }

@@ -141,7 +141,8 @@ export class Wounds {
   bloom(at, n, len) { for (let i = 0; i < n * this.few; i++) { const a = V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize(), l = len * (0.5 + Math.random() * 0.7); this.shards.add(at, a.clone().multiplyScalar(9 + Math.random() * 8), { size: V(l * 0.17, l, l * 0.15), life: 2 + Math.random(), color: any([0x8fd0ea, 0xdff2fb, 0xf4faff, 0x4c9bcd]), spin: 6, grow: 0.3 + Math.random() * 0.12, aim: a }); } }
   // A quick bright sliver along the line of the cut.
   // A streak of light along the cut. An X cut has two: `cross` is the other way.
-  slice(at, along, len, cross = null) { if (this.few < 1) return; this.crossed = !!cross; if (cross) { this.flash2.position.copy(at); this.flash2.quaternion.setFromUnitVectors(V(1, 0, 0), cross); } this.flash.position.copy(at); this.flash.quaternion.setFromUnitVectors(V(1, 0, 0), along); this.flashLen = len; this.flashT = 0.13; }
+  // `cross` is a second one the other way through the same spot, `pair` a second one beside it: half that far to each side.
+  slice(at, along, len, cross = null, pair = null) { if (this.few < 1) return; this.crossed = !!(cross || pair); if (this.crossed) { this.flash2.position.copy(at); if (!cross) this.flash2.position.addScaledVector(pair, -0.5); this.flash2.quaternion.setFromUnitVectors(V(1, 0, 0), cross || along); } this.flash.position.copy(at); if (pair && !cross) this.flash.position.addScaledVector(pair, 0.5); this.flash.quaternion.setFromUnitVectors(V(1, 0, 0), along); this.flashLen = len; this.flashT = 0.13; }
   // A steady stream of meltwater, for as long as you keep calling it: one rope of water near the wound that breaks into drops.
   // key names it, k (0 to 1) is how hard it runs. Gives back where it lands, or null.
   gush(key, at, way, speed, k, dt, wide = 1) {

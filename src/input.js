@@ -1,6 +1,5 @@
 // Keys and mouse, turned into what the player is asking for. Which key does what is in keys.js.
 import { codeOf, keyName, plain, MAC, ACTIONS } from './keys.js';
-import { RUSH } from './config.js';
 
 const MOVES = { forward: 'w', back: 's', left: 'a', right: 'd' };
 const SLASH = ['slash', 'slash2']; // either one does
@@ -11,10 +10,9 @@ export const controls = () => {
     { keys: move, does: 'Move, on the ground or in the air' },
     { keys: [keyName('hook')], does: 'Shoot your hook (hold). It reels you in' },
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
-    { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
-    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready, release to slash' },
-    { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Each one uses a rune' },
-    { keys: [keyName('rush')], does: `${RUSH.name}, once its ring is full: ${RUSH.time} seconds of infinite runes and Supercharged slashes` },
+    { keys: [keyName('jump')], does: 'Jump. Press it again in the air to dash up' },
+    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash. After 2 seconds they swing by themselves' },
+    { keys: move, does: 'In the air, tap the same key twice, fast, to dash that way. Each one uses a rune' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };
@@ -57,7 +55,7 @@ export class Input {
   // What the on-screen controls press, by what it does. They also turn you.
   press(id, on, t) { this.line.push({ t, code: codeOf(id), on }); }
   aim(x, y, t) { this.moves.push({ t, x, y }); }
-  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = this.rushPressed = false; }
+  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; }
   // A new run starts with nothing held: a key still down from the last one counts once it's pressed again.
   forget() { this.old = new Set([...this.held].map(plain)); }
   // Held keys that count from the first moment when play starts.
@@ -70,14 +68,13 @@ export class Input {
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
     if (SLASH.some((id) => code === codeOf(id))) this.slashFresh = true;
-    if (code === codeOf('rush')) this.rushPressed = true;
     for (const id in MOVES) if (code === codeOf(id)) this.taps.push(MOVES[id]);
   }
   // What the player is asking for at a step's moment. Presses count once. Hooks reel unless `stop` is held.
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, rush: this.rushPressed, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, look, eye };
-    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.rushPressed = false; this.taps = []; return i;
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, look, eye };
+    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; return i;
   }
 }

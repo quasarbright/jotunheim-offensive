@@ -3,10 +3,10 @@
 import { V } from './math.js';
 import { OBSTACLE } from './world.js';
 import { walksTo } from './giant.js';
-import { BURST, RUSH } from './config.js';
+import { BURST } from './config.js';
 
 const START = V(0, 1.03, 188), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
-export const DONE = `Giants never stop coming, so score all you can. Fast cuts score more, and so do kills straight out of a dash. Cutting a leg first halves the score. Watch out for their hands and mouths, and dash away in time. Scoring also fills the ring round the bear. Once it’s full, use it to go ${RUSH.name}, for infinite runes and Supercharged slashes.`;
+export const DONE = `Giants never stop coming, so score all you can. Fast cuts score more, and so do kills straight out of a dash. Cutting a leg first halves the score. Watch out for their hands and mouths, and dash away in time.`;
 const HOLD = 1, HOOKS = 2, APART = 8, COAST = 0.4, RUN = 0.35, LOST = 55, READ = 1.5, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key, says) => ({ key, says }); // `says` is for a button that says something else in that lesson
 
@@ -79,7 +79,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to dash up in the air. Each dash uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'] }, line: ['In the air, press', k('jump'), 'again to dash up. Each dash uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'], start() {},
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to dash up in the air. Each dash uses a rune. One comes back every 6 seconds, and with every cut and kill.'] }, line: ['In the air, press', k('jump'), 'again to dash up. Each dash uses a rune. One comes back every 6 seconds, and with every cut and kill.'], start() {},
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 'up') t.done(REST); } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and dash away when it reaches for you.'],
     start(t) { t.dodged = false; t.quiet = 0; },
@@ -102,9 +102,9 @@ export const STEPS = [
       waiting(t, g, 5, g.player.hooked ? 'Let go of the hook, and get right in front of it' : 'Get right in front of it');
       for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
-  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the circle on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
-  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go when the circle on an eye turns red, before your axes glow. A full charge goes for the neck.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten, and one bite kills. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the skull’s circle turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'chip') t.tell('That wasn’t fully charged, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs holding', k('slash'), 'and let go when the circle on a leg turns red. Hold it for 2 seconds and your axes swing by themselves.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
+  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go when the circle on an eye turns red.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
+  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten, and one bite kills. Hook it, fly in holding', k('slash'), 'and let go when the skull’s circle turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {

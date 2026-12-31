@@ -1,4 +1,4 @@
-// The raven on her left shoulder. Black at rest. He shows `game.rush`: { left, on }, how full the Berserk gauge is from 0 to 1, and whether she's in it. His feathers fill with red from the tail up as it fills, and in Berserk the red goes out of him and into her.
+// The raven on her left shoulder. Black, and blue in Focus (`mood`). He can fill with red too, from the tail up (`mood.left`, 0 to 1) and hand it to her (`mood.on`): nothing in the game uses that now.
 // In Focus he turns blue, like her. Mike: "when we're in Berserker mode... let's just have the bird get red", "It would be a real raven."
 // His left eye is black, and red with giants about. His right eye is black, and blue in Focus. In Focus and in Berserk both glow.
 import { THREE, V, clamp, clamp01, dir, lerp, rng } from '../math.js';

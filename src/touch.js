@@ -1,7 +1,6 @@
-// Playing by thumb: arrows at the bottom left, Hook, Slice, Jump (or Up, when that's what it does) and the infinite runes at the bottom right, and the rest of the screen
+// Playing by thumb: arrows at the bottom left, Hook, Slice, Jump (or Up, when that's what it does) at the bottom right, and the rest of the screen
 // to aim, where a tap also shoots the hook. Presses go into the same line as keys, with the moment they happened.
 import { TOUCH, Tether, Pairs, Label, arrows, aimGain } from './touch-rules.js';
-import { dial, turnDial } from './dial.js';
 import { carve } from '../ui/carve.js';
 
 // A shard of dark ice with a bright rim, and a lit edge along its top.
@@ -14,9 +13,9 @@ export class Touch {
   constructor(input, pause) {
     this.input = input; this.on = false; this.tether = new Tether(); this.pairs = new Pairs(); this.label = new Label(); this.fingers = new Map(); this.dirs = new Set();
     const e = this.el = document.createElement('div'); e.id = 'touch';
-    e.innerHTML = `<div class="pad"><svg viewBox="-86 -86 172 172">${[['forward', 0], ['right', 90], ['back', 180], ['left', 270]].map(([id, a]) => `<g data-arrow="${id}" transform="rotate(${a})">${shard(ARROW)}<path class="tip" d="${TIP}"/></g>`).join('')}</svg></div><div class="acts"><div class="thumb grapple">${word('Hook', 16, 44)}</div><div class="thumb slice">${word('Slice', 15.5, 44)}</div><div class="thumb jump jumps"><div class="up">${word('Up', 19, 44)}</div><div class="leap">${word('Jump', 15.5, 44)}</div></div><div class="thumb drop dial">${dial('Tap')}</div></div><button class="thumb stop" aria-label="Pause"><svg viewBox="-30 -30 60 60">${shard(EIGHT(24))}<path class="bars" d="M-9-11H-3V11H-9ZM3-11H9V11H3Z"/></svg></button>`;
+    e.innerHTML = `<div class="pad"><svg viewBox="-86 -86 172 172">${[['forward', 0], ['right', 90], ['back', 180], ['left', 270]].map(([id, a]) => `<g data-arrow="${id}" transform="rotate(${a})">${shard(ARROW)}<path class="tip" d="${TIP}"/></g>`).join('')}</svg></div><div class="acts"><div class="thumb grapple">${word('Hook', 16, 44)}</div><div class="thumb slice">${word('Slice', 15.5, 44)}</div><div class="thumb jump jumps"><div class="up">${word('Up', 19, 44)}</div><div class="leap">${word('Jump', 15.5, 44)}</div></div></div><button class="thumb stop" aria-label="Pause"><svg viewBox="-30 -30 60 60">${shard(EIGHT(24))}<path class="bars" d="M-9-11H-3V11H-9ZM3-11H9V11H3Z"/></svg></button>`;
     document.body.insertBefore(e, document.getElementById('menus')); const $ = (q) => e.querySelector(q);
-    this.pad = $('.pad'); this.keys = { hook: $('.grapple'), jump: $('.jump'), drop: $('.drop'), slice: $('.slice'), stop: $('.stop') }; this.arrows = [...e.querySelectorAll('[data-arrow]')];
+    this.pad = $('.pad'); this.keys = { hook: $('.grapple'), jump: $('.jump'), slice: $('.slice'), stop: $('.stop') }; this.arrows = [...e.querySelectorAll('[data-arrow]')];
     this.pause = pause;
     for (const [type, f] of [['pointerdown', this.down], ['pointermove', this.move], ['pointerup', this.up], ['pointercancel', this.up]]) e.addEventListener(type, (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); f.call(this, ev, ev.timeStamp / 1000); });
     // No scrolling, zooming, text selection or press-and-hold menu, and no pretend mouse afterwards.
@@ -35,7 +34,6 @@ export class Touch {
   clear() { this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
   // Fills in the hook for a step. In a giant's hand only Slice does anything, so it calls for you and the rest fades.
   step(p, i, at, dt, game = null) {
-    if (game) turnDial(this.keys.drop, game.rush);
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
     if (this.label.step(p.wouldJump, at)) this.keys.jump.classList.toggle('jumps', this.label.on);
@@ -59,7 +57,6 @@ export class Touch {
       f.dirs = this.around(e.clientX, e.clientY); const id = f.dirs[0]; this.steer(t, id); if (id && this.pairs.down(id, t) === 'slow') { this.press(id, 'up', t); this.press(id, 'down', t); }
     } else if (kind === 'jump') { this.press('jump', 'down', t); this.press('jump', 'up', t); }
     else if (kind === 'hook') { if (this.tether.auto) this.tether.tap(t); else this.tether.hold(true, t); }
-    else if (kind === 'drop') { this.press('rush', 'down', t); this.press('rush', 'up', t); }
     else if (kind === 'slice') this.press('slash', 'down', t);
     this.draw();
   }

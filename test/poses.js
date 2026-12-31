@@ -5,7 +5,7 @@ import { pace } from '../src/wallrun.js';
 import { armFaults, shoulderTurn, LEG } from '../src/art/player.js';
 
 // Every way the player can be posed. Each starts from standing, so the moves in between are checked too.
-export const base = () => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: true, speed: 0, vel: V(), wall: 0, hooks: [] });
+export const base = () => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: true, speed: 0, vel: V(), wall: 0, hooks: [], winds: [1, 1], cutHands: [true, true] });
 export const air = { grounded: false, vel: V(0, -4, -24), speed: 24 };
 export const POSES = {
   standing: {}, running: { runSpeed: 10 }, sliding: { sliding: true }, crouching: { jump: { fired: false } }, 'soft landing': { landing: { kind: 'soft' } }, 'hard landing': { landing: { kind: 'hard' } },
