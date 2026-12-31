@@ -72,7 +72,8 @@ export function solvePose(p) {
   const torso = (v) => rotY(rotZ(rotX(v, -p.pitch), p.roll), p.twist).add(j.pelvis);
   j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4 + turn * 0.6).add(j.pelvis);
   j.chest = torso(V(0, B.spine, 0));
-  const head = (v) => rotY(rotZ(rotX(p.headTurn ? rotY(v, p.headTurn) : v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
+  const nod = p.brow || p.headTurn ? p.pitch * 0.55 + p.headPitch : Math.max(p.pitch * 0.55 + p.headPitch, p.pitch - 1.3 + 1.1 * Math.min(1, Math.abs(p.headYaw))); // thrown back only as far as a neck goes, and less when it's turned
+  const head = (v) => rotY(rotZ(rotX(p.headTurn ? rotY(v, p.headTurn) : v, -nod), p.roll + clamp(p.headRoll - p.roll * 0.5, -0.82, 0.82)), p.twist + p.headYaw).add(j.chest); // no further over to one side than a neck goes
   j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.45));
   j.mouth = head(V(0, B.neck + 0.42 - 0.48 * gapes(p.jaw), -1.45)); /* the middle of the gap: it goes down with the jaw */ j.face = head(V(0, B.neck + 1.45, -1.75));
   j.eyes = head(V(0, B.neck + (p.brow || 1.47), -1.4)); // `brow`: the laser giant's one that counts is in his forehead
@@ -97,7 +98,7 @@ export function solvePose(p) {
       j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand); j['hinge' + s] = dir(arm.mid.clone().sub(sh).cross(arm.end.clone().sub(arm.mid)));
     }
     const hip = j['hip' + s] = rotY(V(k * B.hip, -0.3, 0), p.twist * 0.3 + turn * 0.7).add(j.pelvis), toes = p['toes' + s] || 0, round = (v) => rotY(v, turn);
-    const foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, round(V(k * 0.12, toes, toes - 1)));
+    const foot = p['foot' + s], up = clamp01((foot.y + B.ankle - hip.y + 4.5) / 3.5) /* a knee points up once the foot is up in front of him */, leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, round(V(k * (0.12 + 0.2 * up), toes + 1.3 * up, toes - 1)));
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
     j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(round(V(0, -0.4 * toes, 0.45 * (1 - toes))));
     const drop = foot.y > 0.1 ? -0.25 : -0.22;
