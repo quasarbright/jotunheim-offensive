@@ -7,9 +7,9 @@ const about = (axis, from, to) => { const a = flat(from, axis), b = flat(to, axi
 const swung = (from, to, v) => v.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(from, to));
 const frame = (x, up) => { const y = dir(up), X = flat(x, y) || V(1, 0, 0), m = new THREE.Matrix4().makeBasis(X, y, X.clone().cross(y)); return new THREE.Quaternion().setFromRotationMatrix(m); };
 export const LIMITS = {
-  elbow: [0, 155], arm: [-108, 108], armBack: [0, 75], armAcross: [0, 62], wrist: [0, 90], palm: [0, 105],
-  knee: [0, 160], thigh: [-58, 58], thighBack: [0, 40], thighAcross: [0, 40], ankle: [30, 128], foot: [0, 55],
-  neckTurn: [-85, 85], neckNod: [-78, 62], neckTilt: [-52, 52], waistTurn: [-50, 50], waistNod: [-40, 95], waistTilt: [-50, 50],
+  elbow: [0, 155], arm: [-115, 115], armBack: [0, 75], armAcross: [0, 62], wrist: [0, 90], palm: [0, 105],
+  knee: [0, 160], thigh: [-58, 58], thighBack: [0, 46], thighAcross: [0, 40], ankle: [14, 128], foot: [0, 55],
+  neckTurn: [-88, 88], neckNod: [-78, 62], neckTilt: [-52, 52], waistTurn: [-50, 50], waistNod: [-40, 95], waistTilt: [-50, 50],
 };
 // `palms`: which way each palm faces. `turns`: how pelvis, chest and head are turned from standing straight.
 export function measure(j, palms = {}, turns = null) {
@@ -27,7 +27,7 @@ export function measure(j, palms = {}, turns = null) {
       if (j['toe' + s] && j['heel' + s]) { const toe = dir(sub(j['toe' + s], j['heel' + s])); put('ankle' + s, c.angleTo(toe) * deg); if (bend > 25) { const ahead = c.clone().cross(raw.clone().cross(c)).negate(), on = flat(toe, c); if (on && Math.sin(c.angleTo(toe)) > 0.8) put('foot' + s, on.angleTo(flat(ahead, c).negate()) * deg); } }
     }
   }
-  if (turns) for (const [n, a, b] of [['neck', chest, turns.head], ['waist', hips, chest]]) { const e = new THREE.Euler().setFromQuaternion(a.clone().invert().multiply(b), 'YXZ'); put(n + 'Turn', e.y * deg); put(n + 'Nod', -e.x * deg); put(n + 'Tilt', e.z * deg); }
+  if (turns) for (const [n, a, b] of [['neck', chest, turns.head], ['waist', hips, chest]]) { const r = a.clone().invert().multiply(b), e = new THREE.Euler().setFromQuaternion(r, 'YXZ'); put(n + 'Turn', e.y * deg); put(n + 'Nod', -e.x * deg); put(n + 'Tilt', Math.asin(Math.max(-1, Math.min(1, V(1, 0, 0).applyQuaternion(r).y))) * deg); /* one ear or shoulder down */ }
   return out;
 }
 export const over = (m) => Object.entries(m).flatMap(([n, v]) => { const [lo, hi] = LIMITS[n.replace(/[LR]$/, '')], by = Math.max(lo - v, v - hi); return by > 0 ? [[n, v, by]] : []; });

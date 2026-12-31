@@ -3,6 +3,7 @@ import { Ghost } from './ghost.js';
 import { Glint } from './twinkle.js';
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
+import { axes, footFor, kneeFor, toesFor } from '../limits.js';
 import { footing, FEET, onFoot } from '../player.js';
 import { OBSTACLE, GIANT } from '../world.js';
 import { LAND, SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
@@ -101,7 +102,7 @@ function haft(d, grip, fore, skull) {
 // Her grip on an axe doesn't change: it goes where her forearm goes, and turns about its handle no faster than `turn` a step. Before and during a cut it turns so the sharp side leads (`sharp`). After one it stays as it is, and only
 // eases back to where her knuckles are behind the sharp side. Mike: "it seems like the weapons just kind of rotate around her wrists for no reason", "it'd be even better if they just didn't spin".
 // `was` is the hand a moment ago: which way the forearm and the handle ran, and the flat of the axe (`n`).
-const PALM = 2.2; // how far the thumb turns from halfway, either way
+const PALM = 1.8; // how far the thumb turns from halfway, either way
 const angleOn = (axis, a, b) => Math.atan2(a.clone().cross(b).dot(axis), a.dot(b));
 function hold(was, fore, hinge, d, edge, rate) {
   const flat = (v) => dir(v.addScaledVector(d, -v.dot(d))), mid = dir(hinge.clone().cross(fore)), own = d.clone().cross(fore), bent = own.length(), lead = d.clone().cross(edge); let n;
@@ -113,6 +114,9 @@ function hold(was, fore, hinge, d, edge, rate) {
   return { edge: n.clone().cross(d), thumb, was: { fore: fore.clone(), d: d.clone(), n } };
 }
 
+// Her hips come round with her chest once her waist has turned as far as it goes, and her face with her neck.
+const seat = (p) => p.twist - clamp(p.twist * (1 - p.hips), -0.85, 0.85), face = (p) => p.twist + clamp(p.look - p.twist, -1.42, 1.42);
+const SOLE = { down: 0.28, up: 1.95, lying: 0.5 };
 // Knees only fold back, and no tighter than heel to seat. A thigh goes a third of the way back behind you, and only so far out to the side.
 export const LEG = { fold: 2.5, back: 0.62, out: 0.95 };
 function solveLeg(k, hip, foot, turn) {
@@ -128,16 +132,18 @@ export function joints(p, swing = null) {
   const torso = (v) => spin(v, -p.pitch, p.twist, p.roll).add(j.pelvis);
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.pitch, p.twist, p.roll, 'YXZ'));
   j.waist = spin(V(0, 0.15, 0), -p.pitch * 0.6, p.twist * 0.5, p.roll * 0.5).add(j.pelvis); j.chest = torso(V(0, B.spine, 0)); j.neck = torso(V(0, B.spine + 0.05, -0.01));
-  j.headTop = spin(V(0, B.neck + B.head, -0.02), -p.pitch * 0.35 - p.head, p.look, p.cock || 0).add(j.neck);
+  j.headTop = spin(V(0, B.neck + B.head, -0.02), -p.pitch * 0.35 - p.head, face(p), p.cock || 0).add(j.neck);
+  { const up = dir(j.headTop.clone().sub(j.neck)), right = V(Math.cos(face(p)), 0, -Math.sin(face(p))), x = dir(right.addScaledVector(up, -right.dot(up))), lean = Math.asin(clamp(x.dot(torso(V(0, 1, 0)).sub(j.pelvis)), -1, 1)), much = Math.abs(lean) - 0.7; if (much > 0) j.headTop = j.neck.clone().add(j.headTop.sub(j.neck).applyAxisAngle(up.clone().cross(x), Math.sign(lean) * much)); } // her head tips to one side only as far as a neck does
   const inner = (v) => v.clone().sub(j.pelvis).applyQuaternion(turn.clone().invert()); j.skull = inner(j.neck.clone().lerp(j.headTop, 0.53));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const h = p['hand' + s];
     taut = s === 'LR'[HANDS.hook] ? p.taut || 0 : 0; const a = solveArm(k, inner(V(h.x * 0.88, h.y - 0.08, h.z * 0.9)), p['elbow' + s], j.skull, swing, p.gripping ? dir(p['blade' + s].clone()).applyQuaternion(turn.clone().invert()).multiplyScalar(p.gripping) : null);
     j['collar' + s] = torso(V(k * 0.045, B.spine - 0.04, -0.01)); for (const n of ['shoulder', 'elbow', 'wrist']) j[n + s] = torso(a[n]); j['hinge' + s] = a.hinge.applyQuaternion(turn);
-    j['hip' + s] = spin(V(k * B.hip, -0.04, 0), 0, p.twist * p.hips).add(j.pelvis);
-    const leg = solveLeg(k, j['hip' + s], p['foot' + s].clone().add(V(0, 0.08, 0)), p.twist * p.hips); j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
-    j['toe' + s] = leg.end.clone().add(spin(V(k * 0.05, -0.05 - p.toe * 0.13, -0.17 + p.toe * 0.1).lerp(V(k * 0.02, 0.17, -0.03), p['sole' + s] ?? p.sole).lerp(V(k * 0.03, -0.03, 0.17), (p.tuck || 0) * (k < 0 ? 1 - (p.planted || 0) : 1)), 0, p.twist * p.hips * 0.6));
+    j['hip' + s] = spin(V(k * B.hip, -0.04, 0), 0, seat(p)).add(j.pelvis);
+    const leg = solveLeg(k, j['hip' + s], p['foot' + s].clone().add(V(0, 0.08, 0)), seat(p)); j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
+    j['toe' + s] = leg.end.clone().add(spin(V(k * 0.05, -0.05 - p.toe * 0.13, -0.17 + p.toe * 0.1).lerp(V(k * 0.02, 0.17, -0.03), p['sole' + s] ?? p.sole).lerp(V(k * 0.03, -0.03, 0.17), (p.tuck || 0) * (k < 0 ? 1 - (p.planted || 0) : 1)), 0, seat(p) * 0.6));
   }
+  { const across = j.hipR.clone().sub(j.hipL), hips = axes(across, j.waist.clone().sub(j.pelvis)); for (const [s, k] of [['L', -1], ['R', 1]]) { const at = j['ankle' + s], knee = kneeFor(j['hip' + s], j['knee' + s], at, hips, k); if (knee) j['knee' + s] = knee; const shin = dir(at.clone().sub(j['knee' + s])), foot = j['toe' + s].clone().sub(at), by = footFor(shin, foot, shin.clone().applyQuaternion(hips).z, SOLE); if (by) foot.applyAxisAngle(...by); const round = toesFor(j['hip' + s], j['knee' + s], at, foot, 0.85); if (round) foot.applyAxisAngle(...round); j['toe' + s] = at.clone().add(foot); } }
   j.skullAt = j.neck.clone().lerp(j.headTop, 0.53); for (const s of ['L', 'R']) { const fore = dir(j['wrist' + s].clone().sub(j['elbow' + s])); j['grip' + s] = j['wrist' + s].clone().addScaledVector(fore, 0.05); j['knuckle' + s] = j['wrist' + s].clone().addScaledVector(fore, 0.09);
     j['haft' + s] = haft(p['blade' + s], j['grip' + s], fore, j.skullAt); const g = hold(swing && swing.grip[s], fore, j['hinge' + s], j['haft' + s], p['edge' + s], swing && swing.rate || { turn: 9 }); j['edge' + s] = g.edge; j['thumb' + s] = g.thumb; if (swing) swing.grip[s] = g.was; }
   return j;
@@ -797,7 +803,7 @@ export class PlayerArt {
       if (!apartNow) { const step = !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
       const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, cutting ? 0.3 : 0.38));
     } if (this.boards && !p.grabbed && !st) { const now = { L: shown.handL, R: shown.handR }; j = this.clearOf(p, j, shown, now, dt, () => { this.elbows = { at: { ...before.at }, pull: { ...before.pull }, grip: { ...before.grip }, most: 32 * hers, rate: turns }; return this.joints = joints(shown, this.elbows); }); pos.copy(this.group.position); }
-    this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
+    this.body.pose(j, { pelvis: seat(o), chest: o.twist, head: face(o) });
     this.blades.forEach((g, i) => {
       const s = i ? 'R' : 'L', side = i ? 1 : -1, r = this.ropes[i], d = j['haft' + s]; g.position.copy(j['grip' + s]);
       g.quaternion.copy(facing(d, j['edge' + s]));

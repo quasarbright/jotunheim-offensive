@@ -15,11 +15,18 @@ const legOff = (t, c, k) => past(turned(t, c, -1, k), -LEG.in, LEG.out + LEG.wid
 
 // Turns the joint between `a` and `c` round the line through them until `off` says it's right, the short way.
 function swing(a, b, c, frame, off, k) {
-  const line = c.clone().sub(a), L = line.length(); if (L < 1e-3) return null; line.divideScalar(L); const out = flat(b.clone().sub(a), line); if (out.length() < 0.12) return null; const mid = a.clone().addScaledVector(line, b.clone().sub(a).dot(line));
+  const line = c.clone().sub(a), L = line.length(); if (L < 1e-3) return null; line.divideScalar(L); const out = flat(b.clone().sub(a), line); if (out.length() < 0.016 * (a.distanceTo(b) + b.distanceTo(c))) return null; const mid = a.clone().addScaledVector(line, b.clone().sub(a).dot(line));
   const at = (w) => mid.clone().add(out.clone().applyAxisAngle(line, w)), bad = (w) => { const m = at(w); return off(dir(m.clone().sub(a)).applyQuaternion(frame), dir(c.clone().sub(m)).applyQuaternion(frame), k); };
   let least = bad(0); if (least <= 0) return null; let best = 0; for (let w = 0.1; w <= 3.15; w += 0.1) for (const s of [w, -w]) { const b2 = bad(s); if (b2 < least - 0.02) { least = b2; best = s; } if (b2 <= 0) { let lo = s - 0.1 * Math.sign(s), hi = s; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (bad(m) > 0) lo = m; else hi = m; } return at(hi); } }
   return best ? at(best) : null;
 }
+// A knee where a person's could be, for a leg whose hip and foot stay put. `null` when it's fine.
+export const kneeFor = (hip, knee, ankle, frame, k) => swing(hip, knee, ankle, frame, legOff, k);
+export { axes };
+// A foot follows its shin: how far (radians) it has to turn about the ankle, and round what. `down`, `up` and `lying`: how far it points, how far it bends up, and how far when the shin lies back.
+export function footFor(shin, foot, back, { down, up, lying }) { const a = shin.angleTo(foot), to = Math.min(Math.max(a, down), up - (up - lying) * smooth((back - 0.72) / 0.23)), n = shin.clone().cross(foot); return Math.abs(to - a) > 1e-3 && n.lengthSq() > 1e-6 * foot.lengthSq() ? [n.normalize(), to - a] : null; }
+// And its toes point no more than so far away from where the knee does: how far they have to come round the shin.
+export function toesFor(hip, knee, ankle, foot, round) { const c = dir(ankle.clone().sub(knee)), ahead = flat(c.clone().cross(dir(knee.clone().sub(hip))).cross(c), c), toe = flat(foot, c); if (ahead.length() < 0.4 || toe.length() < 0.6 * foot.length()) return null; const w = about(c, ahead, toe), much = (Math.abs(w) - round) * smooth((Math.PI - Math.abs(w)) / 0.7); return much > 0 ? [c, -Math.sign(w) * much] : null; }
 export function sound(j) {
   const chest = axes(j.shoulderR.clone().sub(j.shoulderL), j.chest.clone().sub(j.pelvis)), hips = axes(j.hipR.clone().sub(j.hipL), j.waist.clone().sub(j.pelvis));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
@@ -29,8 +36,8 @@ export function sound(j) {
     const fore = dir(wr.clone().sub(j['elbow' + s])), hand = j['fingers' + s].clone().sub(wr), a = fore.angleTo(hand); if (a > WRIST) { const n = fore.clone().cross(hand); if (n.lengthSq() > 1e-6) j['fingers' + s] = wr.clone().add(hand.applyAxisAngle(n.normalize(), WRIST - a)); }
     const knee = swing(j['hip' + s], j['knee' + s], j['ankle' + s], hips, legOff, k); if (knee) { j['calf' + s]?.add(knee.clone().sub(j['knee' + s]).multiplyScalar(0.3)); j['knee' + s] = knee; }
     // A foot follows its shin: bent up no further than it goes, and with the shin lying back, as when he kneels, it lies back too.
-    if (j['toe' + s] && j['heel' + s]) { const at = j['ankle' + s], c = dir(at.clone().sub(j['knee' + s])), foot = j['toe' + s].clone().sub(j['heel' + s]), a = c.angleTo(foot), back = c.clone().applyQuaternion(hips).z, most = FOOT.up - (FOOT.up - FOOT.lying) * smooth((back - 0.72) / 0.23), to = Math.min(Math.max(a, FOOT.down), most); if (Math.abs(to - a) > 1e-3) { const n = c.clone().cross(foot); if (n.lengthSq() > 1e-4) for (const q of ['toe', 'heel']) j[q + s] = at.clone().add(j[q + s].clone().sub(at).applyAxisAngle(n.normalize(), to - a)); }
-      const ahead = flat(at.clone().sub(j['knee' + s]).cross(at.clone().sub(j['hip' + s])).cross(c), c), toe = flat(j['toe' + s].clone().sub(j['heel' + s]), c); if (ahead.length() > 0.45 * at.distanceTo(j['knee' + s]) && toe.length() > 0.6 * foot.length()) { const w = about(c, ahead, toe) , much = (Math.abs(w) - FOOT.round) * smooth((Math.PI - Math.abs(w)) / 0.7); if (much > 0) for (const q of ['toe', 'heel']) j[q + s] = at.clone().add(j[q + s].clone().sub(at).applyAxisAngle(c, -Math.sign(w) * much)); } }
+    if (j['toe' + s] && j['heel' + s]) { const at = j['ankle' + s], c = dir(at.clone().sub(j['knee' + s])), bend = footFor(c, j['toe' + s].clone().sub(j['heel' + s]), c.clone().applyQuaternion(hips).z, FOOT); if (bend) for (const q of ['toe', 'heel']) j[q + s] = at.clone().add(j[q + s].clone().sub(at).applyAxisAngle(...bend));
+      const by = toesFor(j['hip' + s], j['knee' + s], at, j['toe' + s].clone().sub(j['heel' + s]), FOOT.round); if (by) for (const q of ['toe', 'heel']) j[q + s] = at.clone().add(j[q + s].clone().sub(at).applyAxisAngle(...by)); }
   }
   return j;
 }
