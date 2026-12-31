@@ -26,7 +26,7 @@ export class MenuScene {
   hold(i) {
     const p = this.game.player, s = this.shot, [x, y, z, turn, pitch] = s.path[i], cut = i >= s.cut;
     p.slashSide = p.slice.side = s.side; p.slice.tilt = p.slice.yaw = p.slice.cross = 0; p.slice.pitch = pitch; p.slice.was = { ...p.slice, was: null }; p.slashTarget = null; p.pos.set(x, y, z); p.prevPos.copy(p.pos); p.rot.setFromAxisAngle(V(0, 1, 0), turn); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel)); p.grounded = false;
-    p.primed = p.heldSlash = !cut; p.heavy = true; p.slash = cut ? (i - s.cut) * TICK : -1; p.cutHands = [cut, cut];
+    p.primed = p.heldSlash = !cut; p.winds = [1, 1]; p.slash = cut ? (i - s.cut) * TICK : -1; p.cutHands = [cut, cut];
   }
   // The models are run until they settle into the pose, through the cut itself, and after that only the camera is set, so it fits a window that changes size.
   frame(view) {

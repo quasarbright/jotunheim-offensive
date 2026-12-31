@@ -1,5 +1,4 @@
 // The keys: what each one does, which one it is now, and what to call it. Changes are kept in this browser.
-import { RUSH } from './config.js';
 export const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 export const ACTIONS = [
   { id: 'forward', name: 'Move Forward', code: 'KeyW' },
@@ -7,10 +6,9 @@ export const ACTIONS = [
   { id: 'left', name: 'Move Left', code: 'KeyA' },
   { id: 'right', name: 'Move Right', code: 'KeyD' },
   { id: 'jump', name: 'Jump', code: 'Space' },
-  { id: 'rush', name: RUSH.name, code: 'KeyQ' },
   { id: 'hook', name: 'Hook', code: 'Mouse2' },
-  { id: 'slash', name: 'Slice', code: 'Mouse0' },
-  { id: 'slash2', name: 'Slice (Alternate)', code: 'KeyF' },
+  { id: 'slash', name: 'Slash', code: 'Mouse0' },
+  { id: 'slash2', name: 'Slash (Alternate)', code: 'KeyF' },
   { id: 'stop', name: 'Stop Reeling', code: 'KeyC' },
 ];
 const SAVED = 'jotunheim.keys', now = new Map(), heard = new Set();
@@ -30,7 +28,6 @@ function load() {
   reset(); let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { /* private mode, or something else wrote there */ }
   if (!saved || typeof saved !== 'object') return;
   if (!saved.hook && (saved.hookL || saved.hookR)) saved = { ...saved, hook: saved.hookR, slash: 'Mouse0', slash2: saved.slash }; // from when there were two hooks. Your own slice key becomes the second one
-  if (!saved.rush) { const taken = ACTIONS.map((a) => plain(saved[a.id] || a.code)); saved = { ...saved, rush: ['KeyQ', 'KeyE', 'KeyR', 'Shift', 'KeyX'].find((c) => !ACTIONS.some((a, i) => a.id !== 'rush' && taken[i] === c)) }; } // newer than your own keys, so it takes one that's free
   for (const a of ACTIONS) { const c = saved[a.id]; if (typeof c === 'string' && !refuse(c)) now.set(a.id, c); }
   if (new Set(now.values()).size < ACTIONS.length) reset(); // two actions on one key can't have come from here
 }

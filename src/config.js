@@ -84,7 +84,7 @@ export const DRAG = { near: 1.15, lose: 1.35, slow: 3, up: 2 };
 // A corner she'd clear by moving out at most `most` m doesn't stop her: she moves round it, starting `ahead` seconds before and done `clear` m short of it. `body` is how wide she is, `speed` the least she must be flying at.
 export const CORNER = { most: 0.65, ahead: 0.2, clear: 1.6, body: 0.32, speed: 8 };
 
-export const HOOK = { speed: 250 };
+export const HOOK = { speed: 250, sweep: { gap: 0.12, at: 30, most: 40 } }; // `sweep`: held with nothing caught yet, the crosshair is checked every `gap` meters of the way it went since the last step, a turn counted at `at` meters off, in no more than `most` places
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
 // A hook in flat ground (its normal points up at least this much) lets go once you're standing this near (m) to it.
@@ -93,11 +93,15 @@ export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down:
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
-// A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, 1 being exactly there. `surge` is more on top, gone again within `time` seconds.
+// A dash is one kick. `carry` is the share of her speed that a W or S dash takes along, by the angle (radians) between the way she flies and the way she dashes: ((1 + cos) / 2) ** `turn`, so all of it straight ahead, 85% at 45 degrees, half at 90, 15% at 135 and none straight back. A higher `turn` keeps less.
+// `out` is what the dash adds on top, all of it up to the first speed of `fades` and none past the second, counted from the speed she keeps that way, so a dash back the way she came still sends her off. `surge` is more for a moment, gone again within `time` seconds.
+// Mike: "We definitely need to nerf dashes", "something based on angle or dot product".
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
-// `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is, since at 3 she could burst up forever and never come down, and at 4 a player who only dashes still scored more than one who mixes in the hook. None while she holds a slash. `cut` and `kill`: how many a hit gives. Mike: "let's make runes more expensive. 2 runes for a kill, 1 rune for a cut, and you also get them slowly over time".
+// `back`: how fast the runes come back by themselves, out of `tank` a second: one every 6 s, wherever she is. None while she holds a slash. `cut` and `kill`: how many a hit gives.
 // `runes`: how many she has. The game as it is gives her all six, three on the back of her belt and three in front. The full game is to start with the three on the back. A full `tank` is all of them, and each costs `cost`.
-export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.045, back: 100 / 18, cut: 1, kill: 2, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, aim: 5, turn: 1, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65 }; // `off`: how far up a dash from the ground has to point (its rise, about 2.5 degrees) to leave it instead of skimming into a slide. `safe`: nothing can hurt or grab her for this long after a dash starts, and she's drawn see-through for just as long (src/art/thin.js)
+export const BURST = { runes: 6, get tank() { return this.runes * this.cost; }, cost: 100 / 3, off: 0.045, back: 100 / 18, cut: 1, kill: 1, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16 }, surge: 16, fades: [20, 40], turn: 1, aim: 5, time: 0.2, safe: 0.2, hold: 0.45, show: 0.65,
+  carry(cos) { return ((1 + cos) / 2) ** this.turn; },
+  push(kept, key) { const [from, to] = this.fades; return (this.out[key] ?? this.out.level) * Math.min(1, Math.max(0, (to - kept) / (to - from))); } }; // `off`: how far up a dash from the ground has to point (its rise, about 2.5 degrees) to leave it instead of skimming into a slide. `safe`: nothing can hurt or grab her for this long after a dash starts, and she's drawn see-through for just as long (src/art/thin.js)
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
@@ -106,12 +110,11 @@ export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
 // Coming down into a slide she keeps her speed along the ground, and this much of what falling added to it.
 export const SLIDEIN = 0.6;
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { rise: 0.64, low: 0.17, straight: 0.42 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: where you look, or the way S, A or D say, never flatter than `rise` (40 degrees) by the keys, or `low` by the crosshair, with as much of the speed she landed with as that one gives and a burst's surge. `straight`: how long she flies stretched out before she whips over. `hold`: how long the picture stops as a hard one hits (s)
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { rise: 0.64, low: 0.17, straight: 0.42, top: 24 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: where you look, or the way S, A or D say, never flatter than `rise` (40 degrees) by the keys, or `low` by the crosshair, with as much of the speed she landed with as that one gives and a burst's surge, and never more than `top` m/s of it upward, about 30 m. `straight`: how long she flies stretched out before she whips over. `hold`: how long the picture stops as a hard one hits (s)
 
-// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both, so a full charge calls it back.
+// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. Hooked, she cuts with that one alone.
 export const HANDS = {
   hook: 1,     // by hand, 0 left and 1 right
-  late: 0.2,   // letting go of the hook this long (s) after the slash still counts: the axe snaps back onto her arm and joins the swing
   busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };
 
@@ -123,10 +126,9 @@ export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2
 export const SLASH = {
   dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts
-  windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
-  super: 1.2,              // held this long with no hook out the whole time, it's Supercharged: blue, and worth a bonus. A hook thrown at any moment of it keeps it to a full charge
-  taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
-  nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
+  windup: 0.3, holds: 2, // every slash winds up this long, each hand for itself, and held this long she swings by herself. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes", "swing by itself after 2s"
+  one: 1.2, wide: 1.5, // how much further than REACH a slash with one axe cuts, and one with both
+  blade: 1.6, thick: 1.4, across: 0.12, // what the axes go through (`brush` in game.js): how far out they reach from her middle (m, measured on the figure), how far off the plane of the swing still counts, and how long (s) they take to cross in front of her
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
   meets: 0.06,             // in Focus a swing let go on a red circle lasts this much longer (s) than she takes to get there
   sees: [0.1, 0.8],        // a full charge marks another giant this long (s) before it's in reach: red with the first, white with the second
@@ -136,7 +138,7 @@ export const SLASH = {
   lands: 0.04,             // what a cut hits is settled when you let go, and it breaks this much later, as the blades get there
   range: 30,
   ahead: 0.7, look: 0.1,   // a full charge goes for the neck if her flight comes close enough to it within this long (s), checked this often
-  tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
+  tilt: [6, 62], tiltSpeed: [4, 13], steepest: 1.4, follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
 // Chopping a pine, which takes one slash: how far from its bark a swing reaches. `low` is the lowest cut, just over the
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
@@ -146,38 +148,28 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then stunned for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 6, wall: { from: 2, back: 0.6, least: 5 } }; // `wall`: going into one faster than `from` she comes off it with `back` of that speed, and never less than `least`. The time is for all of it, in the air and on the ground
 
-// Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
-// And time runs at `rate` as the blades go in. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { blue: 2, slow: 1.1, rate: 0.4 }; // `blue`: from which kill in a row on the next charge is Supercharged. `slow`: the most real seconds time runs slow while the blades are on their way into a neck
-// Focus: after a kill, a slam or a hard landing she turns blue, time runs at `rate`, and she has one strong move: the Focus Follow-Up (any burst takes all her speed that way) or the Focus Jump (the big flip).
-// It lasts longer the faster she went in: `least` real seconds up to speed `from`, `most` at `to`, and never under `jump` for a jump, the last `ease` of them on the way back to full speed. `span` is that, and `lasts` the same in the game's own time.
-// `park`: a move of hers in it brings time back to full speed, and a charged attack with the charge Focus gave her slows it again for `attack` real seconds, or what was left if that's more, until the swing is over. Mike: "plenty of time in the slow-mo mode, both when you're about to do a dash and also when you're charging up". The rate is low so that she doesn't fall or fly much further in all that time. `over`: what ends it for good. `again`: which kills leave a second Focus for that charged attack, 'charged' for any full charge (Mike, 12-27, to try: "Let's try putting back any fully charged kill counts"), 'super' for one she held to Supercharged herself (not a streak's or Berserk's) or 'shattered' for that rank and up. Mike: "for any kill, you get the dash, but you only get the second slowmo if it was a supercharge kill, or maybe just a shattered?". `grace`: how much later a double tap still counts, for slower hands. `through`: how long any burst goes straight through dead giants.
-// Letting go of a slash within `window` of her own seconds of it turning Supercharged. `rage`: it's a Berserk attack.
-export const PERFECT = { window: 0.15, rage: true };
-export const FOCUS = { rate: 0.3, least: 1, most: 2.5, attack: 1.8, from: 20, to: 70, jump: 1.6, ease: 0.3, grace: 0.3, through: 0.6, again: 'charged', park: ['burst', 'jump', 'walljump'], over: ['fire'],
-  span(speed, how) { return Math.max(how === 'jump' ? this.jump : 0, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
+// Focus: a hard landing or a wall slam turns her blue and time runs at `rate`, for the big jump off it. Mike, 2026-12-31: the only slow motion there is, "slowmo after kill gone".
+// It lasts longer the faster she went in: `jump` real seconds at least, `most` at speed `to`, the last `ease` of them on the way back to full speed. `span` is that, and `lasts` the same in the game's own time. `over`: her moves that end it. `through`: how long a dash goes right through what's dead.
+export const FOCUS = { rate: 0.3, least: 1, most: 2.5, from: 20, to: 70, jump: 1.6, ease: 0.3, through: 0.6, over: ['burst', 'jump', 'walljump', 'fire'],
+  span(speed) { return Math.max(this.jump, this.least + (this.most - this.least) * Math.min(1, Math.max(0, (speed - this.from) / (this.to - this.from)))); },
   lasts(seconds) { return (seconds - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } };
-
-// Berserk (src/rush.js): infinite runes and Supercharged slashes for a while. `full`: the points that fill its circle, about seven kills by dash or eleven with the hook in a scripted run (Mike, when it was half that: "way too quickly"), a streak counting up to `streak` times. It fills by scoring alone, and not while they run. `time`: how many seconds they last.
-// `name` is what the screen calls it, and this is the only place it's written.
-// In it every slash is Supercharged at once, and its lightning jumps from a giant she kills to up to `most` others within `reach` meters that nothing solid hides, one every `gap` seconds. Mike: "only to nearby things", "a couple max per actual cut kill", "a little bit of staggering".
-export const RUSH = { name: 'Berserk', full: 11000, streak: 1.5, time: 20, leap: { most: 2, reach: 25, gap: 0.07 } };
+// Hits that a warrior's armor takes, each piece for itself. A slash has one for each axe in it. Mike: two-handed "maybe counts as 2 hits".
+export const ARMOR = { hits: 2 };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
 export const SCORE = { tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
-  base: 100, streak: 5, fire: 3, blaze: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points. From `fire` in a row she burns, and from `blaze` she burns blue and every slash is Supercharged. When the time runs out blue drops to `fire`, and that to nothing
+  base: 100, streak: 5, fire: 3, blaze: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points. From `fire` in a row she burns, and from `blaze` she burns blue. When the time runs out blue drops to `fire`, and that to nothing
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   air: { from: 2, points: 50, most: 250, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
   // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
-  move: { slide: 400, wall: 400, dash: 300, jump: 200, followup: 100 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash, a Focus Jump or a Focus Follow-Up. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
+  move: { slide: 400, wall: 400, dash: 300, jump: 200 }, // for the move that carried her into it, the last one only: a jump out of a slide or off a wall with nothing else after it, a dash or a Focus Jump. Mike on the first two: "probably want that higher score than dashes and stuff". With the hook it's nothing. Mike: "a regular dash should be worth more", "Grapple hook kill worth less than all those"
   far: { from: 15, points: 6, most: 500, off: 12 }, // Long Shot: this many points a meter for a kill that far down the line of the dash or Focus Jump that took her there, with nothing in between, and the neck within `off` degrees of the way she set out
   stunt: { points: 200, from: 2.5 }, // Stunt Jump: on top of the slide's, when it left a slope or something higher than `from` meters
   friendly: 600, // for getting the laser giant to burn another enemy. Mike: "you could trick him into lasering people"
   hex: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
   gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
   warrior: 300, stealth: 200, camped: 200, // `camped`: still climbing out of the ground, in place of stealth. Mike: "spawn camped". The others are for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
-  super: 300, // for a kill with a Supercharged slash, for each giant it kills
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
   frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing
@@ -185,7 +177,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
   show: 100, great: 700, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
-  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 2, /* how hard they go off: 1 is strong, 2 is the wilder one, which Mike picked */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
+  hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ blasts: 2, /* how many pieces go off, and his head with them. Every piece was too much. Mike: "the pulverized effect where you have the million explosions was too much" */ pop: 2, /* how hard they go off: 1 is strong, 2 is the wilder one, which Mike picked */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 8 * level, ice: (level) => 8 + 3 * level }; // `level`: how many hearts were gone when it got her. Mike: "the lower your health is, the harder it is to mash out of stuff"
 
@@ -226,11 +218,11 @@ export const GIANT = {
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them
 };
 
-// The laser giant (src/starer.js), on top of the wall or on a roof. In seconds: `first` before he first looks for you, `wake` while his own eyes shut and the third one opens, `aim` for the thin light to grow while it follows you, `hold` while it stands still, `fire` for the beam, `rest` between two. `hurt`: how long he rests after a cut.
-// `dodge`: at this speed (m/s) and over, the beam never gets you. It was 48, where the picture starts to shake; Mike: "the laser should miss you when you're going a little bit slower" (2026-12-27). `hunt`, `swing`: how quickly it closes in on you, and swings round to your other side. `sweep`: how fast the beam comes after you, `miss` how far from you it burns past, `width` how near is a hit.
+// The laser giant (src/starer.js), on top of the wall or on a roof. In seconds: `first` before he first looks for you, `wake` while his own eyes shut and the third one opens, `aim` for the thin light to grow while it follows you, `hold` for the quiet just before, `fire` for the beam, `rest` between two. `hurt`: how long he rests after a cut.
+// `dodge`: at this speed (m/s) and over, the beam never gets you. It was 48, where the picture starts to shake; Mike: "the laser should miss you when you're going a little bit slower" (2026-12-27). `hunt`, `swing`: how quickly it closes in on you, and swings round to your other side. `sweep`: how fast the beam comes after you, a little over `dodge`, and `track` how fast the thin light does before it (m/s), `miss` how far from you it burns past, `width` how near is a hit.
 // `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians). `eye`: how far his eye turns in his head, 30 degrees, and `turn` how fast his head comes round (radians a second).
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
-export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 62, hunt: 26, swing: 8, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, round: 2.3, /* on a wall he can look over his shoulder this far round, and never straight behind */ eye: 0.52, turn: 1.4,
+export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 44, track: 100, hunt: 26, swing: 8, miss: 3.6, width: 1.7, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, round: 2.3, /* on a wall he can look over his shoulder this far round, and never straight behind */ eye: 0.52, turn: 1.4,
   come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70, roof: 0.5,
   tip: { to: 1.32, pull: 5, thud: 0.8, up: 1.7 } }; // `roof`: how often he sits on a house instead of the wall. `tip`: over on his side with a hand gone: how far (rad), how hard he's pulled over, the thud, and how long (s) he takes to sit up again
 
@@ -246,8 +238,8 @@ export const TURN = 4;
 export const HUNT = { start: 20, gain: 7.5, most: 70, turn: 2.6, more: 0.9, life: 9, back: { speed: 320, turn: 26 } };
 // Sending things back (src/parry.js). Her spell goes after whoever is within `off` degrees of her aim, up to `far` meters off. The beam goes straight, to a part within `off` degrees or `near` meters of her aim. `neck`: the neck counts as this much nearer to her aim than it is.
 // `reach`: how near his beam has to be (m), `late`: how long after the slash it still counts, `lasts`: how long the beam then goes on at least (s). `hits`: how near the spell has to get (m), `tires`: when it stops missing him (s), `gone`: when one with nobody to chase is over (s).
-// `window`: a slash has to be going at some moment of this long (s), from when the laser comes out of his eye, or up to when her spell gets to you. The same for both and for every slash. Mike: "Laser parry window should be same size as other. All windows same size". `meets`: at most this long for a spell to reach the blades, `blade` meters out. `freeze`: how long the picture stops as they meet, and nothing runs slow after it. Mike: "parry should have a very short freeze frame no slow mo".
-export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, window: 0.15, meets: 0.06, blade: 2.2, freeze: 0.1, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 2, body: 0.4 }, tires: 2.5, gone: 4 };
+// `window`: a slash has to be going at some moment of this long (s), from when the laser comes out of his eye, or up to when her spell gets to you. The same for both and for every slash. Mike: "Laser parry window should be same size as other. All windows same size". `meets`: at most this long for a spell to reach the blades, `blade` meters out. `strike`: how far into a slash (s) her axes are out in front, so that's when they meet it. `after`: how long after that the beam goes back out. `freeze`: how long the picture stops as they meet, and nothing runs slow after it. Mike: "parry should have a very short freeze frame no slow mo".
+export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, window: 0.15, meets: 0.06, blade: 2.2, strike: 0.05, after: 0.04, freeze: 0.1, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 2, body: 0.4 }, tires: 2.5, gone: 4 };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
 // A block of ice she can tap her way out of takes `STRUGGLE.ice` taps, fewer than a hand, because she's falling meanwhile. It melts by itself after `melts` seconds. `crash`: a hit that takes more speed than this (m/s) breaks it and costs `HEARTS.crash`.
 // In a giant's hand the ice comes first, and his clock runs at `held` of its speed meanwhile. `safe`: a moment after breaking out when nothing gets her.

@@ -1,10 +1,10 @@
-// The kill above Shattered. He bursts like Shattered does, every piece of him turns white and glows as it flies, and then each one goes off by itself in a white star, a shock wave, splinters of light and
-// snow smoke that's gone again before the next giant.
+// The kill above Shattered. He bursts like Shattered does, every piece of him turns white and glows as it flies, and then his head and the biggest two go off one after another in a white star, a shock wave, splinters of light and
+// snow smoke that's gone again before the next giant. The rest cool down to ice again.
 import { THREE, V, clamp01 } from '../math.js';
 import { RANK } from '../config.js';
 
 // How white the pieces are, `t` seconds after he burst.
-export const whiten = (t) => { const u = clamp01(t / RANK.fuse); return { frost: 2 * clamp01(u * 4), lit: 1 + 2.4 * u * u }; };
+export const whiten = (t) => { const u = clamp01(t / RANK.fuse), k = 1 - clamp01((t / RANK.fuse - 1.3) / 1); return { frost: 2 * clamp01(u * 4) * k, lit: 1 + 2.4 * u * u * k }; };
 // The blue light round a white piece, so it stands out in front of snow. It always faces you, and grows as the piece heats up.
 const DISC = new THREE.CircleGeometry(1, 24), LIGHT = new THREE.MeshBasicMaterial({ userData: { shine: true }, color: 0x3a86c4, vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
 DISC.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: DISC.attributes.position.count }, (_, i) => Array(3).fill(i ? 0 : 1)).flat(), 3));

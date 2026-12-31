@@ -1,5 +1,5 @@
 // Sending things back: any slash meets the laser giant's beam or the witch's spell, and it goes where she aims.
-// The beam goes there in a straight line and hits like a Supercharged slash. The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
+// The beam goes there in a straight line and hits like a slash with both axes. The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
 import { V, dir } from './math.js';
 import { TICK, PARRY, SLASH } from './config.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
@@ -9,7 +9,7 @@ const RAD = Math.PI / 180, SIDES = ['L', 'R'];
 // Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries."
 export const parries = (p) => p.attacking;
 // Whether a slash let go now, or tapped now, is going at some moment of a window that opens in `due` seconds (it's open already below 0).
-export const inTime = (p, due) => { const wind = p.primed ? Math.max(0, SLASH.windup - p.wound) : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + SLASH.releaseTime * 0.85; };
+export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + SLASH.releaseTime * 0.85; };
 // What can be cut off him from afar. His head goes for his neck.
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });
@@ -43,9 +43,13 @@ export function checkBeams(game) {
   const p = game.player;
   for (const t of game.giants) {
     if (t.perched && !t.aloft && !t.dead) burnsOthers(game, t); if (t.back && (t.back.left -= TICK) <= 0) t.back = null; // it goes on from where she met it. Mike: "the start should be fixed in space"
-    if (!t.perched || t.aloft || t.dead || t.back || p.grabbed || p.frozen || !parries(p) || !meets(t, p)) continue;
-    const { to, hit } = beamed(game), from = p.pos.clone(), way = dir(to.clone().sub(from)); t.burned = true; t.left = Math.max(t.left, PARRY.lasts); t.back = { from, to, left: t.left };
-    paid(game, t, from.clone().addScaledVector(dir(t.source.sub(from)), 1), way, { beam: true }); game.emit('beamback', { giant: t, from, to: to.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, hit.part, way, t);
+    if (!t.perched || t.aloft || t.dead || t.back || p.grabbed || p.frozen) { t.caught = null; continue; }
+    // First her axes get to it, and that's when the picture stops. Then it goes back out, and only then does it hit anything. Mike: "the parry freeze frame should be at the moment of contact ... the moment your axe hits the projectile, not the moment that it hits them".
+    if (!t.caught) { if (!parries(p) || !meets(t, p)) continue; t.caught = { in: Math.max(0, PARRY.strike - p.slash), met: false }; p.aimSlice(p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1)); }
+    const c = t.caught; if (c.in > 1e-6) { c.in -= TICK; continue; }
+    if (!c.met) { c.met = true; c.in = PARRY.after; t.burned = true; paid(game, t, p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1), dir(t.source.sub(p.pos)), { beam: true }); continue; }
+    const { to, hit } = beamed(game), from = p.pos.clone(), way = dir(to.clone().sub(from)); t.caught = null; t.left = Math.max(t.left, PARRY.lasts); t.back = { from, to, left: t.left };
+    game.emit('beamback', { giant: t, from, to: to.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, hit.part, way, t);
   }
 }
 // What of him a line from `a` to `b` cuts, going through any part of his body: the neck if it's over that or his head, else what can be cut nearest to it. `wide`: how thick the line is.

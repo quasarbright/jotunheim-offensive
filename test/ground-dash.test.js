@@ -22,6 +22,6 @@ test('With no rune it says so, and up is still a jump', () => {
 test('Out of a slide, a dash aimed even a little up lifts her off, and one aimed level or down slides on', () => {
   for (const v of [25, 40, 60]) for (const [deg, up] of [[-4, false], [0, false], [4, true], [8, true], [15, true]]) {
     const g = fresh(V(0, 1.03, 110)), p = g.player, a = deg * Math.PI / 180, look = V(0, Math.sin(a), -Math.cos(a)); g.spawning = false; p.vel.set(0, -2, -v); run(g, 20, () => ({ y: 1, look })); assert.ok(p.sliding); let high = 0;
-    run(g, 40, (i) => { high = Math.max(high, p.pos.y); return { y: 1, look, taps: i === 0 || i === 6 ? ['w'] : i === 3 ? ['W'] : [] }; }); assert.equal(high > 1.6, up, `${v} m/s, ${deg} degrees: up to ${high}`);
+    run(g, 40, (i) => { high = Math.max(high, p.pos.y); return { y: 1, look, taps: i === 0 || i === 6 ? ['w'] : i === 3 ? ['W'] : [] }; }); assert.equal(high > 1.35, up, `${v} m/s, ${deg} degrees: up to ${high}`);
   }
 });

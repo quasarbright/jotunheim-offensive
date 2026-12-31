@@ -10,7 +10,7 @@ export const WORDS = { killed: 'Killed', chip: 'Chipped', melted: 'Melted', iced
 // How a run ended, in a word: on the screen, in a replay and on the clips board.
 export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', frozen: 'Frozen' })[how] || 'Eaten';
 // The small line under it. Mike's words for the leg, both legs, the hand and the frenzy.
-export const SMALL = { chip: 'Not fully charged. One more cut kills it', knee: 'Having second thoughts about standing', sit: 'Sitting this one out', chilled: 'Not having a frenzy anymore, is he?', eyes: 'It can’t see you', evade: 'Hand down! Hand down!', sever: 'Hand down! Hand down!' };
+export const SMALL = { chip: 'One more cut kills it', knee: 'Having second thoughts about standing', sit: 'Sitting this one out', chilled: 'Not having a frenzy anymore, is he?', eyes: 'It can’t see you', evade: 'Hand down! Hand down!', sever: 'Hand down! Hand down!' };
 // Kills in a run, each within five seconds of the last: what lands above the rank. From seven on it stays Mega Kill, with the count beside it.
 export const MULTI = [null, null, 'Double Kill', 'Triple Kill', 'Quad Kill', 'Penta Kill', 'Hexa Kill', 'Mega Kill'];
 export const multi = (n) => MULTI[Math.min(n, MULTI.length - 1)] || null;

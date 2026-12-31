@@ -2,51 +2,43 @@
 
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
-- **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
-- **Run the line.** After a kill time slows for a moment, two runes come back and your axes stay charged for 1.9 seconds. One press of any direction bursts you that way with all your speed, forward being where you look. Look at the next neck, press W, and slash. Any other time a double tap of W turns all your speed to the crosshair too. Every kill within 5 seconds multiplies the next one's score.
+- **Run the line.** Every kill within 5 seconds multiplies the next one's score. A kill gives a rune back, and a dash costs one, so dash at the next neck: a double tap of W sends you at the crosshair with as much of your speed as was already going that way.
 - **Slice past, not into.** The speed you come in with is what pays. Bonking into the giant costs no points, but it does cost you speed for the next one, and passing beside the neck keeps it.
-- **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
-- **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
-- **Supercharge it.** Hold the slash on for 1.2 seconds with no hook out from start to finish and both axes turn blue. Every giant that slash kills pays 300 more, on top of the no-hook bonuses, and it reaches 1.8 times as far as a quick slash, where a full charge reaches 1.3. Hook at any moment and it drops back to a plain full charge.
-- **Eyes or neck.** In front of its face, aim decides which one you cut.
+- **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one slash takes both necks.
+- **Eyes or neck.** The axes take what they go through, and the neck goes first. To take the eyes, come in high enough that the neck is out of reach.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
-- **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
-- **Turn on the spot.** A backward burst goes exactly away from the crosshair with all your speed, so a dive past a giant turns into a flight straight back at its neck. Look down and it throws you up.
-- **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
-- **Swing one-handed.** With one hook out you can still cut eyes, legs and hands on the way past, without losing the rope.
-- **Let go and cut at once.** Drop the hook as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
+- **Dash out of a reach.** A giant's hand commits 0.55 seconds in. Dash when it draws back and it grabs air.
+- **Stop dead.** A dash keeps the share of your speed that already goes its way, so one straight back cancels a dive past a giant and sends you off at 16 the other way. Sideways keeps half.
+- **Cut the hand.** Let a slash go as a hand comes for you and the axe meets it, and you fly on. Mashing doesn't work.
+- **One axe or two.** On the hook you cut with one axe. It kills, but it's narrower and only cracks armor. Let go of the hook a third of a second before you get there and the other axe is ready too: wider, both legs at once, and straight through armor.
 - **Sneak up.** Giants hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
-- **Both heels.** Slide between a giant's legs with a full charge and one swing takes both. It sits down, and its neck is open from behind.
+- **Both legs.** Slide between a giant's legs with both axes ready and one swing takes both. It sits down, and its neck is open from behind.
 - **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth half.
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
 - **Hook the giant itself.** Hooks ride along with whatever they bit.
 - **Giants are walls.** Run up a leg and along the back, leap further up holding forward, or backflip off. It can still grab or bite you there, and going near the head means letting go of the climb.
 - **Trees in the way.** A blind giant's arms, or a giant falling dead, knock pines over the way they were hit.
-- **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again. Pulled all the way in, A, D, W and S swing you, and you leave with that speed.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
-- **Stunt jump.** Jump out of a slide or off a wall and kill with nothing else on the way, no hook, no burst, no landing: 400 more, the best any move pays. Off a slope or a roof the slide jump pays another 200.
-- **Dash in.** A kill straight out of a dash pays 300 more, out of a Focus Jump 200, out of a Focus Follow-Up 100, and off the hook nothing. The farther away the dash or jump began, the better: Long Shot pays 6 a meter from 15 meters on, up to 500, as long as you flew straight at him. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime, up to 250, and wall runs count as air. Cuts to eyes, hands and legs pay a quarter of the same.
+- **Stunt jump.** Jump out of a slide or off a wall and kill with nothing else on the way, no hook, no dash, no landing: 400 more, the best any move pays. Off a slope or a roof the slide jump pays another 200.
+- **Dash in.** A kill straight out of a dash pays 300 more, out of a Focus Jump 200, and off the hook nothing. The farther away the dash or jump began, the better: Long Shot pays 6 a meter from 15 meters on, up to 500, as long as you flew straight at him. Flying with no hook and no dash for 2 seconds or more pays Pure Airtime, up to 250, and wall runs count as air. Cuts to eyes, hands and legs pay a quarter of the same.
 - **Come at him from the front.** Head-On pays up to 300 for flying straight at his front, half from the side or from above, nothing from behind, and coming up at him from below less.
-- **Eyes or neck.** A full charge goes for the neck, from the front too, wherever your crosshair is. It only takes the eyes when it can't reach the neck from there. To take the eyes, let go before the charge is full.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
-- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way, and looking up you keep going up for as long as the wall does. A hook that's reeling pulls you its way too: on, up, down, and back again once you're well past it. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
+- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way, and looking up you keep going up for as long as the wall does. A hook that's reeling pulls you its way too: on, up, down, and back again once you're well past it. Look a little away and press Space for a kick nearly as strong as a dash, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
-- **Go Berserk.** Every kill and cut fills the circle between your runes, more in a streak, and about four good kills fill it. Press Q and for 8 seconds your runes never run out and every slash is Supercharged the moment you press it, even with the hook out. Each giant your axes kill sends red lightning on to the two nearest ones in the open, so start it with a few of them close together.
 - **Dash off the ground.** Double tap a direction on the ground or a roof and you shoot off low over the snow into a slide. Look well up and it throws you into the air.
-- **Down is where you look.** Nothing bursts straight down. Look at the spot and double tap W.
-- **Focus Jump.** Fly straight into a wall and you stick to it. Blue means Focus: slow motion, longer the faster you came in. Space in it, or one press of a direction, is the Focus Jump, worth 200 if a kill comes straight out of it: it gives back all the speed you came in with, with a burst's kick on top. With no key held it goes straight off a wall and a little up, or straight up off the ground, wherever you look. Turn round and hold W and it goes where your crosshair is, just beside a neck if you aim at one, and your axes charge at once for a moment. Hold the slash and the slow motion comes back for almost two seconds. So a wall, or a hard landing, is a way to aim a kill. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
-- **Focus Follow-Up.** A neck kill puts you in Focus too. Burst any way in it and you go straight through the dead giant, at least as fast as you came in, charged for the next neck. That kill pays 100 more.
+- **Down is where you look.** Nothing dashes straight down. Look at the spot and double tap W.
+- **Focus Jump.** Fly straight into a wall and you stick to it. Blue means Focus: slow motion, longer the faster you came in. Space in it, or one press of a direction, is the Focus Jump, worth 200 if a kill comes straight out of it: it gives back all the speed you came in with, with a dash's kick on top. With no key held it goes straight off a wall and a little up, or straight up off the ground, wherever you look. Turn round and hold W and it goes where your crosshair is, just beside a neck if you aim at one. So a wall, or a hard landing, is a way to aim a kill. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
 - **Vault a roof.** Clip the edge of a roof and a hand on it takes you over, with your speed.
 - **Slide, then run.** Come down into a wall and you slide. Hold A or D to build speed along it until you're running.
 - **Round the corner.** Look round the end of a wall as you run off it, well round it, and you carry on along the next one. Look or steer less than that and you fly straight on.
 - **Wall to wall.** In a narrow street, kick from one side to the other. Space just before you touch counts too.
-- **Burst up a wall.** Fly at a wall while you're rising, or burst up next to one, and you run up it with all of that upward speed. No key needed.
+- **Dash up a wall.** Fly at a wall while you're rising, or dash up next to one, and you run up it with all of that upward speed. No key needed.
 - **Hook into a wall and keep W held.** Reeling into a wall turns your speed along it or up it. Run past your hook and it lets go when the wall ends, so the next one fires ahead of you. With no key held you come to rest at the hook instead.
 - **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.
 - **Roof ramp.** Slide up a roof fast and its ridge throws you on into the sky. The slope turns level speed into height.
 - **Kick off mid-pull.** Hooked and up against a wall, Space throws you off it.
-- **Cut for runes.** You have six. A cut lights one and a kill two, so bursts go on as long as you keep hitting. By themselves they come back one every 6 seconds, and never while you hold a slash, so save them for the dash that kills and let the hook do the traveling.
+- **Cut for runes.** You have six. A cut and a kill each light one, so dashes go on as long as you keep hitting. By themselves they come back one every 6 seconds, and never while you hold a slash, so save them for the dash that kills and let the hook do the traveling.
 - **Fell a tree.** One slash at a bare trunk brings a pine down the way you cut. It's solid once it lies still, and it goes to pieces on a giant without hurting it.

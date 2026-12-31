@@ -28,7 +28,7 @@ const necks = (w) => () => { const g = fresh(V(0, 15.5, 115)); for (const x of [
 const heels = (x, fast = -34) => () => { const g = fresh(V(x, 1.3, 130)); still(g.addGiant(V(0, 0, 85), 0)); g.player.vel.set(0, 0, fast); return { g }; };
 for (const [what, set, zs] of [['two necks', necks(2.4), [90, 89, 88, 87, 86]], ['two necks further apart', necks(2.55), [90, 88, 87.5, 87, 86.5, 86]], ['both heels', heels(0), [92, 90, 89, 88, 87.5, 87, 86.5]], ['one heel in reach', heels(3), [92, 90, 89, 88, 87.5, 87]], ['one heel, then the other', heels(1.5), [92, 90, 89, 88, 87.5, 87]]])
   test(`A full charge cuts everything with a red circle: ${what}`, () => { let two = 0; for (const z of zs) { const { list, log } = letGo(set, z), red = names(list), cut = parts(log); if (log.some((e) => e.type === 'kill' && e.red)) continue; /* a red one kills him, whatever it was marked on */ two = Math.max(two, red.length); assert.ok(red.every((n) => cut.includes(n)), `at ${z}: red on ${red}, cut ${cut}`); } assert.equal(two, what === 'one heel in reach' ? 1 : 2, `at most ${two} red`); });
-test('A light slash has one mark, whatever is near', () => { const { g } = necks(1.2)(), p = g.player; let most = 0; for (let i = 0; i < 80; i++) { run(g, 1, () => ({ slash: p.pos.z < 95 && p.wound < SLASH.charge - 0.1 })); most = Math.max(most, p.charged || p.hot ? 0 : g.slashTargets().length); } assert.equal(most, 1); });
+test('Until an axe is ready there is one mark, whatever is near', () => { const { g } = necks(1.2)(), p = g.player; let most = 0; for (let i = 0; i < 80; i++) { run(g, 1, () => ({ slash: p.pos.z < 95 })); if (!p.ready) most = Math.max(most, g.slashTargets().length); } assert.equal(most, 1); });
 test('Something out of reach has no second mark, and one she’s flying into gets it white first', () => {
   const { g } = necks(2.4)(), p = g.player, seen = []; for (let i = 0; i < 60 && p.pos.z > 86; i++) { run(g, 1, () => ({ slash: true, y: 1 })); const b = g.slashTargets()[1]; seen.push(!b ? '-' : b.now ? 'red' : 'white'); } assert.equal(seen.filter((s, i) => s !== seen[i - 1]).join(' '), '- white red');
   const far = letGo(necks(9), 87); assert.equal(far.list.length, 1);
@@ -48,7 +48,7 @@ test('A slash let go while the mark shows the skull never cuts the eyes, from an
 // Mike, 2026-12-27: "I had a red crosshair on the skull, but then I released my mouse and then it missed." In Focus her swing was over in a third of the time she needed to get there.
 test('In Focus a red circle keeps its word from as far as it shows, also on a giant that moves a little', () => {
   let reds = 0; for (const speed of [30, 58, 80]) for (const move of [0, 3]) for (const from of [30, 24, 18, 14, 10, 7, 5, 3]) {
-    const g = fresh(V(0, 15.5, 85 + from)), t = still(g.addGiant(V(1.5, 0, 85), 0)), p = g.player; g.world.gravity = 0; p.vel.set(0, 0, -speed); p.slowed = 1.2; p.primed = p.charged = true; p.wound = SLASH.charge; run(g, 1, () => ({ slash: true, y: 1, look: FORWARD.clone() }));
+    const g = fresh(V(0, 15.5, 85 + from)), t = still(g.addGiant(V(1.5, 0, 85), 0)), p = g.player; g.world.gravity = 0; p.vel.set(0, 0, -speed); p.slowed = 1.2; charge(p); run(g, 1, () => ({ slash: true, y: 1, look: FORWARD.clone() }));
     const red = g.slashTargets().some((c) => c.part === 'neckSpot' && c.now), log = run(g, 40, () => { t.pos.x += move * 0.02; return { y: 1, look: FORWARD.clone() }; }); if (red) { reds++; assert.ok(has(log, 'kill'), `${speed} m/s, ${from} m away, he moves at ${move}`); }
   }
   assert.ok(reds > 15, `red ${reds} times`);

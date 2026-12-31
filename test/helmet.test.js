@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { V, fresh, run, charge, has } from './help.js';
 
 const above = (warrior) => { const g = fresh(V(0, 20, 30)), t = g.addGiant(V(0, 0, 0), 0, warrior); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; return [g, t]; };
-const cut = (g, t, blue = false) => { charge(g.player); g.swing = { ...g.swing, full: true, blue, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, 'neckSpot', 30); return g.events.slice(); };
+const cut = (g, t, hits = 2) => { charge(g.player); g.swing = { ...g.swing, hits, both: hits > 1, near: 9 }; t.contact = 0; g.events.length = 0; g.cut(t, 'neckSpot', 30); return g.events.slice(); };
 
 test('The first cut on a warrior’s neck breaks his helmet, and the second kills him', () => {
   const [g, t] = above(true); assert.ok(t.helmet); let log = cut(g, t); assert.ok(has(log, 'helmet') && !has(log, 'kill') && !t.dead && !t.helmet); assert.ok(t.contact > 0, 'one swing can’t do both'); log = cut(g, t); assert.ok(has(log, 'kill') && t.dead);
 });
-test('A giant with no helmet dies from the first, and so does a warrior when she’s Supercharged', () => {
-  let [g, t] = above(false); assert.ok(!t.helmet && has(cut(g, t), 'kill')); [g, t] = above(true); assert.ok(has(cut(g, t, true), 'kill') && t.dead);
+test('A giant with no helmet dies from the first', () => {
+  for (const hits of [1, 2]) { const [g, t] = above(false); assert.ok(!t.helmet && has(cut(g, t, hits), 'kill')); }
 });
 test('With both feet and both hands gone he drops onto his back, one hand back props him up, and he only stands with all four', () => {
   const g = fresh(V(0, 1.03, 40)), t = g.addGiant(V(0, 0, 0)); t.roam = () => {}; t.tryBite = () => false; t.tryAttack = () => false; t.hurtKnee('both'); run(g, 100); assert.equal(t.downAs, 'sit');
@@ -31,10 +31,6 @@ test('Leg armor breaks first: he flinches out of a stomp and stays up, and the n
 test('Arm armor breaks first: the hand is still there and works again right away, and it never gets its armor back', () => {
   const [g, t] = above(true); g.swing = { near: 9 }; g.cutHand(t, 'L'); assert.ok(!t.armor.armL && t.injured.L <= 0 && !t.severed.L); assert.ok(t.clock.attack < 1); t.contact = 0; g.cutHand(t, 'L'); assert.ok(t.injured.L > 0 && t.severed.L); t.injured.L = 0.01; run(g, 60); assert.ok(!t.severed.L && !t.armor.armL);
 });
-test('Supercharged goes through armor and the limb in one cut, and through the helmet to his eyes', () => {
-  let [g, t] = above(true), log = hit(g, t, 'calfR', { blue: true }); assert.ok(has(log, 'armor') && has(log, 'knee') && t.footless.R && !t.armor.legR);
-  [g, t] = above(true); log = hit(g, t, 'eyes', { blue: true }); assert.ok(has(log, 'helmet') && has(log, 'eyes') && t.blind > 0);
-});
 test('A helmet covers his eyes, and a giant that isn’t a warrior wears no armor', () => {
   let [g, t] = above(true), log = hit(g, t, 'eyes'); assert.ok(has(log, 'helmet') && !has(log, 'eyes') && t.blind <= 0); assert.ok(has(hit(g, t, 'eyes'), 'eyes'));
   [g, t] = above(false); assert.ok(Object.values(t.armor).every((x) => !x)); assert.ok(has(hit(g, t, 'calfL'), 'knee'));
@@ -47,4 +43,9 @@ test('A bare neck is guarded on the side she’s on, back or front, and the hand
 });
 test('From the side his hand isn’t on, a full charge takes the head', () => {
   const c = guarded(V(0, 0, 9)); c.p.pos.copy(c.n).add(V(0, 0, -9)); assert.ok(!c.t.guards(c.p.pos)); const { log, shown } = flyIn(c, true); assert.equal(shown, 'neckSpot'); assert.ok(c.t.dead, log.map((e) => e.type).join());
+});
+// Mike: a slash with both axes counts as two hits, one axe as one.
+test('A piece of armor takes two hits: one slash with both axes, or two with one, and the first of those says it held', () => {
+  const [g, t] = above(true); let log = cut(g, t, 1); assert.ok(has(log, 'armorhit') && !has(log, 'helmet') && t.helmet); log = cut(g, t, 1); assert.ok(has(log, 'helmet') && !t.helmet && !t.dead); assert.ok(has(cut(g, t, 1), 'kill'));
+  const [h, u] = above(true); assert.ok(has(cut(h, u, 2), 'helmet') && !u.dead);
 });

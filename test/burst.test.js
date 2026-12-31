@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
-import { THREE } from '../src/math.js';
+import { THREE, dir } from '../src/math.js';
 import { BURST, CHOP, LIMIT, TICK } from '../src/config.js';
 import { PlayerArt, armFaults } from '../src/art/player.js';
 import { human } from './poses.js';
@@ -18,10 +18,11 @@ test('A burst from a standstill leaves you at its own speed, that way', () => { 
 test('Speed you already had that way is added to', () => { for (const k of KEYS) { const { before, after } = burst(k, WAY[k].clone().multiplyScalar(20)); near(after.dot(WAY[k]), before.dot(WAY[k]) + out(k), k); } });
 test('Left, right and up: speed the other way is gone', () => { for (const k of KEYS) if (!'ws'.includes(k)) { const { after } = burst(k, WAY[k].clone().multiplyScalar(-30)); near(after.dot(WAY[k]), out(k), k); } });
 test('Left, right and up: speed across a burst is left alone, up and down included', () => { for (const k of KEYS) if (!'ws'.includes(k)) { const across = V(17, 13, -21), d = WAY[k]; across.addScaledVector(d, -across.dot(d)); const { before, after } = burst(k, across); const a = before.addScaledVector(d, -before.dot(d)), b = after.addScaledVector(d, -after.dot(d)); assert.ok(a.distanceTo(b) < 0.8, `${k}: ${a.toArray()} became ${b.toArray()}`); } });
-test('Forward (and back, see back-dash.test.js) turns the speed she has most of the way to where you look, and keeps all of it', () => {
-  const D = WAY.w, turn = (vel) => { const { before, after } = burst('w', vel); return [before, after, (after.angleTo(D) * 180) / Math.PI]; };
-  for (const v of [V(40, 0, 0), V(25, -12, -20), V(0, -25, -20), V(18, 10, 10)]) { const [was, now, off] = turn(v), left = (was.angleTo(D) * 180) / Math.PI; assert.ok(off < left * 0.25, `${v.toArray()}: ${left.toFixed(0)} degrees off, then ${off.toFixed(0)}`); assert.ok(now.length() > Math.min(was.length() + 11, LIMIT.horizontal - 2), `${was.length()} to ${now.length()}`); }
-  assert.ok(turn(V(0, 0, 30))[1].dot(D) > 35, 'the wrong way too');
+test('Forward (and back, see back-dash.test.js) turns her to where you look and keeps the share of her speed that already pointed there: all of it ahead, half sideways, none straight back', () => {
+  const D = WAY.w, ends = (vel) => { const { before, after } = burst('w', vel), kept = before.length() * (1 + dir(before).dot(D)) / 2, push = 16 * Math.min(1, Math.max(0, (40 - kept) / 20)); near(after.length(), kept + push, `${vel.toArray()}`); assert.ok(after.angleTo(D) < 0.05, `${vel.toArray()} doesn't go where she looks`); return after.length(); };
+  for (const v of [V(40, 0, 0), V(25, -12, -20), V(0, -25, -20), V(18, 10, 10), V(0, 0, 30)]) ends(v); // Mike: "bc back right momentum and then a w dash should not give you all that momentum forward"
+  near(ends(V(0, 0, 50)), 16, 'flying backward at 50'); near(ends(V(0, 0, -50)), 50, 'at 50 ahead there is no more to gain'); near(ends(V(0, 0, -30)), 38, 'and half of the push at 30');
+  const share = (deg) => BURST.carry(Math.cos(deg * Math.PI / 180)); assert.deepEqual([0, 45, 90, 135, 180].map((d) => Math.round(share(d) * 100)), [100, 85, 50, 15, 0]);
 });
 test('It hits at once: the very next step already has all of it and more', () => { for (const k of KEYS) { const g = start(V()), p = g.player; let first = null; run(g, 12, (i) => { if (p.burstAt > 0 && first === null) first = p.vel.dot(WAY[k]); return press(k)(i); }); assert.ok(first > out(k) + BURST.surge * 0.6, `${k}: ${first}`); } });
 test('Only the surge goes over the speed limit', () => { for (const k of KEYS) { const g = start(WAY[k].clone().multiplyScalar(48)), p = g.player; run(g, 40, (i) => { const over = p.burst ? BURST.surge : 0; assert.ok(p.speedXZ <= LIMIT.horizontal + over + 0.01 && Math.abs(p.vel.y) <= LIMIT.vertical + over + 0.01, `${k} ${i}`); return press(k)(i); }); } });
@@ -45,7 +46,7 @@ const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFr
 const sound = (art, name) => { const skull = art.joints.neck.clone().lerp(art.joints.headTop, 0.53); ['L', 'R'].forEach((s, k) => {
   const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < 0.02 && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)}`);
   const d = art.pose['blade' + s].clone().normalize(); for (let u = 0.1; u < 1; u += 0.05) assert.ok(art.blades[k].position.clone().addScaledVector(d, u).distanceTo(skull) > 0.13, `${name}: axe ${s} in the head`); }); };
-const flying = () => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: false, vel: V(0, -4, -24), speed: 24, wall: 0, hooks: [], slashSide: 1 });
+const flying = () => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: false, vel: V(0, -4, -24), speed: 24, wall: 0, hooks: [], winds: [1, 1], cutHands: [true, true], slashSide: 1 });
 test('Every burst pose, the chop, and a slash held through them keep the arms and axes sound', () => {
   for (const extra of [{}, { hooked: true }, { primed: true }]) for (const k of [...KEYS, 'chop']) { const art = new PlayerArt(new THREE.Scene()), p = Object.assign(flying(), extra); for (let i = 0; i < 40; i++) art.update(p, 1, 1 / 60);
     if (k === 'chop') p.chop = { t: 0, arm: 1 }; else p.dash = { key: k, t: 0 }; for (let i = 0; i < 70; i++) { p.time += 1 / 60; for (const [n, end] of [['chop', CHOP.hit + CHOP.after], ['dash', BURST.show]]) if (p[n] && (p[n].t += 1 / 60) >= end) p[n] = null; art.update(p, 1, 1 / 60); sound(art, `${k} ${Object.keys(extra)} frame ${i}`); } }

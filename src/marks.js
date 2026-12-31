@@ -1,5 +1,5 @@
-// The marks for aiming: three prongs where the hook will catch, and a small drawing on everything a slash would cut, which makes way for a circle once she charges.
-// Every part means one thing. The drawing: what gets cut (a skull is the neck). The circle: the charge, filling up. Red: letting go now cuts it. The prongs: the hook reaches, green on a wall and gold on a giant.
+// The marks for aiming: three prongs where the hook will catch, and a small drawing on everything a slash would cut, with a circle round it once letting go would cut it.
+// Every part means one thing. The drawing: what gets cut (a skull is the neck). A red circle: letting go now cuts it. The prongs: the hook reaches, green on a wall and gold on a giant.
 // Nothing sits on the spot you aim at: the circle is a thin open ring, and the drawing steps down out of the way of the dot.
 const NAVY = 'class="under"', twice = (d, more = '') => `<path ${NAVY} d="${d}"/><path d="${d}"${more}/>`; // a dark line under each light one, so it reads on snow
 // Sizes in pixels, before the bigger step for a big screen. `ring`: the smallest and biggest circle; between them it shrinks with distance, `wide` meters across half of it. `prong`: how far the prongs reach from their middle, and `round` when a drawing is in it. `apart`: the least between two marks. `dot`: how far off the middle prongs have to be to leave the dot, and to stay away from it (the first).

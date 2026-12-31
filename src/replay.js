@@ -47,7 +47,7 @@ export class Replay {
   // Her aim never waits for a step, in slow motion or while a hit holds the picture, so it goes on from this step's to where the mouse had it by the next one: `u` of the way.
   draw(dt, a = 1, u = 0) {
     const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, { yaw, pitch } = aimed(this.look, this.clip.keys?.[this.i], u); c.yaw = yaw; c.pitch = pitch;
-    c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = clock.focus; view.real = dt; view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
+    c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.slow = clock.remains > 0; view.real = dt; view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
   }
   // Goes to a step. A little further on it just plays there, unseen. Anywhere else it starts from what stood a moment before.
   seek(to, rough = false) {
@@ -62,7 +62,7 @@ export class Replay {
   frame(raw) {
     if (this.want !== null) { const [to, rough] = this.want; this.want = null; this.seek(to, rough); }
     if (!this.playing) return; const { clock, sound } = this, dt = raw * this.speed; clock.speed = this.speed; this.time += dt; this.since = (this.since || 0) + dt; let ended = false, stepped = false; clock.advance(dt, 0, () => { ended = !this.step() || ended; stepped = true; }); if (stepped) this.since = clock.left;
-    this.draw(dt, ended ? 1 : clock.part, ended ? 0 : towards(clock, this.since)); sound.update(this.film.game.player, !!this.film.game.over); sound.time({ pace: clock.pace * Math.min(1, this.speed), remains: clock.remains / this.speed, began: clock.began, aim: clock.aim }); this.line(); if (ended || this.i >= this.last) this.pause(true);
+    this.draw(dt, ended ? 1 : clock.part, ended ? 0 : towards(clock, this.since)); sound.update(this.film.game.player, !!this.film.game.over); sound.time({ pace: clock.pace * Math.min(1, this.speed), remains: clock.remains / this.speed, began: clock.began }); this.line(); if (ended || this.i >= this.last) this.pause(true);
   }
   pause(on = this.playing) {
     if (!on && this.i >= this.last) this.seek(this.first); this.playing = !on; const { sound } = this; if (on) { sound.hush(); sound.pause(); } else sound.start(); this.refresh(); this.wake();

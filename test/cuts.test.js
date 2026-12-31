@@ -11,7 +11,7 @@ const heard = (e) => { let n = 0; const s = new Proxy(Object.create(Sound.protot
 test('Every kind of cut starts with the same sound of the blade going in, once', () => { for (const type of ['eyes', 'knee', 'evade', 'sever', 'chip', 'dull', 'kill']) assert.equal(heard({ type }), 1, type); assert.equal(heard({ type: 'knee', again: true }), 0); assert.equal(heard({ type: 'miss' }), 0); });
 
 test('A slash into a part of him that can’t be cut is heard and seen, once, and changes nothing else', () => {
-  const g = fresh(V(-0.4, 8, 10)), t = g.addGiant(V(0, 0, 4), 0), chest = t.point('chest').add(V(-0.4, -2.2, 3)), score = g.score; let n = 0; t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = () => {};
+  const g = fresh(V(-0.4, 8, 10)), t = g.addGiant(V(0, 0, 4), 0), chest = t.point('chest').add(V(-0.4, -3.2, 2.4)), score = g.score; let n = 0; t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = () => {};
   for (let i = 0; i < 80; i++) { g.player.pos.copy(chest); g.player.vel.set(0, 0, 0); g.tick(input(g.player, { slash: i < 20 })); n += g.events.filter((e) => e.type === 'dull').length; g.events.length = 0; } assert.equal(n, 1); assert.equal(g.score, score); assert.ok(!t.dead && !t.chipped);
 });
 
