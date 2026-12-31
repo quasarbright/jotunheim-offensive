@@ -172,10 +172,10 @@ export class Sound {
     this.puff({ from: 7000, to: 9000, time: 0.012, gain: 4 * k, q: 0.4, attack: 0.0005, into }); this.puff({ from: 11000 * r, to: 3200, time: 0.1, gain: 3.4 * k, q: 0.8, attack: 0.001, into });
     this.clip('chopice', { gain: 1.3 * k, rate: 1.2 * r, high: 700, into }); this.clip('shing', { gain: 1.1 * k, rate: 1.1 * r, high: 1800, into });
   }
-  // The weight behind a kill: a thick block of ice breaking right under the edge, while everything else drops away. All of it is ice, with no note and no drum in it, since Mike turned a drum down.
+  // The weight behind a kill: a thick block of ice breaking right under the edge. All at once with it, so it's one hit and not two. All of it is ice, with no note and no drum in it, since Mike turned a drum down.
   heft(r, k = 1) {
-    const c = (n, o) => this.clip(n, { into: this.hits, ...o }); this.dip(0.2, 0.22);
-    c('icedeep', { gain: 1.9 * k, rate: 0.82 * r, time: 0.7, low: 2200 }); c('icesmash', { gain: 1.7 * k, rate: 0.62 * r, from: 0.05, time: 0.5, low: 1700 }); c('icecrunch', { gain: 1.1 * k, rate: 0.55 * r, at: 0.05, time: 0.45, low: 2600 });
+    const c = (n, o) => this.clip(n, { into: this.hits, ...o });
+    c('icedeep', { gain: 1.9 * k, rate: 0.82 * r, time: 0.34, low: 2200 }); c('icesmash', { gain: 1.7 * k, rate: 0.62 * r, from: 0.06, time: 0.4, low: 1700 }); c('icecrunch', { gain: 1.1 * k, rate: 0.55 * r, time: 0.4, low: 2600 });
   }
   // A leg or a hand comes off: the sound of a kill, a little quieter. Mike, after nine takes of its own: "Just do the kill sound". Two cuts in one swing are one sound.
   sever(r) {
