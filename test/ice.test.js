@@ -36,6 +36,6 @@ test('A giant can grab the ice: tap out of the ice first, then out of his hand',
 });
 test('A giant picks her up in the ice, he never kicks or stomps her', () => { let grabs = 0; for (const x of [0, 0.8, 2.6]) for (let r = 0; r < 6; r++) { const { g, p } = iced(2, V(x, 1.03, 81)), t = g.addGiant(V(0, 0, 85), 0); for (let i = 0; i < r; i++) t.rand(); t.alert = 100; t.clock.turn = 9; const log = []; for (let i = 0; i < 300 && !p.grabbed && !g.over; i++) { if (p.frozen) p.frozen.age = 0; log.push(...play({ g, p }, 1)); } assert.ok(!has(log, 'stun') && !g.over, 'he hurt her in the ice'); if (p.grabbed) grabs++; } assert.ok(grabs >= 9, String(grabs)); });
 test('A blow knocks the ice off, and another spell only breaks on it', () => {
-  const m = iced(3), { g, p } = m, t = g.addGiant(V(0, 0, 0), 0); g.knock('arm', t, V(1, 0, 0)); assert.ok(!p.frozen && p.stun); assert.equal(g.hearts, 3 - HEARTS.arm);
+  const m = iced(3), { g, p } = m, t = g.addGiant(V(0, 0, 0), 0); g.knock('kick', t, V(1, 0, 0)); assert.ok(!p.frozen && p.stun); assert.equal(g.hearts, 3 - HEARTS.kick);
   const o = iced(2), w = o.g.addWitch(V(0, 60, 0)); w.spell = { pos: o.p.pos.clone(), was: o.p.pos.clone(), vel: V(0, 0, 1), age: 1, back: false, far: 0 }; o.g.checkSpells(); assert.equal(w.spell, null); assert.equal(o.g.hearts, 2); assert.ok(o.p.iced); assert.ok(o.g.events.some((e) => e.type === 'spellbreak'));
 });

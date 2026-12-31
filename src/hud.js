@@ -16,12 +16,12 @@ export { clock };
 // One of her hearts, red glass in bronze: the empty setting, and the jewel that sits in it.
 const HEART = '<i class="heart"><canvas class="empty"></canvas><canvas class="gem"></canvas></i>';
 // Each bonus worth naming.
-const BONUS = { slide: 'Slide Jump', wall: 'Wall Jump', stunt: 'Stunt Jump', warrior: 'Warrior', stealth: 'Stealth', camped: 'Spawn Camped', dash: 'Dash', jump: 'Super Jump', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', gaze: 'Laser Giant', unfocused: 'Third Eye', hex: 'Witch', wolf: 'Wolf', parried: 'Deflected', friendly: 'Friendly Fire', collateral: 'Collateral', front: 'Head-On' };
+const BONUS = { slide: 'Slide Jump', wall: 'Wall Jump', stunt: 'Stunt Jump', warrior: 'Warrior', stealth: 'Stealth', camped: 'Spawn Camped', dash: 'Dash', jump: 'Super Jump', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', speed: 'Speed', gaze: 'Laser Giant', unfocused: 'Third Eye', hex: 'Witch', wolf: 'Wolf', parried: 'Deflected', friendly: 'Friendly Fire', collateral: 'Collateral', front: 'Head-On' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered', 'tortured', 'unfocused', 'returned', 'pulverized']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
 export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([name, v, k]) => name && v >= (k === 'front' ? SCORE.front.named : SCORE.show)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
-export const killName = ({ rank, times, frenzy }) => [WORDS[frenzy && !['shattered', 'tortured', 'unfocused', 'returned', 'pulverized'].includes(rank) ? 'chilled' : rank], multi(times)].filter(Boolean).join(', ');
+export const killName = ({ rank, times }) => [WORDS[rank], multi(times)].filter(Boolean).join(', ');
 // One of the stones over the bottom of the screen, the very ones on her belt.
 const STONE = '<i class="rune"><canvas></canvas><canvas class="part"></canvas><canvas class="lit"></canvas></i>';
 const put = (canvas, picture) => { canvas.width = picture.width; canvas.height = picture.height; canvas.getContext('2d').drawImage(picture, 0, 0); };
@@ -53,9 +53,9 @@ export class Hud {
   // Kills in one swing share a report: the best word, what each one paid, and their bonuses added up.
   reportKill(e) {
     const r = this.report = e.more && this.report || { gains: [], paid: 0, bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.paid += e.points; r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
-    if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    const chilled = frenzy && !['shattered', 'tortured', 'unfocused', 'returned', 'pulverized'].includes(rank), paid = thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003');
-    this.effects.hit(chilled ? 'chilled' : rank, ['tortured', 'unfocused', 'returned'].includes(rank) ? 'shattered' : rank, chilled ? `${SMALL.chilled}\u2003${paid}` : paid, e.streak, r.great, [...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed), ...(e.streak > 1 ? [[`Multikill ×${e.streak}`]] : [])]);
+    if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank } = r.top;
+    const paid = thumbs() && r.gains.length > 2 ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003');
+    this.effects.hit(rank, ['tortured', 'unfocused', 'returned'].includes(rank) ? 'shattered' : rank, paid, e.streak, r.great, [...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(r.bonuses, r.speed), ...(e.streak > 1 ? [[`Multikill ×${e.streak}`]] : [])]);
   }
   // The tutorial's line, and its two keys for a double tap. They play the rhythm by themselves until the player tries.
   teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on', 'passed'); $('taps').hidden = true; }

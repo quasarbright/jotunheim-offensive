@@ -14,11 +14,11 @@ test('Nothing can hurt or grab her in the first moment of a dash, in any directi
 });
 test('A hand, a kick, a bite and a beam all go through her while she is safe', () => {
   const blow = {
-    grab: (t) => { t.liveHands = ['L']; t.hand = () => t.p.pos.clone(); }, swipe: (t) => { t.swipe = { side: 'L' }; t.liveHands = ['L']; t.hand = () => t.p.pos.clone(); },
+    grab: (t) => { t.liveHands = ['L']; t.hand = () => t.p.pos.clone(); },
     kick: (t) => { t.kicking = 'L'; t.joints.heelL = t.p.pos.clone(); t.joints.toeL = t.p.pos.clone(); }, bite: (t) => { t.biting = true; t.attack = {}; t.joints.mouth = t.p.pos.clone(); },
   };
   for (const [name, set] of Object.entries(blow)) for (const safe of [true, false]) {
-    const g = fresh(V(0, 40, 60)), p = g.player; run(g, 1); const real = g.addGiant(V(0, 0, 200), 0), t = Object.create(real); t.p = p; t.joints = { ...real.joints }; for (const k of ['liveHands', 'hand', 'swipe', 'kicking', 'biting', 'attack', 'reaching', 'stomping', 'gulping', 'hauling']) Object.defineProperty(t, k, { value: k === 'liveHands' ? [] : k === 'hand' ? () => V(0, -99, 0) : null, writable: true });
+    const g = fresh(V(0, 40, 60)), p = g.player; run(g, 1); const real = g.addGiant(V(0, 0, 200), 0), t = Object.create(real); t.p = p; t.joints = { ...real.joints }; for (const k of ['liveHands', 'hand', 'kicking', 'biting', 'attack', 'reaching', 'stomping', 'gulping', 'hauling']) Object.defineProperty(t, k, { value: k === 'liveHands' ? [] : k === 'hand' ? () => V(0, -99, 0) : null, writable: true });
     t.capsules = () => []; t.hold = () => {}; t.bumped = () => {}; set(t); g.giants = [t]; if (safe) dash(p); g.bumpInto = () => {}; g.checkGiantHits(); assert.equal(!!(g.over || p.grabbed || p.stun), !safe, `${name}, ${safe ? 'safe' : 'not safe'}`);
   }
 });
@@ -32,13 +32,13 @@ test('She is drawn see-through for just as long as she is safe', () => { assert.
 // Mike: "I think there should just be like a concept of total stun time, and you're in stun time whether you're in the air or the ground."
 const stun = (g, kind, out) => { g.knock(kind, null, out); let n = 0; const log = []; while (g.player.stun && n < 600) { log.push(...run(g, 1)); n++; } return { time: n * TICK, log }; };
 test('A stun lasts the same in the air and on the ground, and high up she has control again before she lands', () => {
-  for (const kind of ['kick', 'beam', 'arm']) for (const y of [1.03, 30, 90]) { const g = fresh(V(0, y, 60)); run(g, 1); const { time } = stun(g, kind, V(0, 0, 1)); assert.ok(Math.abs(time - STUN[kind]) < TICK * 2, `${kind} from ${y}: ${time}`); if (y === 90) assert.ok(!g.player.grounded && g.player.pos.y > 10); }
+  for (const kind of ['kick', 'beam']) for (const y of [1.03, 30, 90]) { const g = fresh(V(0, y, 60)); run(g, 1); const { time } = stun(g, kind, V(0, 0, 1)); assert.ok(Math.abs(time - STUN[kind]) < TICK * 2, `${kind} from ${y}: ${time}`); if (y === 90) assert.ok(!g.player.grounded && g.player.pos.y > 10); }
 });
 test('The blow that takes the last heart still ends the run on the ground', () => { const g = fresh(V(0, 90, 60)), p = g.player; run(g, 1); g.hearts = HEARTS.beam; g.knock('kick', g.addGiant(V(0, 0, 200), 0), V(0, 0, 1)); for (let i = 0; i < 600 && !g.over; i++) run(g, 1); assert.ok(g.over && p.pos.y < 20, `${p.pos.y}`); assert.equal(g.over.how, 'beaten'); });
 // Mike: "When you're stunned, you should bounce off of walls. That shouldn't make your stun last longer".
 test('Stunned, she bounces off a wall, for no longer a stun', () => {
-  const hit = city.world.raycast(V(-8, 14, 80), V(-1, 0, 0), 30), g = fresh(V(-8, 14, 80)), p = g.player; run(g, 1); assert.ok(hit && hit.dist < 8); g.knock('arm', null, V(-1, 0, 0)); let back = false, n = 0; const log = []; while (p.stun && n < 200) { log.push(...run(g, 1)); n++; if (log.some((e) => e.type === 'bounce') && p.stun && p.vel.x > 3) back = true; }
-  assert.equal(log.filter((e) => e.type === 'bounce').length, 1); assert.ok(back); assert.ok(Math.abs(n * TICK - STUN.arm) < TICK * 2, `${n * TICK}`);
+  const hit = city.world.raycast(V(-8, 14, 80), V(-1, 0, 0), 30), g = fresh(V(-8, 14, 80)), p = g.player; run(g, 1); assert.ok(hit && hit.dist < 8); g.knock('kick', null, V(-1, 0, 0)); let back = false, n = 0; const log = []; while (p.stun && n < 200) { log.push(...run(g, 1)); n++; if (log.some((e) => e.type === 'bounce') && p.stun && p.vel.x > 3) back = true; }
+  assert.equal(log.filter((e) => e.type === 'bounce').length, 1); assert.ok(back); assert.ok(Math.abs(n * TICK - STUN.kick) < TICK * 2, `${n * TICK}`);
 });
 
 // The mark for a spell on its way. `v` is where the camera sees it: x right, y up, minus z ahead.

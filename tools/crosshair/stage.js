@@ -6,7 +6,7 @@ const giant = (x, z, yaw = 0) => { const t = J().game.addGiant(V(x, 0, z), yaw);
 const near = (t, off) => (p) => { p.pos.copy(t.point('neckSpot')).add(off); p.vel.set(0, 0.26, 0); };
 const to = (a, b) => dir(b.clone().sub(a));
 // In front of a giant, axes charged, aiming this far above its neck.
-const front = (up) => { put(V(-0.6, 14, 78), V(0, 0, 1)); const t = giant(0, 85); return (p) => { p.pos.copy(t.point('neckSpot', V(0, 14, 70))).add(V(0.7, 1.2, -3.2)); p.vel.set(0, 0.26, 0); return { look: to(J().chase.eye || p.pos, t.point(up > 0 ? 'eyes' : 'neckSpot', V(0, 14, 70)).add(V(0, up > 0 ? 0 : -0.8, 0))), slash: true }; }; };
+const front = (up) => { put(V(-0.6, 14, 78), V(0, 0, 1)); const t = giant(0, 85); return (p) => { p.pos.copy(t.point('neckSpot', V(0, 14, 70))).add(V(0.7, 1.2, -3.2)); p.vel.set(0, 0.26, 0); return { look: to(J().chase.eye || p.pos, t.point('neckSpot', V(0, 14, 70)).add(V(0, up > 0 ? 0 : -0.8, 0))), slash: true }; }; };
 export const STATES = {
   // name: [seconds, set up and return what to do each step: look, keys, and where to hold her]
   wood: [0.5, () => { const look = dir(V(0.75, 0.05, -1)); put(V(0, 9, 150), look, V(0, 3, -14)); return () => ({ look }); }],
@@ -22,7 +22,7 @@ export const STATES = {
   charging: [0.33, () => { put(V(-1, 14, 95), NORTH); const t = giant(0, 85), h = near(t, V(-1.1, 1.1, 5.5)); return (p) => { h(p); return { look: dir(V(0.12, -0.1, -1)), slash: true }; }; }],
   ready: [0.7, () => { put(V(-1, 14, 95), NORTH); const t = giant(0, 85), h = near(t, V(-1.1, 0.8, 2.6)); return (p) => { h(p); return { look: dir(V(0.12, -0.1, -1)), slash: true }; }; }],
   heel: [0.7, () => { put(V(-1, 1.03, 90), NORTH); const t = giant(0, 85); return (p) => { p.pos.copy(t.point('calfL', p.pos)).add(V(-0.8, 0.3, 2.4)); p.vel.set(0, 0.26, 0); return { look: dir(V(0.15, 0, -1)), slash: true }; }; }],
-  eyes: [0.7, () => front(1.7)], frontneck: [0.7, () => front(-0.6)],
+  frontneck: [0.7, () => front(-0.6)],
   hand: [2, () => { const p = put(V(0, 11, 82), V(0, 0, 1)); J().game.addGiant(V(0, 0, 89), 0); let held = 0; return () => { const h = p.handComing(), d = h ? h.point.distanceTo(p.pos) : 99; if (d < 7.6) window.enough = true; p.pos.set(0, 11, 82); p.vel.set(0, 0, 0); return { look: dir(V(0.55, 0, 1)), slash: ++held > 30 }; }; }],
   // Behind a giant this many meters off, aiming at its neck: just looking, then charging
   ...Object.fromEntries([30, 15, 5].flatMap((d) => [false, true].map((slash) => [`at${d}${slash ? 'charge' : ''}`, [slash ? 0.4 : 0.3, () => { put(V(0, 14, 85 + d), NORTH, V(0, 0, -12)); const t = giant(0, 85); return (p) => { p.pos.copy(t.point('neckSpot')).add(V(-0.9, 0.9, d)); p.vel.set(0, 0.26, -14); return { look: to(J().chase.eye || p.pos, t.point('neckSpot').add(V(d > 9 ? 0.3 : 1.2, 0.2, 0))), slash }; }; }]]))),
@@ -43,7 +43,7 @@ const kill = () => { put(V(0, 17, 152), dir(V(0.1, 0, -1)), V(0, 6, -13)); goal 
   const t = J().game.time; if (!on) p.vel.y = Math.max(p.vel.y, -1.5); const neck = goal.point('neckSpot').add(V(-1, 0.4, 0)).sub(p.pos), d = neck.length(); close = Math.min(close, d); if (goal.dead || close < 6.5) return { look: NORTH.clone(), y: 1 };
   if (t < 1.1) return { look: dir(V(0.12, 0.02, -1)) }; if (t < 1.9) return { look: dir(V(0.95, 0, -1)) }; const throws = t > 2.7 && d < 28;
   return { look: dir(neck), hooks: [on ||= throws], reel: on, slash: on && d < p.speed * 0.6 + 6 }; }; };
-// Straight at its face with the axes charged, aiming at the eyes, then down to the neck.
+// Straight at its face with the axes charged, looking at the eyes, then down to the neck.
 const face = () => { put(V(-1, 15, 46), V(0, 0, 1), V(0, 3, 17)); goal = giant(0, 88); return (p) => {
   p.vel.y = Math.max(p.vel.y, -0.5); const at = (k) => goal.point(k, V(0, 14, 70)), d = at('neckSpot').distanceTo(p.pos), down = Math.min(1, Math.max(0, (12 - d) / 3)), eye = J().chase.eye || p.pos; if (goal.dead) return { look: V(0, 0, 1) };
   if (d < 14) p.vel.copy(to(p.pos, at('neckSpot').add(V(-1.2, 0.6, 0)))).multiplyScalar(15); return { look: to(eye, at('eyes').lerp(at('neckSpot').add(V(0, -0.8, 0)), down)), slash: d < 26 && d > 4.2 }; }; };

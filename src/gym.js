@@ -41,9 +41,9 @@ function open(s) {
 function restart() { stage.reset(); view.reset(); hud.reset(); clock.reset(); clockTime = 0; if (sound) sound.hush(); winder.cancel(); dirty = true; }
 // The main moments, written over the line where they happen, as many as fit.
 function drawMarks() {
-  const box = $('marks'), wide = box.clientWidth, n = scene.time * 50, flails = (e) => e.kind === 'swipe', first = info.log.find(flails); box.textContent = ''; const was = {};
-  const rank = (e) => (['kill', 'treeslides'].includes(e.type) ? -1 : ['eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks', 'launch', 'treeshakes'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
-  const placed = []; for (const e of all.sort((a, b) => rank(a) - rank(b) || a.tick - b.tick)) { const x = e.tick / n * wide, t = make('span', { textContent: flails(e) ? 'Flails' : e.type === 'treehit' && e.by ? 'Knocks it' : MARKS[e.type] }); box.append(t); const half = t.offsetWidth / 2, at = clamp(x, half - 8, wide - half + 8); if (placed.some((p) => Math.abs(p.at - at) < p.half + half + 8)) { t.remove(); continue; } placed.push({ at, half }); t.style.left = at + 'px'; const i = make('i'); i.style.left = x + 'px'; box.append(i); }
+  const box = $('marks'), wide = box.clientWidth, n = scene.time * 50; box.textContent = ''; const was = {};
+  const rank = (e) => (['kill', 'treeslides'].includes(e.type) ? -1 : ['knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks', 'launch', 'treeshakes'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
+  const placed = []; for (const e of all.sort((a, b) => rank(a) - rank(b) || a.tick - b.tick)) { const x = e.tick / n * wide, t = make('span', { textContent: e.type === 'treehit' && e.by ? 'Knocks it' : MARKS[e.type] }); box.append(t); const half = t.offsetWidth / 2, at = clamp(x, half - 8, wide - half + 8); if (placed.some((p) => Math.abs(p.at - at) < p.half + half + 8)) { t.remove(); continue; } placed.push({ at, half }); t.style.left = at + 'px'; const i = make('i'); i.style.left = x + 'px'; box.append(i); }
 }
 
 // --- the picture -------------------------------------------------------------------------------------
@@ -64,7 +64,7 @@ function focusOn(dt) {
 const winder = new Winder($('view')), windAnimations = () => winder.wind(clockTime);
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
-  const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
+  const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['knee', 'evade', 'sever', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
   if (size && !calm) { if (!quiet && !e.sent && !e.afar) clock.hold((RANK.hold[size]) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ if (e.type !== 'kill') chase.punch(1.5); else if (e.sent || e.afar) chase.punch(RANK.hit[size].zoom); else chase.hit(p, RANK.hit[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm) chase.jolt(0.9);

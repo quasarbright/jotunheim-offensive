@@ -33,7 +33,7 @@ for (const [way, set] of Object.entries(WAYS)) for (const [who, add] of Object.e
   assert.equal(g.kills, 1, 'it counts for what comes next'); assert.equal(g.streak, 1); assert.equal(g.score, k.points); assert.ok(g.player.tank >= BURST.kill * BURST.cost - 1e-6, 'and fills her runes'); assert.equal(g.hearts, Math.min(HEARTS.full, 1 + HEARTS.kill));
 });
 // Nothing else they do reaches another enemy. If that changes, it belongs in WAYS.
-test('A giant thrashing about blind, and a wolf hunting through him, leave another giant whole', () => {
-  const g = fresh(V(0, 1.03, 130)); g.hurt = () => {}; g.die = () => {}; const o = still(g.addGiant(V(0, 0, 100), 0)), wild = g.addGiant(V(5, 0, 100), 0), was = { ...o.injured }; wild.hurtEyes(); wild.blind = 99; const wolf = g.addWolf(V(0, 0, 80)); wolf.hunting = true;
-  const log = run(g, 500); assert.ok(!log.some((e) => e.type === 'kill') && !o.dead && !wolf.dead && !wild.dead); assert.deepEqual({ ...o.injured }, was); assert.ok(!o.blind);
+test('A wolf hunting through a giant leaves him whole', () => {
+  const g = fresh(V(0, 1.03, 130)); g.hurt = () => {}; g.die = () => {}; const o = still(g.addGiant(V(0, 0, 100), 0)), was = { ...o.injured }, wolf = g.addWolf(V(0, 0, 80)); wolf.hunting = true;
+  const log = run(g, 500); assert.ok(!log.some((e) => e.type === 'kill') && !o.dead && !wolf.dead); assert.deepEqual({ ...o.injured }, was);
 });

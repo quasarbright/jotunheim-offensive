@@ -491,7 +491,6 @@ export class Player {
     this.through = Math.max(0, this.through - this.dt); const a = this.after; if (this.grounded || this.wallRun || this.wallSlide || this.slammed || this.perched) { a.kill = false; a.by = null; } else if (this.hooked) a.by = null; if (!a.by) a.from = null; else if (!a.from) { a.from = this.pos.clone(); a.way = dir(this.vel); } // the move that's carrying her, for the score. A hook takes over from any of them
   }
   // A slash goes for the neck and leaves the eyes alone, unless the neck can't be hit from where she is. Mike: "unless you wouldn't hit the neck, you would only hit the eyes". Not in the lesson about the eyes.
-  get takesNecks() { return this.deadly && !this.favor?.includes('eyes'); }
   // How close the way she's flying takes her to a giant's part in the next `seconds`, if nothing changes.
   nears(giant, part, seconds) {
     const to = giant.point(part, this.pos).sub(this.pos), drop = this.hooked || this.grounded ? 0 : GRAVITY / 2, was = V(), at = V(); let least = to.length();
@@ -580,16 +579,16 @@ export class Player {
     this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.sliding ? this.slideYaw(this.slice.yaw) : this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
-  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look and fly closest to, and with a full charge it's the neck unless only the eyes can be hit.
+  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. The laser giant's third eye comes first while it's open and you're in front of it.
   nearestGiant() {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const giant of this.world.giants) {
       if (giant.dead || giant.aloft && giant.buried) continue;
       if (giant.beast) { for (const part of giant.parts) { const point = giant.point(part, this.pos), to = point.clone().sub(this.pos), d = to.length(); if (d >= SLASH.range) continue; const c = { giant, part, dist: d, rank: d * (2 - dir(to).dot(this.input ? this.input.look : this.forward)) * (part === 'neckSpot' ? 0.6 : 1), point, side: this.side.dot(to) < 0 ? -1 : 1 }; if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c; } continue; }
-      const mine = held && held.giant === giant ? held.part : null, front = giant.downAs === 'back' || giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
+      const mine = held && held.giant === giant ? held.part : null, front = giant.downAs === 'back' || giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eye as you brush past it
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
-      const face = front && giant.eyeOpen && (giant.perched || (this.takesNecks ? !this.neckAhead(giant, mine === 'neckSpot' ? 1.1 : 1) && /* it stays on the neck through a near thing */ this.nears(giant, 'eyes', SLASH.releaseTime) <= REACH.eyes * this.reach : (look.dot(giant.forward) < 0 || giant.downAs === 'back') && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1)))); // while you hold, it only changes when that's clear
+      const face = front && giant.perched && giant.eyeOpen;
       for (const part of giant.climbing ? [giant.eyeOpen && front && beside('eyes') < beside('neckSpot') ? 'eyes' : 'neckSpot', ...['L', 'R'].flatMap((s) => [...(giant.injured[s] <= 0 ? ['wrist' + s] : []), ...(giant.footless[s] ? [] : ['calf' + s])])] : front ? [face ? 'eyes' : 'neckSpot'] : giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
         const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
@@ -882,7 +881,7 @@ export class Player {
   }
 
   // --- knocked down -------------------------------------------------------------------------
-  // A kick or a wild arm throws you, a stomp flattens you. You lie there for a moment and can't do anything about it.
+  // A kick throws you, a stomp flattens you. You lie there for a moment and can't do anything about it.
   // The first moment of every dash, when nothing can hurt or grab her. Mike: "iframes on the dash. Pretty brief".
   get safe() { return this.time < this.safeUntil && !this.dead; }
   get canStun() { return !this.stun && !this.grabbed && !this.evade && !this.dead && this.time >= this.stunSafe; }

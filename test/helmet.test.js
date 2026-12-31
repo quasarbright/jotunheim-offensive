@@ -33,8 +33,8 @@ test('Leg armor breaks first: his stomp goes on, and the next cut takes the foot
 test('Arm armor breaks first: the hand is still there and works again right away, and it never gets its armor back', () => {
   const [g, t] = above(true); const slash = () => { t.contact = 0; g.swing = { near: 9 }; g.cutHand(t, 'L'); }; slash(); assert.ok(!t.armor.armL && t.injured.L <= 0 && !t.severed.L); assert.ok(t.clock.attack < 1); slash(); assert.ok(t.injured.L > 0 && t.severed.L); t.injured.L = 0.01; run(g, 60); assert.ok(!t.severed.L && !t.armor.armL);
 });
-test('A helmet covers his eyes, and a giant that isn’t a warrior wears no armor', () => {
-  let [g, t] = above(true), log = hit(g, t, 'eyes'); assert.ok(has(log, 'helmet') && !has(log, 'eyes') && t.blind <= 0); assert.ok(has(hit(g, t, 'eyes'), 'eyes'));
+test('A helmet takes the hit meant for his neck, and a giant that isn’t a warrior wears no armor', () => {
+  let [g, t] = above(true), log = hit(g, t, 'neckSpot'); assert.ok(has(log, 'helmet') && !has(log, 'kill') && !t.dead); assert.ok(has(hit(g, t, 'neckSpot'), 'kill'));
   [g, t] = above(false); assert.ok(Object.values(t.armor).every((x) => !x)); assert.ok(has(hit(g, t, 'calfL'), 'knee'));
 });
 // Mike: "if his hand is in between you and the neck, the attack should hit the hand instead of the neck", from the front too.

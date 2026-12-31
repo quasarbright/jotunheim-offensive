@@ -13,7 +13,7 @@ test('A swing that goes by a neck says nothing about why it missed', () => { let
 test('A late release can’t save a pass that was too wide', () => { assert.ok(!has(past(35, 0.06, 4.2, 0, 0.3), 'kill')); assert.ok(!has(past(35, 0.06, 4.6, 0), 'kill')); });
 // Hangs at a spot, not moving at all, and lets go.
 const still = (spot, prep = () => {}) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; prep(t, g); p.reset(spot(t)); g.events.length = 0; charge(p); const at = p.pos.clone(), log = []; for (let i = 0; i < 30; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); log.push(...run(g, 1, () => ({ slash: i < 5 }))); } return { log, g, t }; };
-test('A cut needs no speed at all', () => { assert.ok(has(still((t) => t.point('neckSpot').add(V(0.4, 0.3, 1.6))).log, 'kill')); assert.ok(has(still((t) => t.point('eyes').add(V(0, 0.2, -2.2)), (t) => { t.tryBite = () => false; }).log, 'eyes')); assert.ok(has(still((t) => t.point('calfR').add(V(0.3, 0, 1.3))).log, 'knee')); });
+test('A cut needs no speed at all', () => { assert.ok(has(still((t) => t.point('neckSpot').add(V(0.4, 0.3, 1.6))).log, 'kill')); assert.ok(has(still((t) => t.point('calfR').add(V(0.3, 0, 1.3))).log, 'knee')); });
 test('On foot you can cut a heel from behind or beside, and nothing higher', () => {
   for (const [x, z] of [[1.2, 2], [-1.2, 2], [2.8, 0.8], [0, 2.2]]) { const g = fresh(V(x, 1.03, 85 + z)), t = g.addGiant(V(0, 0, 85), 0); t.roam = () => {}; const log = run(g, 40, (i) => ({ slash: i > 8 && i < 14, look: V(-x, 0, -z).normalize() })); assert.ok(g.player.grounded); assert.ok(has(log, 'knee'), `${x},${z}`); assert.ok(!has(log, 'kill') && !has(log, 'eyes')); }
 });
@@ -32,9 +32,9 @@ test('Bonking into the giant before the cut or right after it costs no points', 
   const go = (side, up) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), n = t.point('neckSpot').clone(), p = g.player; t.roam = () => {}; t.tryBite = t.tryAttack = () => false; p.reset(V(n.x + side, n.y + up, n.z + 30)); p.vel.set(0, 1.5, -52); g.events.length = 0; charge(p); const log = run(g, 60, () => ({ slash: p.pos.z > n.z + 4 })); return { bump: has(log, 'bump'), kill: log.find((e) => e.type === 'kill') }; };
   const clean = go(2, 1.2), into = go(1.7, 0.6); assert.ok(into.bump); assert.ok(clean.kill.points - into.kill.points < 60, `${clean.kill.points} ${into.kill.points}`); assert.ok(!('kept' in clean.kill.bonuses));
 });
-test('Only a kneeling giant pays less: cutting its hands costs nothing, and blinding it pays more', () => {
+test('Only a kneeling giant pays less: cutting its hands costs nothing', () => {
   const kill = (hurt) => { const { g, t, p } = stage(); hurt(t); const before = g.score; g.killGiant(t, 40, 0.5); void p; return g.score - before; }, full = kill(() => {});
-  assert.ok(kill((t) => t.hurtEyes()) > full + 250); assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
+  assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
 });
 const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85), 0); t.alert = 100; return { g, t, p: g.player }; };
 // Mike: "a focus jump kill should be worth more than a focus kill", "a regular dash should be worth more than that", "Grapple hook kill worth less than all those".
@@ -68,8 +68,6 @@ test('Letting go on a red ring always cuts, even if the giant shifts aside or it
     assert.ok(go > 0 && log.some((e) => e.type === 'kill'), `moved ${shift}, knocked ${hit}: ${log.map((e) => e.type + (e.why || '')).join(' ')}`);
   }
 });
-// Mike: "frenzied kill should be a bonus. for anything below shattered it should show chilled out".
-test('Killing a giant while it thrashes about blind pays 300 more, and only then', () => { const kill = (blind) => { const { g, t } = stage(); g.time = 100; g.hookAt = t.hookAt = 100; t.blind = blind; g.killGiant(t, 30, 0.5); return g.events.find((e) => e.type === 'kill'); }, calm = kill(0), wild = kill(2); assert.ok(Math.abs(wild.points - calm.points - 300) <= 20, `${wild.points} ${calm.points}`); assert.ok(wild.frenzy && !calm.frenzy); assert.equal(wild.rank, calm.rank); assert.ok(bonusLines(wild.bonuses).some(([n]) => n === 'Frenzied')); });
 test('A kill shoves you on a little faster the way you were going, never past its top', () => { for (const [v, to] of [[30, 35], [83, 85], [88, 88]]) { const { g, t, p } = stage(); p.vel.set(0, 0, -v); g.killGiant(t, v, 0.5); assert.ok(Math.abs(p.vel.z + to) < 1e-6 && p.vel.x === 0, `${v}: ${p.vel.z}`); } });
 // Mike: "a kill from the front should be worth more because it's more dangerous and difficult", by direction, "maximum at front and minimum at back", "From above is also difficult. From below is less difficult".
 test('Coming at him from the front pays up to 300, from the side or above half, from straight behind nothing, and from below less', () => {

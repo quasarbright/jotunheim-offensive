@@ -208,7 +208,6 @@ export class View {
       else if (rank === 'killed') spurt(0.35);
       else if (rank === 'iced') { w.cut(e.point, way, { k: 0.8, chips: 12, drops: 8, up: 1, speed: 24 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); } // nothing hangs round the neck, so you see it's cut clean: what's thrown goes along with you
       else { w.cut(e.point, way, { k: 1.3, chips: 36, drops: 80, up: 4, speed: 22 }); w.rush(e.point, p.vel, 50, { size: 0.4, spread: 12, steam: 10 }); w.bloom(e.point, 10, 1.8); }
-    } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.giant.forward)), { k: 0.7, chips: 12, chunks: 4, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3, cross, pair); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'call') { if (art) art.roar();
     } else if (e.type === 'ropegrab') { w.cut(e.point, UP, { k: 0.4, chips: 8, chunks: 0, drops: 0, up: 2, speed: 5 });
     } else if (e.type === 'roar') { if (art) art.roar(e.mood === 'idle');
@@ -388,12 +387,10 @@ export class View {
     }
     const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(s.shown, k); const to = c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.shown, s.look, UP)); c.quaternion.copy(from).slerp(to, k);
   }
-  // Cut ice bleeds water: eyes cry hard, and a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
+  // Cut ice bleeds water: a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
   weep(t, a, dt) {
     const wet = a.wet || (a.wet = {}), since = (k, hurt) => (wet[k] = hurt ? (wet[k] || 0) + dt : 0), ease = (at, k, low) => (low + (1 - low) * clamp01((at - k) / -0.6)) * (1 - 0.8 * clamp01((at - 8) / 6)) /* a cut is for good, so after a while it only drips */, beat = 0.88 + 0.12 * Math.sin(this.beat * 9);
     const run = (name, at, way, speed, k, wide = 1) => { const spot = this.wounds.gush(t.id + name, at, way, speed, k * beat, dt, wide); if (Math.random() < dt * 20) this.snow.stamp(spot, spot, 0.7 + 0.5 * k, 0.75); };
-    if (since('eyes', t.blind > 0 && !t.perched)) { // (the laser giant shuts his own eyes to fire: nothing's cut, so no tears)
-      const k = ease(wet.eyes, 3, 0.7); const front = a.world(a.face).setY(0), held = t.state === 'clutch'; a.eyeSpots().forEach(({ at, side }, i) => (held ? run('eye' + i, at.clone().addScaledVector(front, 0.95).add(V(0, -1.35, 0)), dir(front.clone().multiplyScalar(0.5).add(V(0, -1, 0)).addScaledVector(side, 0.3)), 2.5, 0.7, 0.5) : run('eye' + i, at, dir(front.clone().setY(0.5).addScaledVector(side, 0.22)), 5.5 * (0.55 + 0.45 * k), k, 0.58))); } // while it holds its face, it runs out from under the hands
     for (const s of ['L', 'R']) if (since('knee' + s, t.injured.knee > 0 && t.cutLegs[s])) { 
       const k = ease(wet['knee' + s], 2.2, 0.7), { at, way } = a.stubAt('foot', s); run('knee' + s, at, dir(way.setY(Math.max(way.y, 0) + 0.75)), 9.5 * (0.35 + 0.65 * k), k, 1.6);
     }

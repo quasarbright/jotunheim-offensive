@@ -8,7 +8,7 @@ import { fresh, input } from './help.js';
 const heard = (e) => { let n = 0; const s = new Proxy(Object.create(Sound.prototype), { get: (o, k) => (k === 'play' ? Sound.prototype[k] : k === 'cleave' || k === 'sever' ? () => { n++; } : k === 'hits' ? {} : k === 'ctx' ? { currentTime: 0, state: 'running' } : k === 'voices' ? [] : k in o && typeof o[k] !== 'function' ? o[k] : () => ({})) });
   s.play({ point: V(), giant: { point: () => V(), pos: V() }, rank: 'iced', ...e }, { pos: V(), speed: 30, vel: V(), prevPos: V(), forward: V(0, 0, -1) }); return n; };
 
-test('Every kind of cut starts with the same sound of the blade going in, once', () => { for (const type of ['eyes', 'knee', 'evade', 'sever', 'dull', 'kill']) assert.equal(heard({ type }), 1, type); assert.equal(heard({ type: 'knee', again: true }), 0); assert.equal(heard({ type: 'miss' }), 0); });
+test('Every kind of cut starts with the same sound of the blade going in, once', () => { for (const type of ['knee', 'evade', 'sever', 'dull', 'kill']) assert.equal(heard({ type }), 1, type); assert.equal(heard({ type: 'knee', again: true }), 0); assert.equal(heard({ type: 'miss' }), 0); });
 
 test('A slash into a part of him that can’t be cut is heard and seen, once, and changes nothing else', () => {
   const g = fresh(V(-0.4, 8, 10)), t = g.addGiant(V(0, 0, 4), 0), chest = t.point('chest').add(V(-0.4, -3.2, 2.4)), score = g.score; let n = 0; t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = () => {};
