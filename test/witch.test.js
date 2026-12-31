@@ -33,11 +33,12 @@ test('A slash sends it back round anything, it kills her, and nothing runs slow'
 });
 // Mike: "Let's just make it so every attack parries."
 test('A slash with one axe sends it back too', () => { const m = thrown(met()); m.t.spell.pos.copy(OPEN).add(V(0, 0, -4)); m.t.spell.was.copy(m.t.spell.pos); swing(m.p, false); assert.ok(hold(m, OPEN, 1).some((e) => e.type === 'parry')); });
-test('The mark on her spell turns red in time: letting go then always meets it', () => {
+test('A slash let go once her spell is in time always meets it', () => {
   for (const off of [V(0, 0, -50), V(40, 10, 20), V(-20, 30, -30)]) { const m = thrown(met(OPEN, off)), { g, t, p } = m; let red = false; for (let i = 0; i < 400 && t.spell && !red; i++) { hold(m, OPEN, 1); if (!t.spell) break; p.primed = p.heldSlash = true; p.winds = [1, 1]; red = g.spellMark().some((c) => c.now); p.primed = p.heldSlash = false; } assert.ok(red, 'never red'); let sent = false; for (let i = 0; i < 20 && !sent; i++) { if (i < 16) { swing(p); p.slash = i / 50; } sent = hold(m, OPEN, 1).some((e) => e.type === 'parry'); } assert.ok(sent, 'let go on red, and it still hit'); }
 });
-test('One cut with both axes kills her, and so do two with one', () => {
-  const cut = (full, chipped) => { const { g, t } = met(); if (chipped) t.chip(); g.swing = { hits: full ? 2 : 1 }; g.passes = []; g.cut(t, 'neckSpot', 40, 1); return { t, e: g.events.find((e) => e.type === 'kill') }; }; assert.ok(cut(true).e.bonuses.hex); const one = cut(false); assert.ok(!one.e && one.t.chipped && !one.t.dead); assert.ok(cut(false, true).t.dead);
+// Mike, 12-31: "Witches should die in one hit."
+test('Any slash kills her, with one axe or two, and pays the same', () => {
+  const cut = (hits) => { const { g, t } = met(); g.swing = { hits }; g.passes = []; g.cut(t, 'neckSpot', 40, 1); assert.ok(t.dead); return g.events.find((e) => e.type === 'kill'); }; assert.ok(cut(2).bonuses.hex); assert.equal(cut(1).points, cut(2).points);
 });
 test('Any part of her can be cut, but not while she’s out of sight', () => {
   const { g, t, p } = met(); for (const y of [0.3, 1.5, 2.8]) { p.pos.copy(t.pos).add(V(1.6, y, 0)); p.prevPos.copy(p.pos); assert.deepEqual(g.partsInReach(t).map((c) => c.part), ['neckSpot']); } t.here = 0.1; assert.equal(g.partsInReach(t).length, 0); assert.equal(t.capsules().length, 0); t.stage = 'go'; t.here = 0.6; assert.equal(g.partsInReach(t).length, 1, 'she can be hit while she fades');
@@ -54,7 +55,7 @@ test('With one heart left you turn to ice, go on falling, and shatter on what yo
 });
 test('Frozen standing still, she stands there a moment first', () => { const g = fresh(V(0, 1.03, 60)), p = g.player; for (let i = 0; i < 20; i++) g.tick(input(p)); p.freeze(); let n = 0; while (!g.over && n++ < 200) g.tick(input(p)); assert.ok(Math.abs(n / 50 - FREEZE.stand) < 0.1, String(n)); });
 test('Frozen while she winds up, nothing of it goes on in the ice', () => { const g = fresh(V(0, 60, 60)), p = g.player; for (let i = 0; i < 90; i++) { p.pos.set(0, 60, 60); p.vel.set(0, 0, 0); g.tick(input(p, { slash: true })); } assert.ok(p.ready); p.freeze(); for (let i = 0; i < 5; i++) { assert.ok(!p.ready && !p.primed); g.tick(input(p, { slash: true })); } });
-test('Her spell is marked from the throw on, and never red before you’re ready', () => { const { g, t, p } = thrown(met()); p.primed = false; assert.equal(g.spellMark().length, 1); t.spell.pos.copy(p.pos); t.spell.far = 1; assert.ok(!g.spellMark()[0].now); });
+test('Her spell counts from the throw on, and never in time before you’re ready', () => { const { g, t, p } = thrown(met()); p.primed = false; assert.equal(g.spellMark().length, 1); t.spell.pos.copy(p.pos); t.spell.far = 1; assert.ok(!g.spellMark()[0].now); });
 test('She comes only after some kills, and never counts as one of the giants in the streets', () => {
   const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.aloft).length; for (let i = 0; i < 400; i++) g.conjure(); assert.equal(up(), 0); g.kills = HEX.come.at(-1)[0]; for (let i = 0; i < 6000; i++) g.conjure(); assert.equal(up(), HEX.come.at(-1)[1]); g.giants.forEach((t) => assert.ok(t.perched));
 });
@@ -74,7 +75,7 @@ test('Hanging on a hook in her, you stop at arm’s length, and she hardly moves
 test('However fast or wide you go by, the blades are on her when a cut lands', () => {
   for (const speed of [15, 45, 80]) for (const wide of [0, 2, 3]) for (const blue of [false, true]) {
     const { g, t, p } = met(OPEN, V(0, 0, -20)); t.away = 99; t.here = 1; const reach = 2.5 * (blue ? SLASH.wide : SLASH.one); if (wide + 0.4 > reach) continue; p.pos.set(wide, 60 + 2, 60); p.vel.set(0, 0, -speed); let gap = null, swung = false;
-    for (let i = 0; i < 120 && gap === null; i++) { p.vel.set(0, 0, -speed); if (!swung && g.partsInReach(t).length) { swung = true; p.primed = false; p.slash = 0; p.cutHands = [true, blue]; g.swing = null; t.chipped = true; } g.tick(input(p)); if (t.dead) gap = t.point('neckSpot', p.pos).distanceTo(p.pos); }
+    for (let i = 0; i < 120 && gap === null; i++) { p.vel.set(0, 0, -speed); if (!swung && g.partsInReach(t).length) { swung = true; p.primed = false; p.slash = 0; p.cutHands = [true, blue]; g.swing = null; } g.tick(input(p)); if (t.dead) gap = t.point('neckSpot', p.pos).distanceTo(p.pos); }
     assert.ok(gap !== null, `missed at ${speed}, ${wide} wide`); assert.ok(gap < HEX.arm + 0.3 + speed * 0.01, `${gap.toFixed(1)} m off at ${speed}, ${wide} wide`);
   }
 });

@@ -148,13 +148,13 @@ export class Game {
     if (t.downAs === 'sit' && t.state !== 'rise') for (const s of ['L', 'R']) if (t.injured[s] <= 0) { const d = Math.min(by('wrist' + s), by('fingers' + s)); if (d <= REACH.calf * p.reach) out.push({ part: 'wrist' + s, d }); }
     return out.sort(this.closer(t));
   }
-  // Everything letting go right now would cut, for the marks on screen: what she's going for first. `now`: it's in reach. Without it, it only will be if she goes on like this.
+  // Everything letting go right now would cut, for the tests and the Gallery's own hands (nothing on screen shows it): what she's going for first. `now`: it's in reach. Without it, it only will be if she goes on like this.
   // A slash also takes one spot on every other giant, by the same rules as `sweep` and `cut`, and whatever else the blades go through (`brush`). A hand on its way to her comes before the rest of that giant, unless that is in reach already.
-  // Where a warrior's hand is in the way of his neck, that hand is what gets cut, so that's what it shows.
+  // Where a warrior's hand is in the way of his neck, that hand is what gets cut.
   guarded(c) { const p = this.player; return c.part === 'neckSpot' && c.giant.guards(p.pos); }
   guardNow(c) { return this.guarded(c) && cutsNow({ part: 'guard', point: c.point }, this.player); } // any slash takes a hand, charged or not
   slashTargets() { return [...this.spellMark(), ...this.picks()].map((c) => (this.guarded(c) ? { ...c, part: 'hand' + c.giant.coverSide, now: c.now || this.guardNow(c), point: c.giant.hand(c.giant.coverSide) } : c)); }
-  // Her spell on its way is always marked, and so is a beam about to fire. The mark turns red when a slash now sends it back.
+  // Her spell on its way, and a beam about to fire. `now`: a slash sends it back.
   spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellDue(t, p)) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => t.perched && !t.aloft && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
   picks() {
     const p = this.player; if (p.attacking || p.grabbed || p.evade) return []; const aim = p.nearestGiant(), hand = p.handComing(), list = aim ? [{ giant: aim.giant, part: aim.part, point: aim.point, now: cutsNow(aim, p) }] : [];
@@ -275,7 +275,7 @@ export class Game {
     if (/^wrist/.test(part)) return this.cutHand(t, part.slice(5), more);
     if (part === 'neckSpot' && this.settle(t) && t.coverSide) return this.cutHand(t, t.coverSide, more); // his hand is in the way
     if ((part === 'neckSpot' || part === 'eyes') && t.helmet) return this.hitArmor(t, 'helmet', t.point('neckSpot', p.pos), more); // it covers his eyes too
-    if (part === 'neckSpot') return t.aloft && this.swing.hits < 2 && !t.chipped ? this.chip(t, more) : this.killGiant(t, speed, off, false, more); // on a bare neck any hit kills. The witch takes two
+    if (part === 'neckSpot') return this.killGiant(t, speed, off, false, more); // on a bare neck any hit kills, and so does one anywhere on the witch
     if (part === 'eyes' && t.perched) return this.killGiant(t, speed, off, false, more, null, false, true); // the open third eye: that's the end of him, however light the cut
     if (part === 'eyes' && t.downAs === 'back') return this.killGiant(t, speed, off, false, more, null, true); // no hands, no feet, and now no eyes: that finishes him
     if (part === 'eyes') { t.hurtEyes(); p.earnRunes(); this.emit('eyes', { more, points: this.payCut(t.point(part), t), giant: t, point: t.point(part).clone(), dir: dir(p.vel) }); return; }
@@ -293,8 +293,6 @@ export class Game {
     if (t.dead) return; const p = this.player, { swing, passes } = this, was = t.returned; p.aimSlice = () => {}; t.returned = 'friend'; t.sentWay = way; this.swing = { hits: 2, both: true, sent: true, from: this.time }; this.passes = [];
     this.cut(t, part, 0, 0, true); if (!t.dead) t.returned = was; this.swing = swing; this.passes = passes; delete p.aimSlice;
   }
-  // One axe on the witch leaves a crack, and the next hit kills her. It pays nothing.
-  chip(t, more = false) { const p = this.player; t.chip(p.pos); p.earnRunes(); this.emit('chip', { more, giant: t, point: t.point('neckSpot', p.pos), dir: dir(p.vel) }); }
   // A warrior's hand, over his neck or on your rope: it comes off, and if it had your rope you're free.
   cutHand(t, s, more = false) { const p = this.player, point = t.hand(s), hauled = t.hauling, whole = this.armorFirst(t, s, point, more); if (!whole) t.hurtHand(s); t.cover = null; t.uncovered = GIANT.cover.off; t.contact = whole ? GIANT.chipGap : 0.3; if (this.swing) this.swing.hit = true; if (!more) p.aimSlice(point); if (hauled) { p.dropHooks(); p.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } if (whole) return; p.earnRunes(); this.emit('evade', { points: this.payCut(point, t), giant: t, point, dir: dir(p.vel) }); }
   // Armor goes first: each piece takes ARMOR.hits hits, one for each axe in the slash, and what's under it is still whole after the one that breaks it.

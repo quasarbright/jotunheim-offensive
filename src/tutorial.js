@@ -102,9 +102,9 @@ export const STEPS = [
       waiting(t, g, 5, g.player.hooked ? 'Let go of the hook, and get right in front of it' : 'Get right in front of it');
       for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
-  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs holding', k('slash'), 'and let go when the circle on a leg turns red. Hold it for 2 seconds and your axes swing by themselves.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
-  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go when the circle on an eye turns red.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten, and one bite kills. Hook it, fly in holding', k('slash'), 'and let go when the skull’s circle turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs holding', k('slash'), 'and let go as you reach one. Hold it for 2 seconds and your axes swing by themselves.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
+  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front and let the hook pull you in. Hold', k('slash'), 'and let go as you reach its face.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
+  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten, and one bite kills. Hook it, fly in holding', k('slash'), 'and let go as you reach its neck.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
