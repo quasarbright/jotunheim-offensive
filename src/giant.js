@@ -2,7 +2,7 @@
 // The joints are the truth for hooks, collisions and cuts. The mesh is drawn from the same joints.
 // Local space: forward is -Z, right is +X, feet on y = 0.
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
-import { TICK, GIANT, SLASH, WATCH, DECKS } from './config.js';
+import { TICK, GIANT, SLASH, WATCH, HEAD, DECKS } from './config.js';
 import { obb, closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
@@ -33,7 +33,13 @@ export const PARTS = [ // [name, from joint, to joint, radius]
 ];
 
 const rotX = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x, v.y * c - v.z * s, v.y * s + v.z * c); };
-const rotY = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
+export const rotY = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
+// How a head turns, nods and tilts to put its face on `v`, seen from the head with the chest straight ahead (-z). Up high to one side it tilts too: with its chin up, the ear going to the shoulder is what brings the face round.
+export function toFace(v, down = HEAD.down) {
+  const flat = Math.hypot(v.x, v.z), side = v.z > 0 && Math.abs(v.x) < 4 ? Math.atan2(-v.x, 4) * 2 : Math.atan2(-v.x, -v.z), e = Math.atan2(v.y, flat), over = clamp(side / HEAD.far, -1, 1); // right behind it, it doesn't snap from one shoulder to the other
+  const roll = over * (HEAD.lean + (HEAD.tilt - HEAD.lean) * clamp01(Math.abs(e) / 0.5)) * (e < 0 ? -1 : 1) * clamp01(Math.abs(e) / 0.12), up = clamp(Math.asin(clamp(Math.sin(e) / Math.cos(roll), -1, 1)), -down, HEAD.up);
+  return { yaw: clamp(side - Math.atan2(Math.sin(up) * Math.sin(roll), Math.cos(up)), -HEAD.far, HEAD.far), up, roll };
+}
 const rotZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c - v.y * s, v.x * s + v.y * c, v.z); };
 
 // Two-bone reach from a to target: returns the middle joint and where the end really gets to.
@@ -55,6 +61,9 @@ export const trunk = (p) => {
   return { turn: (v) => rotY(rotZ(rotX(v, -p.pitch), p.roll), p.twist), out(v) { return this.turn(v).add(pelvis); }, in: (v) => rotX(rotZ(rotY(v.clone().sub(pelvis), -p.twist), -p.roll), p.pitch) };
 };
 const smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
+const HEADS = ['headYaw', 'headPitch', 'headRoll'], RATES = ['turn', 'nod', 'roll'];
+// The way the face points in this pose, in the giant's own frame: straight out of it, whatever the neck is doing.
+export const headWay = (p) => rotY(rotZ(rotX(p.headTurn ? rotY(V(0, 0, -1), p.headTurn) : V(0, 0, -1), -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw);
 // Turns a few pose numbers into every joint position, in local space.
 export function solvePose(p) {
   const j = {}, { BODY: B, ARM: A } = p.build || PLAIN, turn = p.turn || 0; // turn: the hips and legs, round from the way it stands
@@ -290,6 +299,8 @@ export class Giant {
   }
 
   // Which way its face points, out in the world.
+  // The way its face points in the world, with the body's turn, the neck's turn, nod and tilt, and lying on its back.
+  get faceLook() { return rotY(headWay(this.pose), this.yaw); }
   get faceWay() { const a = this.yaw + this.pose.twist + this.pose.headYaw; return V(-Math.sin(a), 0, -Math.cos(a)); }
   // Its mouth: where it is, which way it faces, and how far open it's drawn, 0 to 1. Everything that opens or shuts a jaw goes through `pose.jaw`, whatever the head looks like.
   get maw() { return { at: this.joints.mouth, way: this.faceWay, open: this.pose.jaw }; }
@@ -594,9 +605,8 @@ export class Giant {
     if (this.state === 'turn') { const s = Math.sin(this.t / GIANT.turnTime * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
     this.loose = null; if (this.build.out && !this.dead && !this.down && !this.downAs && ['idle', 'turn', 'eat'].includes(this.state)) this.slouch(q, go, ph);
     if (this.aggro && player && !this.dead && this.blind <= 0) { // looks at you
-      const v = this.in(player.pos).sub(this.local.chest);
-      q.headYaw = clamp(Math.atan2(-v.x, -v.z) - p.twist, -WATCH.far, WATCH.far); if (v.z > 0) q.headYaw = clamp(-v.x * 0.5, -1, 1) * WATCH.far;
-      q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7) + (this.loose ? 0.14 : 0);
+      const v = rotY(this.in(player.pos).sub(this.local.eyes), -p.twist), at = toFace(v);
+      q.headYaw = at.yaw; q.headPitch = -at.up - p.pitch * 0.55; q.headRoll = at.roll - p.roll * 0.5 + q.headRoll * 0.4;
       if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); if (this.loose) this.loose.ready = 1; }
     }
     if (this.downAs) { this.lieDown(p, q, player, k, dt); return; }
@@ -627,14 +637,17 @@ export class Giant {
       if (this.cover.front) { const at = player ? this.in(player.pos) : V(0, 0, -9), over = clamp((at.x - w.x) / Math.max(1, w.z - at.z), -1, 1); q['hand' + s] = V(w.x + x * (1 - 0.4 * Math.abs(over)) + over * 1.35, w.y - 0.95, w.z - 1.45 + Math.abs(over) * 0.35); q.curl = 0.4; } // forearm up its chest, the hand across the front of its throat, on the line between it and her
       else { q['hand' + s] = V(n.x + x * 0.8, n.y + 0.7, n.z + 0.75); this.zone = { side: s, up: 1 }; q.curl = 0.55; q.pitch += 0.12; q.headPitch += 0.12; } } // elbow up beside its head, palm on the back of its neck
     if (this.calling > 0 && !this.dead && ['idle', 'turn'].includes(this.state)) { const u = clamp01((GIANT.call.time - this.calling) / 0.4), low = u < 1 && this.calling > GIANT.call.time - 0.35; q.pitch = low ? 0.3 : -0.2; q.pelvisY -= low ? 0.7 : 0.1; q.headPitch = low ? 0.35 : -0.4; q.headYaw *= 0.4; for (const [n, x] of [['L', -1], ['R', 1]]) if (this.injured[n] <= 0 && this.cover?.side !== n) { q['hand' + n] = low ? V(x * 2.6, 6.4, -2) : V(x * 5.2, 8.6, 0.6); handRate[n] = low ? 0.2 : 0.3; } q.curl = 0.8; rate = 0.18; }
-    this.watch(player, p, q); if (this.cover && this.cover.front && this.state !== 'attack') { q.jaw = Math.min(q.jaw, 0.2); q.headPitch = Math.min(q.headPitch, -0.1); } /* it only bares its teeth over the hand: a wide open jaw would come down on it */ const eyesOn = this.aggro && player && !this.dead && this.blind <= 0 && !this.holding && this.state !== 'eat', was = p.headYaw, jaw = p.jaw;
+    this.watch(player, p, q); if (this.cover && this.cover.front && this.state !== 'attack') { q.jaw = Math.min(q.jaw, 0.2); q.headPitch = Math.min(q.headPitch, -0.1); } /* it only bares its teeth over the hand: a wide open jaw would come down on it */ const eyesOn = this.aggro && player && !this.dead && this.blind <= 0 && !this.holding && this.state !== 'eat', was = [p.headYaw, p.headPitch, p.headRoll], jaw = p.jaw;
     if (this.chipped && !this.dead) this.lockNeck(q, dt);
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) p[n] = lerp(p[n], q[n], k(this.loose && /^head/.test(n) && this.state !== 'eat' ? 0.035 : n === 'jaw' && this.build.out ? Math.max(rate, 0.25) : rate));
-    if (eyesOn && !this.chipped) { const want = clamp((q.headYaw - was) * 9, -WATCH.turn, WATCH.turn); this.headTurn = (this.headTurn || 0) + clamp(want - (this.headTurn || 0), -WATCH.start * dt, WATCH.start * dt); p.headYaw = was + this.headTurn * dt; } else this.headTurn = 0; // a heavy head: it gets going, keeps up if you're slow enough, and swings past a little when you stop
+    // A heavy head: it gets going, keeps up if you're slow enough, and swings past a little when you stop. Only its own blows and its meal move it any faster, and those never turn it faster.
+    const free = this.state !== 'attack' && this.state !== 'eat' && !this.holding && !this.dead && !(this.blind > 0), spin = this.headSpin ||= [0, 0, 0];
+    HEADS.forEach((n, i) => { if (this.chipped || !(eyesOn && (free || !i))) { spin[i] = 0; if (free) p[n] = clamp(p[n], was[i] - HEAD[RATES[i]] * dt, was[i] + HEAD[RATES[i]] * dt); return; }
+      const most = HEAD[RATES[i]], want = clamp((q[n] - was[i]) * 7, -most, most); spin[i] += clamp(want - spin[i], -HEAD.start * dt, HEAD.start * dt); p[n] = was[i] + spin[i] * dt; });
     if (this.gaping && this.state !== 'attack') p.jaw = lerp(jaw, q.jaw, k(0.24)); else if (this.state !== 'attack' && jaw > q.jaw) p.jaw = lerp(jaw, q.jaw, k(0.13));
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
-    if (this.state === 'fall' && !this.dead && !this.kneed && this.local['knee' + this.kneeSide]?.y < 1.25) { this.kneed = true; this.emit('drop', { points: [this.out(this.local['knee' + this.kneeSide]).setY(this.pos.y)], k: 1, fall: true }); } // the knee under him hits the ground
+    if (this.state === 'fall' && !this.dead && !this.kneed && this.local['knee' + this.kneeSide]?.y < 1.25) { this.kneed = true; this.emit('drop', { points: [this.out(this.local['knee' + this.kneeSide]).setY(this.pos.y)], k: 1, fall: true, knee: true }); } // the knee under him hits the ground
   }
   // Both heels cut (art/falls.js): the whole body follows a set way down, holds there on its hands, and follows one back up.
   lieDown(p, q, player, k, dt) {
@@ -651,13 +664,13 @@ export class Giant {
       yaw = 0; f.pitch -= breath * 0.025; f.headRoll = 0; if (this.aggro && player && !this.dead && !this.chipped && t > 1) { const v = rotY(this.in(player.pos).sub(this.local.neck), -f.twist); look = clamp(Math.atan2(-v.x, Math.max(v.y, 0.4)), -1.35, 1.35); } f.headPitch += 0.18 * Math.abs(look); // chin in as it turns, so its helmet clears the snow
     }
     if (this.downAs === 'back' && !this.dead) for (const s of ['L', 'R']) if (this.severed[s]) f['hand' + s].y += 2.6 * smooth(clamp01(1 - this.injured[s] / GIANT.buds)); // it holds the arm up as the hand grows back
-    this.pose.headTurn = Math.abs(look - (this.pose.headTurn || 0)) < 1e-3 ? look : lerp(this.pose.headTurn || 0, look, k(this.dead ? 0 : biting ? 0.2 : 0.075));
+    { const now = this.pose.headTurn || 0, most = this.dead ? 0 : HEAD.turn * (biting ? 2 : 1) * dt; this.pose.headTurn = Math.abs(look - now) < 1e-3 ? look : now + clamp((look - now) * k(biting ? 0.2 : 0.075), -most, most); }
     // A stump can't hold it up: it holds that arm against its chest and leans on the other.
     this.lost ||= { L: 0, R: 0 }; for (const [s, x] of [['L', -1], ['R', 1]]) { this.lost[s] = this.dead ? this.lost[s] : lerp(this.lost[s], +(this.injured[s] > 0 && this.downAs === 'sit' && !up), k(0.1)); const w = smooth(this.lost[s]); if (w > 0.01) { const at = V(f.pelvisX, 0, f.pelvisZ).add(rotY(V(x * 1.7, 4.9 + 0.12 * breath, -2.2), f.twist)); f['hand' + s].lerp(at, w); f['flat' + s] *= 1 - w; f['grip' + s] = lerp(f['grip' + s], 0.85, w); f.roll += x * 0.07 * w; } }
     this.easy = this.easy === undefined || t < 0.05 && !biting ? { pitch: 0, headPitch: 0, jaw: 0 } : this.easy;
     const base = between(frames, d.from, t); for (const n of ['pitch', 'headPitch', 'jaw']) { this.easy[n] = lerp(this.easy[n], f[n] - base[n], k(quick < 1 ? 0.4 : 0.15)); f[n] = base[n] + this.easy[n]; }
     for (const n in f) if (f[n].isVector3) p[n].copy(f[n]); else p[n] = f[n];
-    p.headYaw = lerp(p.headYaw, yaw, k(0.12)); p.flat = true; p.fall = this.dead ? clamp01((this.t - 0.25) / 1.6) ** 2 : 0;
+    p.headYaw += clamp(lerp(p.headYaw, yaw, k(0.12)) - p.headYaw, -HEAD.turn * dt, HEAD.turn * dt); p.flat = true; p.fall = this.dead ? clamp01((this.t - 0.25) / 1.6) ** 2 : 0;
     q.handL.copy(f.handL); q.handR.copy(f.handR); q.curl = p.curl; const L = p.handL.clone(), R = p.handR.clone(); this.moveArms(p, q, handRate, dt); if (p.gripL) p.handL.copy(L); if (p.gripR) p.handR.copy(R); this.local = solvePose(p);
     if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard, fall: this.state === 'fall' && hard >= 1 }); } // `fall`: his whole weight comes down, for the thud
   }

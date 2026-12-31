@@ -2,23 +2,33 @@
 // He's kin of Hymir, the giant in Hymiskviða whose stare bursts a pillar. He's built on the giants' bones, so his neck and hands are where the others' are. How he looks is in art/starer.js.
 // Mike: "we either have to get to cover or we have to be moving super fast ... faster than a burst, maybe ... like screen shaking fast".
 import { V, clamp, clamp01, dir } from './math.js';
-import { Giant, BUILDS, restPose, solvePose } from './giant.js';
+import { Giant, BUILDS, restPose, rotY, solvePose, toFace } from './giant.js';
 import { closestOnSegment } from './world.js';
+import { CLIMB, blend, dangle, fallTime, falling, gait, onWall, over } from './climb.js';
 import { RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK } from './layout.js';
-import { GIANT, STARE, TICK, PARRY } from './config.js';
+import { GIANT, HEAD, STARE, TICK, PARRY } from './config.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 // How he sits on a roof's ridge, in meters: `sits` from the ridge up to his hips, `feet` how far down in front of him each one is, `foot` and `hand` how far over the roof. `w`, `top`: only on houses at least this wide and this high. `open`: he has to see this much of the streets around.
 const ROOF = { sits: 1.1, feet: [3.6, 3.1], foot: 0.7, hand: 0.45, w: 12, top: 20, open: 0.3 };
 const arm = () => ({ c: V(), v: V() });
+// Where he is (his hips are 8.62 m up from it) when he sits on `seat`.
+const sitsAt = (s) => (s.slope ? s.at.clone().setY(s.at.y + ROOF.sits - 8.62) : s.at.clone().addScaledVector(V(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)), WALL_THICK / 2 - 2.1).setY(WALL_HEIGHT + 1.35 - 8.62));
 const pine = (c) => c.kind === 'pine';
 export class Starer extends Giant {
   // `at` is a spot on the wall's middle line, `yaw` the way he faces, into the town. On a roof it's a spot on its ridge, and `slope` how far the roof drops per meter in front of him.
   constructor(city, at, yaw, rand = Math.random, slope = 0) {
-    super(city, at, yaw, rand, false); this.perched = true; this.build = BUILDS.kinds[3]; this.pose = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; this.eye = { open: 0, power: 0 }; this.time = 0; this.head = [0, 0]; this.spin = [0, 0]; this.lean = 0; this.shut = 0;
+    super(city, at, yaw, rand, false); this.perched = true; this.build = BUILDS.kinds[3]; this.pose = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; this.eye = { open: 0, power: 0 }; this.time = 0; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.lean = 0; this.shut = 0;
     this.stage = 'rest'; this.left = STARE.first; this.target = null; this.end = null; this.lost = 0; this.aim = 0; this.fire = 0; this.wake = 0; this.beats = 0; this.burned = false; this.back = null; /* his beam, sent back: { from, to, left }, see parry.js */ this.heldOff = false; this.slip = 0;
     this.slope = slope; this.pos.copy(at); if (slope) this.pos.y = at.y + ROOF.sits - 8.62; else { this.pos.addScaledVector(V(-Math.sin(yaw), 0, -Math.cos(yaw)), WALL_THICK / 2 - 2.1); this.pos.y = WALL_HEIGHT + 1.35 - 8.62; } this.prevPos.copy(this.pos); this.refresh(); this.sit(1); this.sit(1); this.prevLocal = this.local;
   }
+  // Mike: "maybe the laser guys should actually just spawn like normal and have feet and arms and stuff ... but they try to climb onto roofs". He starts at the foot of the wall under `seat`, a spot from roofSeats() with `climb`, facing it.
+  climb(seat) {
+    const f = V(-Math.sin(seat.yaw), 0, -Math.cos(seat.yaw)); this.yaw = this.prevYaw = Math.atan2(f.x, f.z); this.pos.copy(seat.at).addScaledVector(f, seat.run + CLIMB.off).setY(0); this.prevPos.copy(this.pos); this.slope = 0; this.left = 2.2; this.wall = { stage: 'grab', t: 0, n: 0, from: 8.62, h: 8.62, seat, wait: false, mix: null, look: { yaw: 0, up: 0, roll: 0 } }; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.sit(TICK); this.prevLocal = this.local; return this;
+  }
+  get climbing() { return !!this.wall && ['grab', 'climb', 'hang'].includes(this.wall.stage); }
+  // Whether he holds still enough to shoot: never while he moves. Mike: "He shouldn't be able to move, like walk around or anything when he is lasering you."
+  get steady() { const w = this.wall; return !w || w.stage === 'hang' && w.t > 1.2 || w.stage === 'climb' && w.wait && w.n % 0.5 === 0; }
   // The third eye can only be cut while it's open, and then it's the end of him.
   get eyeOpen() { return !this.dead && this.eye.open > 0.45; }
   get whole() { return true; }
@@ -27,26 +37,28 @@ export class Starer extends Giant {
   get danger() { return this.dead || !this.staring ? 0 : (this.stage === 'fire' ? 3 : this.stage === 'hold' ? 2 : this.aim) + (this.lost > 0 ? 0 : 0.5); }
   get lit() { return this.stage === 'fire' ? STARE.fire - this.left : 0; } // how long the beam has been out (s)
   get source() { return this.joints.eyes.clone(); }
-  sees(player) { return this.clear(player.pos) && Math.abs(this.facing(player.pos)) < STARE.wide && this.joints.eyes.distanceTo(player.pos) < STARE.far; }
+  sees(player) { if (this.wall) return this.climbing && Math.abs(this.facing(player.pos)) < STARE.round && this.joints.eyes.distanceTo(player.pos) < STARE.far && this.clear(player.pos); return this.clear(player.pos) && Math.abs(this.facing(player.pos)) < STARE.wide && this.joints.eyes.distanceTo(player.pos) < STARE.far; }
   // Where his head points, and how far his eye is turned in it to look at something (radians). It turns no further than `STARE.eye`, so his head has to bring it round to you. Mike: "There should be a maximum angle that the eye can rotate along his head, and his head should try to keep track of you."
-  get ahead() { const [turn, down] = this.head, a = this.yaw + turn, c = Math.cos(down); return V(-Math.sin(a) * c, -Math.sin(down), -Math.cos(a) * c); }
+  get ahead() { const [turn, down, roll] = this.head, a = this.yaw + turn - Math.atan2(Math.sin(down) * Math.sin(roll), Math.cos(down)), e = Math.sin(down) * Math.cos(roll), c = Math.sqrt(1 - e * e); return V(-Math.sin(a) * c, -e, -Math.cos(a) * c); }
   turned(at) { return at.clone().sub(this.source).angleTo(this.ahead); }
   // The way from his eye to there, or as near to it as the eye can turn.
   wayTo(at) { const way = dir(at.clone().sub(this.source)), front = this.ahead, off = way.angleTo(front); if (off <= STARE.eye) return way; const side = way.addScaledVector(front, -way.dot(front)); if (side.lengthSq() < 1e-6) side.set(0, 1, 0); return front.multiplyScalar(Math.cos(STARE.eye)).addScaledVector(side.normalize(), Math.sin(STARE.eye)); }
   // Nothing solid between his eye and there. A pine hides you from him (`sees`), but his beam goes through it (`through`).
-  clear(p, through = false) { const from = this.source, to = p.clone().sub(from), d = to.length(), way = to.divideScalar(d), hit = this.world.raycast(from.addScaledVector(way, 5), way, d - 5, undefined, through ? pine : null); return !hit || !!hit.giant; }
+  // On a wall his own arms and shoulders are in the way of anything above him, and the wall of anything behind it. Mike: "the laser shouldn't end up going through him".
+  clear(p, through = false) { const from = this.source, to = p.clone().sub(from), d = to.length(), way = to.divideScalar(d), near = this.wall ? 0 : 5; if (this.wall) { const j = this.joints, end = from.clone().addScaledVector(way, 8); if (way.y > 0.75) return false; for (const s of ['L', 'R']) for (const [a, b] of [['shoulder', 'elbow'], ['elbow', 'wrist']]) for (const u of [0.35, 0.7, 1]) { const q = j[a + s].clone().lerp(j[b + s], u); if (closestOnSegment(q, from, end).distanceTo(q) < 0.75) return false; } } const hit = this.world.raycast(from.addScaledVector(way, near), way, d - near, undefined, through ? pine : null); return !hit || !!hit.giant; }
 
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local; this.t += dt; this.time += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     for (const k of ['L', 'R']) { const was = this.injured[k]; this.injured[k] = Math.max(0, was - dt); if (was > GIANT.buds && this.injured[k] <= GIANT.buds) this.emit('regrow', { part: 'wrist' + k, point: this.point('wrist' + k) }); if (!this.injured[k]) this.severed[k] = false; }
-    if (this.dead) { this.deadFor += dt; if (this.deadFor > 9) this.gone = true; this.fire = 0; } else this.stare(player && !player.dead ? player : null, dt);
+    if (!this.dead && this.injured.knee > 0) { const was = this.injured.knee; this.injured.knee = Math.max(0, was - dt); for (const k of ['L', 'R']) { if (this.footless[k] && was - GIANT.footGrows > GIANT.buds && this.injured.knee - GIANT.footGrows <= GIANT.buds) this.emit('regrow', { part: 'heel' + k, point: this.point('heel' + k) }); if (this.injured.knee <= GIANT.footGrows) this.footless[k] = false; } if (!this.injured.knee) this.cutLegs = { L: false, R: false }; }
+    if (this.dead) { this.deadFor += dt; if (this.deadFor > 9) this.gone = true; this.fire = 0; } else { if (this.wall && !this.climbing) { if (this.stage !== 'rest') this.settle(); this.wake = Math.max(0, this.wake - dt / 0.3); this.fire = this.aim = 0; this.end = null; } else this.stare(player && !player.dead ? player : null, dt); if (this.wall) this.scale(dt); }
     this.topple(dt); this.sit(dt);
   }
   // Rests, wakes, follows you with a thin light, holds dead still for a moment, burns, and shuts the eye again.
   next(stage) { this.stage = stage; this.left = STARE[stage]; }
   stare(p, dt) {
     this.was = this.end; const see = !!p && this.sees(p); this.left -= dt; this.slip += ((p && p.speed >= STARE.dodge ? 1 : 0) - this.slip) * (1 - Math.exp(-dt * 9)); // while you're too fast for him his light goes faint, so you can tell
-    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = null; if (see && this.heldOff) this.left = 0.2; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
+    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = null; if (see && this.heldOff) this.left = 0.2; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
     if (see) { this.lost = 0; if (this.stage === 'wake' || this.stage === 'aim') this.target = this.target ? this.target.lerp(p.pos, 1 - Math.exp(-dt * STARE.follow)) : p.pos.clone(); } else this.lost += dt;
     if (this.stage === 'wake') { this.wake = clamp01(this.wake + dt / STARE.wake); if (this.left <= 0) { this.next('aim'); this.beats = 0; } }
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone
@@ -57,7 +69,7 @@ export class Starer extends Giant {
     else if (this.stage === 'fire') { if (!p && this.burned) this.left = Math.min(this.left, 0.22); /* she's in pieces: the light goes, so you see them */ this.fire = clamp01((STARE.fire - this.left) / 0.07) * clamp01(this.left / 0.25); if (p && !this.burned) this.chase(p, see, dt); if (this.left <= 0) { this.emit('rested'); return this.rest(); } }
     if (this.target) this.end = this.back && p ? this.back.from.clone().addScaledVector(dir(this.source.sub(this.back.from)), 1.7) : this.reachOf(this.target); // sent back, it stops at her blades
   }
-  rest() { this.next('rest'); this.lost = 0; }
+  rest() { this.next('rest'); this.lost = 0; if (this.wall) this.wall.wait = false; }
   // The beam sweeps after you, faster than you can run or swing at an easy pace, and always in one smooth line. Going really fast it never gets there: it slides off to burn just behind you.
   chase(p, see, dt) {
     if (!see) return; const from = this.source, way = dir(p.pos.clone().sub(from)), side = p.vel.clone().addScaledVector(way, -p.vel.dot(way)); if (side.lengthSq() < 4) side.set(0, 1, 0).addScaledVector(way, -way.y); // where the light is, seen from his eye
@@ -74,26 +86,70 @@ export class Starer extends Giant {
   // --- being cut -------------------------------------------------------------------------------
   // A cut hand, or a chip out of his neck, makes him shut the eye and start over.
   settle() { if (this.stage !== 'rest') { this.rest(); this.left = STARE.hurt; } }
-  hurtHand(side) { this.injured[side] = GIANT.handHeals; this.severed[side] ||= true; this.settle(); this.tip ||= { side, a: 0, v: 0.5, hits: 0, up: 0 }; }
+  hurtHand(side) { this.injured[side] = GIANT.handHeals; this.severed[side] ||= true; this.settle(); if (this.climbing) return this.loose(side); if (!this.wall) this.tip ||= { side, a: 0, v: 0.5, hits: 0, up: 0 }; }
   // His hands are all that keeps him upright. Losing one tips him over onto that side, and he lies there, eye shut, until both are back. Mike: "Losing just one hand should make him fall over onto that side."
   topple(dt) {
-    const d = this.tip, T = STARE.tip; if (!d || this.dead) return; const s = d.side; this.stage = 'rest'; this.left = Math.max(this.left, STARE.first);
+    const d = this.tip, T = STARE.tip; if (!d || this.dead || this.wall) return; const s = d.side; this.stage = 'rest'; this.left = Math.max(this.left, STARE.first);
     if (this.injured.L > 0 || this.injured.R > 0) { if (d.up) Object.assign(d, { up: 0, v: 0 }); d.v += T.pull * Math.sin(d.a + 0.25) * dt; d.a += d.v * dt; if (d.a >= T.to) { d.a = T.to; if (d.v > 0.3) { d.hits++; if (d.hits === 1) this.emit('drop', { points: ['shoulder' + s, 'headTop'].map((n) => this.out(this.local[n]).setY(this.pos.y + 8.62 - 1.1)), k: T.thud, fall: true }); } d.v = d.v > 0.6 ? -0.16 * d.v : 0; } }
     else { d.from ??= d.a; d.up = Math.min(1, d.up + dt / T.up); d.a = d.from * (1 - smooth(d.up)); if (d.up >= 1) this.tip = null; }
   }
-  hurtKnee() { return false; }
+  hurtKnee(side) { if (!this.climbing) return false; const off = (side === 'both' ? ['L', 'R'] : [side]).filter((s) => !this.footless[s]); if (!off.length) return false; for (const s of off) this.cutLegs[s] = this.footless[s] = true; this.injured.knee = GIANT.kneeHeals; this.settle(); this.mixIn(0.5); return true; }
   hurtEyes() { return false; }
   chip(from) { const was = super.chip(from); this.settle(); return was; }
   kill() { this.dead = true; this.eye.open = this.eye.power = 0; this.aim = this.fire = 0; this.end = null; this.emit('death'); }
 
+  // --- on the side of a house ------------------------------------------------------------------
+  mixIn(time) { this.wall.mix = { from: this.local, t: 0, time }; }
+  to(stage, time = 0.4) { const w = this.wall; if (time) this.mixIn(time); else w.mix = null; w.stage = stage; w.t = 0; }
+  // A hand is off: he hangs from the other one, or he falls.
+  loose(side) {
+    const w = this.wall, held = side === 'L' ? 'R' : 'L', at = this.local['wrist' + held].clone(); if (w.stage === 'hang' ? side === w.held : this.injured[held] > 0) { w.h = Math.max(4, this.local.pelvis.y); w.land = fallTime(w.h); w.turn = side === 'L' ? 1 : -1; this.to('fall', 0.22); this.downAs = 'back'; this.emit('letgo', { point: this.point('chest') }); return; }
+    w.held = held; w.at = V((held === 'R' ? 1 : -1) * CLIMB.wide, at.y, -(CLIMB.off - 0.5)); this.to('hang', 0.45); this.emit('hang', { side: held, point: this.point('wrist' + held) });
+  }
+  scale(dt) {
+    const w = this.wall, limp = this.footless.L || this.footless.R, was = w.n; w.t += dt; if (w.mix && (w.mix.t += dt) >= w.mix.time) w.mix = null; const grip = (s, k = 1) => this.emit('grip', { k, point: this.point((k < 1 ? 'toe' : 'fingers') + s) });
+    if (w.stage === 'grab') { if (w.t >= CLIMB.grab) { grip('L'); grip('R'); w.stage = 'climb'; w.t = 0; } }
+    else if (w.stage === 'climb') {
+      const at = (n) => n % 0.5 === 0; if (at(w.n)) { if (w.wait || this.stage !== 'rest') return; if (gait(w.from, w.n, limp).h + CLIMB.up + 0.9 >= w.seat.top) { w.h = this.local.pelvis.y; return this.to('over', 0.5); } if (w.limp !== limp) { w.from = gait(w.from, w.n, w.limp).h - gait(0, w.n, limp).h; w.limp = limp; this.mixIn(0.6); } }
+      const next = Math.floor(w.n * 2 + 1) / 2, n = Math.min(next, w.n + dt / (limp ? CLIMB.limp.beat : CLIMB.beat)); w.n = next - n < 1e-6 ? next : n; w.h = gait(w.from, w.n, limp).h; for (const [u, s] of [[0.3, 'R'], [0.8, 'L']]) { const x = Math.floor(was) + u; if (was < x && w.n >= x) { grip(s); if (!this.footless[s === 'R' ? 'L' : 'R']) grip(s === 'R' ? 'L' : 'R', 0.5); } }
+    } else if (w.stage === 'hang') { if (this.injured.L <= 0 && this.injured.R <= 0 && this.stage === 'rest') { const up = w.at.y, S = limp ? CLIMB.limp.step : CLIMB.step; w.limp = limp; w.n = w.held === 'L' ? 0 : 0.5; w.from = w.held === 'L' ? up - CLIMB.up : up - CLIMB.up - S / 2; w.from += up - gait(w.from, w.n, limp)[w.held].y; w.wait = false; this.to('climb', 0.9); } }
+    else if (w.stage === 'fall') { if (w.t >= w.land) { w.stage = 'lie'; this.emit('drop', { points: ['pelvis', 'chest', 'headTop'].map((k) => this.point(k).setY(0)), k: 1, fall: true }); } }
+    else if (w.stage === 'lie') { /* flat on his back, open for the kill. GAME: getting up again */ }
+    else if (w.stage === 'over') { const u = w.t / CLIMB.over; for (const [x, s, k] of [[0.2, 'R', 0.5], [0.3, 'L', 0.5], [0.62, 'R', 1], [0.6, 'R', 0.5], [0.72, 'L', 1], [0.7, 'L', 0.5], [0.88, 'R', 1], [0.95, 'L', 0.7]]) if (u >= x && u - dt / CLIMB.over < x) grip(s, k); if (u >= (w.seat.slope ? 1 : 0.82)) this.to('turn', 0); }
+    else if (w.stage === 'turn') this.about(dt);
+  }
+  // On the ridge: up onto his feet, round to face the street, and down on it.
+  about() { const w = this.wall, u = clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 0.9)); w.end ||= { yaw: this.yaw, pos: this.pos.clone(), from: this.local }; if (u >= 1) { const s = w.seat; this.wall = null; this.slope = s.slope; this.yaw = this.prevYaw = s.yaw; this.pos.copy(sitsAt(s)); this.prevPos.copy(this.pos); this.left = 0.8; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.lean = 0; this.emit('seated', { point: this.point('pelvis') }); } }
+  // Where he is now, in the wall's frame.
+  cling(dt) {
+    const w = this.wall, B = this.build, legs = { L: !this.footless.L, R: !this.footless.R }, look = this.target && this.stage !== 'rest' ? rotY(this.target.clone().sub(this.joints.eyes), -this.yaw) : null, L = CLIMB.look; let want = { yaw: 0, up: w.stage === 'climb' && !w.wait ? 0.55 : 0.2 };
+    if (look) { let a = Math.atan2(-look.x, -look.z); if (Math.abs(a) > 2.5) a = Math.abs(a) * Math.sign(this.head[0] || a); want = { yaw: clamp(a, -L.side, L.side), up: clamp(Math.atan2(look.y, Math.hypot(look.x, look.z)), -L.down, L.up) }; }
+    [[want.yaw, STARE.turn], [-want.up, STARE.turn], [-want.yaw * 0.12, STARE.turn]].forEach(([to, most], i) => { this.spin[i] = clamp(this.spin[i] + ((to - this.head[i]) * 7 - this.spin[i] * 5) * dt, -most, most); this.head[i] += this.spin[i] * dt; }); const face = { yaw: this.head[0], up: -this.head[1], roll: this.head[2] };
+    let j; const stay = () => onWall(B, gait(w.from, w.n, w.limp), face, { legs, time: this.time, effort: 0 });
+    if (w.stage === 'grab') { const p = { ...restPose(B), arms: { L: null, R: null }, brow: 2.62 }; j = blend(solvePose(p), stay(), smooth(w.t / CLIMB.grab)); }
+    else if (w.stage === 'climb') { const g = gait(w.from, w.n, w.limp); j = onWall(B, g, face, { legs, time: this.time, effort: g.work, sag: w.sag = (w.sag || 0) + ((w.wait && w.n % 0.5 === 0 ? 0.55 : 0) - (w.sag || 0)) * (1 - Math.exp(-dt * 2.6)) }); }
+    else if (w.stage === 'hang') j = dangle(B, w.held, w.at, w.t, face, { legs });
+    else if (w.stage === 'fall' || w.stage === 'lie') j = falling(B, w.h, w.t, w.turn);
+    else if (w.stage === 'over') j = over(B, w.h, w.seat.top, w.seat.slope, w.seat.run, clamp01(w.t / CLIMB.over), this.time);
+    else if (w.stage === 'turn') j = this.turning(clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 0.9)));
+    if (w.mix) j = blend(w.mix.from, j, smooth(w.mix.t / w.mix.time)); this.local = j; this.refresh();
+  }
+  turning(u) {
+    const w = this.wall, s = w.seat; w.end ||= { yaw: this.yaw, pos: this.pos.clone(), from: this.local }; if (!w.sat) { const t = new Starer(this.city, s.at, s.yaw, () => 0.5, s.slope); w.sat = t.local; w.up = (() => { const p = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; p.pelvisY = 8.62 + 5.4; p.pitch = 0.65; p.headPitch = -0.2; for (const [q, i] of [['L', -1], ['R', 1]]) { p['foot' + q].set(i * 2, 8.62 + (s.slope ? -0.6 : 0.6), 0.3 * i); p['hand' + q].set(i * 3.6, 8.62 + 5.6, -2.4); } return solvePose(p); })(); if (!s.slope) w.out = (() => { const p = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; p.pelvisY = 9.1; p.pitch = 0.15; p.headPitch = 0.2; for (const [q, i] of [['L', -1], ['R', 1]]) { p['foot' + q].set(i * 1.7, 8.7, -5.6 - 0.5 * i); p['hand' + q].set(i * 3.4, 7.95, 1.1); } return solvePose(p); })(); }
+    // The first half in the wall's frame, moved to the ridge, then the seat's own.
+    const flat = !s.slope, sit = sitsAt(s), ridge = flat ? sit.clone().addScaledVector(V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), 1.6).setY(WALL_HEIGHT - 8.62) : s.at.clone().setY(s.at.y - 8.62), yaw = w.end.yaw + Math.PI * smooth(flat ? (u - 0.06) / 0.4 : (u - 0.12) / 0.76), c = Math.cos(w.end.yaw), n = Math.sin(w.end.yaw), d = ridge.clone().sub(w.end.pos), off = V(d.x * c - d.z * n, d.y, d.x * n + d.z * c), first = {}; for (const k in w.end.from) first[k] = /^hinge/.test(k) ? w.end.from[k] : w.end.from[k].clone().sub(off);
+    this.yaw = yaw; this.pos.copy(ridge); if (flat) { this.pos.lerp(sit, smooth((u - 0.4) / 0.35)); return u < 0.4 ? blend(first, w.up, smooth(u / 0.4)) : u < 0.75 ? blend(w.up, w.out, smooth((u - 0.4) / 0.35)) : blend(w.out, w.sat, smooth((u - 0.75) / 0.25)); } // on the town wall he sits down on its edge and swings his legs over it
+    this.pos.y += ROOF.sits * smooth((u - 0.5) * 2); return u < 0.45 ? blend(first, w.up, smooth(u / 0.45)) : blend(w.up, w.sat, smooth((u - 0.45) / 0.55));
+  }
+
   // --- body ------------------------------------------------------------------------------------
   // The spot between his brows moves with his head, and that's what gets cut.
   sit(dt) {
-    const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.blind = this.shut > 0.9 ? 1 : 0; // his own eyes shut first, then a beat, and then the third one opens
-    this.lean += ((0.5 * w + 0.5 * fire) - this.lean) * (1 - Math.exp(-dt * 3)); const look = this.target && this.stage !== 'rest' ? this.target.clone().sub(this.joints.eyes) : null, yaw = look ? clamp(Math.atan2(-look.x, -look.z) - this.yaw, -9, 9) : 0, turn = Math.atan2(Math.sin(yaw), Math.cos(yaw)), down = look ? Math.atan2(-look.y, Math.hypot(look.x, look.z)) : 0.1;
-    if (dt < 1) [clamp(turn, -1.15, 1.15), clamp(down, -0.3, 0.95)].forEach((want, i) => { this.spin[i] = clamp(this.spin[i] + ((want - this.head[i]) * 7 - this.spin[i] * 5) * dt, -STARE.turn, STARE.turn); this.head[i] += this.spin[i] * dt; }); // slow to start and slow to stop: he's old
-    const p = this.pose, breath = Math.sin(this.time * 0.8), [hy, hp] = this.head, l = this.lean;
-    p.pelvisY = 8.62; p.pelvisZ = 0.1; p.pelvisX = 0; p.pitch = 0.42 + 0.02 * breath + 0.1 * l; p.roll = 0.04; p.twist = hy * 0.35; p.headYaw = hy * 0.65; p.headPitch = hp - p.pitch * 0.55 - 0.02 - 0.06 * fire; p.headRoll = -0.05 * (1 - l);
+    const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.blind = this.shut > 0.9 ? 1 : 0; if (this.wall) return this.cling(dt); // his own eyes shut first, then a beat, and then the third one opens
+    this.lean += ((0.5 * w + 0.5 * fire) - this.lean) * (1 - Math.exp(-dt * 3)); const look = this.target && this.stage !== 'rest' ? this.target.clone().sub(this.joints.eyes) : null, at = look ? toFace(rotY(look, -this.yaw), 0.95) : { yaw: 0, up: -0.1, roll: 0 };
+    if (dt < 1) [[at.yaw, STARE.turn], [clamp(-at.up, -0.6, 0.95), STARE.turn], [at.roll, STARE.turn]].forEach(([want, most], i) => { this.spin[i] = clamp(this.spin[i] + ((want - this.head[i]) * 7 - this.spin[i] * 5) * dt, -most, most); this.head[i] += this.spin[i] * dt; }); // slow to start and slow to stop: he's old
+    const p = this.pose, breath = Math.sin(this.time * 0.8), [hy, hp, hr] = this.head, l = this.lean;
+    p.pelvisY = 8.62; p.pelvisZ = 0.1; p.pelvisX = 0; p.pitch = 0.42 + 0.02 * breath + 0.1 * l; p.roll = 0.04; p.twist = hy * 0.35; p.headYaw = hy * 0.65; p.headPitch = hp - p.pitch * 0.55 - 0.02 - 0.06 * fire; p.headRoll = hr - 0.02 - 0.05 * (1 - l) * (1 - w);
     // Legs over the edge, one hanging a little lower. Both hands on the wall's edge, one further forward, and his weight on them.
     p.footL.set(-1.7, 3.95, -4.35); p.footR.set(1.55, 3.6, -3.7 + 0.08 * Math.sin(this.time * 0.7)); p.toesL = p.toesR = 0; p.curl = 0.1;
     p.handL.set(-3.35, 7.95, -0.9); p.handR.set(3.15, 7.95, -1.75);
@@ -111,8 +167,10 @@ export class Starer extends Giant {
 }
 
 // The places he can sit: along every side of the wall but the harbor's gate.
-export const SEATS = RING.flatMap(([ax, az], i) => { if (i === SEAGATE) return []; const [bx, bz] = RING[(i + 1) % RING.length], long = Math.hypot(bx - ax, bz - az), n = INWARD[i], many = Math.floor(long / 45); return Array.from({ length: many }, (_, k) => { const u = (k + 0.5) / many; return { at: V(ax + (bx - ax) * u, 0, az + (bz - az) * u), yaw: Math.atan2(-n.x, -n.z) }; }); });
+export const SEATS = RING.flatMap(([ax, az], i) => { if (i === SEAGATE) return []; const [bx, bz] = RING[(i + 1) % RING.length], long = Math.hypot(bx - ax, bz - az), n = INWARD[i], many = Math.floor(long / 45); return Array.from({ length: many }, (_, k) => { const u = (k + 0.5) / many, at = V(ax + (bx - ax) * u, 0, az + (bz - az) * u); if (Math.abs(at.z - 210) < 3 && Math.abs(at.x) < 20) at.x = Math.sign(at.x) * 26; /* clear of the gate's frame and the fires on it */ return { at, yaw: Math.atan2(-n.x, -n.z), slope: 0, top: WALL_HEIGHT, run: WALL_THICK / 2, climb: true }; }); });
 
+// Whether he can get up the wall under that side: straight up under the roof's edge, never the pointed end, with room for all of him and a bit more, and nothing built against it.
+function climbable(city, c, f) { if (c.y1 < 15 || c.w < 12) return false; const r = V(-f.z, 0, f.x); let room = true; for (let y = 3; y < c.y1 + 2; y += 3) for (const k of [-3.4, 0, 3.4]) city.world.collideSphere(V(c.x, y, c.z).addScaledVector(f, c.d / 2 + 3).addScaledVector(r, k), 2.4, () => { room = false; }); return room; }
 // And on the ridges of the bigger houses, facing whichever side shows him more of the streets. Never where another house, a tower or a tree would be in his lap.
 const roofs = new WeakMap();
 export function roofSeats(city) {
@@ -123,7 +181,7 @@ export function roofSeats(city) {
       const f = V(c.az.x * k, 0, c.az.z * k), at = V(c.x, top, c.z), eye = at.clone().setY(top + 11.5).addScaledVector(f, 3); let room = true;
       for (const [up, out2, r] of [[4.5, 1, 3.4], [9, 2, 3], [0, 6, 1.6]]) city.world.collideSphere(at.clone().setY(top + up).addScaledVector(f, out2), r, () => { room = false; }); if (!room) continue;
       let all = 0, seen = 0; for (const n of city.nodes) { const to = V(n.x - eye.x, 0, n.z - eye.z), d = to.length(); if (d < 20 || d > 130 || Math.acos(Math.min(1, to.dot(f) / d)) > STARE.wide) continue; all++; if (!city.world.blocked(eye, V(n.x, 5, n.z))) seen++; }
-      const open = all ? seen / all : 0; if (open >= ROOF.open && (!best || seen > best.seen)) best = { at, yaw: Math.atan2(-f.x, -f.z), slope, seen, open };
+      const open = all ? seen / all : 0; if (open >= ROOF.open && (!best || seen > best.seen)) best = { at, yaw: Math.atan2(-f.x, -f.z), slope, seen, open, top: c.y1, run: c.d / 2, climb: climbable(city, c, f) };
     }
     if (best) out.push(best);
   }

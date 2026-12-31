@@ -17,6 +17,7 @@ import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE }
 import { STRANDS, STRAND_PARTS, Strands, hangs, along } from './strands.js';
 import { RuneBelt } from './runes.js';
 import { nearest, offLegs, part as untangle } from './apart.js';
+import { Limp, rising } from './limp.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
@@ -462,12 +463,11 @@ export class PlayerArt {
     // The backflip whips round and is upright again before it's over, so she opens out of it ready. Cut short, she snaps the rest of the way round, or back if she'd barely begun.
     const spun = clamp01(flipping / 0.84), turned = this.turned || 0; const slung = flipping >= 0 && p.flip.slam, line = slung && p.flip.ground ? LAND.jump.straight : 0.2, whip = slung ? clamp01((p.flip.t + (alpha - 1) * TICK - line) / 0.45) : 0; if (slung && this.turned !== undefined && p.flip.t <= 2 * TICK) this.tipped = p.flip.ground ? 0.02 : 0.25; /* off a slam she starts flat out from the wall, or upright off the ground, lines up with the way she flies, holds it, and only then whips over */ if (slung) this.tipped = lerp(this.tipped ?? 0.25, clamp(Math.atan2(flat(p.vel).dot(p.flip.n), Math.max(0.1, p.vel.y)) / (Math.PI * 2), p.flip.ground ? 0.04 : 0.1, 0.25), whip > 0 && !p.flip.spin ? 0 : 1 - Math.exp(-14 * dt)); this.turned = slung && p.flip.spin ? this.tipped * (1 - smooth((whip - 0.7) / 0.3)) : slung ? lerp(this.tipped, 1, 0.3 * whip + 0.7 * smooth(whip)) : flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; if (flipping >= 0) this.front = !!p.flip.front; const over = this.turned * Math.PI * (this.front ? -2 : 2); // `front`: over the top of a wall she goes forward, head first
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
-    if (!p.landing) this.slam = 0; const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
-      if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
-      const f = this.fell; if (!st.down) f.turn = 7.85 * Math.min(1, st.air / f.up); else { if (!f.flat) f.from = f.turn % (Math.PI * 2); f.flat = Math.min(1, f.flat + dt / (st.kind === 'stomp' ? 0.07 : 0.14)); f.turn = lerp(f.from > Math.PI * 1.2 ? f.from - Math.PI * 2 : f.from, Math.PI / 2, smooth(f.flat)); rise = smooth((st.t - (st.time - 0.42)) / 0.4); }
-      felled = f.way * f.turn * (1 - rise); f.low = 0.6 * smooth(f.flat) * (1 - rise); f.left = Math.atan2(Math.sin(felled), Math.cos(felled)); f.out = 0; pos.y -= f.low;
-    } else if (this.fell) { const f = this.fell, k = 1 - smooth((f.out += dt) / 0.2); felled = f.left * k; pos.y -= f.low * k; if (k <= 0 || p.grabbed) this.fell = null; } // in control again before she's upright, she comes round the short way
-    rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + (this.round ? 0 : over) + felled, 0, lean.z, 'XYZ')));
+    if (!p.landing) this.slam = 0; const st = !p.grabbed && p.stun; let rise = 0;
+    rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + (this.round ? 0 : over) , 0, lean.z, 'XYZ')));
+    if (st) { // limp from the blow until she gets up, or has control again in the air
+      if (!this.limp) this.limp = { doll: new Limp(p, rot, pos, this.joints), out: 0 }; const { doll } = this.limp; doll.update(p, pos, this.joints, st.down, dt); rise = st.down ? rising(st) : 0; this.limp.out = 0; rot.copy(doll.q.clone().slerp(rot, rise)); pos.y -= doll.low * (1 - rise); this.limp.left = rise;
+    } else if (this.limp) { const m = this.limp; m.out += dt; const k = lerp(m.left || 0, 1, smooth(m.out / 0.2)); rot.copy(m.doll.q.clone().slerp(rot, k)); pos.y -= m.doll.low * (1 - k); if (m.out >= 0.2 || p.grabbed) this.limp = null; }
     if (flipping >= 0) this.round = p.flip.ground ? V(p.flip.n.z, 0, -p.flip.n.x).applyQuaternion(rot.clone().invert()).normalize() : null; if (this.round && over) rot.multiply(new THREE.Quaternion().setFromAxisAngle(this.round, over)); // off the ground she goes over the way she's thrown: forward, back or to a side
     if (slung && p.flip.spin) this.twirl = TWIRL * (0.35 * whip + 0.65 * smooth(whip)) % 1; else if (this.twirl) { const left = this.twirl > 0.5 ? 1 - this.twirl : this.twirl, d = Math.min(left, dt * 6); this.twirl = left - d < 0.001 ? 0 : this.twirl + (this.twirl > 0.5 ? d : -d); } if (this.twirl) rot.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), this.twirl * Math.PI * 2)); // almost straight off, she spins round her own length instead, and cut short she comes round the short way
     const slicing = p.attacking || this.swing >= 0, winding = !slicing && (p.primed || p.heldSlash), dash = !p.grabbed && !p.grounded && !wall && !p.evade && p.dash ? p.dash : null, dashing = dash && dash.t + (alpha - 1) * TICK, chop = p.grabbed ? p.grabbed.chop : p.chop, chopping = chop ? chop.t + (alpha - 1) * TICK : -1;
@@ -555,13 +555,8 @@ export class PlayerArt {
       q.handR.set((x + 0.03) / 0.88, y - low + 0.08, z / 0.9); q.handL.set((x - 0.03) / 0.88, y - low + 0.2, (z - 0.02) / 0.9); q.elbowL.set(-0.8, -0.2, 0.35); q.elbowR.set(0.7, 0.9, 0.1);
       for (const s of ['L', 'R']) { q['blade' + s].copy(PLANTED.way); q['edge' + s].copy(PLANTED.edge); }
     } else if (st) {
-      const flail = Math.sin(t * 17), daze = Math.sin(t * 5); feet = 18; fast = 18; rate = 16; q.twist = 0;
-      if (!st.down) { q.pitch = 0.25 + 0.25 * flail; q.head = -0.2; q.footL.set(-0.26, -0.72 + 0.12 * flail, -0.42); q.footR.set(0.24, -0.86, 0.34 + 0.2 * flail); q.toe = 0.7; q.handL.set(-0.6, 0.5 + 0.16 * flail, -0.12); q.handR.set(0.58, 0.28 - 0.2 * flail, 0.1); q.bladeL.set(-0.7, 0.7, -0.2); q.bladeR.set(0.85, 0.2, -0.5); }
-      else { // spread flat, one knee up, head rolling; then onto a knee and up
-        q.pitch = lerp(-0.04, 0.6, rise); q.y = -0.5 * Math.sin(rise * Math.PI) ** 0.8; q.head = lerp(0.05, 0.1, rise) + 0.06 * daze; q.look = 0.3 * daze * (1 - rise); q.hips = 0.3;
-        q.footL.set(-0.3, lerp(-0.94, -1, rise), lerp(0.02, -0.2, rise)); q.footR.set(0.24, lerp(-0.68, -1, rise), lerp(-0.2, 0.24, rise)); q.toe = 0.6 * (1 - rise);
-        q.handL.set(lerp(-0.62, -0.4, rise), lerp(0.34 + 0.03 * daze, -0.1, rise), lerp(0.06, -0.2, rise)); q.handR.set(lerp(0.64, 0.4, rise), lerp(0.12, -0.1, rise), lerp(0.06, -0.1, rise)); q.bladeL.set(-0.8, lerp(0.6, -0.2, rise), lerp(0.02, -0.7, rise)); q.bladeR.set(0.9, lerp(-0.4, -0.3, rise), lerp(0.02, -0.7, rise));
-      }
+      feet = fast = 60; rate = 40; const up = rise; q.twist = 0; q.hips = 0.3; q.pitch = 0.6 * up; q.y = -0.5 * Math.sin(up * Math.PI) ** 0.8;
+      q.footL.set(-0.3, -1, -0.2); q.footR.set(0.24, -1, 0.24); q.handL.set(-0.4, -0.1, -0.2); q.handR.set(0.4, -0.1, -0.1); q.bladeL.set(-0.8, -0.2, -0.7); q.bladeR.set(0.9, -0.3, -0.7); this.limp.doll.pose(q, pos, rot, 1 - up); // then onto a knee and up
     } else if (p.vault) { // over an edge without breaking stride: one hand planted on it, her weight on that straight arm, and both legs swung past on the other side
       const u = clamp01((p.vault.t + (alpha - 1) * TICK) / p.vault.time), k = p.vault.side < 0 ? -1 : 1, s = k > 0 ? 'R' : 'L', f = k > 0 ? 'L' : 'R', up = smooth(u / 0.35), off = smooth((u - 0.62) / 0.38), over = up * (1 - off); feet = 34; fast = 40; rate = 30; q.sole = 0;
       q.pitch = lerp(0.35, 0.62, over) - 0.3 * off; q.roll = -k * 0.78 * over; q.twist = k * lerp(0.05, 0.32, over); q.head = -0.12 * over; q.hips = 0.4; q.toe = 0.5; q.y = 0;
@@ -665,7 +660,8 @@ export class PlayerArt {
       if (slid) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.hips = 0.1; } // the knees and the lean stay as they are, only the arms and chest swing
       if (p.grounded && !still && !slid) { // her legs go on running under it. Only a slow walk plants its foot for the cut
         const lead = side > 0 ? ['footL', 'footR'] : ['footR', 'footL'], swing = cutting ? smooth(since / 0.07) * (1 - smooth((since - 0.24) / 0.08)) : 0, plant = swing * (1 - smooth((run - 0.3) / 0.4)); q.footL.copy(legs[0]).lerp(V(-0.2, -1, lead[0] === 'footL' ? -0.52 : 0.5), plant); q.footR.copy(legs[1]).lerp(V(0.2, -1, lead[0] === 'footR' ? -0.52 : 0.5), plant); q.y -= 0.16 * plant + 0.05 * (swing - plant); }
-      if (onWall) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.y = low.y; q.sole = low.sole; q.toe = low.toe; q.roll = lerp(q.roll, low.roll, 0.6); q.hips = 0.12; } // on a wall too: only the arms and chest are the slash's
+      if (onWall) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); q.y = low.y; q.sole = low.sole; q.toe = low.toe; q.roll = lerp(q.roll, low.roll, 0.6); q.hips = 0.12; // for something under her she bends right down past her knees and out from the wall, and for something over her she stretches up at it
+        const over = p.wallRun ? between('over') : 0, down = Math.max(0, -over), rise = Math.max(0, over), hit = cutting ? smooth(since / 0.12) : 0.35; if (over) { q.pitch += (0.5 * down - 0.4 * rise) * lerp(0.4, 1, hit) * (1 - climb); q.roll += -side * 0.4 * down * hit * (1 - climb) + 0.55 * down * hit * climb * (this.turn < 0 ? -1 : 1); q.twist += 0.5 * down * hit * climb * (this.turn < 0 ? -1 : 1); q.y += (-0.16 * down + 0.1 * rise) * hit; q.head = lerp(q.head, 0.35 * down - 0.35 * rise, 0.8); } } // on a wall too: only the arms and chest are the slash's
       if (cutting) { fast = 90; rate = 60; feet = onWall ? low.feet : p.grounded && run > 0.3 ? 26 : 16; } else { fast = this.turn === before ? 20 : 45; rate = this.turn === before ? 16 : 30; }
     } else this.windup = 0;
     // With a hand on a rope the chest can't wind up quite so far, or that arm would have to go through her.

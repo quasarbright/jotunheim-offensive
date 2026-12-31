@@ -119,7 +119,7 @@ export class Game {
     const up = this.giants.filter((t) => t.perched && !t.dead), witches = up.filter((t) => t.aloft), eyes = up.filter((t) => !t.aloft), staring = eyes.some((t) => t.stage !== 'rest'), casting = witches.some((t) => t.casting);
     for (const t of witches) t.heldOff = staring; for (const t of eyes) t.heldOff = casting || witches.some((w) => w.due > TURN);
   }
-  addStarer(s) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
+  addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
     const up = this.giants.filter((t) => t.aloft && !t.dead).length, most = HEX.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = HEX.every;
@@ -148,7 +148,7 @@ export class Game {
     const neckSpot = by('neckSpot'); if (neckSpot <= REACH.neckSpot * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
     if (p.slays && !t.tough && !out.length) { const d = by('body'); if (d <= REACH.body * p.reach) out.push({ part: 'body', d }); }
     if (t.aloft) return out; const eyes = by('eyes'); if (t.eyeOpen && eyes <= REACH.eyes * p.reach && (t.downAs === 'back' || p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5) && (t.downAs === 'back' || Math.min(now, was) < t.local.eyes.z + 0.35)) out.push({ part: 'eyes', d: eyes });
-    if (t.perched) { for (const s of ['L', 'R']) if (t.injured[s] <= 0) { const d = Math.min(by('wrist' + s), by('fingers' + s)); if (d <= REACH.calf * p.reach) out.push({ part: 'wrist' + s, d }); } return out.sort(this.closer(t)); }
+    if (t.perched) { for (const s of ['L', 'R']) if (t.injured[s] <= 0) { const d = Math.min(by('wrist' + s), by('fingers' + s)); if (d <= REACH.calf * p.reach) out.push({ part: 'wrist' + s, d }); } if (t.climbing) for (const s of ['L', 'R']) if (!t.footless[s]) { const d = Math.min(by('ankle' + s), by('calf' + s), by('heel' + s)); if (d <= REACH.calf * p.reach) out.push({ part: 'calf' + s, d }); } return out.sort(this.closer(t)); }
     // The back of the leg, from the knee down to the heel.
     // The other one too while it's on a knee, which tips it over.
     if (t.injured.knee <= 0 && !t.down || t.down && !t.downAs && t.injured.knee > 0) for (const s of ['L', 'R']) if (!t.footless[s] && !t.cutLegs[s]) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
@@ -201,7 +201,7 @@ export class Game {
     }
     if (!p.attacking) { // a swing that ended close to a neck without touching it whistles past
       const w = this.swing; this.finishSwing(); this.swing = null;
-      if (w && !w.hit && !w.wood && !p.stun) { if (this.missed(w)) this.emit('miss', {}); }
+      if (w && !w.hit && !w.wood && !p.stun) { if (!w.body && this.missed(w)) this.emit('miss', {}); }
       return;
     }
     const frames = p.slashFrames;
@@ -226,6 +226,7 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
+    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0], e = this.swing.eyes; if (!c && e && !this.holdsOff(e)) { this.land(e.t, 'eyes', e.speed, e.d); return; } if (c && !this.holdsOff({ ...c, speed })) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // In Focus a swing is over in a third of the time she needs to get there, so one let go on a red circle goes slower, as much as it takes. Mike: "I had a red crosshair on the skull, but then I released my mouse and then it missed."

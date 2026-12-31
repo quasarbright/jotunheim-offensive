@@ -7,7 +7,7 @@ import { poly } from './look.js';
 import { glow } from './runes.js';
 import { BIRD } from './ghost.js';
 
-export const RAVEN = { size: 0.5, near: 55, far: 65, perch: V(-0.188, 0.05, 0.018) }; // `near`: how close a giant is before the eye turns red, `far` before it's black again. `perch`: from the top of her chest
+export const RAVEN = { size: 0.5, near: 55, far: 65, perch: 0.066 }; // `near`: how close a giant is before the eye turns red, `far` before it's black again. `perch`: how far over her left shoulder's joint he stands
 const CLEAR = 0.27; // from the middle of her head to the middle of him
 const SIDES = ['L', 'R'], N = 9, INNER = 4, TAIL = 5; // nine feathers in a wing, the first four behind the forearm
 const BONES = ['feet', 'body', 'head', 'jaw', ...Array.from({ length: TAIL }, (_, i) => 'tail' + i), ...SIDES.flatMap((s) => ['up' + s, 'fore' + s, 'hand' + s, ...Array.from({ length: N }, (_, i) => s + i)])];
@@ -71,12 +71,18 @@ function plumage() {
 // An eye is a black bead that can light up, in any color.
 const bead = () => new THREE.ShaderMaterial({ transparent: true, blending: THREE.NoBlending, uniforms: { color: { value: new THREE.Color() }, on: { value: 0 } }, vertexShader: 'varying vec3 vN, vP; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vP = p.xyz; gl_Position = projectionMatrix * p; }',
   fragmentShader: 'uniform vec3 color; uniform float on; varying vec3 vN, vP; void main() { vec3 n = normalize(vN); float f = clamp(dot(n, normalize(-vP)), 0.0, 1.0), spark = smoothstep(0.93, 0.97, dot(n, normalize(vec3(0.35, 0.75, 0.55)))); gl_FragColor = vec4(mix(vec3(0.008, 0.009, 0.013), mix(color, vec3(1.0), 0.16 * f * f), on) + spark * 0.6 * (1.0 - on), 1.0 - 0.6 * on);\n#include <colorspace_fragment>\n}' });
+// The leather shoulder pad he stands on, with its top at 0. It turns with her chest, and so do his feet, so they never leave it. Mike: "The raven is floating. Maybe make her shoulders broader or something".
+function pad() {
+  const s = new Skin(['a']), W = { a: 1 }, ring = (y, rx, rz, x = 0, out = 0) => ({ w: W, pts: Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, c = Math.cos(a); return V(x + c * rx, y - out * Math.max(0, -c), Math.sin(a) * rz); }) }), HIDE = 0x6b4327, EDGE = 0xb98a3c;
+  s.loft([ring(-0.112, 0.086, 0.098, -0.006, 0.035), ring(-0.1, 0.092, 0.104, -0.006, 0.035)], () => C(EDGE)); s.loft([ring(-0.1, 0.088, 0.1, -0.006, 0.035), ring(-0.055, 0.083, 0.096, -0.002, 0.012), ring(-0.018, 0.066, 0.08), ring(0, 0.046, 0.058)], (i, k) => C(HIDE, k % 2 ? 1 : 0.86)); s.loft([ring(-0.062, 0.088, 0.101, -0.003, 0.014), ring(-0.05, 0.086, 0.099, -0.002, 0.011)], () => C(HIDE, 0.62));
+  const m = new THREE.Mesh(s.geometry(), poly()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+}
 const RED = new THREE.Color(1, 0.05, 0.02), BLUE = new THREE.Color(0.1, 0.65, 1), up = V(0, 1, 0);
 let shared = null;
 
 export class Raven {
   constructor(art) {
-    this.art = art; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; art.group.add(this.root); shared = shared || { bird: sculpt(), eye: new THREE.IcosahedronGeometry(1, 2) };
+    this.art = art; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; art.group.add(this.root); this.pad = pad(); art.group.add(this.pad); shared = shared || { bird: sculpt(), eye: new THREE.IcosahedronGeometry(1, 2) };
     this.bones = {}; const bones = BONES.map((n) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.root.add(b); this.bones[n] = b; return b; }); this.skin = plumage(); this.u = this.skin.userData.raven;
     this.mesh = new THREE.SkinnedMesh(shared.bird, this.skin); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; /* drawn after the blue ghost round her, or it washes over him */ this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); this.root.add(this.mesh);
     this.eyes = [-1, 1].map((k) => { const m = new THREE.Mesh(shared.eye, bead()); m.position.set(k * 0.066, 0.07, -0.052); m.scale.set(0.012, 0.019, 0.019); const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ userData: { shine: true }, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.set(k * 0.088, 0.07, -0.056); m.renderOrder = 4; halo.renderOrder = 5; const socket = new THREE.Mesh(shared.eye, new THREE.MeshBasicMaterial({ color: 0x050508 })); socket.position.set(k * 0.063, 0.07, -0.052); socket.scale.set(0.01, 0.03, 0.03); socket.renderOrder = 3; /* black round the eye, so it still stands out when all of him is red or blue */ this.bones.head.add(m, halo, socket); return { m, halo, on: 0, color: k < 0 ? RED : BLUE }; });
@@ -88,9 +94,11 @@ export class Raven {
   update(p, rot, dt, eye) {
     const { bones: hers, bind } = this.art.body, m = this.mood, step = Math.min(dt, 0.1), rand = this.rand; this.t += dt; const toward = (k) => 1 - Math.exp(-k * step);
     // Where he stands: on top of her left shoulder, turned with her chest but holding himself level, as birds do.
-    const chest = hers.chest.matrix, at = V(RAVEN.perch.x, bind.chest.y - bind.waist.y + RAVEN.perch.y, RAVEN.perch.z), arm = this.art.joints, lift = arm ? smooth((arm.elbowL.y - arm.shoulderL.y) / 0.16) : 0; at.x += 0.03 * lift; at.y += 0.03 * lift; at.z += 0.05 * lift; at.applyMatrix4(chest);
-    if (arm && arm.skullAt) { const d = at.clone().add(V(0, 0.12, 0)).sub(arm.skullAt), l = d.length(); if (l < CLEAR) at.addScaledVector(d, Math.min(0.09, CLEAR - l) / l); } // her helmet pushes him out
-    const q = new THREE.Quaternion(), hold = new THREE.Vector3(); chest.decompose(new THREE.Vector3(), q, hold); const world = rot.clone().multiply(q), tip = up.clone().applyQuaternion(world), off = tip.angleTo(up), fix = Math.min(off, 0.5) * (1 - smooth((off - 1.2) / 0.9)); // past that he goes over with her
+    const chest = hers.chest.matrix, arm = this.art.joints, lift = arm ? smooth((arm.elbowL.y - arm.shoulderL.y) / 0.16) : 0, at = V(-0.17, bind.chest.y - bind.waist.y + 0.03, 0).applyMatrix4(chest);
+    const q = new THREE.Quaternion(), hold = new THREE.Vector3(); chest.decompose(new THREE.Vector3(), q, hold); const planted = q.clone(); // the pad goes some of the way with her upper arm, so it sits over the top of it
+    if (arm) { const down = V(0, -1, 0).applyQuaternion(q), way = arm.elbowL.clone().sub(arm.shoulderL).normalize(), a = down.angleTo(way); if (a > 1e-3) planted.premultiply(new THREE.Quaternion().setFromAxisAngle(down.clone().cross(way).normalize(), Math.min(0.28 * a, 0.24) * (1 - lift))); at.copy(arm.shoulderL).addScaledVector(V(0, 1, 0).applyQuaternion(planted), RAVEN.perch + 0.025 * lift); }
+    if (arm && arm.skullAt) { const d = at.clone().add(V(0, 0.12, 0)).sub(arm.skullAt), l = d.length(); if (l < CLEAR) at.addScaledVector(d, Math.min(0.05, CLEAR - l) / l); } // her helmet pushes him out
+    this.pad.matrix.compose(at, planted, V(0.92, 0.8, 0.9)); const world = rot.clone().multiply(q), tip = up.clone().applyQuaternion(world), off = tip.angleTo(up), fix = Math.min(off, 0.5) * (1 - smooth((off - 1.2) / 0.9)); // past that he goes over with her
     const level = off > 1e-3 ? new THREE.Quaternion().setFromAxisAngle(tip.clone().cross(up).normalize(), fix) : new THREE.Quaternion(); q.copy(rot.clone().invert().multiply(level).multiply(world));
     // What throws him about: how her speed changes, and how fast she turns over.
     if (this.fresh || dt > 0.12 || !this.was) { this.was = p.vel.clone(); this.wasTip = tip.clone(); this.fresh = false; }
@@ -100,9 +108,10 @@ export class Raven {
     this.startle = Math.max((this.startle || 0) - step * 2.6, jolt, over); const giving = m.on ? 1 : 0; if (m.on && !this.wasOn && step > 0) { this.startle = 1.5; this.croak = 0.5; } this.wasOn = m.on; /* he croaks as Berserk starts */ this.give = lerp(this.give, giving, toward(9));
     this.duck = lerp(this.duck, wind * (1 - 0.8 * this.startle), toward(9)); // his wings stay folded, always. Mike: "I think we shouldn't have the bird flap his wings ever."
     this.root.matrix.compose(at, q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3 * (1 - wind) + 0.12, 0))), V(1, 1, 1).multiplyScalar(RAVEN.size));
+    const root = q; // `multiply` above left his own way round in it
     // His body over his feet: upright at rest, flat and low in the wind.
     const breath = Math.sin(this.t * 2.4) * 0.006 * still, B = this.bones, pitch = lerp(0.36, -0.12, this.duck) + 0.2 * this.startle + clamp(this.lean.z, -0.4, 0.4) + 0.12 * this.give, roll = clamp(-this.lean.x, -0.5, 0.5), low = 0.075 * this.duck + clamp(-this.lean.y * 0.12, -0.03, 0.07) - 0.02 * this.startle;
-    const body = new THREE.Matrix4().compose(BODY_AT.clone().add(V(-roll * 0.12, breath - low, 0.02 * this.duck)), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll, 'YXZ')), V(1, 1 + breath, 1)); B.body.matrix.copy(body); B.feet.matrix.identity();
+    const body = new THREE.Matrix4().compose(BODY_AT.clone().add(V(-roll * 0.12, breath - low, 0.02 * this.duck)), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll, 'YXZ')), V(1, 1 + breath, 1)); B.body.matrix.copy(body); B.feet.matrix.makeRotationFromQuaternion(root.clone().invert().multiply(planted.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3 * (1 - wind) + 0.12, 0)))));
     this.art.strands.keep = { at: BODY_AT.clone().add(V(0, 0.06, -0.02)).applyMatrix4(this.root.matrix), r: 0.115 }; // her braid and scarf go round him
     { const a = V(0, 0.33, 0).applyMatrix4(this.root.matrix).applyQuaternion(rot).add(this.art.group.position); BIRD.value.set(a.x, a.y, a.z, this.art.group.visible ? 0.2 : 0); }
     this.gaze(step, wind, m, still); const L = this.look, neck = NECK.clone().add(V(0, -0.035 * this.duck, -0.03 * this.duck)).applyMatrix4(body);

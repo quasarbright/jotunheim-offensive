@@ -119,7 +119,7 @@ test('With Auto-Hold Hook off, the lessons say to hold Hook, and letting go pass
 });
 test('A hunting giant comes for you again and again while you wait by it, also right by a wall', () => {
   for (const at of [V(66, 1.03, 125), V(-90, 1.03, -7), V(1, 1.03, 170), V(67, 1.03, 13), V(-15, 1.03, 163)]) {
-    const { g, t } = lesson('cuthand'); g.player.reset(at); t.enter(g); let last = 0, most = 0; for (let i = 0; i < 1500; i++) { const p = g.player, to = t.giant.pos.clone().sub(p.pos).setY(0), far = to.length(); g.tick(input(p, { look: to.normalize(), y: far > 6 ? 1 : 0 })); if (g.events.some((e) => e.type === 'attack')) { most = Math.max(most, i - last); last = i; } t.tick(g, p.input, g.events.splice(0)); }
-    assert.ok(Math.max(most, 1500 - last) < 600, `${at.toArray()} ${most / 50}`);
+    const { g, t } = lesson('cuthand'); g.player.reset(at); t.enter(g); let last = 0, most = 0, end = 1500; for (let i = 0; i < end; i++) { const p = g.player, to = t.giant.pos.clone().sub(p.pos).setY(0), far = to.length(); g.tick(input(p, { look: to.normalize(), y: far > 6 ? 1 : 0 })); if (g.events.some((e) => e.type === 'attack')) { most = Math.max(most, i - last); last = i; } if (t.giant.attack?.killed) end = i; /* he stepped on her, which ends a real run */ t.tick(g, p.input, g.events.splice(0)); }
+    assert.ok(Math.max(most, end - last) < 600, `${at.toArray()} ${most / 50}`);
   }
 });

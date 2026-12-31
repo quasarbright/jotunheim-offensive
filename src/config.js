@@ -121,6 +121,7 @@ export const STAND = { fast: 14, shakes: 14 };
 export const DECKS = { head: { x: 1.15, z: 1.2, from: 0.6, top: 2.75, helmet: [3.6, 3.2, 3.1] }, stare: { x: 1.25, z: 1.35, from: 0.6, top: 3.4 }, shoulder: { in: 1.15, out: 2.4, z: 0.9, top: 3.45 }, trunk: { x: 2, z: 1.15, top: 2.4 }, limbs: [['thigh', 0.72], ['shin', 0.5], ['upperArm', 0.5]] };
 export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 export const SLASH = {
+  dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
   super: 1.2,              // held this long with no hook out the whole time, it's Supercharged: blue, and worth a bonus. A hook thrown at any moment of it keeps it to a full charge
@@ -196,7 +197,10 @@ export const CAMERA = {
 };
 
 // How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
-export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
+// How a giant's head follows her. Mike: "Giants should be able to tilt their neck like from their left shoulder to their right shoulder"; "There should be like a reasonable and slow maximum rotation velocity".
+// All in radians. `turn`, `nod` and `roll` are the fastest it goes each way, a second, and `start` how quickly it gets there. `far`: how far round it turns; `up` and `down`; `tilt`: how far its ear goes to its shoulder, which carries the face on past where the turn stops.
+export const HEAD = { turn: 1.75, nod: 1.4, roll: 1.2, start: 11, far: 1.25, up: 1.05, down: 0.75, tilt: 0.62, lean: 0.16 };
+export const WATCH = { sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 // Her hearts. Mike: "botw-like hearts". What each blow takes, and what each kill gives back. A grab never takes the last one, since being eaten is what kills you there. A bite and a stomp kill at once.
 export const HEARTS = { full: 3, kick: 2, beam: 2, spell: 1, crash: 1, arm: 1, grab: 1, kill: 1 };
 export const GIANT = {
@@ -226,7 +230,7 @@ export const GIANT = {
 // `dodge`: at this speed (m/s) and over, the beam never gets you. It was 48, where the picture starts to shake; Mike: "the laser should miss you when you're going a little bit slower" (2026-12-27). `hunt`, `swing`: how quickly it closes in on you, and swings round to your other side. `sweep`: how fast the beam comes after you, `miss` how far from you it burns past, `width` how near is a hit.
 // `blink`: hidden for this long the light starts to fade, `fades` times as fast as it grew. `far`, `wide`: how far he sees, and how far round to each side (radians). `eye`: how far his eye turns in his head, 30 degrees, and `turn` how fast his head comes round (radians a second).
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that. `seat`: how far from you he sits, and `apart` how far from each other.
-export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 62, hunt: 26, swing: 8, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, eye: 0.52, turn: 1.4,
+export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, rest: 5, hurt: 5, dodge: 40, sweep: 62, hunt: 26, swing: 8, miss: 3.6, width: 1.7, follow: 9, blink: 0.35, fades: 1.6, far: 260, wide: 1.35, round: 2.3, /* on a wall he can look over his shoulder this far round, and never straight behind */ eye: 0.52, turn: 1.4,
   come: [[0, 0], [5, 1], [14, 2], [28, 3]], every: 25, soon: 6, seat: [70, 200], apart: 70, roof: 0.5,
   tip: { to: 1.32, pull: 5, thud: 0.8, up: 1.7 } }; // `roof`: how often he sits on a house instead of the wall. `tip`: over on his side with a hand gone: how far (rad), how hard he's pulled over, the thud, and how long (s) he takes to sit up again
 

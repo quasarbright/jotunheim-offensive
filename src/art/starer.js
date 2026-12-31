@@ -21,7 +21,7 @@ export class StarerArt extends GiantArt {
     this.tails = [-1, 1].map((k) => { const t = tail(k), top = new THREE.Group(), low = new THREE.Group(); on(t.up, top); on(t.low, low); low.position.copy(t.knee); top.add(low); this.group.add(top); return { k, top, low }; });
   }
   update(t, alpha, dt) {
-    super.update(t, alpha, dt); const now = t.time; this.third.open(t.eye.open, t.eye.power); this.lids.geometry.boundingBox || this.lids.geometry.computeBoundingBox(); const top = this.lids.geometry.boundingBox.max.y, down = t.shut || 0; this.eyes.visible = down < 0.99; this.lids.visible = down > 0.01; this.lids.scale.y = Math.max(0.01, down); this.lids.position.y = top * (1 - down); // his own lids come down slowly over the light
+    super.update(t, alpha, dt); if (this.halves) return; const now = t.time; this.third.open(t.eye.open, t.eye.power); this.lids.geometry.boundingBox || this.lids.geometry.computeBoundingBox(); const top = this.lids.geometry.boundingBox.max.y, down = t.shut || 0; this.eyes.visible = down < 0.99; this.lids.visible = down > 0.01; this.lids.scale.y = Math.max(0.01, down); this.lids.position.y = top * (1 - down); // his own lids come down slowly over the light
     // The beard hangs straight down from the chin whichever way the head tips, and swings a little late.
     const chin = this.on('head', this.bind.neck.clone().add(inHead(V(0, -0.28, -0.93)))); this.group.worldToLocal(chin); for (const { k, top, low } of this.tails) { top.position.copy(chin).add(V(k * 0.5, -0.25, 0)); const s = Math.sin(now * 0.8 + k * 0.5); top.rotation.set(0.04 + 0.02 * s, 0, k * 0.05 + 0.015 * Math.sin(now * 0.6)); low.rotation.set(0.03 * Math.sin(now * 0.8 + k * 0.5 - 0.9), 0, -k * 0.03 + 0.02 * Math.sin(now * 0.6 - 0.8)); }
   }
@@ -51,4 +51,24 @@ export class Blast {
   constructor(scene, at, k) { this.scene = scene; this.k = k; this.t = 0; this.balls = [[0x0a7dff, 0.5], [0xd6f4ff, 0.95]].map(([color, opacity]) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false })); m.material.userData.shine = true; m.position.copy(at); m.scale.setScalar(0.01); scene.add(m); return m; }); this.full = [0.5, 0.95]; }
   update(dt) { this.t += dt; const u = this.t / 0.42; this.balls.forEach((m, i) => { m.scale.setScalar(this.k * [3.4, 2][i] * (1 - (1 - clamp01(u * [1, 1.5][i])) ** 3) + 0.01); m.material.opacity = this.full[i] * (1 - clamp01(u * [1, 1.5][i])) ** 1.4; }); return u < 1; }
   dispose() { for (const m of this.balls) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+}
+
+// Where a beam starts, or a spell is sent on: the light breaks out in a star of long splinters along its way, a ring opens round it, and a hot spot stays for as long as `hold` seconds. His third eye and her axes get the very same one, so it's clear whose light it is.
+// Mike: "when the laser comes out of his head, there should be like some kind of effect from the source, and then you should have the same effect from you."
+export const FLARE = { rays: 14, time: 0.34, blue: 0x0a7dff, white: 0xd6f4ff };
+let flareShapes = null;
+export class Flare {
+  // `at`: where, asked again every frame. `way`: which way the light goes. `k`: how big.
+  constructor(scene, at, way, k = 1, hold = 0) {
+    this.scene = scene; this.at = at; this.k = k; this.hold = hold; this.t = 0; this.group = new THREE.Group(); this.group.quaternion.setFromUnitVectors(V(0, 0, 1), way); flareShapes ||= { ray: new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0), ring: new THREE.RingGeometry(0.86, 1, 40), ball: new THREE.IcosahedronGeometry(1, 1) };
+    const on = (g, color, opacity) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.material.userData.shine = true; m.frustumCulled = false; m.userData.full = opacity; this.group.add(m); return m; };
+    this.rays = Array.from({ length: FLARE.rays }, (_, i) => { const m = on(flareShapes.ray, i % 2 ? FLARE.white : FLARE.blue, i % 2 ? 0.95 : 0.75), a = i * 2.4, lean = 0.75 + 0.8 * ((i * 5) % 7) / 6; m.quaternion.setFromUnitVectors(V(0, 1, 0), V(Math.cos(a) * Math.sin(lean), Math.sin(a) * Math.sin(lean), Math.cos(lean))); m.userData.long = 2.2 + 2.4 * ((i * 3) % 5) / 4; return m; });
+    this.rings = [on(flareShapes.ring, FLARE.white, 0.9), on(flareShapes.ring, FLARE.blue, 0.8)]; this.balls = [on(flareShapes.ball, FLARE.blue, 0.55), on(flareShapes.ball, FLARE.white, 0.95)]; scene.add(this.group); this.update(0);
+  }
+  update(dt) {
+    this.t += dt; const u = clamp01(this.t / FLARE.time), out = 1 - (1 - u) ** 3, left = this.hold ? clamp01((this.hold - this.t) / 0.15) : 0, k = this.k, beat = 1 + 0.1 * Math.sin(this.t * 71); this.group.position.copy(this.at());
+    this.rays.forEach((m, i) => { const l = m.userData.long * k * (0.25 + 0.75 * out), w = 0.34 * k * (1 - u) ** 1.3 + 0.001; m.scale.set(w, l, w); m.visible = u < 1; }); this.rings.forEach((m, i) => { m.scale.setScalar(k * (0.5 + [3.6, 2.3][i] * out)); m.position.z = k * [0.3, 1.1][i] * out; m.material.opacity = m.userData.full * (1 - u) ** 1.2; m.visible = u < 1; });
+    this.balls.forEach((m, i) => { const flash = [1.05, 0.6][i] * (1 - u) ** 1.5, stay = [0.62, 0.38][i] * left * beat; m.scale.setScalar(Math.max(0.001, k * Math.max(flash, stay))); }); return u < 1 || this.t < this.hold;
+  }
+  dispose() { this.scene.remove(this.group); this.group.traverse((m) => m.material && m.material.dispose()); }
 }

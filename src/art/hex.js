@@ -2,14 +2,15 @@
 import { THREE, V, clamp, clamp01, rng } from '../math.js';
 import { WitchArt, Spell, WITCH } from './witch.js';
 import { HEX } from '../config.js';
+import { through } from './limb.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 17, POSE = { drift: ['drift', 'drift'], cross: ['cross', 'cross'], hold: ['over', 'under'], draw: ['aim', 'draw'], throw: ['throw', 'throw'], thrown: ['thrown', 'thrown'], ward: ['ward', 'ward'] };
 // After one light cut she's a cut away from shattering, and it shows till the end: the collar is gone from one shoulder, and a red crack runs from there over her chest and down the sleeve.
 // Drawn by where a spot is on her as she was modeled (x to her right, y up, before she moves), so it stays put on her whatever she does.
 const CRACK = [[0.24, 1.42, 0.14, 1.365], [0.14, 1.365, 0.115, 1.28], [0.115, 1.28, 0.03, 1.235], [0.03, 1.235, 0.055, 1.15], [0.055, 1.15, -0.02, 1.07], [-0.02, 1.07, 0.005, 1.0], [0.115, 1.28, 0.15, 1.2], [0.03, 1.235, -0.075, 1.265], [-0.075, 1.265, -0.11, 1.22], [0.055, 1.15, 0.105, 1.1], [0.2, 1.4, 0.27, 1.33], [0.27, 1.33, 0.34, 1.365], [0.34, 1.365, 0.43, 1.28], [0.27, 1.33, 0.28, 1.26]];
 // How she dies. `cut`: in two along your slash, and the halves slide apart before they burst. `bolt`: lit up by the lightning, then all of her at once. `crumble`: after two light cuts she sags and falls to bits, straight down.
-// `sent`: her own spell turns her to ice, spikes shoot out of it, and it bursts away from you. The lightning pins her where she is until she goes. `weight`: how hard her pieces fall. Times are in game seconds, which run slow after a kill.
-export const DEATH = { cut: 0.17, bolt: 0.13, crumble: 0.1, sent: 0.2, weight: 36, sizes: [[11, 0.46, 0.72], [22, 0.26, 0.42], [28, 0.12, 0.22]] };
+// `sent`: her own spell turns her to ice, spikes shoot out of it, and it bursts away from you. The lightning pins her where she is until she goes. `waist`: how low and how high on her a cut can go, as she was modeled. `weight`: how hard her pieces fall. Times are in game seconds, which run slow after a kill.
+export const DEATH = { cut: 0.4, bolt: 0.36, waist: [0.62, 1.3], crumble: 0.1, sent: 0.2, weight: 36, sizes: [[11, 0.46, 0.72], [22, 0.26, 0.42], [28, 0.12, 0.22]] };
 const crackable = (m, cut, lines, dying) => {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'crack' + lines; m.onBeforeCompile = (s, r) => {
     was.call(m, s, r); s.uniforms.uCut = cut; Object.assign(s.uniforms, dying); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBorn; varying vec3 vNow;').replace('#include <project_vertex>', 'vNow = transformed;\n#include <project_vertex>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBorn = position;');
@@ -24,7 +25,7 @@ const crackable = (m, cut, lines, dying) => {
       totalEmissiveRadiance += uLit * vec3(0.75, 1.0, 1.2);`);
   };
 };
-const AREAS = [];
+const AREAS = [], CLEAN = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3f7f9c });
 // Her own spell going off in her: long spikes of ice, out of the middle of her every way.
 class Thorns {
   constructor(scene) {
@@ -34,7 +35,7 @@ class Thorns {
   grow(pos, rot, age) { this.group.position.copy(pos); this.group.quaternion.copy(rot); this.group.scale.setScalar(0.25 + 1.05 * smooth(age / 0.035) + 0.15 * age / DEATH.sent); }
 }
 export class HexArt extends WitchArt {
-  constructor(scene) { super(scene); this.spell = new Spell(scene, this.storm); this.flying = false; this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.slim = 0.62; this.hurt = 0; this.cut = { value: 0 }; this.dying = { uHalf: { value: 0 }, uIce: { value: 0 }, uLit: { value: 0 }, uSlash: { value: new THREE.Vector4() } }; this.death = null; crackable(this.material, this.cut, true, this.dying); crackable(this.first.material, this.cut, false, this.dying); }
+  constructor(scene) { super(scene); this.spell = new Spell(scene, this.storm); this.flying = false; this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.slim = 0.62; this.behind = true; /* the bolt comes down behind her, so what you see is her in two halves in front of it */ this.hurt = 0; this.cut = { value: 0 }; this.dying = { uHalf: { value: 0 }, uIce: { value: 0 }, uLit: { value: 0 }, uSlash: { value: new THREE.Vector4() } }; this.death = null; crackable(this.material, this.cut, true, this.dying); crackable(this.first.material, this.cut, false, this.dying); }
   update(t, alpha, dt) {
     if (this.death || this.broken) { this.storm.update(dt, this.eye, this.group.position); this.spell.update(dt, this.group.position, 0, 1); this.fall(dt); return; }
     this.cut.value = t.chipped ? 1 : 0;
@@ -43,23 +44,25 @@ export class HexArt extends WitchArt {
     if (this.broken) this.flakes.visible = false; const on = !!s && !t.dead; if (on && !this.flying) this.spell.path = []; this.flying = on; this.spell.update(dt, on ? s.was.clone().lerp(s.pos, alpha) : pos, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1);
   }
   // She's dead, in the pose she had. `normal`: which way the cut faces. `along`: how fast what's left of her goes on.
-  end(how, at, normal, along) {
+  // `eye`: where the axe came from. It goes through her just there, level with it, and each half gets a flat face of ice.
+  end(how, sweep, eye, along) {
     const D = this.dying, mid = this.out(V(0, 0.95, 0)); this.group.updateMatrixWorld(true); this.star.update(0, mid, 0); this.flakes.visible = false; this.storm.clear(); this.material.blendAlpha = 1; this.material.depthWrite = true; this.body.mesh.visible = this.first.visible = false;
-    const n = normal.clone().normalize(); D.uSlash.value.set(n.x, n.y, n.z, n.dot(at.clone().lerp(mid, 0.5))); // near the middle of her, so there are two real halves
-    const part = (side) => { const q = new THREE.SkinnedMesh(this.body.mesh.geometry, this.material); q.bindMode = 'detached'; q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = true; q.matrixAutoUpdate = false; q.onBeforeRender = () => { D.uHalf.value = side; this.material.uniformsNeedUpdate = true; }; this.scene.add(q); return { q, side, vel: along.clone().multiplyScalar(how === 'bolt' ? 0.3 : 1).addScaledVector(n, side * 3.5), off: V(), turn: new THREE.Quaternion(), axis: V(-n.z, 0.25, n.x).multiplyScalar(side).normalize(), rate: 2.6 }; };
-    this.death = { how, mid, along, age: 0, left: DEATH[how], n, block: null, parts: how === 'cut' ? [part(1), part(-1)] : [part(0)] }; if (how !== 'cut') for (const o of this.death.parts) { o.rate = how === 'crumble' ? 1.3 : how === 'sent' ? 0.5 : 0; o.axis = V(1, 0, 0.35).applyAxisAngle(V(0, 1, 0), this.group.rotation.y).normalize(); }
+    const [a, b] = DEATH.waist.map((h) => this.out(V(0, h, 0))), line = b.clone().sub(a), at = a.clone().addScaledVector(line, clamp01(eye.clone().sub(a).dot(line) / line.lengthSq())), to = at.clone().sub(eye), n = sweep.clone().cross(to.lengthSq() > 0.05 ? to : along); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize(); if (n.y < 0) n.negate(); D.uSlash.value.set(n.x, n.y, n.z, n.dot(at));
+    const part = (side) => { const q = new THREE.SkinnedMesh(this.body.mesh.geometry, this.material); q.bindMode = 'detached'; q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = true; q.matrixAutoUpdate = false; q.onBeforeRender = () => { D.uHalf.value = side; this.material.uniformsNeedUpdate = true; }; this.scene.add(q); return { q, side, vel: along.clone().multiplyScalar(how === 'bolt' ? 0.75 : 1).addScaledVector(n, side * (how === 'bolt' ? 6.5 : 3.5)), off: V(), turn: new THREE.Quaternion(), axis: V(-n.z, 0.25, n.x).multiplyScalar(side).normalize(), rate: 2.6, caps: [] }; };
+    this.death = { how, mid, along, age: 0, left: DEATH[how], n, block: null, parts: how === 'cut' || how === 'bolt' ? [part(1), part(-1)] : [part(0)] }; if (this.death.parts.length < 2) for (const o of this.death.parts) { o.rate = how === 'crumble' ? 1.3 : how === 'sent' ? 0.5 : 0; o.axis = V(1, 0, 0.35).applyAxisAngle(V(0, 1, 0), this.group.rotation.y).normalize(); }
+    if (this.death.parts.length > 1) for (const c of through(this.body.mesh, n, n.dot(at))) for (const o of this.death.parts) { const q = new THREE.Mesh(c.face, CLEAN); q.matrixAutoUpdate = false; q.frustumCulled = false; this.scene.add(q); o.caps.push(q); }
     if (how === 'sent') this.death.block = new Thorns(this.scene); this.place(0);
   }
-  place(dt) { const d = this.death; for (const o of d.parts) { o.off.addScaledVector(o.vel, dt); o.turn.premultiply(new THREE.Quaternion().setFromAxisAngle(o.axis, o.rate * dt)); o.q.matrix.makeTranslation(-d.mid.x, -d.mid.y, -d.mid.z).premultiply(new THREE.Matrix4().compose(d.mid.clone().add(o.off), o.turn, V(1, 1, 1))); o.q.matrixWorldNeedsUpdate = true; } }
+  place(dt) { const d = this.death; for (const o of d.parts) { o.off.addScaledVector(o.vel, dt); o.turn.premultiply(new THREE.Quaternion().setFromAxisAngle(o.axis, o.rate * dt)); o.q.matrix.makeTranslation(-d.mid.x, -d.mid.y, -d.mid.z).premultiply(new THREE.Matrix4().compose(d.mid.clone().add(o.off), o.turn, V(1, 1, 1))); o.q.matrixWorldNeedsUpdate = true; for (const q of o.caps) { q.matrix.copy(o.q.matrix); q.matrixWorldNeedsUpdate = true; } } }
   // One frame of dying. `onBreak(pieces, at, how)` is called once, when she comes apart.
   fall(dt) {
     const d = this.death, D = this.dying; if (!d || dt <= 0) return; d.age += dt; const o = d.parts[0];
-    if (d.how === 'cut') for (const q of d.parts) q.vel.y -= 9 * dt; else if (d.how === 'crumble') o.vel.y -= 20 * dt; else if (d.how === 'bolt') D.uLit.value = 0.9 * clamp01(d.age / 0.04) * (0.8 + 0.2 * Math.sin(d.age * 190));
+    if (d.parts.length > 1) for (const q of d.parts) q.vel.y -= 9 * dt; if (d.how === 'cut') ; else if (d.how === 'crumble') o.vel.y -= 20 * dt; else if (d.how === 'bolt') D.uLit.value = 0.32 * (1 - 0.6 * clamp01(d.age / 0.12)) * (0.8 + 0.2 * Math.sin(d.age * 190)); // lit by the bolt, but dark enough that the cut through her is what you see
     else D.uIce.value = smooth(d.age / 0.06);
     this.place(dt); if (d.block) { d.block.grow(d.mid.clone().add(o.off), o.turn, d.age); } if (d.age < d.left) return;
-    const pieces = this.pieces(d), at = d.mid.clone(); if (d.how !== 'cut') at.add(o.off); else at.addScaledVector(d.parts[0].off, 0.5).addScaledVector(d.parts[1].off, 0.5); this.clearDeath(); this.broken = true; if (this.onBreak) this.onBreak(pieces, at, d.how);
+    const pieces = this.pieces(d), at = d.mid.clone(); if (d.parts.length < 2) at.add(o.off); else at.addScaledVector(d.parts[0].off, 0.5).addScaledVector(d.parts[1].off, 0.5); this.clearDeath(); this.broken = true; if (this.onBreak) this.onBreak(pieces, at, d.how);
   }
-  clearDeath() { const d = this.death; if (!d) return; for (const o of d.parts) this.scene.remove(o.q); if (d.block) { this.scene.remove(d.block.group); d.block.geos.forEach((g) => g.dispose()); } this.death = null; }
+  clearDeath() { const d = this.death; if (!d) return; for (const o of d.parts) { this.scene.remove(o.q); for (const q of o.caps) { this.scene.remove(q); q.geometry.dispose(); } } if (d.block) { this.scene.remove(d.block.group); d.block.geos.forEach((g) => g.dispose()); } this.death = null; }
   // Heavy lumps of ice, each with the color she had there inside it. They go on the way the part of her they broke from was going.
   pieces(d) {
     const g = this.body.mesh.geometry, P = g.attributes.position, C = g.attributes.color, n = P.count / 3, a = V(), b = V(), c = V(), out = [], few = (x, y) => x + (y - x) * Math.random(); if (!AREAS.length) { let sum = 0; for (let i = 0; i < n; i++) { a.fromBufferAttribute(P, i * 3); b.fromBufferAttribute(P, i * 3 + 1).sub(a); c.fromBufferAttribute(P, i * 3 + 2).sub(a); AREAS.push(sum += b.cross(c).length()); } }
@@ -72,7 +75,7 @@ export class HexArt extends WitchArt {
     return out;
   }
   roar() { this.hurt = 1; }
-  zap(reach, k) { this.dying.uLit.value = Math.max(this.death ? this.dying.uLit.value : 0, 0.8 * k); } die(rank) { this.rank = rank; }
+  zap(reach, k) { this.dying.uLit.value = this.death ? Math.max(this.dying.uLit.value, 0.3 * k) : 0.8 * k; } die(rank) { this.rank = rank; }
   on(bone, at) { return at ? this.out(at) : null; } // where the lightning runs over her
   slabs() { return []; }
   dispose() { this.clearDeath(); this.spell.dispose(); super.dispose(); }

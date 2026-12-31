@@ -1,0 +1,64 @@
+// The laser giant going up the side of a house: how his body is at every moment of it. No rules in here: who climbs, when he stops to shoot and what a cut does is in starer.js.
+// Mike: "they try to climb onto roofs", "while they are climbing, they should be able to look at you and shoot you from the wall", "if you slice a hand off while he's climbing, he can't climb", a dangle that's "similar to the one-handed dangle that the main character has", "but like he should still look heavy", and with both hands off "he should like fall away from the wall a little bit too and like turn onto his back as he falls".
+// Everything is in his own frame: the wall is straight ahead of him (-z), y = 0 is the snow at its foot.
+import { V, clamp, clamp01, dir } from './math.js';
+import { restPose, solvePose, reach, rotY } from './giant.js';
+
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, mix = (a, b, k) => a + (b - a) * k, SIDES = [['L', -1], ['R', 1]];
+const spin = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }, back = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x, v.y * c - v.z * s, v.y * s + v.z * c); };
+// `off`: how far the middle of him is from the wall. `wide`, `apart`: how far out his hands and feet hold. `up`: how far over his hips a hand takes hold, with the arm nearly straight, well over his head. Mike: "let's make sure that his arms go like way above it so that they can reasonably be targeted".
+// `step`, `beat`: meters and seconds for a pull with each arm. `limp`: the same with no feet, on his arms alone. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall.
+export const CLIMB = { off: 2.75, wide: 2.5, apart: 1.45, up: 9.15, low: -8.1, step: 2.4, beat: 1.95, limp: { step: 1.8, beat: 2.8 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 1.9, look: { side: 1.95, down: 1.05, up: 0.9 } };
+const HOLD = -(CLIMB.off - 0.5), TOE = -(CLIMB.off - 1.75);
+
+// Where his hands, feet and hips are after `n` pulls (a whole one is both arms), from the height `from` his hips had. One hand and the other foot move at once: they let go, reach up and take hold, and only then does the weight come up after them.
+export function gait(from, n, limp = false) {
+  const S = limp ? CLIMB.limp.step : CLIMB.step, whole = Math.floor(n), u = n - whole, half = (a) => smooth((u - a) / 0.3), pull = (a) => smooth((u - a) / 0.36) ** 1.2, base = from + whole * S, rise = (S / 2) * (pull(0.14) + pull(0.64));
+  const at = (k, one, two) => { const g = half(k); return { y: base + (one + S * g), out: Math.sin(g * Math.PI) * two }; }, up = CLIMB.up;
+  return { h: base + rise, R: at(0, up - S / 2, 1.1), L: at(0.5, up, 1.1), l: at(0.02, CLIMB.low - S / 2 + S * 0.55, 0.7), r: at(0.52, CLIMB.low + S * 0.55, 0.7), lean: 0.07 * (half(0) * (1 - pull(0.14)) - half(0.5) * (1 - pull(0.64))), work: Math.max(pull(0.14) * (1 - pull(0.14)), pull(0.64) * (1 - pull(0.64))) * 4 };
+}
+// His legs, knees out to the sides so they never go into the wall. `flat`: 1 when a foot's toes dig in, 0 when it dangles.
+function leg(j, s, k, foot, B, dug, turn = null) {
+  const pole = turn ? turn(V(k * 0.35, 0, -1)) : V(k, 0.15, -0.35), l = reach(j['hip' + s], foot, B.thigh, B.shin, pole), end = l.end, way = turn ? turn : (v) => v; j['knee' + s] = l.mid; j['ankle' + s] = end; j['calf' + s] = l.mid.clone().lerp(end, 0.7).add(way(V(0, 0, 0.45)));
+  j['heel' + s] = end.clone().add(way(V(0, mix(0.35, -0.25, dug), mix(0.35, 0.5, dug)))); j['toe' + s] = end.clone().add(way(V(k * 0.35, mix(-1.35, 0.1, dug), mix(-0.75, -1.35, dug))));
+}
+// A hand lies up the wall with its fingers dug in. `off`: 1 while it's on its way.
+const hold = (j, s, B, off = 0) => { j['fingers' + s] = j['wrist' + s].clone().addScaledVector(dir(V(0, 1, mix(-0.55, 0.1, clamp01(off)))), B.hand); };
+const start = (build) => ({ ...restPose(build), arms: { L: null, R: null }, brow: 2.62, pelvisX: 0, pelvisZ: 0, roll: 0, twist: 0, headYaw: 0, headPitch: 0, headRoll: 0, curl: 0.25 });
+// `look`: { yaw, up, roll } of his face, from straight at the wall. His trunk comes round a little with it.
+function face(p, look) { p.twist = clamp(look.yaw * 0.22, -0.4, 0.4); p.headYaw = look.yaw - p.twist; p.headPitch = -look.up - p.pitch * 0.55; p.headRoll = look.roll - p.roll * 0.5; }
+
+// On the wall with both hands: `g` is what gait() says. `legs` false: his feet are gone, and what's left of his legs hangs.
+export function onWall(build, g, look, { legs = { L: true, R: true }, time = 0, effort = 0, sag = 0 } = {}) {
+  const p = start(build), B = build.BODY, breath = Math.sin(time * 1.5); p.pelvisY = g.h - sag + 0.06 * breath; p.pelvisX = -g.lean * 3; p.pelvisZ = legs.L || legs.R ? 0 : -0.25; p.pitch = 0.04 + 0.05 * effort; p.roll = g.lean; face(p, look); p.twist *= 0.9;
+  for (const [s, k] of SIDES) p['hand' + s].set(k * CLIMB.wide, g[s].y, HOLD + g[s].out); const j = solvePose(p); for (const [s] of SIDES) hold(j, s, B, g[s].out / 1.1);
+  for (const [s, k] of SIDES) { const f = g[s.toLowerCase()], hang = Math.sin(time * 1.5 + k) * 0.18; leg(j, s, k, legs[s] ? V(k * CLIMB.apart + p.pelvisX * 0.3, f.y, TOE + f.out) : j['hip' + s].clone().add(V(k * 0.25 + hang * 0.6, -7.6, -0.2 + hang)), B, legs[s] ? 1 : 0); } return j;
+}
+// Hanging from one hand (`s`, held at `at`), `t` seconds after the other one went. He drops onto that arm, his weight swings under it, slowly, and comes to rest.
+export function dangle(build, s, at, t, look, { legs = true, from = 0 } = {}) {
+  const p = start(build), B = build.BODY, k = s === 'R' ? 1 : -1, o = k > 0 ? 'L' : 'R', w = (Math.PI * 2) / CLIMB.sway, fade = Math.exp(-t / CLIMB.calm * 1.6), first = -k * 0.3, a = first * fade * Math.cos(w * t) + 0.022 * Math.sin(w * t) * (1 - fade), late = first * fade * Math.cos(w * (t - 0.35)) + 0.022 * Math.sin(w * (t - 0.35)) * (1 - fade);
+  const drop = 0.35 * Math.exp(-t * 2.2) * Math.sin(t * 9), arm = B.upperArm + B.foreArm - 0.1, up = V(-Math.sin(a), Math.cos(a), 0); p.roll = k * 0.4 + a; p.pitch = 0.05; const sh = spin(V(k * B.shoulder, B.spine - B.shoulderDrop, 0), p.roll), hip = at.clone().addScaledVector(up, -arm).sub(sh); p.pelvisX = hip.x; p.pelvisY = hip.y - 0.15 + drop; p.pelvisZ = 0.15; face(p, look);
+  p['hand' + s].copy(at); p['hand' + o].copy(V(p.pelvisX, p.pelvisY, 0.5)).add(spin(V(-k * (B.shoulder + 1.3), -0.9, 0), p.roll * 0.5 + late * 1.6)); const j = solvePose(p); hold(j, s, B);
+  for (const [q, i] of SIDES) { const sw = late * 1.25 + i * 0.03; leg(j, q, i, j['hip' + q].clone().add(V(Math.sin(sw) * 7.7 + i * 0.2, -Math.cos(sw) * (i === k ? 7.75 : 7.1), i === k ? 0.1 : -0.7)), B, 0); } void legs; void from; return j;
+}
+// How long he falls from hips at `h`, and what he looks like `t` seconds into it. He slips, tips away from the wall, turns over and comes down flat on his back with his arms and legs flung up, and then they drop.
+export const fallTime = (h) => CLIMB.slip + Math.max(0.55, Math.sqrt(Math.max(0, h - 1.4) * 2 / CLIMB.gee));
+export function falling(build, h, t, k = 1) {
+  const p = start(build), B = build.BODY, land = fallTime(h), u = Math.max(0, t - CLIMB.slip), down = land - CLIMB.slip, air = clamp01(u / down), slip = smooth(t / CLIMB.slip), hit = Math.max(0, t - land), a = (Math.PI / 2) * (0.16 * slip + 0.84 * air ** 1.25), bounce = hit > 0 ? 0.75 * Math.exp(-hit * 5) * Math.abs(Math.sin(hit * 9)) : 0;
+  p.pelvisY = 0; p.pitch = -0.2 * air * (1 - smooth(hit * 5)); p.headPitch = hit > 0 ? 0.25 * smooth(hit * 5) : -0.35 * slip * (1 - air) + 0.55 * air; const fling = smooth(air * 1.5) * (1 - smooth((hit - 0.04) * 4.5)), rest = smooth((hit - 0.02) * 4), wave = Math.sin(t * 11) * (1 - rest);
+  for (const [s, i] of SIDES) { const reachUp = V(i * 2.7, 7.4 + 0.3 * wave * i, -2.2), flung = V(i * 3.4, 4.6 + 0.8 * wave * i, -4.6), flat = V(i * 6.4, 2.6 + i * 0.5, 0.2); p['hand' + s].copy(reachUp).lerp(flung, fling).lerp(flat, rest); }
+  const j = solvePose(p); for (const [s, i] of SIDES) { const hung = V(i * 1.3, -7.8, 0.2), kick = V(i * 1.7, -5.4 + 0.6 * wave * i, -4.2 - 0.6 * wave * i), out = V(i * 1.9, -8, -0.1); leg(j, s, i, hung.lerp(kick, fling).lerp(out, rest), B, 0, (v) => v); }
+  const turn = k * 0.4 * Math.sin(air * Math.PI) , yaw = k * 0.22 * smooth(air), y = Math.max(1.45, h - 0.4 * slip - 0.5 * CLIMB.gee * u * u) + bounce, z = 0.5 * slip + CLIMB.away * Math.min(u, down) + 0.7 * smooth(hit * 3);
+  for (const n in j) { const v = back(spin(j[n], turn * 0.35), a); if (/^hinge/.test(n)) { j[n].copy(rotY(v, yaw)); continue; } const q = rotY(v, yaw); j[n].set(q.x, Math.max(0.35, q.y + y), q.z + z); } return j;
+}
+// Over the edge and up the roof, `t` from 0 to 1. `top`: the edge's height. `slope`: how steep the roof is. `ridge`: how far in it is. He gets both hands over, pushes himself up on straight arms, brings a knee over and goes up the roof on hands and feet.
+export function over(build, h, top, slope, ridge, t, time = 0) {
+  const p = start(build), B = build.BODY, m = Math.atan(slope), roof = (z, up = 0) => V(0, top + slope * z + up * Math.cos(m), -CLIMB.off - z + up * Math.sin(m)), on = (a, b) => smooth((t - a) / (b - a)), pull = on(0.02, 0.42), go = on(0.52, 1), along = go * (ridge - 1.2), lie = on(0.3, 0.6);
+  const press = V(0, mix(h, top + 1.9, pull), mix(0, -0.9, pull)), crawl = roof(along - 0.2, 3); const at = press.lerp(crawl, on(0.4, 0.66)); p.pelvisX = 0.35 * Math.sin(t * 17) * go * (1 - go) * 4; p.pelvisY = at.y; p.pelvisZ = at.z; p.pitch = mix(mix(0.04, 0.55, pull), Math.PI / 2 - m + 0.05, lie); p.roll = 0.1 * Math.sin(on(0.38, 0.6) * Math.PI); p.headPitch = -0.45 * lie - p.pitch * 0.2;
+  const step = (n, off) => { const u = go * 2 + off, w = Math.floor(u); return ((w + smooth((u - w) / 0.75) - off) / 2) * n; }; // hands and feet go up it in two moves each, never sliding
+  for (const [s, i] of SIDES) { const a = i > 0 ? 0.46 : 0.56, k = on(a, a + 0.16), edge = V(i * CLIMB.wide, top + 0.3, -CLIMB.off - 0.35), up = roof(4.4 + step(ridge - 4.2, i > 0 ? 0 : 0.5), 0.45).setX(i * 2.4); p['hand' + s].copy(edge).lerp(up, k); p['hand' + s].y += 0.9 * Math.sin(k * Math.PI); }
+  const j = solvePose(p); for (const [s] of SIDES) { const free = j['fingers' + s].clone(); hold(j, s, B, 0.9); const w = j['wrist' + s]; j['fingers' + s] = w.clone().addScaledVector(dir(j['fingers' + s].clone().sub(w).lerp(free.sub(w), on(0.3, 0.52))), B.hand); } // his feet walk up the wall under him, then one leg after the other comes over the edge
+  for (const [s, i] of SIDES) { const a = i > 0 ? 0.04 : 0.14, c = i > 0 ? 0.4 : 0.5, rise = 0.5 * on(a, a + 0.16) + 0.5 * on(a + 0.18, a + 0.34), k = on(c, c + 0.2), wall = V(i * CLIMB.apart, mix(h + CLIMB.low, top - 2.4, rise), TOE + 0.7 * Math.sin(rise * Math.PI * 2) ** 2), up = roof(0.3 + step(ridge - 4.5, i > 0 ? 0.5 : 0) , 0.6).setX(i * 2.2), f = wall.lerp(up, k); f.z += 1.5 * Math.sin(k * Math.PI); f.y += 1.1 * Math.sin(k * Math.PI); leg(j, s, i, f, B, 1); } void time; return j;
+}
+// One set of joints turning into another.
+export function blend(a, b, k) { const j = {}; for (const n in b) j[n] = a[n] ? a[n].clone().lerp(b[n], k) : b[n].clone(); for (const n of ['hingeL', 'hingeR']) if (j[n]) j[n] = dir(j[n]); return j; }

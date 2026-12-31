@@ -2,12 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V } from '../src/math.js';
 import { Sound } from '../src/sound.js';
+import { fresh, input } from './help.js';
 
 // A Sound with nothing behind it that only counts how often the blade is heard going in.
-const heard = (e) => { let n = 0; const s = new Proxy(Object.create(Sound.prototype), { get: (o, k) => (k === 'play' ? Sound.prototype.play : k === 'cleave' ? () => { n++; } : k === 'ctx' ? { currentTime: 0, state: 'running' } : k === 'voices' ? [] : k in o && typeof o[k] !== 'function' ? o[k] : () => ({})) });
+const heard = (e) => { let n = 0; const s = new Proxy(Object.create(Sound.prototype), { get: (o, k) => (k === 'play' ? Sound.prototype[k] : k === 'cleave' || k === 'sever' ? () => { n++; } : k === 'hits' ? {} : k === 'ctx' ? { currentTime: 0, state: 'running' } : k === 'voices' ? [] : k in o && typeof o[k] !== 'function' ? o[k] : () => ({})) });
   s.play({ point: V(), giant: { point: () => V(), pos: V() }, rank: 'iced', ...e }, { pos: V(), speed: 30, vel: V(), prevPos: V(), forward: V(0, 0, -1) }); return n; };
 
-test('Every kind of cut starts with the same sound of the blade going in, once', () => { for (const type of ['eyes', 'knee', 'evade', 'sever', 'chip', 'kill']) assert.equal(heard({ type }), 1, type); assert.equal(heard({ type: 'knee', again: true }), 0); assert.equal(heard({ type: 'miss' }), 0); });
+test('Every kind of cut starts with the same sound of the blade going in, once', () => { for (const type of ['eyes', 'knee', 'evade', 'sever', 'chip', 'dull', 'kill']) assert.equal(heard({ type }), 1, type); assert.equal(heard({ type: 'knee', again: true }), 0); assert.equal(heard({ type: 'miss' }), 0); });
+
+test('A slash into a part of him that can’t be cut is heard and seen, once, and changes nothing else', () => {
+  const g = fresh(V(-0.4, 8, 10)), t = g.addGiant(V(0, 0, 4), 0), chest = t.point('chest').add(V(-0.4, -2.2, 3)), score = g.score; let n = 0; t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = () => {};
+  for (let i = 0; i < 80; i++) { g.player.pos.copy(chest); g.player.vel.set(0, 0, 0); g.tick(input(g.player, { slash: i < 20 })); n += g.events.filter((e) => e.type === 'dull').length; g.events.length = 0; } assert.equal(n, 1); assert.equal(g.score, score); assert.ok(!t.dead && !t.chipped);
+});
 
 // Mike: "a lot of weird little sparkly noises after a witch dies that make it sound like another witch is shooting you". Ringing glass is how she gathers and sends a spell, so nothing after her death may ring.
 test('Nothing rings after a witch dies, and notes she still had to play stop', () => {
@@ -15,4 +21,8 @@ test('Nothing rings after a witch dies, and notes she still had to play stop', (
     for (const e of list) { s.now += 0.1; s.play({ point: V(), ...e }, { pos: V(), speed: 30, vel: V(), prevPos: V(), forward: V(0, 0, -1) }); } return { rung: rung.length, cut }; };
   for (const how of ['crumble', 'cut', 'bolt', 'sent']) for (const big of [false, true]) assert.equal(run([{ type: 'hexbreak', how, big }]).rung, 0, how); for (const big of [0.1, 0.2, 0.5, 0.7]) assert.equal(run([{ type: 'icetap', big, hard: 9 }]).rung, 0, `a piece of ${big}`);
   const a = { point: () => V(), pos: V() }, b = { point: () => V(), pos: V() }, on = (type, giant) => ({ type, giant, rank: 'iced' }); assert.deepEqual(run([on('gather', a), on('gather', b), on('kill', a)]).cut, [0], 'only hers'); assert.deepEqual(run([on('fade', a), on('chip', a)]).cut, [0]);
+});
+test('A leg or a hand coming off is the kill’s own sound, and two in one swing are heard once', () => {
+  const said = [], s = Object.assign(Object.create(Sound.prototype), { ctx: { currentTime: 5, createGain: () => ({ gain: {}, connect() {} }) }, cleave: () => said.push('edge'), slice: (kind, size) => said.push(size) }); Object.defineProperty(s, 'hits', { value: {} });
+  s.sever(1); s.sever(1); assert.deepEqual(said, ['edge', 'iced']); s.ctx.currentTime = 6; s.sever(1); assert.equal(said.length, 4);
 });

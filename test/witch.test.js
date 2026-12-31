@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
 import { Witch, hunt } from '../src/witch.js';
-import { SEATS } from '../src/starer.js';
 import { HEX, HUNT, SCORE, HEARTS, FREEZE } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
@@ -62,7 +61,7 @@ test('She comes only after some kills, and never counts as one of the giants in 
 test('The arrow goes to the spell that’s coming, nearest first', () => { const m = thrown(met()), { t } = m; const far = t.danger; assert.ok(far > 0); t.spell.far = 5; assert.ok(t.danger > far); t.parry(); assert.equal(t.danger, 0); });
 test('She only casts where you can see her, and comes to where you look when you never do', () => { const m = met(), { t } = m; t.next('wait', 0.05); const away = { look: V(0, 0, 1) }, log = hold(m, OPEN, 200, () => false, away); assert.ok(!log.some((e) => e.type === 'gather')); const more = hold(m, OPEN, 400, (l) => l.some((e) => e.type === 'gather'), away); assert.ok(more.some((e) => e.type === 'fade') && more.some((e) => e.type === 'gather')); assert.ok(t.pos.clone().sub(OPEN).normalize().dot(away.look) > HEX.view); });
 test('She and a laser giant never go for you at the same moment, and both get their turn', () => {
-  const m = met(), { g, t, p } = m, s = g.addStarer(SEATS.reduce((a, b) => (b.at.distanceTo(OPEN) < a.at.distanceTo(OPEN) ? b : a))); let both = 0, cast = 0, beams = 0; p.hearts = 3;
+  const m = met(), { g, t, p } = m, s = g.addStarer({ at: V(12, 0, 210), yaw: 0, slope: 0 }) /* straight behind her, where his beam never cuts the witch down */; let both = 0, cast = 0, beams = 0; p.hearts = 3;
   for (let i = 0; i < 4000; i++) { g.hearts = 3; t.away = 99; s.sees = () => true; const look = t.pos.clone().sub(OPEN).normalize(); for (const e of hold(m, OPEN, 1, () => false, { look })) { if (e.type === 'gather') cast++; if (e.type === 'beam') beams++; } if (t.casting && s.stage !== 'rest') both++; if (p.stun || p.frozen) { p.stun = null; p.frozen = null; } if (g.over) break; }
   assert.equal(both, 0); assert.ok(cast >= 3 && beams >= 3, `${cast} spells, ${beams} beams`);
 });

@@ -576,6 +576,11 @@ export class Player {
     }
     return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw, cross: 0 };
   }
+  // Running on a wall the legs go on running, and only the chest and arms go for it: down past her feet at what's under her, up over her head at what's above, whichever way she runs. Mike: "some kind of animation for wall running and slicing something below you ... Same thing for above you, for legs."
+  sliceOnWall() {
+    const hand = this.reachingHand(), t = this.slashTarget, spot = hand || (t && t.dist < Math.max(SLASH.near, this.speed * 0.6) ? t.point : null), at = this.pointAt(spot), far = Math.sign(at.rise) * ratio(Math.abs(at.rise), 0.12, 0.7);
+    return { side: this.slashSide, tilt: far * 1.35, pitch: at.pitch, yaw: this.slice.yaw, cross: 0, over: far };
+  }
   // Turned toward a spot, or left as you are with none. Always out ahead of the camera, never back toward it.
   pointAt(spot) {
     const look = this.input.look, deg = THREE.MathUtils.degToRad, l = dir(flat(look)), yawOf = (d) => Math.atan2(-d.x, -d.z);
@@ -584,15 +589,16 @@ export class Player {
     const most = SLASH.yaw, turn = away <= most ? away : most * (180 - away) / (180 - most), rise = to.length() < 0.3 ? 0 : Math.atan2(to.y, Math.max(out, 0.8)); // something behind you doesn't swing you round and back
     return { yaw: yawOf(turn < 0.1 ? l : rotateTowards(l.clone(), f, deg(turn))), pitch: clamp(rise, -deg(SLASH.pitch), deg(SLASH.pitch)), rise };
   }
-  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch']) s[n] += (want[n] - s[n]) * k; s.cross += ((want.cross || 0) - s.cross) * (k < 1 ? k * 0.5 : 1); s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
+  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch']) s[n] += (want[n] - s[n]) * k; s.over = (s.over || 0) + ((want.over || 0) - (s.over || 0)) * k; s.cross += ((want.cross || 0) - s.cross) * (k < 1 ? k * 0.5 : 1); s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
   // Bends a swing that's already going toward what it really hit.
   aimSlice(point) { if (this.attacking && point) this.sliceGoal = { ...this.slice, ...this.pointAt(point) }; }
   // On your knees only the upper body can swing far round, so the legs keep sliding the way you go.
   slideYaw(yaw) { const f = V(0, 0, -1).applyQuaternion(this.base), at = Math.atan2(-f.x, -f.z), off = Math.atan2(Math.sin(yaw - at), Math.cos(yaw - at)), most = THREE.MathUtils.degToRad(SLASH.slideTurn); return at + clamp(off, -most, most); }
   // Turns the body for a cut. That's only how you're seen: how you move goes on from `base`, so aiming a cut never steers you.
   faceCut() {
-    this.slice.was = { tilt: this.slice.tilt, pitch: this.slice.pitch, cross: this.slice.cross }; // the figure glides between steps
-    this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!this.primed && !this.attacking) this.sliceGoal = null; if (!on && !this.turned) { this.sliced = false; return; }
+    this.slice.was = { tilt: this.slice.tilt, pitch: this.slice.pitch, cross: this.slice.cross, over: this.slice.over || 0 }; // the figure glides between steps
+    this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!this.primed && !this.attacking) this.sliceGoal = null; if (!on && !this.turned && !(this.wallRun && (this.primed || this.attacking))) { this.sliced = false; return; }
+    if ((this.primed || this.attacking) && this.wallRun && !this.evade) { const want = !this.attacking || !this.sliced ? this.sliceOnWall() : null; if (!this.sliced) this.slice.yaw = Math.atan2(-this.forward.x, -this.forward.z); if (want) this.easeSlice(want, this.sliced ? 0.5 : 1); this.sliced = true; this.turned = null; return; }
     if (on) {
       const held = this.primed && !this.attacking, want = held || !this.sliced ? this.sliceNow() : this.sliceGoal; // a tap has had no wind-up, so it takes its direction at once
       if (want) this.easeSlice(want, this.sliced ? SLASH.follow : 1); if (!this.sliced) Object.assign(this.slice.was, { tilt: this.slice.tilt, pitch: this.slice.pitch, cross: this.slice.cross }); this.sliced = true; // a new one starts there instead of gliding over from the last
@@ -609,7 +615,7 @@ export class Player {
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
       const face = front && giant.eyeOpen && (giant.perched || (this.takesNecks ? !this.neckAhead(giant, mine === 'neckSpot' ? 1.1 : 1) && /* it stays on the neck through a near thing */ this.nears(giant, 'eyes', SLASH.releaseTime) <= REACH.eyes * this.reach : (look.dot(giant.forward) < 0 || giant.downAs === 'back') && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1)))); // while you hold, it only changes when that's clear
-      for (const part of front ? [face ? 'eyes' : 'neckSpot'] : giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
+      for (const part of giant.climbing ? [giant.eyeOpen && front && beside('eyes') < beside('neckSpot') ? 'eyes' : 'neckSpot', ...['L', 'R'].flatMap((s) => [...(giant.injured[s] <= 0 ? ['wrist' + s] : []), ...(giant.footless[s] ? [] : ['calf' + s])])] : front ? [face ? 'eyes' : 'neckSpot'] : giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
         const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
         if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c;
