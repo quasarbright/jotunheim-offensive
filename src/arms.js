@@ -121,11 +121,11 @@ const blocked = (R, a, b, rods, slack) => { let worst = 0; for (let i = 1; i < 8
 
 export const arm = (c = [-81.7 * D, 8.5 * D, 0.5 * D, 32.3 * D]) => ({ c: [...c], v: [0, 0, 0, 0], via: null, goal: [...c] });
 // One step toward putting the wrist at `to`. `quick`: how eager the arm is, in 1/seconds.
-export function move(R, A, to, quick, dt, rods = [], curl = 0, top = 8, zone = 0) {
+export function move(R, A, to, quick, dt, rods = [], curl = 0, top = 8, zone = 0, straight = false) { // `straight`: never by a roundabout way, only sliding along what it touches
   // Looking all the way round for the best elbow is slow, so that's done five times a second, or when the arm is told to go somewhere else. In between it follows the one it has.
   A.look = (A.look ?? 0) - dt; const again = A.look <= 0 || !A.last || A.last.distanceTo(to) > 0.6 || A.zone !== zone || !(A.cost < 1.5); if (again) A.look = 0.2; A.last = to.clone(); A.zone = zone;
   const want = solve(R, to, A.goal, rods, curl, zone, again ? null : A.w); A.goal = want.c; A.w = want.w; A.cost = want.cost; let aim = want.c;
-  const slack = 0.1 + Math.max(deep(R, A.c, rods, curl).worst, deep(R, aim, rods, curl).worst), stuck = turnTo(A.c, aim) > 0.35 ? blocked(R, A.c, aim, rods, slack) : 0;
+  const slack = 0.1 + Math.max(deep(R, A.c, rods, curl).worst, deep(R, aim, rods, curl).worst), stuck = !straight && turnTo(A.c, aim) > 0.35 ? blocked(R, A.c, aim, rods, slack) : 0;
   if (stuck) { // the short way is through its own body: go round
     let best = [stuck * 6 + turnTo(A.c, aim), null]; WAYS.forEach((w, i) => { if (turnTo(A.c, w) < 0.3) return; /* been there: from here it goes straight on, sliding along whatever it touches */ const cost = 6 * (blocked(R, A.c, w, rods, slack) + blocked(R, w, aim, rods, slack)) + turnTo(A.c, w) + turnTo(w, aim) - (A.via === i ? 0.4 : 0); if (cost < best[0]) best = [cost, i]; });
     A.via = best[1]; if (A.via !== null) aim = WAYS[A.via];

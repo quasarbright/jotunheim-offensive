@@ -28,10 +28,15 @@ const KINDS = {
   slam: [() => from(V(0, 40, 14), V(0, 3, -40)), { y: 1, look: V(0, 0, -1) }, (p) => p.slammed && p.slammed.t > 0.2],
   'hooked run': [() => from(V(0, 40, 0.9), V(25, 2, 0), V(60, 60, 0)), { y: 1, hooks: [true], reel: true, look: V(1, 0.2, 0).normalize() }, (p) => p.wallRun || p.skim],
 };
-for (const [kind, [make, held, there]] of Object.entries(KINDS)) test(`With W held a jump leaves as high or low as the crosshair: ${kind}`, () => {
-  for (const turn of [0, 45, 80]) for (const tilt of [-30, -10, 0, 15, 30]) {
-    const g = make(), p = g.player; let i = 0; while (i++ < 150 && !there(p)) run(g, 1, () => held); assert.ok(there(p), 'never got there');
-    const a = turn * DEG, b = tilt * DEG, look = V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)), was = p.pos.clone(), eye = was.clone().addScaledVector(look, -4).add(V(0, 1, 0)), log = run(g, 1, () => ({ ...held, y: 1, look, eye, jumpPressed: true })), went = Math.asin(p.vel.y / p.speed) / DEG; assert.ok(has(log, 'walljump'));
-    assert.ok(Math.abs(went - tilt) < 4, `${turn} off straight, looking ${tilt} up: went ${went.toFixed(1)}`); assert.ok(!has(run(g, 14, () => ({ ...held, y: 1, look })), 'burst'), 'one press is one jump');
-  }
+// Mike: "Wall jump go where you look should only apply within that 45° cone". `turn`: how far she looks off the wall, 0 along it and 90 straight away from it. Gives how steeply she leaves.
+const leave = (kind, turn, tilt) => {
+  const [make, held, there] = KINDS[kind], g = make(), p = g.player; let i = 0; while (i++ < 150 && !there(p)) run(g, 1, () => held); assert.ok(there(p), 'never got there');
+  const a = turn * DEG, b = tilt * DEG, look = V(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), eye = p.pos.clone().addScaledVector(look, -4).add(V(0, 1, 0)), log = run(g, 1, () => ({ ...held, y: 1, look, eye, jumpPressed: true })), went = Math.asin(p.vel.y / p.speed) / DEG, to = p.vel.clone().normalize(); assert.ok(has(log, 'walljump'));
+  assert.ok(!has(run(g, 14, () => ({ ...held, y: 1, look })), 'burst'), 'one press is one jump'); return { went, to };
+};
+for (const kind of Object.keys(KINDS)) test(`With W held a jump leaves as high or low as the crosshair within 45 degrees off the wall, and plainly further out: ${kind}`, () => {
+  const all = kind === 'slam'; // the Super Jump always goes where she looks
+  for (const tilt of [-30, -10, 0, 15, 30]) for (const turn of [10, 30, 44, ...(all ? [62, 90] : [])]) { const { went } = leave(kind, turn, tilt); assert.ok(Math.abs(went - tilt) < 4, `${turn} off the wall, looking ${tilt} up: went ${went.toFixed(1)}`); }
+  if (all) return; for (const turn of [62, 75, 90]) { const plain = leave(kind, turn, 0).went; assert.ok(plain > 5); for (const tilt of [-30, 30]) assert.ok(Math.abs(leave(kind, turn, tilt).went - plain) < 0.5, `${turn} off the wall: ${tilt} up changes it`); }
+  let was = null; for (let turn = 36; turn <= 70; turn += 1) { const { to } = leave(kind, turn, -20); if (was) assert.ok(to.angleTo(was) / DEG < 9, `${turn}: turns ${(to.angleTo(was) / DEG).toFixed(1)} at once`); was = to; }
 });
