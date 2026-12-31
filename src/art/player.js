@@ -779,7 +779,7 @@ export class PlayerArt {
       this.shove[f].lerp(push.multiplyScalar(r.on), k(cutting ? 60 : 40)); const by = this.shove[f]; shown['hand' + F] = h.clone().add(V(by.x / 0.88, by.y, by.z / 0.9));
     });
     if (wr && p.wallNormal && this.boards) this.boots(p.wallNormal, shown, dt);
-    const turns = cutting ? { turn: 40 * hers, sharp: true } : p.primed || held ? { turn: 14 * hers, sharp: true } : { turn: 1.5 * dt }; // how fast an axe may turn in her hand
+    const turns = cutting || p.victor || chop ? { turn: 60 * hers, sharp: true } : p.primed || held ? { turn: 14 * hers, sharp: true } : { turn: 1.5 * dt }; // how fast an axe may turn in her hand
     const axeOf = (j, i) => (this.ropes[i].out ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], j['edge' + 'LR'[i]]) });
     // Arms and axes that would pass through each other, or through her, are moved apart until they don't.
     const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull }, grip: { ...this.elbows.grip } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
@@ -787,7 +787,7 @@ export class PlayerArt {
       for (const [i, s] of [[0, 'L'], [1, 'R']]) { const by = this.apart[i]; shown['hand' + s] = own[s].clone().add(V(by.x / 0.88, by.y, by.z / 0.9)); }
       this.elbows = { at: { ...before.at }, pull: { ...before.pull }, grip: { ...before.grip }, most: 32 * hers, rate: turns }; j = this.joints = joints(shown, this.elbows); if (round > 18) break;
       if (!apartNow) { const step = !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
-      const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, 0.3));
+      const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, cutting ? 0.3 : 0.38));
     } if (this.boards && !p.grabbed && !st) { const now = { L: shown.handL, R: shown.handR }; j = this.clearOf(p, j, shown, now, dt, () => { this.elbows = { at: { ...before.at }, pull: { ...before.pull }, grip: { ...before.grip }, most: 32 * hers, rate: turns }; return this.joints = joints(shown, this.elbows); }); pos.copy(this.group.position); }
     this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.blades.forEach((g, i) => {
