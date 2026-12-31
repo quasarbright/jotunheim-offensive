@@ -25,9 +25,9 @@ test('It breaks on something solid put in its way, and dies out by itself after 
   const m = thrown(met()); m.t.spell.pos.set(0, 60, 40); m.t.world = { ...city.world, raycast: () => ({ dist: 0, normal: V(0, 1, 0), point: V(0, 60, 40) }), blocked: () => false }; hold(m, OPEN, 1); assert.equal(m.t.spell, null);
   const o = thrown(met()); o.t.spell.age = HUNT.life; const log = hold(o, OPEN, 2); assert.ok(log.some((e) => e.type === 'spellbreak')); assert.equal(o.g.hearts, HEARTS.full);
 });
-test('A Supercharged slash sends it back round anything, it kills her, and you get Focus', () => {
+test('A Supercharged slash sends it back round anything, it kills her, and nothing runs slow', () => {
   for (const block of [false, true]) {
-    const m = thrown(met()), { g, t, p } = m; t.spell.pos.copy(OPEN).add(V(0, 0, -4)); t.spell.was.copy(t.spell.pos); swing(p); let log = hold(m, OPEN, 1); assert.ok(log.some((e) => e.type === 'parry')); assert.ok(t.spell.back); assert.ok(p.focus && p.slowed > 0); assert.equal(g.hearts, HEARTS.full);
+    const m = thrown(met()), { g, t, p } = m; t.spell.pos.copy(OPEN).add(V(0, 0, -4)); t.spell.was.copy(t.spell.pos); swing(p); let log = hold(m, OPEN, 4); assert.ok(log.some((e) => e.type === 'parry')); assert.ok(t.spell?.back || t.dead); assert.ok(!log.some((e) => e.type === 'focus' && log.findIndex((q) => q.type === 'kill') < 0)); assert.equal(g.hearts, HEARTS.full);
     if (block) t.world = { ...city.world, raycast: (a, d, far) => (a.z < 40 && a.z > 30 ? { dist: 1, normal: V(1, 0, 0), point: a.clone().add(d) } : null), blocked: () => false };
     const kills = g.kills; log = hold(m, OPEN, 200, () => t.dead); const e = log.find((q) => q.type === 'kill'); assert.ok(e, 'it never got to her'); assert.equal(g.kills, kills + 1); assert.equal(e.rank, 'returned'); assert.equal(e.bonuses.parried, SCORE.parried); assert.equal(e.bonuses.hex, SCORE.hex); assert.ok(e.sent); assert.ok(log.length < 400);
   }
@@ -35,7 +35,7 @@ test('A Supercharged slash sends it back round anything, it kills her, and you g
 // Mike: "Let's just make it so every attack parries."
 test('A slash that isn’t Supercharged sends it back too', () => { const m = thrown(met()); m.t.spell.pos.copy(OPEN).add(V(0, 0, -4)); m.t.spell.was.copy(m.t.spell.pos); swing(m.p, false); assert.ok(hold(m, OPEN, 1).some((e) => e.type === 'parry')); });
 test('The mark on her spell turns red in time: letting go then always meets it', () => {
-  for (const off of [V(0, 0, -50), V(40, 10, 20), V(-20, 30, -30)]) { const m = thrown(met(OPEN, off)), { g, t, p } = m; let red = false; for (let i = 0; i < 400 && t.spell && !red; i++) { hold(m, OPEN, 1); if (!t.spell) break; p.primed = true; p.super = p.charged = true; p.heldSlash = true; red = g.spellMark().some((c) => c.now); p.primed = p.super = p.charged = p.heldSlash = false; } assert.ok(red, 'never red'); let sent = false; for (let i = 0; i < 16 && !sent; i++) { swing(p); p.slash = i / 50; sent = hold(m, OPEN, 1).some((e) => e.type === 'parry'); } assert.ok(sent, 'let go on red, and it still hit'); }
+  for (const off of [V(0, 0, -50), V(40, 10, 20), V(-20, 30, -30)]) { const m = thrown(met(OPEN, off)), { g, t, p } = m; let red = false; for (let i = 0; i < 400 && t.spell && !red; i++) { hold(m, OPEN, 1); if (!t.spell) break; p.primed = true; p.super = p.charged = true; p.heldSlash = true; p.wound = 1.3; red = g.spellMark().some((c) => c.now); p.primed = p.super = p.charged = p.heldSlash = false; } assert.ok(red, 'never red'); let sent = false; for (let i = 0; i < 20 && !sent; i++) { if (i < 16) { swing(p); p.slash = i / 50; } sent = hold(m, OPEN, 1).some((e) => e.type === 'parry'); } assert.ok(sent, 'let go on red, and it still hit'); }
 });
 test('One full charge kills her, and so do two light slashes', () => {
   const cut = (full, chipped) => { const { g, t } = met(); if (chipped) t.chip(); g.swing = { full }; g.passes = []; g.cut(t, 'neckSpot', 40, 1); return { t, e: g.events.find((e) => e.type === 'kill') }; }; assert.ok(cut(true).e.bonuses.hex); const one = cut(false); assert.ok(!one.e && one.t.chipped && !one.t.dead); assert.ok(cut(false, true).t.dead);

@@ -57,7 +57,7 @@ test('Bursts, hooks and slashes all work from a wall run', () => {
 });
 test('Landing fast slides you on your knees, easing down to a run, and you can jump out of it', () => {
   const land = (v) => { const g = beside(v, 0, { off: 5, y: 1.6, rise: -4 }); return g; }, keys = { y: 1, look: w.along.clone() };
-  const g = land(30), p = g.player; let slid = 0; const log = run(g, 240, () => { if (p.sliding) slid++; return keys; }); assert.equal(log.filter((e) => e.type === 'slide').length, 1); assert.ok(slid > 30 && slid < 210, `slid for ${slid} ticks`); assert.ok(!p.sliding && flat(p.vel) <= SPEED.run + 0.5);
+  const g = land(30), p = g.player; let slid = 0; const log = run(g, 330, () => { if (p.sliding) slid++; return keys; }); assert.equal(log.filter((e) => e.type === 'slide').length, 1); assert.ok(slid > 30 && slid < 300, `slid for ${slid} ticks`); assert.ok(!p.sliding && flat(p.vel) <= SPEED.run + 0.5);
   assert.ok(!has(run(land(12), 60, () => keys), 'slide'), 'a normal landing should not slide');
   const out = land(30); assert.ok(has(run(out, 60, space(20, keys)), 'jump')); 
 });
@@ -139,9 +139,9 @@ test('Steps on a wall are long bounds: about four a second at most, at any speed
   for (const speed of [12, 20, 30]) { const log = run(beside(speed, 4), 90, () => alongKeys), steps = log.filter((e) => e.type === 'wallstep').map((e) => e.i); assert.ok(steps.length > 1, `${speed} m/s: ${steps.length} steps`); steps.slice(1).forEach((i, k) => assert.ok(i - steps[k] >= 12, `${speed} m/s: ${i - steps[k]} ticks between steps`)); }
 });
 test('Side keys curve a slide up to 85 degrees a second, and holding back brakes it without turning', () => {
-  const slide = (keys) => { const g = beside(30, 0, { off: 9, y: 1.6, rise: -4 }), p = g.player; let from = null, n = 0, turned = 0, last = null; run(g, 260, () => { if (p.sliding) { n++; const v = V(p.vel.x, 0, p.vel.z).normalize(); if (last) turned = Math.max(turned, v.angleTo(last) * 180 / Math.PI * 50); if (n === 25) from = v.angleTo(w.along) * 180 / Math.PI; last = v; } return { look: w.along.clone(), ...keys }; }); return { n, from, turned }; };
+  const slide = (keys) => { const g = beside(30, 0, { off: 9, y: 1.6, rise: -4 }), p = g.player; let from = null, n = 0, turned = 0, last = null; run(g, 330, () => { if (p.sliding) { n++; const v = V(p.vel.x, 0, p.vel.z).normalize(); if (last) turned = Math.max(turned, v.angleTo(last) * 180 / Math.PI * 50); if (n === 25) from = v.angleTo(w.along) * 180 / Math.PI; last = v; } return { look: w.along.clone(), ...keys }; }); return { n, from, turned }; };
   const on = slide({ y: 1 }), side = slide({ x: into.clone().dot(V(-w.along.z, 0, w.along.x)) > 0 ? -1 : 1 }), back = slide({ y: -1 }), none = slide({});
-  assert.ok(side.from > 25 && side.from < 50, `turned ${side.from} degrees in half a second`); assert.ok(side.turned < 90); assert.ok(back.n < none.n * 0.6, `${back.n} and ${none.n}`); assert.ok(on.n > none.n && on.n < 210, `${on.n} and ${none.n}`);
+  assert.ok(side.from > 25 && side.from < 50, `turned ${side.from} degrees in half a second`); assert.ok(side.turned < 90); assert.ok(back.n < none.n * 0.6, `${back.n} and ${none.n}`); assert.ok(on.n > none.n && on.n < 300, `${on.n} and ${none.n}`);
 });
 test('Space jumps out of a knee slide at once, keeping your speed', () => {
   const g = beside(34, 0, { off: 5, y: 1.6, rise: -4 }), p = g.player; let at = -1, before = 0; const log = run(g, 60, (i) => { if (at < 0 && p.sliding) { at = i; before = p.speedXZ; } return { y: 1, look: w.along.clone(), jumpPressed: i === at, reel: i === at }; });

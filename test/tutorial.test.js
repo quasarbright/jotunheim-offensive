@@ -41,7 +41,7 @@ test('A giant lesson never starts with the giant out of sight or across town, wh
   }
 });
 test('Hanging in the wall jump lesson, or bursting instead of jumping, says why it did not count', () => {
-  const { g, t } = lesson('walljump'), p = g.player; p.grounded = false; t.step.tick(t, g, input(p), [{ type: 'burst', key: 'up' }]); assert.match(t.note, /burst/); assert.equal(t.ending, null);
+  const { g, t } = lesson('walljump'), p = g.player; p.grounded = false; t.step.tick(t, g, input(p), [{ type: 'burst', key: 'up' }]); assert.match(t.note, /dash/); assert.equal(t.ending, null);
   p.hooks[0].state = 'attached'; p.hooks[0].target = V(0, 9, 0); p.vel.set(0, 0, 0); for (let i = 0; i < 60; i++) t.step.tick(t, g, input(p), []); assert.match(t.note, /hanging/);
   p.hooks[0].target = V(0, 0, 0); t.step.tick(t, g, input(p), []); assert.match(t.note, /hooked the ground/);
 });

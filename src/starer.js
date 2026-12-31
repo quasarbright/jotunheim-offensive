@@ -5,7 +5,7 @@ import { V, clamp, clamp01, dir } from './math.js';
 import { Giant, BUILDS, restPose, solvePose } from './giant.js';
 import { closestOnSegment } from './world.js';
 import { RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK } from './layout.js';
-import { GIANT, STARE, TICK } from './config.js';
+import { GIANT, STARE, TICK, PARRY } from './config.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 // How he sits on a roof's ridge, in meters: `sits` from the ridge up to his hips, `feet` how far down in front of him each one is, `foot` and `hand` how far over the roof. `w`, `top`: only on houses at least this wide and this high. `open`: he has to see this much of the streets around.
@@ -25,6 +25,7 @@ export class Starer extends Giant {
   get staring() { return ['aim', 'hold', 'fire'].includes(this.stage); }
   // How close he is to burning somebody, from 0. The arrow on screen goes to whoever is closest to it.
   get danger() { return this.dead || !this.staring ? 0 : (this.stage === 'fire' ? 3 : this.stage === 'hold' ? 2 : this.aim) + (this.lost > 0 ? 0 : 0.5); }
+  get lit() { return this.stage === 'fire' ? STARE.fire - this.left : 0; } // how long the beam has been out (s)
   get source() { return this.joints.eyes.clone(); }
   sees(player) { return this.clear(player.pos) && Math.abs(this.facing(player.pos)) < STARE.wide && this.joints.eyes.distanceTo(player.pos) < STARE.far; }
   // Where his head points, and how far his eye is turned in it to look at something (radians). It turns no further than `STARE.eye`, so his head has to bring it round to you. Mike: "There should be a maximum angle that the eye can rotate along his head, and his head should try to keep track of you."
@@ -68,7 +69,7 @@ export class Starer extends Giant {
   // Where it ends in a picture drawn `alpha` of the way from the last step to this one. It turns smoothly even when what it hits jumps from a near roof to a far wall.
   endAt(alpha) { if (!this.end || !this.was) return this.end; const from = this.source, to = this.end.clone().sub(from), was = dir(this.was.clone().sub(from)); return from.addScaledVector(dir(was.lerp(dir(to.clone()), alpha)), to.length()); }
   // Whether the beam is on her right now. It counts from the moment it's at full strength.
-  burns(p) { return this.stage === 'fire' && !this.burned && this.fire >= 1 && !!this.end && p.speed < STARE.dodge && closestOnSegment(p.pos, this.source, this.end).distanceTo(p.pos) < STARE.width && this.clear(p.pos, true); }
+  burns(p) { return this.stage === 'fire' && !this.burned && this.fire >= 1 && this.lit >= PARRY.window && /* not while it can be sent back */ !!this.end && p.speed < STARE.dodge && closestOnSegment(p.pos, this.source, this.end).distanceTo(p.pos) < STARE.width && this.clear(p.pos, true); }
 
   // --- being cut -------------------------------------------------------------------------------
   // A cut hand, or a chip out of his neck, makes him shut the eye and start over.

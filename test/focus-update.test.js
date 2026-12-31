@@ -65,7 +65,7 @@ test('Runes come back by themselves, slowly and as slowly on the ground, never w
 });
 test('Every bonus a kill can pay has a name in the kill report', () => {
   const g = gradeKill({ speed: 60, knee: false, move: 'dash' }); const all = Object.fromEntries([...Object.keys(g.bonuses), 'jump', 'followup'].map((k) => [k, 500])); for (const [name] of bonusLines(all, 60)) assert.ok(name, JSON.stringify(all));
-  const names = bonusLines({ dash: 300, jump: 200, followup: 100, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Burst', 'Focus Jump', 'Focus Follow-Up']);
+  const names = bonusLines({ dash: 300, jump: 200, followup: 100, far: 90 }).map(([n]) => n); assert.deepEqual(names, ['Dash', 'Focus Jump', 'Focus Follow-Up']);
   const used = fs.readFileSync(new URL('../src/scenes.js', import.meta.url), 'utf8').match(/bonuses: \{[^}]*\}/g) || []; for (const b of used) for (const [, k] of b.matchAll(/(\w+):\s*[\d(]/g)) assert.ok(bonusLines({ [k]: 500 }, 40)[0][0], k);
 });
 test('Parked slow motion waits, and comes back for what was left', () => {

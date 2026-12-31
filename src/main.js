@@ -2,7 +2,7 @@
 import { warm } from './art/warm.js';
 import './saves.js';
 import { lerp } from './math.js';
-import { FEEL, FEELS, RANK, TICK, LAND, STARE } from './config.js';
+import { FEEL, FEELS, RANK, TICK, LAND, PARRY, STARE } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -96,7 +96,7 @@ function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) for (const row of document.querySelectorAll('.devRow')) { row.hidden = false; const b = row.firstElementChild, say = b.textContent; b.onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => 'Copied', () => 'The browser blocked it').then((t) => { b.textContent = t; setTimeout(() => { b.textContent = say; }, 1500); }); }
   const open = () => { try { if (view.software ? params.has('warm') : !params.has('cold')) warm(view, city, end); /* without a graphics card it would add ten seconds to the loading */ } catch (e) { console.warn('Some effects will be made ready as they come', e); view.reset(); } if (scene) begin(false, true); else toMenu(); if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city, film, clips, replay, watch: watchText }; requestAnimationFrame(loop); }; // `jotun.watch(text)` on the main menu shows what somebody copied
-  if (fps) { card = new Card(view.renderer.getContext()); fps.id = 'fps'; document.body.append(fps); }
+  card = new Card(view.renderer.getContext(), !!fps); if (fps) { fps.id = 'fps'; document.body.append(fps); }
   if (view.look && view.look.ready) view.look.wait(4000).then(open); else open();
 }
 // How good it looks at best, and whether it may look plainer to hold a frame rate. Mike: "Have presets like low, medium, high for quality, and make it so you could set a target frame rate, default to 60 for the auto, but the target frame rate thing is disabled when auto is disabled".
@@ -216,7 +216,7 @@ function happened(e, unheard = false) {
   focusTime(e, steps);
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !e.stunned && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
-  if (e.type === 'parry' && !calm()) { steps.hold(RANK.hold.iced); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
+  if (e.type === 'parry' && !calm()) { steps.hold(PARRY.freeze, true); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
@@ -241,10 +241,10 @@ function frame(raw, now = Infinity) {
   else if (screen === 'menu') front.frame(view); else if (screen === 'clip') replay.frame(dt);
 }
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return; pace.see(raw);
-  ahead(); if (screen === 'play' && raw < 0.5 && !scene && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
+  requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return; pace.see(raw); const done = card ? card.done() : 1;
+  ahead(); if (screen === 'play' && raw < 0.5 && !scene && pace.frame(raw, done)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; if (card) card.start(); view.render(); if (card) card.end(); if (screen === 'play') clips.picture(() => still(canvas)); }
   if (drawn === 2) document.body.classList.add('seen'); // the first picture is up, so the loading one fades out
-  if (fps && counter.frame(raw, card?.done())) { if (card) card.read(); fps.textContent = `${counter.rate} frames a second, slowest ${counter.slowest} ms,${card && card.ms !== null ? ` graphics card ${card.ms.toFixed(1)} ms, at most ${card.most.toFixed(1)},` : ''} sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`; }
+  if (fps && counter.frame(raw, done)) { if (card) card.read(); fps.textContent = `${counter.rate} frames a second, slowest ${counter.slowest} ms,${card && card.ms !== null ? ` graphics card ${card.ms.toFixed(1)} ms, at most ${card.most.toFixed(1)},` : ''} sharpness ${pace.now.ratio.toFixed(1)}, lighter look ${pace.now.glass ? 'off' : 'on'}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`; }
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

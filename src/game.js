@@ -1,7 +1,7 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { freshRush, fillRush, runRush, leap, runLeaps } from './rush.js';
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX, TURN } from './config.js';
+import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, RUSH, REACH, HEARTS, FOCUS, STARE, HEX, PARRY, TURN } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, SEATS, roofSeats } from './starer.js';
@@ -9,7 +9,7 @@ import { Witch } from './witch.js';
 import { closestOnSegment } from './world.js';
 import { WALL_HEIGHT } from './layout.js';
 import { Trees } from './trees.js';
-import { parries, inTime, due, beamDue, checkBeams, sendSpell, flySpell } from './parry.js';
+import { parries, inTime, due, beamDue, spellDue, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
 
 export { REACH };
 // `flown` is the same with bursts allowed. `move` is what carried her into it: 'slide', 'wall', 'dash', 'jump', 'followup', or null for the hook. `front` is 0 from behind to 1 straight at his front, see headOn. `air` is seconds of pure airtime, see noteAir.
@@ -165,7 +165,7 @@ export class Game {
   guardNow(c) { return this.guarded(c) && cutsNow({ part: 'guard', point: c.point }, this.player); } // any slash takes a hand, charged or not
   slashTargets() { return [...this.spellMark(), ...this.picks()].map((c) => (this.guarded(c) ? { ...c, part: 'hand' + c.giant.coverSide, now: c.now || this.guardNow(c), point: c.giant.hand(c.giant.coverSide) } : c)); }
   // Her spell on its way is always marked, and so is a beam about to fire. The mark turns red when a slash now sends it back.
-  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, Witch.due(t.spell, p)) || p.primed && p.wound >= SLASH.windup - 1e-6 && t.spell.far < HEX.parry })), ...this.giants.filter((t) => t.perched && !t.aloft && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
+  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellDue(t, p)) || p.primed && p.wound >= SLASH.windup - 1e-6 && spellMet(t, p) })), ...this.giants.filter((t) => t.perched && !t.aloft && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
   picks() {
     const p = this.player; if (p.attacking || p.grabbed || p.evade) return []; const aim = this.slain(p.nearestGiant()), hand = p.handComing(), list = aim ? [{ giant: aim.giant, part: aim.part, point: aim.point, now: cutsNow(aim, p) }] : [];
     if (hand && !list.some((c) => c.giant === hand.giant && c.now)) { const h = { ...hand, now: this.handNow(hand) }, i = list.findIndex((c) => c.giant === hand.giant); if (i < 0) list.push(h); else list[i] = h; }
@@ -299,13 +299,13 @@ export class Game {
     p.earnRunes(); heels.forEach((k, i) => this.emit('knee', { more, side: k.slice(-1), both, again: i > 0, points, giant: t, point: at[i], dir: dir(p.vel) }));
   }
   // Something she sent back gets to him: the same as a Supercharged slash there, however far she is.
-  sentCut(t, part, way) {
-    if (t.dead) return; if (part === 'neckSpot' || part === 'eyes') { t.returned = 'home'; t.sentWay = way; return this.killGiant(t, 0, 0); }
+  sentCut(t, part, way, from = null) {
+    if (t.dead) return; if (part === 'neckSpot' || part === 'eyes') { t.returned = 'home'; t.sender = t === from; t.sentWay = way; return this.killGiant(t, 0, 0); }
     const { swing, passes } = this; this.swing = { full: true, blue: true, sent: true, from: this.time }; this.passes = []; this.cut(t, part, 0, 0, true); this.swing = swing; this.passes = passes;
   }
-  // The laser giant's own beam, sweeping over another enemy: the same as a charged slash there, and whatever it does counts for her. Her blades keep to what they're doing.
-  laserCut(t, part, way) {
-    if (t.dead) return; const p = this.player, { swing, passes } = this, was = t.returned; p.aimSlice = () => {}; t.returned = 'friend'; t.sentWay = way; this.swing = { full: true, blue: false, sent: true, from: this.time }; this.passes = [];
+  // The laser giant's own beam sweeping over another enemy, the same as a charged slash there, or her spell running into one, a Supercharged one (`blue`): and whatever it does counts for her. Her blades keep to what they're doing.
+  laserCut(t, part, way, blue = false) {
+    if (t.dead) return; const p = this.player, { swing, passes } = this, was = t.returned; p.aimSlice = () => {}; t.returned = 'friend'; t.sentWay = way; this.swing = { full: true, blue, sent: true, from: this.time }; this.passes = [];
     this.cut(t, part, 0, 0, true); if (!t.dead) t.returned = was; this.swing = swing; this.passes = passes; delete p.aimSlice;
   }
   // A light slash on a neck takes a piece out of it, for good. It pays nothing, and the giant feels it.
@@ -334,7 +334,7 @@ export class Game {
     if (t.perched && !t.aloft && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; } const gazed = (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0), sent = !!t.returned;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
-    const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' ? 'returned' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red; if (swing.perfect && bonuses.super) { bonuses.perfect = bonuses.super; delete bonuses.super; } // the same points, by the name of what she did
+    const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : rankOf(own * times), red = !!from || !!swing.red; if (swing.perfect && bonuses.super) { bonuses.perfect = bonuses.super; delete bonuses.super; } // the same points, by the name of what she did
     if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, frenzy }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t, this.streak, speed, FOCUS.again === 'charged' ? !!swing.full : FOCUS.again === 'super' ? !!swing.held : ['shattered', 'pulverized'].includes(rank));
     fillRush(this, own * Math.min(times, RUSH.streak));
@@ -384,8 +384,10 @@ export class Game {
   checkSpells() {
     const p = this.player; checkBeams(this); for (const t of [...this.giants]) {
       if (t.aloft && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
-      if (!t.aloft) continue; this.hang(t); if (t.spell && t.spell.back && !t.dead) { flySpell(this, t); continue; } if (!t.coming || p.grabbed) continue;
-      if (parries(p) && (t.spell.far < HEX.parry || t.touches(p))) { sendSpell(this, t); continue; }
+      if (!t.aloft) continue; this.hang(t); if (t.spell && t.spell.back && !t.dead) { flySpell(this, t); continue; } if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; continue; }
+      const s = t.spell; if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); continue; } if (parries(p) && spellMet(t, p)) { s.met = Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100); if (s.met <= TICK) sendSpell(this, t); continue; }
+      if (strayed(this, t)) continue;
+      if (!s.ready && inTime({ primed: false }, spellDue(t, p))) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
       if (!t.touches(p) || p.frozen && !p.iced || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); continue; } // ice on ice
       this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
       p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });

@@ -64,3 +64,10 @@ test('a giant’s print goes in with the foot, and not all at once', () => {
   assert.ok(deep.length >= 6 && deep.length < 15, `${deep.length} frames`); assert.ok(deep[0] < 0.45); assert.ok(deep.at(-1) >= 0.88); deep.reduce((a, b) => { assert.ok(b > a && b - a < 0.15); return b; });
   snow.print(V(0, 0, 0), V(0, 0, -2.4), true); snow.sink(1); assert.ok(snow.stamps.pop()[5] >= 0.88, 'a slow frame still leaves the whole print');
 });
+
+// Mike: "There is snow along the walls of houses and stuff that's like kind of piled up a little bit, which is cool, but it should get grooved just like regular snow."
+test('Piled snow is cut up finely near you, with the same shape and every corner lit from its own face', async () => {
+  const { piled, litBy, above } = await import('../src/art/snow.js'), { V } = await import('../src/math.js'), tri = [V(0, 0, 0), V(4, 0, 0), V(0, 2, 3)], { near, far } = piled([tri]);
+  assert.equal(far.attributes.position.count, 3); let n = 0; for (const { g } of near) { const p = g.attributes.position; n += p.count; litBy(g, [[[0, 0], [4, 0], [0, 3]]]); for (let i = 0; i < p.count; i++) { assert.ok(Math.abs(p.getY(i) - p.getZ(i) * 2 / 3) < 1e-5); assert.ok(Math.abs(g.attributes.lit.getX(i) - p.getX(i)) < 1e-5 && Math.abs(g.attributes.lit.getY(i) - p.getZ(i)) < 1e-5); } } assert.ok(n > 60);
+  const cut = above([tri], 1).attributes.position; for (let i = 0; i < cut.count; i++) assert.ok(cut.getY(i) > 0.999); assert.ok(cut.count >= 3);
+});

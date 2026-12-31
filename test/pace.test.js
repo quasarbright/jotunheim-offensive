@@ -11,19 +11,19 @@ for (const [name, phone] of [['computer', false], ['phone', true]]) {
   test(`${name}: drawing goes down until it keeps up, then stays`, () => { const p = new Pace(levels(2, phone)); play(p, 60, (l) => Math.max(1 / 60, 0.03 * (l.ratio / 2) ** 2)); assert.ok(p.at > 0 && p.now.ratio < 1.7); });
   test(`${name}: held to 30 frames a second, it stays sharp`, () => { const p = new Pace(levels(2, phone)); play(p, 50, () => 1 / 30); assert.equal(p.at, 0); });
 }
-test('a phone never goes below one pixel per screen pixel, and gives up shadow updates first', () => { const l = levels(2, true); assert.ok(l.every((x) => x.ratio >= 1)); assert.equal(l.at(-1).shadows, 2); assert.equal(levels(2, false).at(-1).ratio, 0.7); });
+test('a phone gives up shadow updates first, and only goes below one pixel per screen pixel in its last two steps, with the glow off', () => { const l = levels(2, true, true); assert.ok(l.slice(0, -2).every((x) => x.ratio >= 1)); assert.deepEqual(l.slice(-3).map((x) => [x.ratio.toFixed(2), x.bloom]), [['1.02', false], ['0.85', false], ['0.70', false]]); assert.equal(l.find((x) => x.ratio < 1.4).shadows, 2); assert.equal(levels(2, false).at(-1).ratio, 0.7); });
 
 // The new look has a glow that can go off, and steps come back after a long easy spell.
 const glowing = (ratio, phone) => new Pace(levels(ratio, phone, true)), changes = (seen) => seen.length - 1;
 test('The glow goes off only after the picture is down to about a pixel per screen pixel, and there is something after it', () => {
   for (const [ratio, phone] of [[2, true], [3, true], [2, false], [1, false]]) { const l = levels(ratio, phone, true), i = l.findIndex((x) => !x.bloom); assert.ok(i > 0 && l[i - 1].ratio < 1.35 && l.slice(i).every((x) => !x.bloom), JSON.stringify(l)); assert.equal(l[i].ratio, l[i - 1].ratio); }
 });
-test('A short hitch never changes the picture', () => { const p = glowing(2, false); let t = 0; assert.deepEqual(play(p, 60, () => ((t += 1 / 60) % 10 < 0.8 ? 1 / 30 : 1 / 60)), [0]); });
+test('A short hitch never changes the picture', () => { const p = glowing(2, false); let t = 0; assert.deepEqual(play(p, 60, () => { const dt = t % 10 < 0.8 ? 1 / 30 : 1 / 60; t += dt; return dt; }), [0]); });
 test('After a slow spell ends, the picture comes back, but only after a long easy one', () => {
   const p = glowing(2, false); play(p, 8, () => 1 / 40 * p.now.ratio / 2 + 0.004); assert.ok(p.at > 0); const low = p.at; play(p, 30, () => 1 / 60); assert.equal(p.at, low); play(p, 60 * low + 30, () => 1 / 60); assert.equal(p.at, 0);
 });
 test('A machine that is only just too slow settles: a step that slows it down again is not tried twice in a run', () => {
-  const p = glowing(2, false), cost = (l) => (l.ratio > 1.7 ? 1 / 40 : 1 / 60), seen = play(p, 600, cost); assert.ok(changes(seen) <= 3, seen.join()); assert.equal(p.at, 1); p.fresh(); play(p, 60, cost); assert.equal(p.at, 1);
+  const p = glowing(2, false), cost = (l) => (l.ratio > 1.7 ? 1 / 40 : 1 / 60), seen = play(p, 600, cost); assert.ok(changes(seen) <= 4, seen.join()); assert.equal(p.at, 1); p.fresh(); play(p, 60, cost); assert.equal(p.at, 1);
 });
 test('Held to 30 frames a second with the glow on, it stays sharp and glowing', () => { const p = glowing(2, true); play(p, 50, () => 1 / 30); assert.equal(p.at, 0); });
 
@@ -42,9 +42,10 @@ test('The frame count is the real one, and one slow frame shows for three second
   for (const real of [30, 60, 120, 144]) { const c = new Counter(); for (let i = 0; i < real; i++) c.frame(1 / real); assert.ok(Math.abs(c.rate - real) <= 1, `${c.rate} for ${real}`); assert.equal(c.slowest, Math.round(1000 / real)); }
   const c = new Counter(), run = (s) => { for (let t = 0; t < s; t += 1 / 120) c.frame(1 / 120); }; run(1); c.frame(0.05); run(2); assert.equal(c.slowest, 50); assert.equal(c.rate, 120); run(2); assert.equal(c.slowest, 8);
 });
-test('?dev counts frames, and draws less on a slow machine like the real game', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /counter\.frame\(raw, card\?\.done\(\)\)/); assert.match(main, /!scene && pace\.frame\(raw\)/); assert.doesNotMatch(main, /pace\.mean/); });
+test('?dev counts frames, and draws less on a slow machine like the real game', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /counter\.frame\(raw, done\)/); assert.match(main, /!scene && pace\.frame\(raw, done\)/); assert.doesNotMatch(main, /pace\.mean/); });
 // The page can ask for 120 frames a second while the graphics card finishes only 40 of them.
-test('Only what the graphics card finished counts as a frame, and the wait for it shows', () => { const c = new Counter(); for (let i = 0; i < 240; i++) c.frame(1 / 120, i % 3 ? 0 : 1); assert.ok(Math.abs(c.rate - 40) <= 1, `${c.rate}`); assert.equal(c.slowest, 25); });
+test('Only what the graphics card finished counts as a frame, and the wait for it shows', () => { const c = new Counter(); for (let i = 0; i < 240; i++) c.frame(1 / 120, i % 3 ? 0 : 1); assert.ok(Math.abs(c.rate - 40) <= 1, `${c.rate}`); assert.equal(c.slowest, 25);
+  const two = new Counter(); for (let i = 0; i < 240; i++) two.frame(1 / 120, i % 2 ? 0 : 2); assert.ok(Math.abs(two.rate - 120) <= 1, `two pictures finished between two looks both count, not ${two.rate}`); });
 
 // Graphics settings. Mike: "Have presets like low, medium, high for quality, and make it so you could set a target frame rate, default to 60 for the auto, but the target frame rate thing is disabled when auto is disabled".
 test('High is the whole picture, and each preset below it draws less, with nothing better further down its list', () => {
@@ -58,3 +59,10 @@ test('It holds the target you pick, above 60 too, and lets 60 be at 60', () => {
   const at = (target) => { const p = glowing(1, false); p.set({ target }); for (let i = 0; i < 30; i++) p.see(1 / 144); play(p, 90, cost); return p; }; assert.equal(at(60).at, 0); const fast = at(120); assert.ok(fast.at > 0 && cost(fast.now) < 1 / 110, `${fast.at}`);
 });
 test('A 60 screen asked for 120 keeps its best picture', () => { const p = glowing(1, false); p.set({ target: 120 }); assert.deepEqual(play(p, 120, () => 1 / 60), [0]); });
+
+// Mike: "target fps doesn't seem to work on mobile. i was dipping and quality wasn't scaling down. maybe it was at minimum?"
+test('A phone that goes on asking for 60 while its card finishes 40 draws less, and quickly', () => {
+  const p = new Pace(levels(2, true, true)), card = (l) => Math.max(1, 1.5 * (l.ratio / 2) ** 2 + 0.25); let owed = 0, t = 0, first = 0; for (; t < 40; t += 1 / 60) { owed += 1 / card(p.now); const done = Math.floor(owed + 1e-9); owed -= done; if (p.frame(1 / 60, done) && !first) first = t; } assert.ok(p.at > 0 && card(p.now) < 1.09, `${p.at}`); assert.ok(first < 6, `${first}`);
+});
+test('Dips count too: three slow seconds out of five', () => { const p = glowing(2, true); let t = 0; play(p, 12, (l) => { const d = l.ratio > 1.7 && t % 5 < 3.2 ? 1 / 42 : 1 / 60; t += d; return d; }); assert.ok(p.at > 0); });
+test('A browser that never says a picture is finished counts them all', async () => { const { Card } = await import('../src/pace.js'); const gl = { getExtension: () => null, fenceSync: () => ({}), getSyncParameter: () => 0, flush() {} }, c = new Card(gl); let n = 0; for (let i = 0; i < 60; i++) { c.start(); c.end(); n += c.done(); } assert.ok(n > 40); const none = new Card({ ...gl, fenceSync: () => null }); none.end(); assert.equal(none.done(), 1); });

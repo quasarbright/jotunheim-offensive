@@ -6,7 +6,7 @@ import { walksTo } from './giant.js';
 import { BURST, RUSH } from './config.js';
 
 const START = V(0, 1.03, 188), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
-export const DONE = `Giants never stop coming, so score all you can. Fast cuts score more, and so do kills straight out of a burst. Cutting a leg first halves the score. Watch out for their hands and mouths, and burst away in time. Scoring also fills the ring round the bear. Once it’s full, use it to go ${RUSH.name}, for infinite runes and Supercharged slashes.`;
+export const DONE = `Giants never stop coming, so score all you can. Fast cuts score more, and so do kills straight out of a dash. Cutting a leg first halves the score. Watch out for their hands and mouths, and dash away in time. Scoring also fills the ring round the bear. Once it’s full, use it to go ${RUSH.name}, for infinite runes and Supercharged slashes.`;
 const HOLD = 1, HOOKS = 2, APART = 8, COAST = 0.4, RUN = 0.35, LOST = 55, READ = 1.5, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key, says) => ({ key, says }); // `says` is for a button that says something else in that lesson
 
@@ -62,9 +62,9 @@ export const STEPS = [
     start(t) { t.hung = 0; },
     tick(t, g, input, events) {
       if (events.some((e) => e.type === 'walljump')) { t.done(); return; }
-      if (events.some((e) => e.type === 'burst' && e.key === 'up')) t.tell('That was a burst. Jump while your feet are still running on the wall.', 4); else hanging(t, g.player);
+      if (events.some((e) => e.type === 'burst' && e.key === 'up')) t.tell('That was a dash. Jump while your feet are still running on the wall.', 4); else hanging(t, g.player);
     } },
-  { id: 'burst', tap: 'right', thumb: { line: ['Tap the right arrow twice, fast, to burst right, in the air or on the ground. The other arrows work the same way.'] }, line: ['Tap', k('right'), 'twice, fast, to burst right, in the air or on the ground.', k('forward'), k('left'), k('back'), 'work the same way.'],
+  { id: 'burst', tap: 'right', thumb: { line: ['Tap the right arrow twice, fast, to dash right, in the air or on the ground. The other arrows work the same way.'] }, line: ['Tap', k('right'), 'twice, fast, to dash right, in the air or on the ground.', k('forward'), k('left'), k('back'), 'work the same way.'],
     start(t) { t.taps = 0; t.tapAt = -9; t.slip = t.slipAt = null; t.tried = false; },
     tick(t, g, input, events) {
       const now = g.time, late = BURST.doubleTap + 0.01, p = g.player;
@@ -79,15 +79,15 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air. Each burst uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'] }, line: ['In the air, press', k('jump'), 'again to burst up. Each burst uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'], start() {},
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to dash up in the air. Each dash uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'] }, line: ['In the air, press', k('jump'), 'again to dash up. Each dash uses a rune. One comes back every 6 seconds. A cut lights one, and a kill two.'], start() {},
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 'up') t.done(REST); } },
-  { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],
+  { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and dash away when it reaches for you.'],
     start(t) { t.dodged = false; t.quiet = 0; },
     tick(t, g, input, events) { // a burst while it reaches, and then its hand closes on air
       const G = t.giant; waiting(t, g, 10, 'Fly in front of it, over the street');
-      const reaching = G.state === 'attack' && G.swingTime <= 0.67; if (events.some((e) => e.type === 'burst')) { if (reaching) t.dodged = true; else if (!t.dodged && G.pos.distanceTo(g.player.pos) < 20) t.tell('Too early. Wait until its hand comes at you, then burst.', 3); }
+      const reaching = G.state === 'attack' && G.swingTime <= 0.67; if (events.some((e) => e.type === 'burst')) { if (reaching) t.dodged = true; else if (!t.dodged && G.pos.distanceTo(g.player.pos) < 20) t.tell('Too early. Wait until its hand comes at you, then dash.', 3); }
       if (g.player.grabbed) t.dodged = false; else if (t.dodged && !reaching) t.done();
-      for (const e of events) if (e.type === 'escape') { if (!e.dropped) t.broke = true; t.tell(e.dropped ? 'It caught you. Burst as its hand comes.' : 'You broke free. Now burst as its hand comes.', 4); }
+      for (const e of events) if (e.type === 'escape') { if (!e.dropped) t.broke = true; t.tell(e.dropped ? 'It caught you. Dash as its hand comes.' : 'You broke free. Now dash as its hand comes.', 4); }
     } },
   { id: 'cuthand', giant: true, awake: true, line: ['You can also cut the hand. Stay in front of it, hold', k('slash'), 'and let go just before its hand reaches you.'], fact: 'That hand can’t grab for a while, but the other one can',
     start(t) { t.quiet = 0; },

@@ -71,7 +71,7 @@ export const RUNWALL = {
   grace: 0.3, up: 8, hopUp: 11, hopOut: 3, leap: 18, leapMore: 7, leapTop: 26, leapOut: 9, flipOut: 14, flipNear: 11, flipUp: 8.5, slamOut: 16, slamUp: 15, flipTime: 0.5,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 4.2] }, // steps: meters each, and the fewest and most a second
 };
-export const KNEE = { start: 19, end: 11.5, steer: 85, drag: 0.0165, brake: 5, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, `drag` is what the snow takes (0.0275 until 2026-12-26), holding back brakes, holding on along it goes a little further
+export const KNEE = { start: 19, end: 11.5, steer: 85, drag: 0.012, brake: 5, coast: 0.8, ramp: 20 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, `drag` is what the snow takes (0.0275 until 2026-12-26, 0.0165 until 12-31. Mike: "too much friction on slide"), holding back brakes, holding on along it goes a little further
 
 // Every jump but the plain one off the ground is a punchy jump: all its speed on the first step, the camera left behind and opened up, a shake, a blast off whatever she jumped from. This is how hard each one is, with the wall jump as 1.
 export const PUNCH = { side: 1, flip: 1, slam: 1.3, leap: 0.85, hop: 0.85, slide: 0.75, over: 0.8 };
@@ -186,7 +186,7 @@ export const SCORE = { tortured: 860, /* every limb and then the eyes: about wha
 export const RANK = { iced: 700, shattered: 1200, pulverized: 5000, // by what the kill paid in the end, the streak counted in. Mike: "melted versus sliced versus shattered should just be a score threshold thing", "let streak contribute". Measured: a plain hook kill pays 750 to 1,100, a fast dash kill about 1,800
   hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, pulverized: 0.16, cut: 0.025 }, fuse: 0.46, /* Pulverized: how long his pieces fly and glow white before they go off, in game time, which is slow just then */ pop: 2, /* how hard they go off: 1 is strong, 2 is the wilder one, which Mike picked */ torture: 0.95 }; // torture: seconds the cracks take to run from his eyes to the ends of him
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
-export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, ice: (level) => 8 + 3 * level }; // `level`: how many hearts were gone when it got her. Mike: "the lower your health is, the harder it is to mash out of stuff"
+export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 8 * level, ice: (level) => 8 + 3 * level }; // `level`: how many hearts were gone when it got her. Mike: "the lower your health is, the harder it is to mash out of stuff"
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
@@ -234,7 +234,7 @@ export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, r
 // `size`: how much bigger than a person she is, so you can make her out against the sky. `at`: how far from you she turns up, `up` how high, `far` how far you can get before she comes after you. `drift`, `pull`: how fast she moves, and how fast with your hook in her (m/s). `hit`: how near is a hit. `parry`: a Supercharged slash sends her spell back from this far, at any moment of the swing.
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that.
 // `hold`: how far from her body you hang on it. `arm`: how close a cut on her carries you in, at `lunge` m/s.
-export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, arm: 1.7, hold: 2.2, lunge: 36, hit: 1.4, parry: 6.5, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
+export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, arm: 1.7, hold: 2.2, lunge: 36, hit: 1.4, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
 // How her spell hunts. It starts at a fair speed and never stops gaining, so nobody outruns it for long, and it turns harder the longer it lives. `back`: once it's sent back to her.
 // `view`: she only starts a spell when you're looking her way (the cosine of how far off), and after `lost` seconds of not being seen she turns up where you are looking.
 // She and the laser giants take turns, so "hide or go fast" and "stand and hit it back" never come at once. `turn`: how long one kind waits before the other kind holds off for it.
@@ -242,7 +242,8 @@ export const TURN = 4;
 export const HUNT = { start: 20, gain: 7.5, most: 70, turn: 2.6, more: 0.9, life: 9, back: { speed: 320, turn: 26 } };
 // Sending things back (src/parry.js). Her spell goes after whoever is within `off` degrees of her aim, up to `far` meters off. The beam goes straight, to a part within `off` degrees or `near` meters of her aim. `neck`: the neck counts as this much nearer to her aim than it is.
 // `reach`: how near his beam has to be (m), `late`: how long after the slash it still counts, `lasts`: how long the beam then goes on at least (s). `hits`: how near the spell has to get (m), `tires`: when it stops missing him (s), `gone`: when one with nobody to chase is over (s).
-export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, late: 0.12, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 2 }, tires: 2.5, gone: 4 };
+// `window`: a slash has to be going at some moment of this long (s), from when the laser comes out of his eye, or up to when her spell gets to you. The same for both and for every slash. Mike: "Laser parry window should be same size as other. All windows same size". `meets`: at most this long for a spell to reach the blades, `blade` meters out. `freeze`: how long the picture stops as they meet, and nothing runs slow after it. Mike: "parry should have a very short freeze frame no slow mo".
+export const PARRY = { spell: { off: 25, far: 260 }, beam: { off: 5, near: 2.2, far: 400 }, neck: 0.6, reach: 4.5, window: 0.15, meets: 0.06, blade: 2.2, freeze: 0.1, lasts: 0.7, hits: 1.8, others: { neck: 1.5, limb: 2, body: 0.4 }, tires: 2.5, gone: 4 };
 // Out of hearts to it, you're a block of ice: `stand` till it breaks standing still, `most` in the air, `slide` along the ground. `knock`: losing this much speed at once shatters you (m/s).
 // A block of ice she can tap her way out of takes `STRUGGLE.ice` taps, fewer than a hand, because she's falling meanwhile. It melts by itself after `melts` seconds. `crash`: a hit that takes more speed than this (m/s) breaks it and costs `HEARTS.crash`.
 // In a giant's hand the ice comes first, and his clock runs at `held` of its speed meanwhile. `safe`: a moment after breaking out when nothing gets her.

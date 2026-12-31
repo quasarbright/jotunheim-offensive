@@ -34,12 +34,24 @@ function pieces(w, i) {
   const s = (n) => ((Math.sin(i * 12.9 + n * 78.2) * 43758.5) % 1 + 1) % 1, a = -14, b = w + 14, c = [w * (0.35 + 0.3 * s(1)), 34 + 34 * s(2)];
   const rim = [[a, -14], [w * (0.3 + 0.4 * s(3)), -14], [b, -14], [b, 30 + 40 * s(4)], [b, 114], [w * (0.3 + 0.4 * s(5)), 114], [a, 114], [a, 30 + 40 * s(6)]];
   const cuts = [[0, 1, 2], [2, 3], [3, 4, 5], [5, 6, 7], [7, 0]].map((g, k, all) => [...g, all[(k + 1) % 5][0]]);
-  return cuts.map((g) => { const at = [...new Set(g)].map((n) => rim[n]), x = at.reduce((t, p) => t + p[0], 0) / at.length - c[0], y = at.reduce((t, p) => t + p[1], 0) / at.length - c[1], l = Math.hypot(x, y); return { d: `M${[c, ...at].map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}Z`, x: x / l, y: y / l }; });
+  return cuts.map((g) => { const at = [...new Set(g)].map((n) => rim[n]), x = at.reduce((t, p) => t + p[0], 0) / at.length - c[0], y = at.reduce((t, p) => t + p[1], 0) / at.length - c[1], l = Math.hypot(x, y); return { ring: [c, ...at], x: x / l, y: y / l }; });
 }
+// What's left of an outline inside a flat shape without dents, corner by corner. Letters are cut like this, once, instead of with clip paths, which the graphics card has to draw as a picture of their own for every piece, every frame.
+const rings = (d) => d.split('Z').filter(Boolean).map((r) => r.slice(1).split('L').map((p) => p.trim().split(/ /).map(Number)));
+function inside(list, shape) {
+  const turn = Math.sign(shape.reduce((t, [x, y], i) => { const [a, b] = shape[(i + 1) % shape.length]; return t + x * b - a * y; }, 0));
+  return list.map((ring) => shape.reduce((pts, [x, y], i) => {
+    const [a, b] = shape[(i + 1) % shape.length], side = ([u, v]) => turn * ((a - x) * (v - y) - (b - y) * (u - x)), out = [];
+    pts.forEach((p, k) => { const q = pts[(k + 1) % pts.length], s = side(p), t = side(q); if (s >= 0) out.push(p); if (s * t < 0) out.push([p[0] + (q[0] - p[0]) * s / (s - t), p[1] + (q[1] - p[1]) * s / (s - t)]); }); return out;
+  }, ring)).filter((r) => r.length > 2);
+}
+const path = (name, list) => (list.length ? `<path class="${name}" fill-rule="evenodd" d="${list.map((r) => `M${r.map((p) => p.map((n) => +n.toFixed(1)).join(' ')).join('L')}Z`).join('')}"/>` : '');
+const drawn = new Map(); // the same few words come again and again
 // A word as SVG: a pale rim, a dark outline, then the ice. Every letter is its own group so it can fall off.
 // `style` 'sliced' draws two halves that can slide apart along one slanted cut. 'broken' stands the letters on
 // a thick dark block and cracks them into shards with ember light underneath.
-export function word(text, style = '') {
+export function word(text, style = '') { const key = `${style} ${text}`; return drawn.get(key) || drawn.set(key, build(text, style)).get(key); }
+function build(text, style) {
   let x = 0, was = ''; const letters = [], broken = style === 'broken';
   for (const c of text.toUpperCase()) { if (c === ' ') { x += SPACE; was = ''; continue; } const [w, d] = SHAPES[c]; x += TUCK[was + c] || 0; letters.push({ x, w, d }); x += w + GAP; was = c; }
   const wide = x - GAP, id = `word${++made}`, at = (px) => TOP + (END - TOP) * px / wide, clips = [];
@@ -47,8 +59,8 @@ export function word(text, style = '') {
   const deep = broken ? [[-8, 16], [-6, 12], [-4, 8], [-2, 4], [0, 0]] : [[0, 0]];
   const layer = (name, draw) => `<g class="${name}">${letters.map((l, i) => `<g transform="translate(${l.x})"><g class="letter" style="--i:${i};--k:${((i * 7) % 5) - 2}">${draw(l, i)}</g></g>`).join('')}</g>`;
   const outline = (l) => deep.map(([a, b]) => `<path d="${l.d}" transform="translate(${a} ${b})"/>`).join('');
-  const ice = ({ w, d }, shape) => `<g ${shape}><path class="ice" d="${d}"/><path class="mid" d="M${w + 2}-2V102H${w * 0.3}L${w * 0.62} 40Z"/><path class="deep" d="M-2 80L${w + 2} 58V102H-2Z"/><path class="lit" d="M-2-2H${w + 2}V16L-2 30Z"/></g>`;
-  const face = (l, i) => { const shape = clip(l.d); return broken ? `<path class="glow" d="${l.d}"/>${pieces(l.w, i).map((p) => `<g class="shard" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)}" ><g ${clip(p.d)}>${ice(l, shape)}</g></g>`).join('')}` : ice(l, shape); };
+  const ice = (w, own) => path('ice', own) + path('mid', inside(own, [[w + 2, -2], [w + 2, 102], [w * 0.3, 102], [w * 0.62, 40]])) + path('deep', inside(own, [[-2, 80], [w + 2, 58], [w + 2, 102], [-2, 102]])) + path('lit', inside(own, [[-2, -2], [w + 2, -2], [w + 2, 16], [-2, 30]]));
+  const face = ({ w, d }, i) => { const own = rings(d); return broken ? `<path class="glow" d="${d}"/>${pieces(w, i).map((p) => `<g class="shard" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)}">${ice(w, inside(own, p.ring))}</g>`).join('')}` : ice(w, own); };
   const all = layer('rim', outline) + layer('edge', outline) + layer('face', face);
   const line = `<path class="cut" d="M-34 ${at(-34)}L${wide / 2} ${at(wide / 2) - 5}L${wide + 34} ${at(wide + 34)}L${wide / 2} ${at(wide / 2) + 5}Z"/>`;
   const half = (name, y) => `<g class="half ${name}"><g ${clip(`M-400 ${y}H${wide + 400}V${at(wide + 400)}L-400 ${at(-400)}Z`)}>${all}${line}</g></g>`;
