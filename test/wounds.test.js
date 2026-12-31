@@ -15,7 +15,7 @@ test('Coming at the neck from behind never sets off a bite', () => { for (const 
 // Flies at a part of the face from the front, or the leg from behind, and lets go of slash just before.
 const cut = (part, { speed = 28, frames = 4, up = 0, prep = () => {} } = {}) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player, s = part === 'eyes' ? -1 : 1; prep(t); t.alert = 0; const at = t.point(part).clone().add(V(0, up, 0)), time = 14 / speed; p.reset(at.clone().add(V(0, 0, s * 14))); p.vel.set(0, 6.5 * time, -s * speed); g.events.length = 0; let held = true; const log = run(g, 60, () => { held = held && p.pos.distanceTo(t.point(part)) - 1.5 > speed * frames / 60; return { slash: held, look: V(0, 0, -s) }; }); return { g, t, log }; };
 test('Cutting the eyes blinds a giant, and it sees again later', () => {
-  const { g, t, log } = cut('eyes', { up: 2.5 }); assert.ok(has(log, 'eyes')); assert.ok(t.blind > 0 && !t.dead); g.player.reset(V(0, 60, 200)); const seen = new Set(); let swings = 0;
+  const { g, t, log } = cut('eyes', { up: 2.1 }); assert.ok(has(log, 'eyes')); assert.ok(t.blind > 0 && !t.dead); g.player.reset(V(0, 60, 200)); const seen = new Set(); let swings = 0;
   for (let i = 0; i < 50 * 12; i++) { g.player.pos.set(0, 60, 200); seen.add(t.state); for (const e of run(g, 1)) if (e.kind === 'swipe') swings++; if (t.blind > GIANT.flail) assert.equal(t.activeHand, null); }
   for (const s of ['clutch', 'flail', 'idle']) assert.ok(seen.has(s), s); assert.ok(swings >= 2, `${swings} swings`); assert.equal(t.blind, 0); assert.ok(!t.aggro);
 });

@@ -34,7 +34,6 @@ export class Starer extends Giant {
   get whole() { return true; }
   get staring() { return ['aim', 'hold', 'fire'].includes(this.stage); }
   // How close he is to burning somebody, from 0. The arrow on screen goes to whoever is closest to it.
-  get danger() { return this.dead || !this.staring ? 0 : (this.stage === 'fire' ? 3 : this.stage === 'hold' ? 2 : this.aim) + (this.lost > 0 ? 0 : 0.5); }
   get lit() { return this.stage === 'fire' ? STARE.fire - this.left : 0; } // how long the beam has been out (s)
   get source() { return this.joints.eyes.clone(); }
   sees(player) { if (this.wall) return this.climbing && Math.abs(this.facing(player.pos)) < STARE.round && this.joints.eyes.distanceTo(player.pos) < STARE.far && this.clear(player.pos); return this.clear(player.pos) && Math.abs(this.facing(player.pos)) < STARE.wide && this.joints.eyes.distanceTo(player.pos) < STARE.far; }

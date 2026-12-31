@@ -87,11 +87,11 @@ export class Player {
   free(i) { const s = this.hooks[0].state, n = this.input; return i !== HANDS.hook || s !== 'flying' && s !== 'attached' || !!n && !n.hooks[0]; }
   // Whether a slash is ready to go or going. Any one of them kills on a bare neck. Mike, 2026-12-31: no charge levels.
   get deadly() { return this.ready || this.attacking; }
-  // How many of its two hits a slash has: one for each axe that's in it. The one she's holding counts the axes that are ready.
-  get hits() { return this.attacking ? this.cutHands[0] + this.cutHands[1] : this.winds.filter((w) => w >= 1).length; }
-  get ready() { return this.primed && this.hits > 0; }
+  // One startup for the whole slash, however many axes are in it. Mike: "making 1 and 2 handed the same makes sense".
+  get wound() { return this.winds.some((w) => w >= 1); }
+  get ready() { return this.primed && this.wound; }
   get freeHands() { return this.free(0) + this.free(1); }
-  get twoHanded() { return this.cutHands[0] && this.cutHands[1]; } // the swing that's going has both axes in it
+  get twoHanded() { return this.cutHands[0] && this.cutHands[1]; } // the swing that's going has both axes in it, which only changes how it looks and sounds
   hookRange(look) { return LIMIT.hookRange + project(flat(this.vel), flat(look)).length() / 2; }
   hookDirection() { return this.hooked ? dir(this.hooks[0].target.clone().sub(this.pos)) : V(); }
   steerDirection() {
@@ -464,9 +464,9 @@ export class Player {
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = (this.wall !== WALL.stop || this.slammed && (this.primed || this.canSuper)) && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = !!input.slash && !this.waitSlash; if (!this.primed) this.winds = [null, null];
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.emit('slashed'); } else return; }
-    // Every slash winds up first, each hand for itself, and one let go sooner still finishes that. A ready one waits for as long as Slash is held.
-    // Mike: "there's a bit of a startup time on all slashes"; "when you release [the hook] your other hand has to do the same charge time to get the two-handed".
-    if (can && (input.slash || input.slashTap && !this.primed || this.primed && !this.hits)) {
+    // Every slash winds up first, and one let go sooner still finishes that. A ready one waits for as long as Slash is held.
+    // Mike: "there's a bit of a startup time on all slashes". Letting go of the hook meanwhile brings the other axe up as well (`winds`, each arm for the picture), and it joins the swing.
+    if (can && (input.slash || input.slashTap && !this.primed || this.primed && !this.wound)) {
       const fresh = !this.primed; if (fresh) { this.primed = true; this.waited = 0; this.emit('ready'); }
       for (const i of [0, 1]) { const was = this.winds[i], now = this.free(i) ? Math.min(1, (was || 0) + dt / SLASH.windup + 1e-9) : null; this.winds[i] = now; if (now >= 1 && !(was >= 1)) { this.winds[i] = 1; this.emit('windready', { hand: i }); } }
       this.waited = input.slash ? 0 : this.waited + dt; // a tap, and one let go a bit early, is judged from when you let go
@@ -477,7 +477,7 @@ export class Player {
     }
   }
   // How long until a slash she's holding, or starts now, can be let go.
-  get windsUp() { return this.hits ? 0 : (1 - Math.max(0, ...this.winds)) * SLASH.windup; }
+  get windsUp() { return this.wound ? 0 : (1 - Math.max(0, ...this.winds)) * SLASH.windup; }
   // A kill: she can dash straight away, and a hook in what she killed comes loose, until you press again.
   killed(t) { this.burstAt = -9; this.after.kill = true; this.after.by = null; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // A hard landing or a wall slam gives her a moment for the Super Jump, longer the faster she was going (SUPER). `chance`: what's left of it (s).
@@ -499,7 +499,7 @@ export class Player {
     return least;
   }
   neckAhead(giant, near = 1) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= REACH.neckSpot * this.reach * near; }
-  get reach() { return this.hits > 1 ? SLASH.wide : SLASH.one; } // two axes reach further
+  get reach() { return SLASH.reach; } // one axe or two, the same
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
@@ -519,7 +519,7 @@ export class Player {
   // A tree close by, when no giant is near enough to be what you're after.
   get wood() { const t = this.slashTarget; return this.world.trees && !(t && t.dist < Math.max(SLASH.near, this.speed * 0.45)) ? this.world.trees.near(this, 3.2) : null; }
   releaseSlash() {
-    this.cutHands = this.winds.map((w) => w >= 1); // these axes swing, whatever the hook does from now on. Mike: "if an attack is one handed and i release my grapple hook during the slice it shouldn't become a two handed attack"
+    this.cutHands = this.winds.map((w) => w !== null); // these axes swing, whatever the hook does from now on. Mike: "if an attack is one handed and i release my grapple hook during the slice it shouldn't become a two handed attack"
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();

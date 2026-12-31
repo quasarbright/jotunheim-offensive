@@ -1,5 +1,5 @@
 // The fire she catches on a run of kills: orange from the third, a little bigger and blue from the fifth. There's very little of it: a thin line of light round her,
-// a few small flames low round her feet, and a spark now and then. All of it is behind her, and nothing hangs in the air round her. When she flies they stream back along her path. It keeps clear of her axes, which only ever glow yellow for a charge. It flares up on every kill and sinks as the time for the
+// a few small flames low round her feet, and a spark now and then. All of it is behind her, and nothing hangs in the air round her. When she flies they stream back along her path. It keeps clear of her axes, which only shine yellow in a swing. It flares up on every kill and sinks as the time for the
 // next one runs out, so it is the timer. `glow` marks it for the bloom of a light that has one.
 import { SCORE } from '../config.js';
 import { THREE, V, clamp01, lerp } from '../math.js';

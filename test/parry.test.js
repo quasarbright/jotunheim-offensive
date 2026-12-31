@@ -16,10 +16,10 @@ test('His beam sent back at him kills him, costs nothing, and pays like her spel
   const { g, t, p } = burning(); slash(p); const log = go(g, 8, dir(t.source.sub(AT))), k = log.find((e) => e.type === 'kill'), b = log.find((e) => e.type === 'beamback'); assert.ok(has(log, 'parry') && b && k); assert.equal(b.giant, t); assert.equal(b.hit, t); assert.ok(t.dead); assert.equal(k.rank, 'returned'); assert.equal(k.bonuses.parried, SCORE.parried); assert.equal(g.hearts, HEARTS.full);
   assert.ok(t.back && t.back.from.distanceTo(p.pos) < 0.1); const from = t.back.from.clone(); p.pos.add(V(9, 0, 0)); g.tick(input(p, { look: V(0, 0, -1), eye: AT.clone() })); assert.ok(t.back.from.distanceTo(from) < 1e-6, 'its start went along with her'); go(g, 60, V(0, 0, -1)); assert.equal(t.back, null, 'it never ends');
 });
-test('Aimed at another giant’s neck it kills that one, at a limb it takes the limb, at nothing it only burns the wall', () => {
-  const next = (pick) => { const { g, t, p } = burning(), o = still(g.addGiant(V(24, 30, 40), 0)); g.world.raycast = () => null; slash(p); const log = go(g, 8, pick(o)); return { g, t, o, log }; };
+test('Aimed anywhere at another giant it kills that one, a warrior in all his armor too, at nothing it only burns the wall', () => {
+  const next = (pick, warrior = false) => { const { g, t, p } = burning(), o = still(g.addGiant(V(24, 30, 40), 0, warrior)); g.world.raycast = () => null; slash(p); const log = go(g, 8, pick(o)); return { g, t, o, log }; };
   const a = next((o) => dir(o.point('neckSpot', AT).sub(AT))); assert.ok(a.o.dead && !a.t.dead);
-  const b = next((o) => dir(o.point('calfR').sub(AT))); assert.ok(!b.o.dead && has(b.log, 'knee'), b.log.map((e) => e.type).join());
+  for (const warrior of [false, true]) for (const part of ['calfR', 'wristL', 'chest', 'neckSpot']) { const b = next((o) => dir(o.point(part).sub(AT)), warrior), k = b.log.find((e) => e.type === 'kill'); assert.ok(b.o.dead && !b.t.dead && k.bonuses.parried === SCORE.parried, `${part} ${warrior}: ${b.log.map((e) => e.type)}`); }
   const c = next(() => V(0, 1, 0)); assert.ok(!c.o.dead && !c.t.dead && has(c.log, 'beamback')); assert.equal(c.g.hearts, HEARTS.full); go(c.g, 70, V(0, 1, 0)); assert.equal(c.g.hearts, HEARTS.full, 'the beam she met still burned her');
 });
 // Mike: "Let's just make it so every attack parries."
@@ -39,10 +39,14 @@ test('Letting go on the red mark always meets the beam', () => {
   for (const early of [0.05, 0.12, 0.2]) { const { g, t, p } = burning(); t.stage = 'hold'; t.left = early; t.fire = 0; Object.assign(p, { primed: true, winds: [1, 1], heldSlash: true }); const m = g.spellMark().find((c) => c.giant === t); assert.ok(m && m.now, String(early)); const log = go(g, 40, dir(t.source.sub(AT)), (l) => has(l, 'parry') || has(l, 'burned')); assert.ok(has(log, 'parry'), `${early}: ${log.map((e) => e.type)}`); }
 });
 // Mike: "his laser actually hurts other enemies. So you could trick him into lasering people".
-test('His beam hurts whoever else stands in it, once a beam, like a charged slash, and the kill is hers', () => {
+test('His beam kills whoever else stands in it, wherever it touches him, armor or not, and the kill is hers', () => {
   const met = (pick, setup = () => {}) => { const { g, t, p } = burning(), o = still(g.addGiant(V(3, 30, 30), 0)); o.helmet = false; o.armor = {}; setup(o); g.world.raycast = () => null; const at = pick(o), aim = () => { t.target = t.source.clone().lerp(at, 1.6); t.end = t.target.clone(); }; t.chase = aim; aim(); p.vel.set(0, 0, 0); const log = go(g, 20, V(0, 1, 0)); return { g, t, o, log }; };
   const a = met((o) => o.point('eyes').clone()), k = a.log.find((e) => e.type === 'kill'); assert.ok(a.o.dead && k && !a.t.dead, a.log.map((e) => e.type).join()); assert.equal(k.bonuses.friendly, SCORE.friendly); assert.equal(a.g.kills, 1); assert.ok(a.g.score >= SCORE.friendly && k.rank !== 'returned');
-  const b = met((o) => o.point('calfR').clone()); assert.ok(!b.o.dead && b.log.filter((e) => ['knee', 'evade'].includes(e.type)).length === 1, b.log.map((e) => e.type).join());
-  const w = met((o) => o.point('eyes').clone(), (o) => { o.helmet = true; }); assert.ok(!w.o.dead && !w.o.helmet && w.log.filter((e) => e.type === 'helmet').length === 1, 'a helmet takes the first one');
+  for (const armored of [false, true]) for (const part of ['calfR', 'wristL', 'chest', 'eyes']) { const b = met((o) => o.point(part).clone(), (o) => { if (armored) { o.helmet = true; o.armor = { armL: true, armR: true, legL: true, legR: true }; } }); assert.ok(b.o.dead && !b.t.dead && b.log.filter((e) => e.type === 'kill').length === 1, `${part} ${armored}: ${b.log.map((e) => e.type)}`); }
   const far = met((o) => o.point('eyes').clone().add(V(0, 9, 0))); assert.ok(!far.o.dead && !has(far.log, 'scorched'));
+});
+// Mike: "If a laser hits an enemy anywhere, they die. That includes parries too."
+test('Sent back, the beam also kills whoever is between her and what she aimed at, a witch or another laser giant as well', () => {
+  const { g, t, p } = burning(); g.world.raycast = () => null; const far = still(g.addGiant(V(0, 60 - 14, -10), 0)); void far; const way = V(0, 0, 1), near = still(g.addGiant(V(0, 50, 90), 0, true)), witch = g.addWitch(V(1, 60, 130)); witch.here = 1; witch.next('wait', 99); witch.away = 999; witch.pos.copy(V(0, 60 - witch.point('chest').y + witch.pos.y, 130)); witch.tick?.(null, []);
+  slash(p); const log = go(g, 8, way); assert.ok(near.dead && witch.dead && !t.dead, log.map((e) => e.type).join()); assert.equal(log.filter((e) => e.type === 'kill').length, 2);
 });

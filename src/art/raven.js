@@ -6,7 +6,7 @@ import { Skin } from './body.js';
 import { poly } from './look.js';
 import { glow } from './runes.js';
 
-export const RAVEN = { size: 0.5, near: 55, far: 65, perch: 0.066 }; // `near`: how close a giant is before the eye turns red, `far` before it's black again. `perch`: how far over her left shoulder's joint he stands
+export const RAVEN = { on: false, size: 0.5, near: 55, far: 65, perch: 0.066 }; // `near`: how close a giant is before the eye turns red, `far` before it's black again. `perch`: how far over her left shoulder's joint he stands. `on`: whether he's there at all, with his pad and his sounds. Mike, 12-31: "Let's just take the raven off the shoulder for now", "don't delete the asset"
 const CLEAR = 0.27; // from the middle of her head to the middle of him
 const SIDES = ['L', 'R'], N = 9, INNER = 4, TAIL = 5; // nine feathers in a wing, the first four behind the forearm
 const BONES = ['feet', 'body', 'head', 'jaw', ...Array.from({ length: TAIL }, (_, i) => 'tail' + i), ...SIDES.flatMap((s) => ['up' + s, 'fore' + s, 'hand' + s, ...Array.from({ length: N }, (_, i) => s + i)])];
@@ -91,6 +91,7 @@ export class Raven {
   reset() { this.fresh = true; this.left = null; this.red = false; this.calm = 20; this.startle = this.give = this.duck = 0; this.lean.set(0, 0, 0); this.sway.set(0, 0, 0); for (const s of this.motes) s.t = 1; }
   // `mood`: how full the gauge is, whether it's running, how far the nearest giant is and which way.
   update(p, rot, dt, eye) {
+    this.root.visible = this.pad.visible = RAVEN.on; if (!RAVEN.on) return;
     const { bones: hers, bind } = this.art.body, m = this.mood, step = Math.min(dt, 0.1), rand = this.rand; this.t += dt; const toward = (k) => 1 - Math.exp(-k * step);
     // Where he stands: on top of her left shoulder, turned with her chest but holding himself level, as birds do.
     const chest = hers.chest.matrix, arm = this.art.joints, lift = arm ? smooth((arm.elbowL.y - arm.shoulderL.y) / 0.16) : 0, at = V(-0.17, bind.chest.y - bind.waist.y + 0.03, 0).applyMatrix4(chest);
