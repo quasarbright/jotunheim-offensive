@@ -6,7 +6,7 @@ import { BURN } from './art/fire.js';
 
 const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
-export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws' };
+export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', friendly: 'Friendly Fire', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws' };
 // How a run ended, in a word: on the screen, in a replay and on the clips board.
 export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', frozen: 'Frozen' })[how] || 'Eaten';
 // The small line under it. Mike's words for the leg, both legs, the hand and the frenzy.
