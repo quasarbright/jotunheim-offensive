@@ -1,4 +1,4 @@
-// The big witch: a giant-sized witch who raises the dead with her left hand and covers her neck with both when you get close.
+// The big witch: a giant-sized witch who raises the dead with her left hand and claws at you when you get close.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input, has } from './help.js';
@@ -58,3 +58,7 @@ test('A star that hits her stuns her and stops what she’s doing, and doesn’t
     const log = play(m, 40, () => by(t, 0, 4)); assert.ok(!has(log, 'clawready'), 'she’s stunned'); assert.ok(has(play(m, 120, () => by(t, 0, 4)), 'clawready'), 'and then she isn’t'); }
 });
 test('A laser takes her head off too, as it does a giant’s', () => { const m = met(false); m.g.laserCut(m.t, 'neckSpot', V(0, 0, -1), true); assert.ok(m.t.dead); });
+
+test('She never appears right on top of the hero', () => {
+  const { t } = met(false); for (let i = 0; i < 12; i++) { const r = rng(i + 1), at = V(-2 + i % 4, 0, 60 + 9 * i), from = at.clone().add(V(12, 9, 8)), q = BigWitch.beside(t.world, r, at, from); assert.ok(q.clone().setY(q.y + 0.8 * GRAND.size).distanceTo(from) >= GRAND.off - 0.01, String(i)); }
+});

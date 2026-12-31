@@ -80,7 +80,7 @@ export class BigWitch extends Giant {
   stop() { if (this.stage === 'raise') this.emit('raisestop', { point: this.point('chest') }); this.grave = null; }
   // Out of sight, she turns up by one of the dead, or else in the sky near you.
   hop(p) {
-    const g = this.dead1(); this.grave = g; if (g) this.pos.copy(BigWitch.beside(this.world, this.rand, g.at)); else if (p) this.pos.copy(BigWitch.spot(this.world, this.rand, p.pos, p.input?.look));
+    const g = this.dead1(); this.grave = g; if (g) this.pos.copy(BigWitch.beside(this.world, this.rand, g.at, p?.pos)); else if (p) this.pos.copy(BigWitch.spot(this.world, this.rand, p.pos, p.input?.look));
     this.prevPos.copy(this.pos); this.vel.set(0, 0, 0); this.busy = GRAND.hop; const to = (g ? g.at : p ? p.pos : this.pos).clone().sub(this.pos); this.yaw = this.prevYaw = Math.atan2(-to.x, -to.z); this.next('come', GRAND.fade); this.emit('appear', { point: this.point('chest') });
   }
   // Eases both hands to what they're doing.
@@ -95,10 +95,11 @@ export class BigWitch extends Giant {
     }
   }
   // Whether all of her fits there. `touch` hears which way is out of whatever is too close, and how far.
-  static fits(world, at, touch = null) { let ok = true; for (const y of GRAND.middles) world.collideSphere(at.clone().setY(at.y + y), GRAND.room, (n, deep) => { ok = false; if (touch) touch(n, deep); }); return ok; }
-  // As low and as near to him as there's room, with him in plain sight.
-  static beside(world, rand, at) {
-    let best = null, least = Infinity; const turn = rand() * 6.283; for (const y of [3, 9, 16, 24]) for (const d of [13, 18, 24]) for (let i = 0; i < 10; i++) { const a = turn + i * 0.628, q = V(at.x + Math.sin(a) * d, y, at.z + Math.cos(a) * d), was = q.clone(); if (world.bounds) world.bounds(q, V()); const score = y + d * 0.4 + q.distanceTo(was) * 3; if (score >= least || !BigWitch.fits(world, q) || world.blocked(q.clone().setY(q.y + 1.4 * S), at.clone().setY(5))) continue; least = score; best = q; }
+  // The lowest one is wider, for her gown.
+  static fits(world, at, touch = null) { let ok = true; for (const [i, y] of GRAND.middles.entries()) world.collideSphere(at.clone().setY(at.y + y), GRAND.room * (i ? 1 : 1.45), (n, deep) => { ok = false; if (touch) touch(n, deep); }); return ok; }
+  // As low and as near to him as there's room, with him in plain sight. Not right on top of the hero (`from`).
+  static beside(world, rand, at, from = null) {
+    let best = null, least = Infinity; const turn = rand() * 6.283; for (const y of [3, 9, 16, 24]) for (const d of [13, 18, 24]) for (let i = 0; i < 10; i++) { const a = turn + i * 0.628, q = V(at.x + Math.sin(a) * d, y, at.z + Math.cos(a) * d), was = q.clone(); if (world.bounds) world.bounds(q, V()); const score = y + d * 0.4 + q.distanceTo(was) * 3; if (score >= least || from && q.clone().setY(q.y + 0.8 * S).distanceTo(from) < GRAND.off || !BigWitch.fits(world, q) || world.blocked(q.clone().setY(q.y + 1.4 * S), at.clone().setY(5))) continue; least = score; best = q; }
     return best || at.clone().setY(30);
   }
   static spot(world, rand, from, look = null) { const at = Witch.spot(world, rand, from, look); while (!BigWitch.fits(world, at) && at.y < 90) at.y += 3; return at; }
