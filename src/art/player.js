@@ -416,6 +416,29 @@ export class PlayerArt {
   }
   // Running along a wall, the arm next to it is straight and trails behind her, with her knuckles on the boards and the axe in line with it. Mike: "your hand is dragging behind you with your arm straight", "touching the wall but not inside of it".
   // The boards stand out from the wall by up to a third of a meter and go by too fast to follow, so her hand rides on the ones that stand out furthest around it (boards.js).
+  // Whatever she does next to a wall, a roof or a post, her hands, elbows, boots and axes stay out of it: a hand that would go in moves out, and an axe turns away about the hand that holds it, and takes the hand along when that isn't enough. Only as drawn.
+  // `own` is where the hands were going, and `again` works the joints out anew.
+  clearOf(p, j, shown, own, dt, again) {
+    const K = this.kept ||= { hand: [V(), V()], blade: [V(), V()], foot: [V(), V()], body: [V()] }, pos0 = this.group.position.clone(), back = this.group.quaternion.clone().invert(), W = (v) => v.clone().applyQuaternion(this.group.quaternion).add(this.group.position), fade = Math.exp(-9 * dt); for (const l of Object.values(K)) for (const v of l) v.multiplyScalar(v.lengthSq() < 1e-6 ? 0 : fade);
+    const base = { L: shown.bladeL.clone(), R: shown.bladeR.clone(), footL: shown.footL.clone(), footR: shown.footR.clone() }, set = () => { for (const [i, s] of [[0, 'L'], [1, 'R']]) { const v = K.hand[i]; shown['hand' + s] = own[s].clone().add(V(v.x / 0.88, v.y, v.z / 0.9)); shown['blade' + s] = dir(dir(base[s].clone()).add(K.blade[i])); shown['foot' + s] = base['foot' + s].clone().add(K.foot[i]); } return again(); };
+    const floor = p.grounded && !p.victor && !p.landing && !p.jump ? pos0.y - 1.02 : -99;
+    const deep = (from, to, spare) => { const under = floor - to.y; if (under > 0.004) return { floor: true, by: under, n: V(0, 1, 0).applyQuaternion(back) }; const d = to.clone().sub(from), l = d.length(); if (l < 1e-3) return null; const at = this.boards.hit(from, d.divideScalar(l), l + spare); if (at === null) return null; const n = this.boards.n, in_ = (l + spare - at) * -d.dot(n); return in_ > 0.004 ? { by: in_, n: n.clone().applyQuaternion(back) } : null; };
+    if ([...K.hand, ...K.blade, ...K.foot].some((v) => v.lengthSq())) j = set(); this.group.position.copy(pos0).add(K.body[0]);
+    const all = [...K.hand, ...K.blade, ...K.foot, ...K.body]; let least = Infinity, best = null; // stuck between two walls it can't get clear of both, so it keeps the best it had
+    for (let round = 0; round <= 8; round++) {
+      let moved = false, sum = 0; if (round === 8 && best) { all.forEach((v, i) => v.copy(best[i])); this.group.position.copy(pos0).add(K.body[0]); j = set(); break; } const was = all.map((v) => v.clone()); { let worst = null; const at = pos0.clone().addScaledVector(V(0, 1, 0), -0.1); for (const n of ['kneeL', 'kneeR', 'pelvis', 'chest', 'skullAt']) { const d = deep(at, W(j[n]), n === 'skullAt' ? 0.14 : n[0] === 'k' ? 0.06 : 0.1); if (d && (!worst || d.by > worst.by)) worst = d; } if (worst) { sum += worst.by; K.body[0].addScaledVector(worst.n.applyQuaternion(this.group.quaternion), worst.by).clampLength(0, 0.5); this.group.position.copy(pos0).add(K.body[0]); moved = true; } }
+      const mid = W(j.chest.clone().lerp(j.waist, 0.4));
+      for (const [i, s] of [[0, 'L'], [1, 'R']]) {
+        let worst = null; for (const [a, n] of [['knee', 'ankle'], ['ankle', 'toe']]) { const d = deep(W(j[a + s]), W(j[n + s]), 0.05); if (d && !d.floor && (!worst || d.by > worst.by)) worst = d; } if (worst) { sum += worst.by; K.foot[i].addScaledVector(worst.n, worst.by).clampLength(0, 0.6); moved = true; } if (this.ropes[i].out) continue;
+        worst = null; for (const [a, n, r] of [['', 'elbow', 0.05], ['elbow', 'wrist', 0.045], ['wrist', 'knuckle', 0.05]]) { const d = deep(a ? W(j[a + s]) : W(j['shoulder' + s]).lerp(mid, 0.3), W(j[n + s]), r); if (d && (!worst || d.by > worst.by)) worst = d; }
+        if (worst) { sum += worst.by; K.hand[i].addScaledVector(worst.n, worst.by).clampLength(0, 0.7); moved = true; continue; }
+        if (i === HANDS.hook && !this.blades[i].visible && !this.fan.visible) continue; const grip = j['grip' + s], turn = facing(j['haft' + s], shown['edge' + s]).slerp(facing(dir(j['wrist' + s].clone().sub(j['elbow' + s])), shown['edge' + s]), smooth(this.ropes[i].line || 0)), from = W(j['wrist' + s]); let far = 1; for (const c of [V(0, 0, -0.35), V(0, 0, -0.65), ...AXE_ENDS[i], V(0, -0.23, -0.95)]) { const to = c.clone().applyQuaternion(turn), d = deep(c.y ? W(V(0, 0, c.z).applyQuaternion(turn).add(grip)) : from, W(to.add(grip)), 0.012); if (d && (!worst || d.by > worst.by)) { worst = d; far = c.length(); } }
+        if (worst) { sum += worst.by; K.blade[i].addScaledVector(worst.n, worst.by / far * (round > 2 ? 0.4 : 0.9)).clampLength(0, 1.6); K.hand[i].addScaledVector(worst.n, worst.by * (round > 2 ? 0.8 : 0.25)).clampLength(0, 0.7); moved = true; }
+      }
+      if (!moved) break; if (sum < least) { least = sum; best = was; } j = set();
+    }
+    return j;
+  }
   // Her boots land on those boards too, not in them.
   boots(n, shown, dt) {
     const inv = this.group.quaternion.clone().invert(), out = n.clone().setY(0).normalize(), own = out.clone().applyQuaternion(inv), lift = this.lifted ||= { L: 0, R: 0 };
@@ -750,17 +773,18 @@ export class PlayerArt {
       this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * hers }; j = this.joints = joints(shown, this.elbows); if (round > 18) break;
       if (!apartNow) { const step = !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
       const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, 0.3));
-    } this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
+    } if (this.boards && !p.grabbed && !st) { const now = { L: shown.handL, R: shown.handR }; j = this.clearOf(p, j, shown, now, dt, () => { this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * hers }; return this.joints = joints(shown, this.elbows); }); pos.copy(this.group.position); }
+    this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.blades.forEach((g, i) => {
       const s = i ? 'R' : 'L', side = i ? 1 : -1, r = this.ropes[i], d = j['haft' + s]; g.position.copy(j['grip' + s]);
       g.quaternion.copy(facing(d, shown['edge' + s]));
       r.line = r.out ? Math.min(1, (r.line || 0) + dt / 0.03) : Math.max(0, (r.line || 0) - dt / (cutting ? 0.05 : 0.18)); if (r.line) { const fore = dir(j['wrist' + s].clone().sub(j['elbow' + s])); g.quaternion.slerp(facing(fore, shown['edge' + s]), smooth(r.line)); } // it comes back in line with her arm, then turns to where she holds it
-      if (!r.out && p.grounded && !p.victor && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); } } // the last bit, measured on the axe itself
+      if (!this.boards && !r.out && p.grounded && !p.victor && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); } } // the last bit, measured on the axe itself
       if (this.brace.k > 0.3) { const off = this.brace.n.clone().applyQuaternion(rot.clone().invert()); for (let n = 0; n < 6; n++) { // a cut made hanging on a wall slides along it, however she's turned (`off` is the way out from the wall)
         const way = V(0, 0, -1).applyQuaternion(g.quaternion), least = Math.min(0, ...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).dot(off))), wall = Math.min(-0.02, lerp(-0.4, -0.7, this.brace.on) - g.position.dot(off)); if (least >= wall) break;
         const was = way.dot(off), now = Math.min(0.95, was + (wall - least) * 1.1), side = way.clone().addScaledVector(off, -was); g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(way, dir(side.setLength(Math.sqrt(1 - now * now)).addScaledVector(off, now)))); }
       }
-      if (clearAxes && !r.out) for (let n = 0; n < 5; n++) { // beside a wall the axe leans away from it, turned about the hand that holds it
+      if (clearAxes && !this.boards && !r.out) for (let n = 0; n < 5; n++) { // beside a wall the axe leans away from it, turned about the hand that holds it
         let most = 0.004, arm = null, push = null; for (const c of AXE_ENDS[i]) {
           const at = c.clone().applyQuaternion(g.quaternion), to = at.clone().add(g.position).applyQuaternion(rot), l = to.length(), hit = p.world.raycast(pos, to.clone().divideScalar(l), l + 0.03, OBSTACLE); if (!hit || p.grounded && Math.abs(hit.normal.y) > 0.6) continue;
           const deep = (l + 0.03 - hit.dist) * -to.dot(hit.normal) / l; if (deep > most) { most = deep; arm = at; push = hit.normal; }
