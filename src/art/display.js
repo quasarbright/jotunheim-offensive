@@ -3,7 +3,7 @@
 // only swaps pictures, so they cost nothing while you play.
 import { THREE, V } from '../math.js';
 import { RUNES } from '../runes.js';
-import { stone, sign, glow, LIT } from './runes.js';
+import { stone, sign, LIT } from './runes.js';
 import { star } from './witch.js';
 
 const color = (h) => new THREE.Color(h);
@@ -26,13 +26,11 @@ function jewel() {
   s.band(low, edge, white); const deep = grown(0.42, -6), tip = V(0, 0, -8.4); for (let i = 0; i < n; i++) { const k = (i + 1) % n; s.tri(low[k], low[i], deep[i], white); s.tri(low[k], deep[i], deep[k], white); s.tri(deep[k], deep[i], tip, white); } // the back comes to a point, and you see its facets through the front
   return s.geometry();
 }
-const GLASS = (back) => new THREE.ShaderMaterial({ side: back ? THREE.BackSide : THREE.FrontSide, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 vP; varying vec3 vV; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; p = viewMatrix * p; vV = p.xyz; gl_Position = projectionMatrix * p; }',
+const GLASS = () => new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 vP; varying vec3 vV; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; p = viewMatrix * p; vV = p.xyz; gl_Position = projectionMatrix * p; }',
   fragmentShader: `varying vec3 vP; varying vec3 vV;
-    void main() { vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), eye = vec3(0.0, 0.0, 1.0), sun = normalize(vec3(-0.55, 0.75, 0.62)); if (n.z < 0.0) n = -n; float r = length(vP.xy - vec2(0.0, 0.6)) / 13.0;
-    ${back ? `float k = fract(sin(dot(floor(n * 9.0 + 0.5), vec3(12.99, 78.23, 37.7))) * 4375.5); // every facet at the back sends its own share of light forward
-      vec3 c = mix(vec3(0.20, 0.001, 0.010), vec3(0.95, 0.03, 0.03), 0.12 + 0.88 * k * k); c += vec3(1.0, 0.16, 0.05) * exp(-r * r * 3.0) * (0.35 + 0.65 * k); gl_FragColor = vec4(c, 1.0);`
-    : `float turn = 1.0 - n.z, up = dot(n, sun); vec3 b = reflect(-eye, n); float a = 0.16 + 0.5 * turn; vec3 c = vec3(0.72, 0.015, 0.035) * a; // clear in the middle, deeper red toward the edges
-      c += vec3(1.0, 0.45, 0.38) * 0.75 * smoothstep(0.70, 1.0, up) * smoothstep(0.02, 0.2, turn); c += vec3(1.0, 0.93, 0.9) * pow(max(dot(b, sun), 0.0), 30.0) * 0.9 * smoothstep(0.02, 0.2, turn); // the sky, on the facets that lean toward it c *= mix(1.0, 0.62, smoothstep(0.0, -0.75, n.y)); gl_FragColor = vec4(c, min(a, 1.0));`}
+    void main() { vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); if (n.z < 0.0) n = -n; float r = length(vP.xy - vec2(0.0, 0.6)) / 13.0;
+    float k = fract(sin(dot(floor(n * 9.0 + 0.5), vec3(12.99, 78.23, 37.7))) * 4375.5); // you look through the front, and every facet at the back sends its own share of light forward
+      vec3 c = mix(vec3(0.20, 0.001, 0.010), vec3(0.95, 0.03, 0.03), 0.12 + 0.88 * k * k); c += vec3(1.0, 0.16, 0.05) * exp(-r * r * 3.0) * (0.35 + 0.65 * k); gl_FragColor = vec4(c, 1.0);
       gl_FragColor.rgb = pow(clamp(gl_FragColor.rgb, 0.0, 1.0), vec3(1.0 / 1.9)); }` });
 // Its setting: the same bronze as her belt. Empty, you see the dark inside.
 function setting() {
@@ -59,11 +57,11 @@ export function pictures(size = 2) {
   const canvas = document.createElement('canvas'), r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), sky = new THREE.HemisphereLight(0xc4d6ff, 0x39425e, 1.7), sun = new THREE.DirectionalLight(0xfff0dc, 2.6); r.setClearColor(0, 0); sun.position.set(-0.6, 0.9, 0.9); scene.add(sky, sun);
   // `half` is how much the picture shows from its middle to its edge, in the thing's own units.
   const take = (things, half, px) => { r.setPixelRatio(1); r.setSize(px, px, false); const far = half * 7; cam.fov = Math.atan(half / far) * 360 / Math.PI; cam.near = far * 0.3; cam.far = far * 2; cam.position.set(0, 0, far); cam.updateProjectionMatrix(); const g = new THREE.Group(); g.add(...things); scene.add(g); r.render(scene, cam); scene.remove(g); const out = document.createElement('canvas'); out.width = out.height = px; out.getContext('2d').drawImage(canvas, 0, 0); return out; };
-  const mesh = (g, m) => new THREE.Mesh(g, m), S = Math.round(64 * size), D = Math.round(168 * size), gem = jewel(), set = mesh(setting(), metal(0.5)), order = (m, n) => { m.renderOrder = n; return m; }, heart = take([order(mesh(gem, GLASS(true)), 1), order(mesh(gem, GLASS(false)), 2)], 19, S), empty = take([set], 19, S);
+  const mesh = (g, m) => new THREE.Mesh(g, m), S = Math.round(64 * size), D = Math.round(252 * size), gem = jewel(), set = mesh(setting(), metal(0.5)), heart = take([mesh(gem, GLASS())], 19, S), empty = take([set], 19, S);
   { const q = heart.getContext('2d'), k = S / 38, at = (x, y) => [(19 + x) * k, (19 - y) * k]; for (const [pts, a] of [[[[-9.6, 5.4], [-8.6, 8], [-5.6, 9.6], [-4.4, 8.9], [-7.2, 7.3], [-8.4, 5]], 0.95], [[[-9.4, 3.6], [-8.3, 3.4], [-8, 2], [-9.1, 2.2]], 0.8]]) { q.beginPath(); pts.forEach((p) => q.lineTo(...at(...p))); q.fillStyle = `rgba(255, 246, 240, ${a})`; q.fill(); } } // one small, crisp glint, so it reads as glass at its real size
-  // The belt as it looks in the game: full light on the front of the stone, and on a lit one a soft light over the stone, none outside its ring. Mike: "the runes in the hud don't look exactly like on your belt".
-  const day = new THREE.HemisphereLight(0xfff2ea, 0xe8d8e6, 3.7), top = new THREE.DirectionalLight(0xfff0e0, 1.1); top.position.set(-0.3, 1, 0.45); sky.visible = sun.visible = false; scene.add(day, top);
-  const runes = RUNES.map((_, i) => { const disc = stone(), mark = sign(i), dark = take([disc, mark], 0.092, S), light = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ color: LIT, vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })); light.position.z = 0.05; light.scale.setScalar(0.13); mark.material.color.copy(LIT); const lit = take([disc, mark, light], 0.092, S), q = lit.getContext('2d'); q.globalCompositeOperation = 'destination-in'; q.drawImage(dark, 0, 0); return { dark, lit, part: take([mark], 0.092, S) }; });
+  // The belt as it looks in the game: a dark stone in an orange ring you see a little from below, and on a lit one only the sign shines, with its light close round it. Mike: "the runes in the hud don't look exactly like on your belt".
+  const day = new THREE.HemisphereLight(0xe6e8ff, 0x7f86b4, 2.7), top = new THREE.DirectionalLight(0xffead2, 1.5); top.position.set(-0.45, 0.8, 0.6); sky.visible = sun.visible = false; scene.add(day, top);
+  const runes = RUNES.map((_, i) => { const disc = stone(), mark = sign(i); disc.rotation.x = mark.rotation.x = -0.3; mark.position.applyAxisAngle(V(1, 0, 0), -0.3); const dark = take([disc, mark], 0.092, S); mark.material.color.copy(LIT); const part = take([mark], 0.092, S), lit = take([disc], 0.092, S), q = lit.getContext('2d'); q.globalCompositeOperation = 'source-atop'; q.shadowColor = '#22c8ff'; for (const wide of [0.2, 0.08]) { q.shadowBlur = S * wide; q.drawImage(part, 0, 0); } q.shadowBlur = 0; q.drawImage(part, 0, 0); return { dark, lit, part }; });
   const all = { heart, empty, runes };
   { const s = star(); s.rotation.set(0.25, 0.35, 0.2); all.warn = warning(take([s], 0.92, D), D); } // a witch's spell is coming
   r.dispose(); r.forceContextLoss(); return all;
