@@ -47,7 +47,7 @@ export function checkBeams(game) {
     // First her axes get to it, and that's when the picture stops. Then it goes back out, and only then does it hit anything. Mike: "the parry freeze frame should be at the moment of contact ... the moment your axe hits the projectile, not the moment that it hits them".
     if (!t.caught) { if (!parries(p) || !meets(t, p)) continue; t.caught = { in: Math.max(0, PARRY.strike - p.slash), met: false }; p.aimSlice(p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1)); }
     const c = t.caught; if (c.in > 1e-6) { c.in -= TICK; continue; }
-    if (!c.met) { c.met = true; c.in = PARRY.after; t.burned = true; paid(game, t, p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1), dir(t.source.sub(p.pos)), { beam: true }); continue; }
+    if (!c.met) { c.met = true; c.in = PARRY.after; t.burned = true; t.end = p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1.7); t.was = t.end.clone(); /* it stops at her blades at once, so the frozen picture never shows it going through her */ paid(game, t, p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1), dir(t.source.sub(p.pos)), { beam: true }); continue; }
     const { to, hit } = beamed(game), from = p.pos.clone(), way = dir(to.clone().sub(from)); t.caught = null; t.left = Math.max(t.left, PARRY.lasts); t.back = { from, to, left: t.left };
     game.emit('beamback', { giant: t, from, to: to.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, hit.part, way, t);
   }
