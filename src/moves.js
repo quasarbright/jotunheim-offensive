@@ -289,7 +289,7 @@ export const MOVES = [
   { id: 'climb-over', hide: true, name: 'Pulling himself up onto the roof', group: 'Giants Moving', time: 14, on: 'chest', cam: [0.9, 0.15, 26], events: ['grip', 'seated'], set(g, c) { onHouse(g, c); }, act(g) { if (at(g, 0.1)) g.aimAt.left = 99; return keys(toward(g)); } },
   wallCut('wallcut-below', 'Running along a wall, you slash down at his hand under you', 'wristR', { n: 0.5, y: 21.6, look: 0.25, near: 2.6, back: 19 }),
   wallCut('wallcut-above', 'Running along a wall, you slash up at his leg over you', 'calfL', { n: 0.5, y: 4.2, look: 0.2 }),
-  wallCut('wallcut-up', 'Running straight up a wall, you slash up at his leg over you', 'calfL', { n: 0.5, y: 1.7, up: true, away: 2.4, look: 0.1, near: 3.4 }),
+  wallCut('wallcut-up', 'Running straight up a wall, you slash up at his leg over you', 'calfL', { n: 0.5, y: 1.7, up: true, away: 3, look: 0.1, near: 3.4 }),
   wallCut('wallcut-past', 'Running straight up a wall past his hand, you slash back down at it', 'wristL', { n: 0.5, y: 9.2, up: true, away: 3.6, near: -0.8, look: 0 }),
   wallCut('wallcut-hook', 'The same with your hook out: only the left axe swings', 'wristL', { n: 0.5, y: 18.6, y2: 0, look: 0, hook: true }),
   { id: 'climb-hand', hide: true, name: 'One hand cut while he climbs: he hangs from the other, and climbs on when it’s back', group: 'Hurt and Dying Giants', time: 14, on: 'chest', cam: [0.9, 0.15, 26], events: ['hang', 'evade', 'regrow', 'grip'], set(g, c) { onWall(g, c, 16); }, act(g) { if (at(g, 0.1)) g.aimAt.left = 99; if (at(g, 4.45)) offHand(g, 'R', 9); return keys(toward(g)); } },

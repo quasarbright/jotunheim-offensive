@@ -2,7 +2,7 @@
 // He's kin of Hymir, the giant in Hymiskviða whose stare bursts a pillar. He's built on the giants' bones, so his neck and hands are where the others' are. How he looks is in art/starer.js.
 // Mike: "we either have to get to cover or we have to be moving super fast ... faster than a burst, maybe ... like screen shaking fast".
 import { V, clamp, clamp01, dir } from './math.js';
-import { Giant, BUILDS, restPose, rotY, solvePose, toFace } from './giant.js';
+import { Giant, BUILDS, reach, restPose, rotY, solvePose, toFace } from './giant.js';
 import { closestOnSegment } from './world.js';
 import { CLIMB, blend, dangle, fallTime, falling, gait, onWall, over, EAVE } from './climb.js';
 import { RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK } from './layout.js';
@@ -139,7 +139,7 @@ export class Starer extends Giant {
     else if (w.stage === 'fall' || w.stage === 'lie') j = falling(B, w.h, w.t, w.turn);
     else if (w.stage === 'over') j = over(B, w.h, w.seat.top, w.seat.slope, w.seat.run, clamp01(w.t / CLIMB.over), this.time, this.short ? null : gait(w.from, w.n, w.limp, this.stride));
     else if (w.stage === 'turn') j = this.turning(clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 0.9)));
-    if (w.mix) j = blend(w.mix.from, j, smooth(w.mix.t / w.mix.time)); this.local = j; this.refresh();
+    if (w.mix) j = blend(w.mix.from, j, smooth(w.mix.t / w.mix.time)); this.local = j; for (const n of ['gripL', 'gripR', 'flatL', 'flatR']) this.pose[n] = 0; this.refresh();
   }
   turning(u) {
     const w = this.wall, s = w.seat; w.end ||= { yaw: this.yaw, pos: this.pos.clone(), from: this.local }; if (!w.sat) { const t = new Starer(this.city, s.at, s.yaw, () => 0.5, s.slope); w.sat = t.local; w.up = (() => { const p = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; p.pelvisY = 8.62 + 5.4; p.pitch = 0.65; p.headPitch = -0.2; for (const [q, i] of [['L', -1], ['R', 1]]) { p['foot' + q].set(i * 2, 8.62 + (s.slope ? -0.6 : 0.6), 0.3 * i); p['hand' + q].set(i * 3.6, 8.62 + 5.6, -2.4); } return solvePose(p); })(); if (!s.slope) w.out = (() => { const p = { ...restPose(this.build), arms: { L: null, R: null }, brow: 2.62 }; p.pelvisY = 9.1; p.pitch = 0.15; p.headPitch = 0.2; for (const [q, i] of [['L', -1], ['R', 1]]) { p['foot' + q].set(i * 1.7, 8.7, -5.6 - 0.5 * i); p['hand' + q].set(i * 3.4, 7.95, 1.1); } return solvePose(p); })(); }
@@ -168,7 +168,8 @@ export class Starer extends Giant {
       const { side, a } = this.tip, k = side === 'L' ? -1 : 1, u = smooth(a / STARE.tip.to), o = side === 'L' ? 'R' : 'L'; p.roll -= k * a; p.pelvisY += 1.1 * u; p.pelvisX = -k * 0.5 * u; p.pitch = p.pitch * (1 - 0.35 * u); p.headRoll -= k * 0.44 * a; p.twist *= 1 - u; p.headYaw *= 1 - 0.6 * u;
       p['hand' + side].lerp(V(k * 1.7, 8.7, -3.7), u); p['hand' + o].lerp(V(k * 1.6, 7.95, -3.1), u); p['grip' + side] = p['flat' + side] = 1 - u; p['foot' + side].y += 0.3 * u; p['foot' + o].x += k * 1.1 * u;
     }
-    this.local = solvePose(p); if (this.slope) { const a = Math.atan(this.slope) * 0.85, c = Math.cos(a), n = Math.sin(a); for (const s of ['L', 'R']) for (const k of ['heel', 'toe']) { const at = this.local['ankle' + s], v = this.local[k + s], y = v.y - at.y, z = v.z - at.z; v.y = at.y + y * c + z * n; v.z = at.z + z * c - y * n; } } // his feet lie along the roof
+    this.local = solvePose(p); if (this.tip) { const j = this.local, B = this.build.BODY, w = (this.tip.side === 'L' ? 1 : -1) * this.tip.a * 0.62, tilt = (v) => v.sub(j.pelvis).applyAxisAngle(V(0, 0, 1), w).add(j.pelvis); tilt(j.waist); for (const [s, k] of [['L', -1], ['R', 1]]) { tilt(j['hip' + s]); const leg = reach(j['hip' + s], j['ankle' + s], B.thigh, B.shin, V(k * 0.2, 0.2, -1)), by = leg.end.clone().sub(j['ankle' + s]); j['knee' + s] = leg.mid; for (const n of ['ankle', 'heel', 'toe']) j[n + s].add(by); j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(V(0, 0, 0.45)); } } // his hips go over with him
+    if (this.slope) { const a = Math.atan(this.slope) * 0.85, c = Math.cos(a), n = Math.sin(a); for (const s of ['L', 'R']) for (const k of ['heel', 'toe']) { const at = this.local['ankle' + s], v = this.local[k + s], y = v.y - at.y, z = v.z - at.z; v.y = at.y + y * c + z * n; v.z = at.z + z * c - y * n; } } // his feet lie along the roof
     this.refresh();
   }
 }

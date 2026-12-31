@@ -7,19 +7,19 @@ const about = (axis, from, to) => { const a = flat(from, axis), b = flat(to, axi
 const swung = (from, to, v) => v.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(from, to));
 const frame = (x, up) => { const y = dir(up), X = flat(x, y) || V(1, 0, 0), m = new THREE.Matrix4().makeBasis(X, y, X.clone().cross(y)); return new THREE.Quaternion().setFromRotationMatrix(m); };
 export const LIMITS = {
-  elbow: [0, 152], arm: [-108, 108], armBack: [0, 62], armAcross: [0, 58], wrist: [0, 82], palm: [0, 105],
+  elbow: [0, 155], arm: [-108, 108], armBack: [0, 75], armAcross: [0, 62], wrist: [0, 90], palm: [0, 105],
   knee: [0, 160], thigh: [-58, 58], thighBack: [0, 40], thighAcross: [0, 40], ankle: [30, 128], foot: [0, 55],
-  neckTurn: [-85, 85], neckNod: [-70, 62], neckTilt: [-52, 52], waistTurn: [-50, 50], waistNod: [-40, 95], waistTilt: [-50, 50],
+  neckTurn: [-85, 85], neckNod: [-78, 62], neckTilt: [-52, 52], waistTurn: [-50, 50], waistNod: [-40, 95], waistTilt: [-50, 50],
 };
 // `palms`: which way each palm faces. `turns`: how pelvis, chest and head are turned from standing straight.
 export function measure(j, palms = {}, turns = null) {
-  const out = {}, put = (n, v) => { out[n] = v; }, chest = turns?.chest || frame(sub(j.shoulderR, j.shoulderL), sub(j.chest, j.pelvis)), hips = turns?.pelvis || frame(sub(j.hipR, j.hipL), sub(j.waist, j.pelvis)), C = chest.clone().invert(), H = hips.clone().invert();
+  const out = {}, put = (n, v) => { out[n] = v; }, chest = turns?.chest, body = frame(sub(j.shoulderR, j.shoulderL), sub(j.chest, j.pelvis)), hips = turns?.pelvis, seat = frame(sub(j.hipR, j.hipL), sub(j.waist, j.pelvis)), C = body.clone().invert(), H = seat.clone().invert();
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     { const raw = dir(sub(j['elbow' + s], j['shoulder' + s])), u = raw.clone().applyQuaternion(C), f = dir(sub(j['wrist' + s], j['elbow' + s])), F = f.clone().applyQuaternion(C), bend = u.angleTo(F) * deg; put('elbow' + s, bend);
       put('armBack' + s, u.z > 0 && u.y < 0.5 ? Math.asin(Math.min(1, u.z)) * deg : 0); put('armAcross' + s, Math.asin(Math.max(0, Math.min(1, -u.x * k))) * deg);
       if (bend > 15 && u.y < 0.9) { const a = k * about(u, swung(V(0, -1, 0), u, V(1, 0, 0)), u.clone().cross(F)), free = 52 * Math.min(1, Math.max(0, (u.y - 0.4) / 0.45)); put('arm' + s, Math.sign(a) * Math.max(0, Math.abs(a) - free)); } // over the head the forearm can go nearly any way
       const h = dir(sub(j['fingers' + s], j['wrist' + s])); put('wrist' + s, f.angleTo(h) * deg);
-      if (palms[s] && bend > 15) put('palm' + s, Math.abs(about(f, raw.clone().cross(f).multiplyScalar(-k), palms[s])));
+      if (palms[s] && bend > 25 && Math.abs(palms[s].dot(f)) < 0.9) put('palm' + s, Math.abs(about(f, raw.clone().cross(f).multiplyScalar(-k), palms[s])));
     }
     { const raw = dir(sub(j['knee' + s], j['hip' + s])), t = raw.clone().applyQuaternion(H), c = dir(sub(j['ankle' + s], j['knee' + s])), c2 = c.clone().applyQuaternion(H), bend = t.angleTo(c2) * deg; put('knee' + s, bend);
       put('thighBack' + s, t.z > 0 ? Math.asin(Math.min(1, t.z)) * deg : 0); put('thighAcross' + s, Math.asin(Math.max(0, Math.min(1, -t.x * k))) * deg);
