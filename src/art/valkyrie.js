@@ -19,7 +19,7 @@ const HER = [C(0x9fd0e6), C(0x4590bb), C(0x24507f), C(0x142c58)], HORSE = [C(0x8
 
 const LEG = ['upper', 'lower', 'shank', 'hoof'], wingAt = (k) => { const R = V(k * 0.15, 0.98, -0.36), on = (x, y, z) => V(k * x, y, z).add(R); return [R, on(0.36, 0.1, 0), on(0.84, 0.46, -0.08), on(1.2, 0.66, 0.1)]; };
 // Where they bend. Left is -x. Every bone starts unturned. Her bones start with `her`, and hang on `her_hips` alone, which has no parent, so she can leave the saddle.
-function horseBones() {
+export function horseBones() {
   const B = { hips: [null, SPINE[1], SPINE[0]], belly: ['hips', SPINE[2], SPINE[1]], chest: ['belly', SPINE[3], SPINE[5]], neck1: ['chest', NECK[0], NECK[1]], neck2: ['neck1', NECK[1], POLL], head: ['neck2', POLL, POLL.clone().add(V(0, -0.2, -0.34))], tail1: ['hips', V(0, 1, 0.5), V(0, 1.03, 0.72)], tail2: ['tail1', V(0, 1.03, 0.72), V(0, 1.06, 1)] };
   for (const [set, name, up] of [[FORE, 'fore', 'chest'], [HIND, 'hind', 'hips']]) SIDES.forEach((k, side) => { const J = set[side].map(([x, y, z]) => V(x * k, y, z)), n = name + (k < 0 ? 'L' : 'R'); LEG.forEach((q, i) => (B[`${n}_${q}`] = [i ? `${n}_${LEG[i - 1]}` : up, J[i], J[i + 1]])); });
   for (const k of SIDES) { const n = 'wing' + (k < 0 ? 'L' : 'R'), [R, E, H, T] = wingAt(k); B[n + '1'] = ['chest', R, E]; B[n + '2'] = [n + '1', E, H]; B[n + '3'] = [n + '2', H, T]; }
@@ -85,7 +85,7 @@ function wing(k, [, LIGHT, MID, DEEP], { hard, flap, part }) {
 
 // Her frame, and her joints in it: in the saddle, or running with the left foot landing and the right one pushing off.
 const H = 0.84, S = (v) => v * H;
-function body(afoot) {
+export function body(afoot) {
   const seat = afoot ? V(0, 0.645, 0) : V(0, 1.12, 0.14), q = new THREE.Quaternion().setFromAxisAngle(X, afoot ? -0.5 : -0.78), P = (x, y, z) => V(x, y, z).multiplyScalar(H).applyQuaternion(q).add(seat), R = (x, y, z) => V(x, y, z).multiplyScalar(H).add(seat), grip = R(0.33, 0.16, -0.42);
   const legs = SIDES.map((k) => (!afoot ? [[0.1, 0, -0.02], [0.3, -0.16, -0.32], [0.3, -0.48, 0.1], [0.32, -0.55, -0.07]] : k < 0 ? [[0.1, 0, -0.02], [0.12, -0.24, -0.33], [0.12, -0.68, -0.3], [0.13, -0.74, -0.5]] : [[0.1, 0, 0], [0.12, -0.38, 0.14], [0.12, -0.52, 0.55], [0.12, -0.7, 0.56]]).map(([x, y, z]) => R(k * x, y, z)));
   const arms = [[P(-0.19, 0.43, 0), ...(afoot ? [R(-0.4, 0.16, 0.06), R(-0.42, -0.02, -0.18)] : [R(-0.31, 0.14, -0.4), R(-0.1, 0.17, -0.68)])], [P(0.19, 0.43, 0), R(0.37, 0.2, -0.04), grip.clone().add(V(0, 0, S(0.08)))]];
