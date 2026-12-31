@@ -3,14 +3,15 @@
 // Everything is in his own frame: the wall is straight ahead of him (-z), y = 0 is the snow at its foot.
 import { V, clamp, clamp01, dir } from './math.js';
 import { restPose, solvePose, reach, rotY } from './giant.js';
+import { RISE, between, caught, plan } from './art/falls.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, mix = (a, b, k) => a + (b - a) * k, SIDES = [['L', -1], ['R', 1]];
 const spin = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }, back = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x, v.y * c - v.z * s, v.y * s + v.z * c); };
 // How he goes up is from a photo Mike sent, "this is more what climbing looks like": one arm nearly straight, holding far over his head, the other hand at shoulder height with the elbow out and down, the knee under the high arm up at his hip and turned out,
 // and the other leg long and straight under him. Then the same from the other side, nearly a third of his height further up: "Each stride of climbing should be much bigger".
 // `off`: how far the middle of him is from the wall. `wide`, `apart`: how far out his hands and feet hold. `up`: how far over his hips the high hand holds, with that arm nearly straight. `low`: how far under them the foot of the straight leg is.
-// `step`, `beat`: meters and seconds for a stride with each side. `limp`: the same with no feet, on his arms alone. `shift`: how far his hips go over toward the high hand, or with a minus over the straight leg. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall.
-export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 2.6, look: { side: 1.8, trunk: 0.66, down: 1.05, up: 0.9 } };
+// `step`, `beat`: meters and seconds for a stride with each side. `limp`: the same with no feet, on his arms alone. `shift`: how far his hips go over toward the high hand, or with a minus over the straight leg. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall, and never further than `out`. `from`: how far out he comes up through the snow. `stride`, `pace`: his steps to the wall, meters and seconds.
+export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, out: 5, from: 4.2, stride: 2.2, pace: 0.72, slip: 0.4, over: 5.8, turn: 2.6, look: { side: 1.8, trunk: 0.66, down: 1.05, up: 0.9 } };
 const HOLD = -(CLIMB.off - 0.5), TOE = -(CLIMB.off - 1.75);
 
 // Where his hands, feet and hips are after `n` strides (a whole one is both sides), from the height `from` his hips had. At 0 his left hand is the high one and his left foot the high one, at a half it's the right ones.
@@ -53,10 +54,10 @@ export function dangle(build, s, at, t, look, { legs = true, from = 0 } = {}) {
 export const fallTime = (h) => CLIMB.slip + Math.max(0.55, Math.sqrt(Math.max(0, h - 1.4) * 2 / CLIMB.gee));
 export function falling(build, h, t, k = 1) {
   const p = start(build), B = build.BODY, land = fallTime(h), u = Math.max(0, t - CLIMB.slip), down = land - CLIMB.slip, air = clamp01(u / down), slip = smooth(t / CLIMB.slip), hit = Math.max(0, t - land), a = (Math.PI / 2) * (0.16 * slip + 0.84 * air ** 1.25), bounce = hit > 0 ? 0.75 * Math.exp(-hit * 5) * Math.abs(Math.sin(hit * 9)) : 0;
-  p.pelvisY = 0; p.pitch = -0.2 * air * (1 - smooth(hit * 5)); p.headPitch = hit > 0 ? 0.25 * smooth(hit * 5) : -0.35 * slip * (1 - air) + 0.55 * air; const fling = smooth(air * 1.5) * (1 - smooth((hit - 0.04) * 4.5)), rest = smooth((hit - 0.02) * 4), wave = Math.sin(t * 11) * (1 - rest);
+  p.pelvisY = 0; p.pitch = -0.2 * air * (1 - smooth(hit * 5)); p.headPitch = hit > 0 ? mix(0.55, 0.25, smooth(hit * 5)) : -0.35 * slip * (1 - air) + 0.55 * air; const fling = smooth(air * 1.5) * (1 - smooth((hit - 0.04) * 4.5)), rest = smooth((hit - 0.02) * 4), wave = Math.sin(t * 11) * (1 - rest);
   for (const [s, i] of SIDES) { const reachUp = V(i * 2.7, 7.4 + 0.3 * wave * i, -2.2), flung = V(i * 3.4, 4.6 + 0.8 * wave * i, -4.6), flat = V(i * 6.4, 2.6 + i * 0.5, 0.2); p['hand' + s].copy(reachUp).lerp(flung, fling).lerp(flat, rest); }
   const j = solvePose(p); for (const [s, i] of SIDES) { const hung = V(i * 1.3, -7.8, 0.2), kick = V(i * 1.7, -5.4 + 0.6 * wave * i, -4.2 - 0.6 * wave * i), out = V(i * 1.9, -8, -0.1); leg(j, s, i, hung.lerp(kick, fling).lerp(out, rest), B, 0, (v) => v); }
-  const turn = k * 0.4 * Math.sin(air * Math.PI) , yaw = k * 0.22 * smooth(air), y = Math.max(1.45, h - 0.4 * slip - 0.5 * CLIMB.gee * u * u) + bounce, z = 0.5 * slip + CLIMB.away * Math.min(u, down) + 0.7 * smooth(hit * 3);
+  const turn = k * 0.4 * Math.sin(air * Math.PI) , yaw = k * 0.22 * smooth(air), y = Math.max(1.45, h - 0.4 * slip - 0.5 * CLIMB.gee * u * u) + bounce, z = 0.5 * slip + Math.min(CLIMB.away, CLIMB.out / down) * Math.min(u, down) + 0.7 * smooth(hit * 3);
   for (const n in j) { const v = back(spin(j[n], turn * 0.35), a); if (/^(hinge|palm)/.test(n)) { j[n].copy(rotY(v, yaw)); continue; } const q = rotY(v, yaw); j[n].set(q.x, Math.max(0.35, q.y + y), q.z + z); } return j;
 }
 // Over the edge and up the roof, `t` from 0 to 1. `top`: the edge's height. `slope`: how steep the roof is. `ridge`: how far in it is. He gets both hands over, pushes himself up on straight arms, brings a knee over and goes up the roof on hands and feet.
@@ -88,3 +89,21 @@ export function round(j, u, body, all) {
     j['knee' + s] = l.mid; j['ankle' + s] = l.end;
   }
   return j; }
+
+// --- on the ground: the same ways up as the other giants', stood back from the wall ------------------------------
+const RISES = plan('snow').rise, BACK = plan('back', 1, 0, true, 0), GETS = [...BACK.up('R'), ...plan('sit', 1, 0, true).rise.map((f) => ({ ...f, t: f.t + BACK.up('R').at(-1).t }))], FLAT = { ...caught(BACK.fall.at(-1)), t: 0 };
+// `rise`: up out of the snow. `up`: off his back again, `HIPS` m behind where he'll stand. Each is a list of poses in time, and `hit` and `dig` in it say what lands and what breaks through.
+export const WAYS = { rise: { frames: RISES, from: caught(RISES[0]), time: RISE.time }, up: { frames: GETS, from: FLAT, time: GETS.at(-1).t } }, HIPS = 2.6, BURIED = RISE.out;
+export const onWay = (build, way, t) => {
+  const p = { ...start(build), ...between(WAYS[way].frames, WAYS[way].from, t) }, j = solvePose(p), most = 0.45; // on his back his hips lie down with him, so his back never arches further than this (rad)
+  if (p.pitch * 0.5 < -most) { const q = { ...p, pitch: 2 * (p.pitch + most) }; j.waist = solvePose(q).waist; } return j; };
+export const stands = (build, time = 0) => { const p = start(build); p.pelvisY -= 0.1 + 0.05 * Math.sin(time * 0.9); p.pitch += 0.05; return solvePose(p); };
+// Walking up to the wall from `off` meters out: how far out his hips are after `t` seconds, and him. Each foot stays where it was put.
+export const stepsIn = (off) => Math.max(1, Math.round(off / CLIMB.stride)) + 1;
+export const walkTime = (off) => stepsIn(off) * CLIMB.pace;
+export const walkedTo = (off, t) => off * (1 - smooth(t / walkTime(off)));
+export function walking(build, off, t) {
+  const p = start(build), n = stepsIn(off), u = clamp(t / CLIMB.pace, 0, n - 1e-6), at = walkedTo(off, t), sway = Math.sin(u * Math.PI);
+  SIDES.forEach(([s, k], own) => { let z = off, high = 0; for (let i = own; i <= u; i += 2) { const to = off * Math.max(0, 1 - (i + 1) / (n - 1)), v = smooth((u - i) / 0.85); high = Math.sin(v * Math.PI) * 0.8; z = mix(z, to, v); } p['foot' + s].set(k * 1.15, high, z - at); p['hand' + s].z += -k * 0.9 * sway * (1 - u / n); });
+  p.pelvisY -= 0.16 * Math.abs(Math.cos(u * Math.PI)); p.pelvisX = -0.22 * sway; p.pitch += 0.08; p.roll = 0.04 * sway; return solvePose(p);
+}

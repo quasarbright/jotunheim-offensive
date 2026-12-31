@@ -1,9 +1,10 @@
 // The laser giant on the side of a house: what he does when, and what a cut does to him there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, city } from './help.js';
+import { V, city, fresh } from './help.js';
 import { CLIMB } from '../src/climb.js';
-import { SEATS, Starer, roofSeats } from '../src/starer.js';
+import { SEATS, Starer, climbs, footOf, roofSeats } from '../src/starer.js';
+import { SCORE, STARE } from '../src/config.js';
 
 const spots = roofSeats(city).filter((s) => s.climb), best = spots.reduce((a, s) => (s.top > a.top ? s : a), spots[0]);
 const start = () => new Starer(city, best.at, best.yaw, () => 0.5, best.slope).climb(best), run = (t, time, p = null, each = () => {}) => { const seen = []; for (let i = 0; i < time / 0.02; i++) { t.tick(p, []); for (const e of t.events) seen.push([e.type, i * 0.02]); t.events.length = 0; each(t); } return seen; };
@@ -37,4 +38,32 @@ test('He reaches round the eaves of a roof, never through them', () => {
   for (const s of [best, spots.reduce((a, q) => (q.top < a.top ? q : a), best)]) { const t = new Starer(city, s.at, s.yaw, () => 0.5, s.slope).climb(s); let bad = 0, say = '', done = false;
     run(t, 30, null, (g) => { g.left = 999; if (!g.wall || g.wall.stage === 'turn') { done = true; return; } for (const [a, b] of [['elbow', 'wrist'], ['wrist', 'fingers'], ['shoulder', 'elbow'], ['knee', 'ankle'], ['hip', 'knee']]) for (const q of ['L', 'R']) for (const k of [0, 0.5, 1]) { const at = g.local[a + q].clone().lerp(g.local[b + q], k), out = at.z + CLIMB.off, y = s.top - s.slope * out; if (out > 0.05 && out < 0.85 && at.y < y - 0.02 && at.y > y - 0.25) { bad++; say ||= `${b + q} at ${g.wall.stage} ${g.wall.t.toFixed(2)}, ${out.toFixed(2)} out`; } } });
     assert.ok(done, 'he never got up'); assert.ok(bad < 3, `${bad} times on the house ${s.top} m high: ${say}`); }
+});
+
+// He's in the game now: out of the snow, to the wall and up, and what cuts, falls and kills do on the way.
+const walls = climbs(city), high = walls.find((s) => !s.slope), house = walls.filter((s) => s.slope).reduce((a, s) => (s.top > a.top ? s : a)), out = (s = high) => new Starer(city, s.at, s.yaw, () => 0.5, s.slope).climb(s).rise();
+const till = (t, stage, more = 0, p = null) => { const seen = []; for (let i = 0; i < 6000 && t.wall && t.wall.stage !== stage; i++) seen.push(...run(t, 0.02, p)); assert.equal(t.wall?.stage, stage); seen.push(...run(t, more, p)); return seen; };
+test('There are plenty of walls to climb, on houses and round the town, and never a watchtower', () => {
+  assert.ok(walls.filter((s) => s.slope).length >= 6 && walls.filter((s) => !s.slope).length >= 25, `${walls.length}`);
+  for (const s of walls) { let hit = false; city.world.collideSphere(footOf(s).setY(4), 2, () => { hit = true; }); assert.ok(!hit, `something stands where he comes up, ${s.at.x | 0}, ${s.at.z | 0}`); assert.ok(s.slope || s.top === high.top); assert.ok(!city.houses || !s.slope || city.houses.some((c) => ['hall', 'store'].includes(c.kind) && Math.hypot(c.x - s.at.x, c.z - s.at.z) < 0.1), 'not a house'); }
+});
+test('He comes up out of the snow, walks to the wall, climbs it and sits down, and nothing jumps on the way', () => {
+  for (const s of [house, high]) { const t = out(s), stages = []; let was = null, most = 0, who = ''; const seen = run(t, s.slope ? 24 : 60, null, (g) => { g.left = 99; const st = g.wall ? g.wall.stage : 'sat'; if (stages.at(-1) !== st) stages.push(st); if (was && st !== 'rise') for (const k in g.joints) { const d = g.joints[k].distanceTo(was[k]) / 0.02; if (d > most) { most = d; who = `${k} ${st}`; } } was = g.joints; });
+    assert.deepEqual(stages.filter((q) => q !== 'stand'), ['rise', 'step', 'grab', 'climb', 'over', 'turn', 'sat']); assert.equal(seen.filter(([e]) => e === 'seated').length, 1); assert.ok(most < 29, `${most.toFixed(1)} m/s: ${who}`); }
+});
+test('Cut down, he gets up when his hands are back, and climbs again', () => {
+  const t = out(); till(t, 'climb', 4); assert.equal(t.hurtHand('R'), 'hanging'); run(t, 1); assert.equal(t.hurtHand('L'), 'belayed'); t.injured.L = t.injured.R = 4; assert.equal(t.wall.stage, 'fall'); till(t, 'lie', 1); assert.equal(t.wall.stage, 'lie'); assert.ok(!t.climbing, 'nobody is off the wall lying in the snow'); const seen = till(t, 'climb'); assert.ok(seen.some(([e]) => e === 'getup')); run(t, 40, null, (g) => { g.left = 99; }); assert.ok(!t.wall, 'he never got back up');
+});
+test('A leg cut on the ground drops him on his back; on the wall he keeps his hands', () => { const a = out(); till(a, 'step', 0.4); a.hurtKnee('L'); assert.equal(a.wall.stage, 'fall'); const b = out(); till(b, 'climb', 3); b.hurtKnee('L'); assert.equal(b.wall.stage, 'climb'); });
+test('A hand cut before he has hold of the wall has no name, and he waits for it at the foot', () => { const t = out(); till(t, 'step', 0.4); assert.ok(!t.hurtHand('R')); t.injured.R = 5; run(t, 4); assert.equal(t.wall.stage, 'stand'); till(t, 'climb'); });
+test('Killed on the wall he falls off it and stays down', () => { const t = out(); till(t, 'climb', 5); t.kill(); run(t, 5); assert.equal(t.wall.stage, 'lie'); assert.ok(t.local.pelvis.y < 2.5); run(t, 6); assert.equal(t.wall.stage, 'lie'); });
+test('Stay beside him on the wall and he turns his head to you and shoots, where otherwise he climbs on', () => {
+  const f = V(-Math.sin(high.yaw), 0, -Math.cos(high.yaw)), side = V(-f.z, 0, f.x), go = (d) => { const t = out(); till(t, 'climb', 1.5); t.left = 6; const off = (k) => t.point('eyes').clone().addScaledVector(side, d * k).addScaledVector(f, 9), p = { pos: t.clear(off(1)) ? off(1) : off(-1), vel: V(), speed: 0, dead: false }; let first = null; run(t, 5, p, (g) => { if (first === null && g.stage !== 'rest') first = g.time; }); return [first !== null, t]; };
+  assert.ok(go(16)[0], 'he never minded her'); assert.ok(!go(STARE.near + 20)[0], 'he minds her from far off');
+});
+test('Left Him Hanging, Belayed and Off the Wall pay once each, and only on the wall', () => {
+  const g = fresh(V(0, 1.03, 60)), t = g.addStarer(high, true).rise(), paid = (go) => { const was = g.score; g.events.length = 0; go(); return [g.score - was, g.events.slice()]; }; till(t, 'climb', 4);
+  let [n, ev] = paid(() => g.cutHand(t, 'R')); assert.equal(ev.find((e) => e.type === 'evade').named, 'hanging'); assert.ok(n >= SCORE.hanging); g.swing = null; run(t, 0.6); [n, ev] = paid(() => g.cutHand(t, 'L')); assert.equal(ev.find((e) => e.type === 'evade').named, 'belayed');
+  const k = g.addStarer(walls.filter((s) => !s.slope).at(-1), true).rise(); till(k, 'climb', 4); [n, ev] = paid(() => g.killGiant(k, k.point('neckSpot').clone())); const b = ev.find((e) => e.type === 'kill').bonuses; assert.equal(b.offwall, SCORE.offwall); assert.ok(!b.camped);
+  const c = g.addStarer(walls.filter((s) => !s.slope)[8], true).rise(); run(c, 2.6); [n, ev] = paid(() => g.killGiant(c, c.point('neckSpot').clone())); const d = ev.find((e) => e.type === 'kill').bonuses; assert.ok(!d.offwall && d.camped, JSON.stringify(d));
 });

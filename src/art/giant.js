@@ -253,7 +253,7 @@ export class GiantArt {
       const basis = (a, b, c) => new THREE.Matrix4().makeBasis(a, b, c), way = row0.clone().cross(m.d).dot(palm0) < 0 ? 1 : -1;
       q.slerp(new THREE.Quaternion().setFromRotationMatrix(basis(d, row, d.clone().cross(row)).multiply(basis(m.d, row0.clone().multiplyScalar(way), m.d.clone().cross(row0.clone().multiplyScalar(way))).transpose())), over); near('curl', guard ? 0.12 : 0.08, 0.3 * over); near('open', guard ? 0 : 0.8, 0.2 * over);
     }
-    const tied = lies ? 0 : Math.max(!held && t.pose['flat' + s] || 0, f.guard); if (tied < 0.99) { // the palm turns with the forearm, and no further round than a forearm goes
+    const tied = lies ? 0 : !held && t.pose['flat' + s] || 0; if (tied < 0.99) { // the palm turns with the forearm, and no further round than a forearm goes
       const fore = dir(wrist.clone().sub(j['elbow' + s])), upper = dir(j['elbow' + s].clone().sub(j['shoulder' + s])), flatOn = (v) => v.addScaledVector(fore, -v.dot(fore)), mid = upper.clone().cross(fore).multiplyScalar(s === 'L' ? 1 : -1), palm = flatOn(palm0.clone().applyQuaternion(q));
       if (mid.length() > 0.25 && palm.length() > 0.35) { const a = Math.atan2(mid.clone().cross(palm).dot(fore), mid.dot(palm)), much = Math.max(0, Math.abs(a) - 1.75) * clamp01((mid.length() - 0.25) / 0.15) * (1 - tied); if (much > 0) q.premultiply(new THREE.Quaternion().setFromAxisAngle(fore, -Math.sign(a) * much)); }
     }
