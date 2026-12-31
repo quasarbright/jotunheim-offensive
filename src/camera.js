@@ -33,6 +33,8 @@ export class ChaseCamera {
   // Frozen, she falls and shatters whatever you were looking at, so the view comes down to where you can watch it.
   watch(p) { if (!p.frozen || p.iced) return; const by = (-0.3 - this.aimPitch) * 0.07; this.aimPitch += by; this.pitch += by; }
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
+  // Her axes go through a neck: the picture is dragged the way they went, tips with it, and shakes.
+  hit(p, { zoom, yank, shake }) { this.punch(zoom); if (this.calm) return; const a = p.slice.tilt, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(); this.spring.v.copy(right.multiplyScalar(-(p.slashSide || 1) * Math.cos(a)).add(V(0, Math.sin(a), 0))).multiplyScalar(yank); this.spring.at.addScaledVector(this.spring.v, 0.15); /* already moving on the first picture */ this.jolt(shake); }
   // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
   burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }
   // A punchy jump is a burst too, as hard as it says: left behind and wide, never zooming in, which would swallow the speed.

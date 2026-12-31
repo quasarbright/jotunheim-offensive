@@ -65,7 +65,7 @@ const winder = new Winder($('view')), windAnimations = () => winder.wind(clockTi
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['eyes', 'knee', 'evade', 'sever', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
-  if (size && !calm) { if (!quiet && !e.sent && !e.afar) clock.hold((RANK.hold[size]) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, pulverized: 9, cut: 1.5 }[size]); }
+  if (size && !calm) { if (!quiet && !e.sent && !e.afar) clock.hold((RANK.hold[size]) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ if (e.type !== 'kill') chase.punch(1.5); else if (e.sent || e.afar) chase.punch(RANK.hit[size].zoom); else chase.hit(p, RANK.hit[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm) chase.jolt(0.9);
   if (e.type === 'parry' && !calm) { if (!quiet) clock.hold(PARRY.freeze * Math.min(1, speed), true); chase.punch(5); }
