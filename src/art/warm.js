@@ -5,7 +5,7 @@ import { THREE, V } from '../math.js';
 import { Game } from '../game.js';
 import { SEATS } from '../starer.js';
 import { Stare } from './starer.js';
-import { IceBlock } from './hex.js';
+import { FACE } from './halves.js'; import { IceBlock } from './hex.js';
 
 export function warm(view, city, end) {
   const kept = new Set(), stay = () => {}, { scene, renderer: r, camera } = view, game = new Game(city, { seed: 1, giants: false });
@@ -17,7 +17,7 @@ export function warm(view, city, end) {
     for (const o of hid) o.visible = false; for (const o of culled) o.frustumCulled = true;
   };
   view.reset(); for (let i = 0; i < 3; i++) game.addGiant(V(0, 0, 60)); /* the warriors are the same stuff, and still being carved */ game.addWitch(V(0, 20, 60)); game.addStarer(SEATS[0]); game.addWolf(V(0, 0, 60), 0); game.addValkyrie(V(0, 20, 60)); game.addValkyrie(V(0, 20, 60)); /* two at once is the most there are */
-  for (const t of game.giants) view.giants.set(t, view.drawn(t)); const pieces = new THREE.Group(); for (const [t, a] of view.giants) if (!t.aloft && !t.beast) for (const s of a.slabs()) pieces.add(new THREE.Mesh(s.geometry, s.material)); for (const m of [view.wounds.rim, view.wounds.pool]) pieces.add(new THREE.Mesh(new THREE.CircleGeometry(1, 5), m)); scene.add(pieces); const beam = new Stare(scene); view.ice ||= new IceBlock(scene); if (view.player.body && !view.fire.rims) view.fire.outline(view.player); once(); beam.dispose(); scene.remove(pieces);
+  for (const t of game.giants) view.giants.set(t, view.drawn(t)); const pieces = new THREE.Group(); for (const [t, a] of view.giants) if (!t.aloft && !t.beast) for (const s of a.slabs()) pieces.add(new THREE.Mesh(s.geometry, s.material)); for (const [t, a] of view.giants) if (t.beast) for (const m of [FACE, ...new Set(Object.values(a.model.parts).flat().map((q) => q.material))]) { const q = new THREE.Mesh(new THREE.BoxGeometry(), m); q.geometry.setAttribute('color', q.geometry.attributes.position); q.castShadow = q.receiveShadow = true; pieces.add(q); } /* his halves have no bones, so they're other shaders */ for (const m of [view.wounds.rim, view.wounds.pool]) pieces.add(new THREE.Mesh(new THREE.CircleGeometry(1, 5), m)); scene.add(pieces); const beam = new Stare(scene); view.ice ||= new IceBlock(scene); if (view.player.body && !view.fire.rims) view.fire.outline(view.player); once(); beam.dispose(); scene.remove(pieces);
   if (end) { end.enter(view, [['Score', '0', ''], ['Kills', '0', ''], ['Time', '0:00', '']]); once(); end.leave(); }
   view.reset(); for (const m of kept) delete m.dispose;
 }

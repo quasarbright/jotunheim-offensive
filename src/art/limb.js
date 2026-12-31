@@ -11,11 +11,19 @@ const C = (h) => new THREE.Color(h), EDGE = C(0xf4fbff), RIM = GLASS ? C(0x86c6e
 // The plane of a cut at rest: where it crosses the limb from `a` to `b`, and which way the piece that comes off is. `sweep` is the way the axe went, at rest too.
 // `to`: which way the blade reaches, from her to the limb. With it the cut lies just as the blade went, turned only when it would run along the limb and not across.
 export function plane(a, b, at, sweep = null, to = null) {
-  if (sweep && to) { const axis = dir(b.clone().sub(a)), c = a.clone().lerp(b, at), n = sweep.clone().cross(to); if (n.lengthSq() > 1e-3) { n.normalize(); if (n.dot(axis) < 0) n.negate(); const side = n.clone().addScaledVector(axis, -n.dot(axis)), lean = Math.min(LIMB.lean, Math.acos(Math.min(1, n.dot(axis)))); return { c, axis, n: side.lengthSq() < 1e-6 ? axis.clone() : side.normalize().multiplyScalar(Math.sin(lean)).addScaledVector(axis, Math.cos(lean)) }; } }
+  if (sweep && to) { const axis = dir(b.clone().sub(a)), c = a.clone().lerp(b, at), n = sweep.clone().cross(to); if (n.lengthSq() > 1e-3) { n.normalize(); return { c, axis, n: upright(n, axis) }; } }
   const axis = dir(b.clone().sub(a)), c = a.clone().lerp(b, at), n = axis.clone(); let s = sweep && sweep.lengthSq() > 1e-6 ? dir(sweep) : V(axis.y, -axis.x, axis.z).cross(axis).normalize();
   let lean = Math.asin(Math.max(-1, Math.min(1, s.dot(axis)))); const flat = dir(s.clone().addScaledVector(axis, -s.dot(axis))); if (!(flat.lengthSq() > 0.5)) return { c, n, axis }; if (Math.abs(lean) < 0.2) lean = lean < 0 ? -0.2 : 0.2; lean = Math.max(-LIMB.tilt, Math.min(LIMB.tilt, lean)); // never dead straight, and never so slanted that it isn't clearly the hand that's off
   n.multiplyScalar(Math.cos(lean)).addScaledVector(flat, -Math.sin(lean)); return { c, n, axis };
 }
+// A cut's normal leaned back toward `axis` until it slants no more than `lean`, so what it takes off is clearly the end.
+export function upright(n, axis) {
+  if (n.dot(axis) < 0) n.negate(); const side = n.clone().addScaledVector(axis, -n.dot(axis)), lean = Math.min(LIMB.lean, Math.acos(Math.min(1, n.dot(axis))));
+  return side.lengthSq() < 1e-6 ? axis.clone() : side.normalize().multiplyScalar(Math.sin(lean)).addScaledVector(axis, Math.cos(lean));
+}
+// Which way a cut through a whole body faces: it goes through `at`, along the way the axe went (`sweep`), level with where it came from (`eye`). `along`: the way she flies, for when she's right on top of it.
+export function across(at, sweep, eye, along) { const to = at.clone().sub(eye), n = sweep.clone().cross(to.lengthSq() > 0.05 ? to : along); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize(); return n.y < 0 ? n.negate() : n; }
+export const CLEAN = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3f7f9c }); // what those faces are made of
 // The flat face: a thin bright edge, then ice that gets paler toward the middle. `rim` is the outline in order, `mid` its middle, both already where they're drawn.
 function face(rim, mid) {
   const pos = [], col = [], tri = (...v) => { for (const [q, k] of v) { pos.push(q.x, q.y, q.z); col.push(k.r, k.g, k.b); } }, inner = rim.map((p) => p.clone().lerp(mid, 0.09));
@@ -28,19 +36,39 @@ function outline(cut, n) {
   const flat = cut.map((q) => { const o = q.rest.clone().sub(mid); return { ...q, r: o.length(), x: o.dot(x), y: o.dot(y) }; }).sort((a, b) => a.x - b.x || a.y - b.y), half = (list) => { const h = []; for (const q of list) { while (h.length > 1) { const a = h[h.length - 2], b = h[h.length - 1]; if ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) > 1e-4) break; h.pop(); } h.push(q); } h.pop(); return h; };
   const rim = [...half(flat), ...half(flat.reverse())]; if (rim.length < 3) return null; return { rim, center: rim.reduce((s, q) => s.add(q.at), V()).divideScalar(rim.length), middle: rim.reduce((s, q) => s.add(q.rest), V()).divideScalar(rim.length) };
 }
-// The faces of a cut right through a whole body as it stands now, in the world: one for each part the plane goes through (the middle of her, a sleeve, a braid), and not the parts inside another one.
-// Only the triangles the blade really meets are worked out, so it costs a millisecond or two whatever the body.
-export function through(mesh, n, w) {
+// Where every corner of a body with bones is right now, in the world: how high each is over a plane (`high`), and the spot itself (`at`).
+function standing(mesh, n, w) {
   mesh.updateMatrixWorld(true); mesh.skeleton.update(); const g = mesh.geometry, P = g.attributes.position.array, I = g.attributes.skinIndex, W = g.attributes.skinWeight, count = g.attributes.position.count, bones = mesh.skeleton.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, mesh.skeleton.boneInverses[i])), M = new THREE.Matrix4(), high = new Float32Array(count);
   const world = mesh.matrixWorld, bind = mesh.bindMatrix, back = mesh.bindMatrixInverse, all = bones.map((b) => M.clone().multiplyMatrices(world, back).multiply(b).multiply(bind).elements), rows = all.map((e) => [e[0] * n.x + e[1] * n.y + e[2] * n.z, e[4] * n.x + e[5] * n.y + e[6] * n.z, e[8] * n.x + e[9] * n.y + e[10] * n.z, e[12] * n.x + e[13] * n.y + e[14] * n.z]); // how high over the plane a spot is, bone by bone
   const ia = I.array, wa = W.array, unit = W.normalized ? 1 / (wa instanceof Uint8Array ? 255 : 65535) : 1; for (let i = 0; i < count; i++) { let h = 0; for (let k = 0; k < 4; k++) { const q = wa[i * 4 + k] * unit; if (q) { const r = rows[ia[i * 4 + k]]; h += q * (r[0] * P[i * 3] + r[1] * P[i * 3 + 1] + r[2] * P[i * 3 + 2] + r[3]); } } high[i] = h - w; }
-  const at = (i) => { const o = V(); for (let k = 0; k < 4; k++) { const q = wa[i * 4 + k] * unit; if (q) { const e = all[ia[i * 4 + k]], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; o.x += q * (e[0] * x + e[4] * y + e[8] * z + e[12]); o.y += q * (e[1] * x + e[5] * y + e[9] * z + e[13]); o.z += q * (e[2] * x + e[6] * y + e[10] * z + e[14]); } } return o; };
+  const at = (i, o = V()) => { o.set(0, 0, 0); for (let k = 0; k < 4; k++) { const q = wa[i * 4 + k] * unit; if (q) { const e = all[ia[i * 4 + k]], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; o.x += q * (e[0] * x + e[4] * y + e[8] * z + e[12]); o.y += q * (e[1] * x + e[5] * y + e[9] * z + e[13]); o.z += q * (e[2] * x + e[6] * y + e[10] * z + e[14]); } } return o; };
+  return { P, count, high, at };
+}
+// What the plane goes through, a list of spots for each part of it.
+function loops(mesh, n, w) {
+  const { count, high, at } = standing(mesh, n, w);
   const id = new Map(), up = [], find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, spots = [], name = (p) => { const k = `${Math.round(p.x * 200)},${Math.round(p.y * 200)},${Math.round(p.z * 200)}`; if (!id.has(k)) { id.set(k, up.length); up.push(up.length); } return id.get(k); };
   for (let i = 0; i < count; i += 3) { const a = high[i] > 0, b = high[i + 1] > 0, c = high[i + 2] > 0; if (a === b && b === c) continue; const v = [at(i), at(i + 1), at(i + 2)], two = []; for (let j = 0; j < 3; j++) { const k = (j + 1) % 3, h = high[i + j], l = high[i + k]; if (h > 0 !== l > 0) two.push(v[j].clone().lerp(v[k], h / (h - l))); } const [x, y] = two.map(name); up[find(x)] = find(y); two.forEach((p, k) => spots.push({ at: p, rest: p, k: k ? y : x })); }
   const parts = new Map(); for (const q of spots) { const k = find(q.k); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(q); }
-  const outs = [...parts.values()].map((q) => outline(q, n)).filter(Boolean).map((o) => ({ ...o, size: Math.max(...o.rim.map((q) => q.at.distanceTo(o.center))) })).filter((o) => o.size > 0.06).sort((a, b) => b.size - a.size), kept = [];
+  return [...parts.values()];
+}
+// The faces of a cut right through a whole body as it stands now, in the world: one for each part the plane goes through (the middle of her, a sleeve, a braid), and not the parts inside another one.
+// Only the triangles the blade really meets are worked out, so it costs a millisecond or two whatever the body.
+// `meshes`: one, or all those that make up the body.
+export function through(meshes, n, w) {
+  const outs = [meshes].flat().flatMap((mesh) => loops(mesh, n, w)).map((q) => outline(q, n)).filter(Boolean).map((o) => ({ ...o, size: Math.max(...o.rim.map((q) => q.at.distanceTo(o.center))) })).filter((o) => o.size > 0.06).sort((a, b) => b.size - a.size), kept = [];
   const inside = (p, o) => o.rim.every((q, i) => o.rim[(i + 1) % o.rim.length].at.clone().sub(q.at).cross(p.clone().sub(q.at)).dot(n) >= -1e-4); for (const o of outs) if (!kept.some((k) => inside(o.center, k))) kept.push(o);
   return kept.map((o) => ({ face: face(o.rim.map((q) => q.at), o.center), at: o.center, size: o.size }));
+}
+// Both sides of that cut as solid pieces with no bones left in them, just as the body stands now: the side the plane faces, then the other. Null where there's nothing.
+export function halves(mesh, n, w) {
+  const { count, high, at } = standing(mesh, n, w), K = mesh.geometry.attributes.color.array, sides = [0, 1].map(() => ({ pos: new Float32Array(count * 6), col: new Float32Array(count * 6), k: 0 })), o = V(), v = [V(), V(), V()];
+  const put = (s, i, q) => { s.pos[s.k] = q.x; s.pos[s.k + 1] = q.y; s.pos[s.k + 2] = q.z; s.col[s.k] = K[i * 3]; s.col[s.k + 1] = K[i * 3 + 1]; s.col[s.k + 2] = K[i * 3 + 2]; s.k += 3; };
+  for (let i = 0; i < count; i += 3) {
+    const h = [high[i], high[i + 1], high[i + 2]], up = (h[0] > 0) + (h[1] > 0) + (h[2] > 0); if (up % 3 === 0) { const s = sides[up ? 0 : 1]; for (let j = i; j < i + 3; j++) put(s, i, at(j, o)); continue; }
+    for (let j = 0; j < 3; j++) at(i + j, v[j]); for (const [k, s] of sides.entries()) { const mine = (x) => (k ? x <= 0 : x > 0), out = []; for (let j = 0; j < 3; j++) { const l = (j + 1) % 3; if (mine(h[j])) out.push(v[j]); if (mine(h[j]) !== mine(h[l])) out.push(v[j].clone().lerp(v[l], h[j] / (h[j] - h[l]))); } for (let j = 1; j + 1 < out.length; j++) { put(s, i, out[0]); put(s, i, out[j]); put(s, i, out[j + 1]); } }
+  }
+  return sides.map(({ pos, col, k }) => { if (!k) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, k), 3)); g.setAttribute('color', new THREE.BufferAttribute(col.slice(0, k), 3)); if (!mesh.material.flatShading) g.computeVertexNormals(); return g; });
 }
 // Everything of `mesh` past the plane that hangs on the bones `mine(index)` says, as it stands right now in the world, with the face it was cut along; and the same face at rest, round `c`, for what's left.
 export function sever(mesh, mine, { c, n }, turn) { // `turn`: the arm's own bone, from rest to the world, so the face stays flat

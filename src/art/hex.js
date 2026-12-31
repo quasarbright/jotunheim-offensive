@@ -3,7 +3,7 @@ import { THREE, V, clamp, clamp01, rng } from '../math.js';
 import { Ready } from './twinkle.js';
 import { WitchArt, Spell, WITCH } from './witch.js';
 import { HEX } from '../config.js';
-import { through } from './limb.js';
+import { through, across, CLEAN } from './limb.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 17, POSE = { drift: ['drift', 'drift'], cross: ['cross', 'cross'], hold: ['over', 'under'], draw: ['aim', 'draw'], throw: ['throw', 'throw'], thrown: ['thrown', 'thrown'], ward: ['ward', 'ward'] };
 // After one light cut she's a cut away from shattering, and it shows till the end: the collar is gone from one shoulder, and a red crack runs from there over her chest and down the sleeve.
@@ -26,7 +26,7 @@ const crackable = (m, cut, lines, dying) => {
       totalEmissiveRadiance += uLit * vec3(0.75, 1.0, 1.2);`);
   };
 };
-const AREAS = [], CLEAN = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3f7f9c });
+const AREAS = [];
 // Her own spell going off in her: long spikes of ice, out of the middle of her every way.
 class Thorns {
   constructor(scene) {
@@ -48,7 +48,7 @@ export class HexArt extends WitchArt {
   // `eye`: where the axe came from. It goes through her just there, level with it, and each half gets a flat face of ice.
   end(how, sweep, eye, along) {
     const D = this.dying, mid = this.out(V(0, 0.95, 0)); this.group.updateMatrixWorld(true); this.star.update(0, mid, 0); this.flakes.visible = false; this.storm.clear(); this.material.blendAlpha = 1; this.material.depthWrite = true; this.body.mesh.visible = this.first.visible = false;
-    const [a, b] = DEATH.waist.map((h) => this.out(V(0, h, 0))), line = b.clone().sub(a), at = a.clone().addScaledVector(line, clamp01(eye.clone().sub(a).dot(line) / line.lengthSq())), to = at.clone().sub(eye), n = sweep.clone().cross(to.lengthSq() > 0.05 ? to : along); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize(); if (n.y < 0) n.negate(); D.uSlash.value.set(n.x, n.y, n.z, n.dot(at));
+    const [a, b] = DEATH.waist.map((h) => this.out(V(0, h, 0))), line = b.clone().sub(a), at = a.clone().addScaledVector(line, clamp01(eye.clone().sub(a).dot(line) / line.lengthSq())), n = across(at, sweep, eye, along); D.uSlash.value.set(n.x, n.y, n.z, n.dot(at));
     const part = (side) => { const q = new THREE.SkinnedMesh(this.body.mesh.geometry, this.material); q.bindMode = 'detached'; q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = true; q.matrixAutoUpdate = false; q.onBeforeRender = () => { D.uHalf.value = side; this.material.uniformsNeedUpdate = true; }; this.scene.add(q); return { q, side, vel: along.clone().multiplyScalar(how === 'bolt' ? 0.75 : 1).addScaledVector(n, side * (how === 'bolt' ? 6.5 : 3.5)), off: V(), turn: new THREE.Quaternion(), axis: V(-n.z, 0.25, n.x).multiplyScalar(side).normalize(), rate: 2.6, caps: [] }; };
     this.death = { how, mid, along, age: 0, left: DEATH[how], n, block: null, parts: how === 'cut' || how === 'bolt' ? [part(1), part(-1)] : [part(0)] }; if (this.death.parts.length < 2) for (const o of this.death.parts) { o.rate = how === 'crumble' ? 1.3 : how === 'sent' ? 0.5 : 0; o.axis = V(1, 0, 0.35).applyAxisAngle(V(0, 1, 0), this.group.rotation.y).normalize(); }
     if (this.death.parts.length > 1) for (const c of through(this.body.mesh, n, n.dot(at))) for (const o of this.death.parts) { const q = new THREE.Mesh(c.face, CLEAN); q.matrixAutoUpdate = false; q.frustumCulled = false; this.scene.add(q); o.caps.push(q); }

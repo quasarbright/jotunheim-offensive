@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, run, has, input } from './help.js';
 import { plainWall } from '../src/wallrun.js';
+import { THREE } from '../src/math.js'; import { WolfArt } from '../src/art/wolf-art.js'; import { wolf as shape } from '../src/art/wolf.js'; import { spotColor } from '../src/art/look.js';
 import { WOLF, HEARTS } from '../src/config.js'; import { Game } from '../src/game.js'; import { Wolf } from '../src/wolf.js'; import { WOLF as POSE } from '../src/wolf-pose.js'; import { rng } from '../src/math.js';
 const wall = plainWall(city), wolf = (g, at, yaw = Math.PI, hunting = true) => { const t = g.addWolf(at, yaw); t.hunting = hunting; g.events.length = 0; return t; };
 const street = (z = 150) => { const g = fresh(V(0, 1.03, z)); g.player.grounded = true; return g; };
@@ -20,8 +21,8 @@ test('He runs up a wall and onto the roof after you', () => {
 test('Turn away in front of a wall and he runs into it, is thrown back, and stands there dazed', () => {
   const g = fresh(), n = wall.out, r = V(-n.z, 0, n.x), t = wolf(g, wall.foot.clone().addScaledVector(n, 12).setY(0), yawTo(n.clone().negate())); t.speed = 38; t.cool = 99; g.player.reset(wall.foot.clone().addScaledVector(n, 14).addScaledVector(r, 30).setY(1.03)); const log = run(g, 60); assert.ok(has(log, 'ram')); assert.equal(t.act, 'stun'); assert.equal(t.speed, 0); });
 // Mike: "Maybe we should just make the wolf a one-hit kill like the witch."
-test('One slash anywhere on him kills him, and what it met comes off', () => {
-  for (const k of ['FL', 'FR', 'HL', 'HR', 'neckSpot']) { const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); g.cut(t, k, 30, 0); const e = g.events.find((x) => x.type === 'kill'); assert.ok(t.dead && e, k); assert.ok(!has(g.events, 'maim')); assert.equal(t.cut[k === 'neckSpot' ? 'head' : k], true); assert.ok(e.point.distanceTo(t.point(k)) < 1.5); assert.equal(g.kills, 1); }
+test('One slash anywhere on him kills him: he’s cut in two there, so no leg and no head of his is marked cut', () => {
+  for (const k of ['FL', 'FR', 'HL', 'HR', 'neckSpot']) { const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); g.cut(t, k, 30, 0); const e = g.events.find((x) => x.type === 'kill'); assert.ok(t.dead && e, k); assert.ok(!has(g.events, 'maim')); assert.ok(Object.values(t.cut).every((c) => !c)); assert.equal(e.part || 'neckSpot', k); assert.ok(e.point.distanceTo(t.point(k)) < 1.5); assert.equal(g.kills, 1); }
   let met = 0; for (const z of [-1.5, 0, 1.5]) { const g = fresh(V(0, 3, 100)), p = g.player, t = wolf(g, V(0, 0, 100), Math.PI, false); t.go('stun'); t.settled(0); const back = t.joints.belly.clone(); p.reset(V(back.x - 9, back.y + 1.4, back.z + z)); p.vel.set(24, 0, 0); for (let i = 0; i < 60 && !t.dead; i++) { t.t = 0; const look = V(1, -0.05, 0).normalize(); p.vel.y = 0; g.tick(input(p, { look, eye: p.pos.clone(), slash: p.pos.x < back.x - 3 })); } met += t.dead; } assert.equal(met, 3, 'flying over his back');
 });
 // Mike: "I kept hearing the sound of me hitting something, like hitting an enemy, but then the wolf kept not dying. The wolf should be a one-shot anywhere on the body like the witch."
@@ -31,6 +32,21 @@ test('From every side, whatever he’s doing, any part of him she reaches kills 
     const g = street(), t = wolf(g, V(0, 0, 100)); t.act = act; t.t = 0.3; if (act === 'leap') { t.air = true; t.left = 0.2; } g.player.pos.copy(t.joints.mouth).addScaledVector(sides[side], 2.5); g.swing = { from: 0 }; g.cut(t, k, 30, 0); n++;
     assert.ok(t.dead && has(g.events, 'kill'), `${act}, ${side}, ${k}`); assert.ok(!has(g.events, 'dull') && !has(g.events, 'hurt')); }
   assert.equal(n, 250);
+});
+// Mike: "The wolf should have the same cut in half anywhere property as the witch."
+const CUTS = { across: ['stand', V(0, 4, -0.5), V(1, 0, 0)], level: ['stand', V(4, 0.4, 0), V(0, 0, 1)], lengthwise: ['stand', V(0, 1, -6), V(0, 1, 0)], slanting: ['run', V(-4, 2, 1), V(0, 0.6, 0.8)], neck: ['stand', V(3, 2, -5), V(0, 0.6, 0.8), true], leap: ['leap', V(4, 1, -1), V(0, 0.5, 0.86)] };
+for (const [name, [act, eye, sweep, neck = false]] of Object.entries(CUTS)) test(`Cut in two, ${name}: two solid halves with flat faces that part where the blade went, fall over and lie on the ground`, () => {
+  const g = street(), t = wolf(g, V(0, 0, 100), 0), scene = new THREE.Scene(), a = new WolfArt(scene); if (act !== 'stand') { t.act = act; t.t = 0.2; t.settled(0); } if (act === 'leap') { t.pos.y = 4; t.settled(0); }
+  a.update(t, 1, 0); const at = a.split(t, { sweep: sweep.clone().normalize(), eye: t.joints.belly.clone().add(eye), along: V(0, 0, -1), vel: V(0, 3, act === 'stand' ? 0 : -15), world: g.world }), { list, faces } = a.halves; assert.equal(list.length, 2); assert.ok(faces >= 1); a.group.visible = true; assert.ok(!a.model.visible, 'the whole wolf is gone, also when the view shows him');
+  assert.ok(at.distanceTo(t.joints[neck ? 'neck' : 'belly']) < 4); const tris = list.map((o) => o.group.children.reduce((n, q) => n + q.geometry.attributes.position.count / 3, 0)); assert.ok(Math.min(...tris) > 1500, `${tris}`); if (neck) assert.ok(tris[0] < tris[1] * 0.75 || tris[1] < tris[0] * 0.75, 'the head end comes off, he isn’t split down the back');
+  const near = V(); for (let i = 0; i < 150; i++) { a.update(t, 1, 1 / 50); near.copy(list[0].mid).sub(list[1].mid); } assert.ok(near.length() > 0.8, 'they come apart');
+  for (const o of list) { const up = V(0, 1, 0).applyQuaternion(o.group.quaternion).y; assert.ok(up < 0.6, `still on its legs: ${up.toFixed(2)}`); const low = Math.min(...o.feet.map((f) => f.clone().applyQuaternion(o.group.quaternion).add(o.mid).y)); assert.ok(low > -0.45 && low < 0.25, `lowest at ${low.toFixed(2)}`); assert.ok(o.v.length() < 1.5, `still going ${o.v.length().toFixed(1)}`); }
+  a.dispose(); assert.equal(scene.children.length, 0, 'nothing left behind');
+});
+// Mike: "The wolf also shouldn't have any visible weak spots, obviously, since it's now a one-hit kill."
+test('Nothing on him glows but his eyes, and the hook goes for all of him alike', () => {
+  const hot = spotColor('neckSpot', 1), low = spotColor('neckSpot', 0.75), same = (K, i, c) => Math.abs(K[i] - c.r) + Math.abs(K[i + 1] - c.g) + Math.abs(K[i + 2] - c.b) < 0.02; for (const q of Object.values(shape().parts).flat()) { const K = q.geometry.attributes.color.array; for (let i = 0; i < K.length; i += 9) assert.ok(!same(K, i, hot) && !same(K, i, low), 'a glowing patch'); }
+  const g = street(130), t = wolf(g, V(0, 0, 100)), p = g.player; t.go('stun'); t.settled(0); const eye = p.pos.clone(), belly = t.joints.belly.clone(), n = belly.sub(eye); g.tick(input(p, { look: n.normalize(), eye, snap: true })); assert.ok(!p.snappedNeck);
 });
 test('With the switch off only his neck kills him, and a leg drops him', (c) => { WOLF.oneHit = false; c.after(() => { WOLF.oneHit = true; }); const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); for (const k of ['FL', 'HR']) { g.maim(t, k); assert.ok(!t.dead && t.cut[k]); } assert.equal(t.act, 'side'); assert.ok(t.floored, 'two legs off and he stays down'); g.cut(t, 'neckSpot', 30, 0); assert.ok(t.dead && t.cut.head); });
 test('Every wolf stays in the town, on something solid, however you fly', () => {

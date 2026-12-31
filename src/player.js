@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { followRunes } from './runes.js';
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { STAND, SUPER, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE } from './config.js';
+import { STAND, SUPER, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE, WOLF } from './config.js';
 import { SOLID, OBSTACLE, GIANT, DECK, HOOKABLE, nearestToRay, closestOnSegment } from './world.js';
 import { givenBack, hanging, onRope, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -611,7 +611,7 @@ export class Player {
     for (const giant of this.world.giants) {
       if (giant.dead || giant.pos.distanceTo(eye) > range + 14) continue;
       if (giant.perched && giant.eyeOpen) { const third = reach(giant, giant.point('eyes'), SNAP.neckMost, SNAP.neck, true); if (third && (!best || !best.neck || third.off < best.off)) { best = { ...third, neck: true }; continue; } } // the laser giant's open third eye
-      const neck = (giant.aloft || giant.beast || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
+      const neck = !(giant.beast && WOLF.oneHit) /* no spot on him is better than another, so the hook goes for all of him alike */ && (giant.aloft || giant.beast || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
       if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
       if (straight && straight.giant || best && best.neck) continue; // already on a giant
       for (const c of giant.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface

@@ -19,7 +19,7 @@ import { Wounds, Snowfall } from './art/effects.js';
 import { Burrow } from './art/burrow.js';
 import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
-import { CHOP, GIANT, TICK, HANDS, HOOK, RANK, STARE, SWINGS } from './config.js';
+import { CHOP, GIANT, TICK, HANDS, HOOK, RANK, STARE, SWINGS, WOLF } from './config.js';
 import { ARMOR } from './art/armor.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, Clods, stoodIn, DEEP, ROOF_DEEP } from './art/snow.js';
@@ -125,7 +125,7 @@ export class View {
   // Jumps to another moment of a run, for a replay: what's lying about is worked out from how the giants stand. Tracks in the snow stay. `holes` are the ones giants climbed out of, as [giant, seconds since].
   moment(game, holes = []) {
     this.sweep(); for (const [t, a] of this.giants) if (!game.giants.includes(t) || a.rank || a.bitten && !t.chipped) { a.dispose(); this.giants.delete(t); }
-    for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.update(t, 1, 0); if (t.beast) { a.broken = t.dead && t.deadFor > BEAST.lies; continue; } if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
+    for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.update(t, 1, 0); if (t.beast) { a.broken = t.dead && (WOLF.oneHit || t.deadFor > BEAST.lies); continue; } if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
     for (const b of this.burrows) b.dispose(); this.burrows = holes.map(([t, age]) => Object.assign(new Burrow(this.scene, t), { giant: game.giants.find((q) => q.id === t.id) || t, age })).filter((b) => b.stays || b.dispose());
   }
   drawn(t) { return t.rides ? Object.assign(new RiderArt(this.scene), { eye: this.camera.position }) : t.beast ? new WolfArt(this.scene) : t.aloft ? Object.assign(new HexArt(this.scene), { eye: this.camera.position }) : t.perched ? new StarerArt(this.scene, t.id) : new GiantArt(this.scene, t.kind ?? t.id, t.warrior); }
@@ -190,13 +190,13 @@ export class View {
   // The wolf: what comes off him flies the way the axes went, his body goes down and then to pieces, and a wall he runs into shakes the snow off.
   beastly(e, game, sweep, cross, way, pair) {
     const w = this.wounds, p = game.player, art = e.giant && this.giants.get(e.giant), out = e.point ? dir(e.point.clone().sub(e.giant.point('pelvis'))) : UP;
-    if (e.type === 'kill') { const rank = e.rank === 'returned' ? 'shattered' : e.rank; if (art) { art.rank = rank; if (/^[FH][LR]$/.test(e.part)) w.cutOff({ ...art.cutOff(e.part), out }, way, 6, sweep); else w.behead(art.cutOff('head'), rank === 'melted' ? 'iced' : rank, way, p.vel); } w.slice(e.point, sweep, { melted: 3, iced: 5, shattered: 7, pulverized: 8 }[rank] || 3, cross, pair); w.cut(e.point, way, { k: 0.9, chips: 22, chunks: 2, drops: 12, up: 2, speed: 18 }); return true; }
+    if (e.type === 'kill') { const rank = e.rank === 'returned' ? 'shattered' : e.rank; let at = e.point; if (art) { art.rank = rank; if (!WOLF.oneHit) w.behead(art.cutOff('head'), rank === 'melted' ? 'iced' : rank, way, p.vel); else if (!art.halves && !art.broken) at = art.split(e.giant, { sweep, eye: p.pos.clone().add(V(0, 0.3, 0)), along: p.vel.length() > 1 ? p.vel : V(0, 0, -1), vel: e.giant.vel.clone().multiplyScalar(0.55).addScaledVector(p.vel, 0.3).add(V(0, 2, 0)), world: game.world }); } w.slice(at, sweep, { melted: 3, iced: 5, shattered: 7, pulverized: 8 }[rank] || 3, cross, pair); w.cut(at, way, { k: 0.9, chips: 22, chunks: 2, drops: 12, up: 2, speed: 18 }); return true; }
     if (e.type === 'maim') { if (art && !art.off[e.part]) w.cutOff({ ...art.cutOff(e.part), out }, way, 6, sweep); w.cut(e.point, way, { k: 0.8, chips: 20, chunks: 3, drops: 18, up: 4, speed: 12 }); w.slice(e.point, sweep, 3, cross, pair); return true; }
     if (e.type === 'ram') { w.cut(e.point, e.dir, { k: 0.9, chips: 24, chunks: 2, drops: 0, up: 4, speed: 12 }); w.snow(e.point, 30, 3); w.ring(e.giant.pos, 10, 0.5); return true; }
     if (e.type === 'pawland') { w.snow(e.point, 16, 2); w.ring(e.point, 7, 0.35); return true; }
     return e.type === 'wolfbite';
   }
-  falls(t, a) { if (a.broken || !t.dead || t.deadFor < (['shattered', 'pulverized'].includes(a.rank) ? 0.22 : BEAST.lies)) return; a.broken = true; const v = t.vel.clone().multiplyScalar(0.5).add(V(0, 5, 0)); for (const k of ['breast', 'belly', 'rump']) this.limbBreak(t.joints[k].clone(), v, 1.6, this.game); this.wounds.snow(t.pos, 24, 3); }
+  falls(t, a) { if (a.broken || !t.dead || t.deadFor < (!a.halves && ['shattered', 'pulverized'].includes(a.rank) ? 0.22 : BEAST.lies)) return; a.broken = true; if (a.halves) { for (const o of a.halves.list) { this.limbBreak(o.mid.clone(), o.v.clone().multiplyScalar(0.5).add(V(0, 4, 0)), Math.min(2, o.r), this.game); this.wounds.snow(o.mid.clone(), 14, 2); } a.halves.clear(); return; } const v = t.vel.clone().multiplyScalar(0.5).add(V(0, 5, 0)); for (const k of ['breast', 'belly', 'rump']) this.limbBreak(t.joints[k].clone(), v, 1.6, this.game); this.wounds.snow(t.pos, 24, 3); }
 
   // What just happened, as things to see.
   react(e, game) {

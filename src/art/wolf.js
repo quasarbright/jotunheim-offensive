@@ -1,14 +1,14 @@
 // The frost wolf: his look and his bones. No rules, no moves.
 // He stands one unit tall at the shoulder and faces -z. The joints in PROWL and HUNT are poses to sculpt him in; in the game he's sculpted in REST and his bones move him.
 // Mike, 12-31, about the first two: "close, let's go for something more like this", with a picture of a hunched wolf: a huge spiky mane, his head carried low in front of it, a back that slopes down behind, thick forelegs and big paws.
-// Mike, 12-27: his head, his legs and his tail are what you cut. So the neck, the lower legs and the root of the tail are bare ice that glows like a giant's neck, and nothing else on him does.
+// Mike, 12-31: "The wolf also shouldn't have any visible weak spots, obviously, since it's now a one-hit kill." So there's fur all over him, and nothing on him glows but his eyes.
 import { THREE, V, clamp01, dir, lerp, rng } from '../math.js';
 import { Skin } from './body.js';
-import { poly, ice, spotColor } from './look.js';
+import { poly, ice } from './look.js';
 import { Rig } from './rig.js';
 
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), mix = (a, b, t) => a.clone().lerp(b, clamp01(t)), TAU = Math.PI * 2, W = { a: 1 }, X = V(1, 0, 0), UP = V(0, 1, 0);
-const SIDES = [-1, 1], INLAY = [C(0xd8f3ff), C(0xa5dcf2)], GLOW = spotColor('neckSpot', 1), LIT = spotColor('neckSpot', 0.75), EYE = new THREE.Color(1.7, 2.8, 2.9), DARK = C(0x0d1730);
+const SIDES = [-1, 1], INLAY = [C(0xd8f3ff), C(0xa5dcf2)], EYE = new THREE.Color(1.7, 2.8, 2.9), DARK = C(0x0d1730);
 
 // `spine`: middle of the body from the root of the tail to the front of the chest. Legs: joints from the top to the toes, as [x, y, z].
 export const HUNT = { spine: [[0.82, 0.62], [0.8, 0.42], [0.78, 0.16], [0.82, -0.1], [0.86, -0.34], [0.8, -0.56]], neck: [[0.82, -0.46], [0.84, -0.6], [0.85, -0.76]], head: [0.85, -0.8], aim: -0.3, jaw: 0.2,
@@ -49,7 +49,7 @@ export function joints(P) {
   return B;
 }
 
-// He comes with `bones` to turn, `parts`, and `cut(part)`: 'head', 'tail', 'foreL', 'foreR', 'hindL' and 'hindR' come off, and the glowing stump stays on 'body'.
+// He comes with `bones` to turn, `parts`, and `cut(part)`: 'head', 'tail', 'foreL', 'foreR', 'hindL' and 'hindR' come off, and the stump stays on 'body'.
 export function wolf(kind = 'frost', P = REST) {
   const K = KINDS[kind], fur = new Skin(['a']), hard = new Skin(['a']), rand = rng(5), rig = new Rig([fur, hard], joints(P)), part = (...a) => rig.part(...a), [PALE, LIGHT, MID, DEEP] = K.fur, at = (q) => V(0, q[0], q[1]);
   // One lock of fur: a wide, flat spike, darker at the root. `ink` is how much of the dark blue is in it.
@@ -63,17 +63,18 @@ export function wolf(kind = 'frost', P = REST) {
   const streak = (t, a) => { const b = Math.abs(a > Math.PI ? a - TAU : a), w = Math.sin(t * 15 + b * 3.1 + Math.sin(b * 4 + t * 6) * 0.9); return clamp01((w - 0.02) * 2.2) * clamp01((b - 0.3) * 3) * clamp01((2.6 - b) * 2) * clamp01((0.93 - t) * 9); };
   pipe(fur, P.spine.map(at), size, N, 12, (i, k) => mix(MID, k > 5 && k < 11 ? LIGHT : DEEP, 0.4));
 
-  // Neck: bare ice with the light in it. It shows between the mane and the back of his skull.
+  // Neck: short fur lying back over it, between the mane and his skull.
   const nk = P.neck.map(at), way = dir(nk[2].clone().sub(nk[0])), up = dir(way.clone().cross(X)).multiplyScalar(-1); if (up.y < 0) up.negate();
   part('body', 'chest', 'neck');
-  pipe(hard, [nk[0], nk[1], nk[2], nk[2].clone().addScaledVector(way, 0.05)], table([[K.neck * 0.95, K.neck, K.neck * 1.1], [K.neck, K.neck, K.neck * 1.15], [K.neck, K.neck * 0.82, K.neck * 1.05], [K.neck * 0.8, K.neck * 0.6, K.neck * 0.8]]), 12, 8, (i, k) => (k % 2 ? GLOW : LIT));
+  pipe(fur, [nk[0], nk[1], nk[2], nk[2].clone().addScaledVector(way, 0.05)], table([[K.neck * 0.95, K.neck, K.neck * 1.1], [K.neck, K.neck, K.neck * 1.15], [K.neck, K.neck * 0.82, K.neck * 1.05], [K.neck * 0.8, K.neck * 0.6, K.neck * 0.8]]), 12, 8, (i, k) => mix(MID, LIGHT, k % 2 ? 0.45 : 0.25));
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 13; i++) { const a = (i + (j % 2) * 0.5) / 13 * TAU, c = Math.cos(a), o = dir(X.clone().multiplyScalar(Math.sin(a)).addScaledVector(up, c)); spike(nk[0].clone().lerp(nk[2], 0.4 + j * 0.19).addScaledVector(o, K.neck * (c > 0 ? 0.86 : 1) * (1 - j * 0.04)), way.clone().negate().addScaledVector(o, 0.42), V(0, c < 0 ? -0.4 : 0.1, 1), 0.2 * (0.8 + rand() * 0.4), 0.05, o, lock((i * 3 + j) % 7 === 0 ? 0.6 : 0.12, 0.4 + rand() * 0.4)); }
 
   part('body', 'hips', 'belly', 'chest');
   // Coat: short and flat behind, longer over the ribs.
   for (const [t, n, len, lift] of [[0.03, 11, 0.22, 0.42], [0.12, 13, 0.25, 0.42], [0.21, 14, 0.27, 0.4], [0.3, 15, 0.28, 0.4], [0.39, 15, 0.3, 0.4], [0.48, 16, 0.32, 0.42], [0.57, 17, 0.35, 0.45]]) for (let i = 0; i < n; i++) { const a = (i + (Math.round(t * 9) % 2) * 0.5) / n * TAU, c = Math.cos(a), q = skinAt(t + (rand() - 0.5) * 0.05, a), low = Math.max(0, -c); spike(q.p.addScaledVector(q.out, -0.012), q.along.clone().negate().addScaledVector(q.out, lift + rand() * 0.15), V(0, 0.1 * c - low * 0.6, 1), len * (0.8 + rand() * 0.4) * (1 - low * 0.2), 0.05, q.out, lock(streak(t, a), 0.35 + rand() * 0.4)); }
   // Mane: long spikes that stand up off the hump, most on top and least under his chest.
   for (const [t, n, len, lift] of [[0.65, 18, 0.36, 0.5], [0.72, 19, 0.4, 0.58], [0.79, 20, 0.43, 0.68], [0.86, 21, 0.44, 0.82], [0.93, 21, 0.42, 1.0], [0.99, 18, 0.36, 1.25]]) for (let i = 0; i < n; i++) { const a = (i + (Math.round(t * 11) % 2) * 0.5) / n * TAU, c = Math.cos(a), q = skinAt(Math.min(0.995, t + (rand() - 0.5) * 0.04), a), top = clamp01(c * 0.7 + 0.45), low = Math.max(0, -c); spike(q.p.addScaledVector(q.out, -0.014), q.along.clone().negate().addScaledVector(q.out, lift * lerp(0.6, 1.1, top)), V(0, lerp(-0.7, 0.35, top), lerp(0.55, 1, top)), len * (0.75 + rand() * 0.5) * (1 - low * 0.2), 0.054, q.out, lock(streak(t, a), 0.35 + rand() * 0.6)); }
-  // The front edge of the mane stands round the bare neck like a collar.
+  // The front edge of the mane stands round the neck like a collar.
   for (let j = 0; j < 3; j++) for (let i = 0; i < 18; i++) { const a = (i + j * 0.5) / 18 * TAU, c = Math.cos(a), o = dir(X.clone().multiplyScalar(Math.sin(a)).addScaledVector(up, c)), rr = K.neck * (c < 0 ? 1.45 : 1.25); spike(nk[0].clone().lerp(nk[1], 0.1 + j * 0.31).addScaledVector(o, rr * (1 - j * 0.04)), o.clone().multiplyScalar(1.15).addScaledVector(way, -0.5 + j * 0.12), V(0, c < 0 ? -0.7 : 0.25, 0.8), (0.32 - j * 0.05) * (0.75 + rand() * 0.5), 0.05, o, lock((i * 5 + j * 3) % 9 < 2 && c < 0.8 ? 0.85 : 0.05, 0.5 + rand() * 0.4)); }
 
   for (const [set, front] of [[P.fore, true], [P.hind, false]]) SIDES.forEach((k, side) => {
@@ -81,7 +82,7 @@ export function wolf(kind = 'frost', P = REST) {
     const id = (front ? 'fore' : 'hind') + (k < 0 ? 'L' : 'R'), whole = () => part('body', `${id}_upper`, `${id}_lower`, `${id}_shank`), end = () => part(id, `${id}_shank`); whole();
     const coat = (i, q) => mix(DEEP, MID, (q % 2 ? 0.42 : 0.12) + (i > 8 ? 0.1 : 0));
     pipe(fur, [J[0].clone().add(V(-k * 0.08, 0.1, 0)), J[0], J[1], J[2], on(0.3)], table(front ? [z([0.05, 0.08, 0.07]), z([0.1, 0.15, 0.14]), z([0.102, 0.128, 0.125]), z([0.082, 0.088, 0.092]), z([0.07, 0.075, 0.077])] : [z([0.05, 0.08, 0.08]), z([0.09, 0.17, 0.15]), z([0.088, 0.125, 0.125]), z([0.056, 0.06, 0.07]), z([0.053, 0.056, 0.06])]), 10, 13, coat, { leg: true, out: (q) => (q % 2 ? 0.95 : 1.05) });
-    const w = front ? 0.066 : 0.054; pipe(hard, [on(0.2), on(0.42), on(0.72), on(0.9)], () => z([w, w * 1.05, w * 1.08]), 9, 6, (i, q) => (q % 2 ? GLOW : LIT), { leg: true }); // where he's cut
+    const w = front ? 0.066 : 0.054; pipe(fur, [on(0.2), on(0.42), on(0.72), on(0.9)], () => z([w, w * 1.05, w * 1.08]), 9, 6, (i, q) => mix(DEEP, MID, q % 2 ? 0.5 : 0.2), { leg: true });
     end(); pipe(fur, [on(0.7), on(0.9), J[3].clone().lerp(J[4], 0.35)], table([z([w * 1.1, w * 1.15, w * 1.2]), z([w * 1.3, w * 1.4, w * 1.4]), z([w * 1.45, w * 1.35, w * 1.4])]), 9, 4, (i, q) => mix(DEEP, MID, q % 2 ? 0.5 : 0.2), { leg: true });
     for (const low of [true, false]) { if (!low) whole(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, o = dir(X.clone().multiplyScalar(Math.sin(a)).addScaledVector(dir(shin.clone().cross(X)), Math.cos(a))); if (low) shard(fur, on(0.78).addScaledVector(o, w * 1.05 * L), shin.clone().negate().addScaledVector(o, 0.1), 0.02 + (i * 3 % 4) * 0.012, 0.018, 0.008, DEEP, MID, o.clone().cross(shin)); else shard(fur, on(0.26).addScaledVector(o, w * 1.05 * L), shin.clone().addScaledVector(o, 0.1), 0.045 + (i * 7 % 4) * 0.015, 0.02, 0.009, DEEP, MID, o.clone().cross(shin)); } } // ragged edges
     // Shaggy down to the elbow or the knee, and a fringe behind the forearm.
@@ -93,8 +94,8 @@ export function wolf(kind = 'frost', P = REST) {
     ball(0, 0.05, 0.088, 0.115, 0.2, pad); for (const c of [-1.5, -0.5, 0.5, 1.5]) { const f = Math.abs(c) > 1 ? 0.03 : 0; ball(c * 0.047, -0.05 + f, 0.03, 0.082, 0.14, pad); const o = spot(c * 0.05, 0.036, -0.1 + f), d = V(c * 0.09, -0.3, -1).applyQuaternion(turn); shard(hard, o, d, 0.125, 0.022, 0.026, C(0x2fb3d0), C(0x8fe6f5)); }
   });
 
-  // Tail: a bare glowing root, then a brush as thick as his haunches, swept up at the end.
-  { const c = curve(P.tail.map(at)), T0 = at(P.tail[0]); part('body', 'hips', 'tail1'); pipe(hard, [T0.clone().add(V(0, 0, -0.1)), T0, c.getPoint(0.12), c.getPoint(0.24)], () => [0.056, 0.056, 0.056], 9, 6, (i, q) => (q % 2 ? GLOW : LIT));
+  // Tail: a thin root, then a brush as thick as his haunches, swept up at the end.
+  { const c = curve(P.tail.map(at)), T0 = at(P.tail[0]); part('body', 'hips', 'tail1'); pipe(fur, [T0.clone().add(V(0, 0, -0.1)), T0, c.getPoint(0.12), c.getPoint(0.24)], () => [0.056, 0.056, 0.056], 9, 6, (i, q) => mix(MID, DEEP, q % 2 ? 0.3 : 0.7));
     part('tail', 'tail1', 'tail2', 'tail3', 'tail4'); pipe(fur, [0.18, 0.36, 0.55, 0.78, 0.95].map((t) => c.getPoint(t)), table([[0.05, 0.05, 0.05], [0.09, 0.09, 0.1], [0.11, 0.11, 0.12], [0.08, 0.08, 0.09], [0.01, 0.01, 0.01]]), 10, 8, (i, k) => mix(MID, DEEP, k % 2 ? 0.3 : 0.7));
     for (let j = 0; j < 8; j++) for (let i = 0; i < 11; i++) { const t = 0.24 + j * 0.092, a = (i + (j % 2) * 0.5) / 11 * TAU, d = c.getTangent(t), y = dir(d.clone().cross(X)), o = dir(X.clone().multiplyScalar(Math.sin(a)).addScaledVector(y, Math.cos(a))), fat = 0.09 * Math.sin(clamp01(0.25 + j / 7) * 2.6); spike(c.getPoint(t).addScaledVector(o, fat * 0.8), d.clone().addScaledVector(o, 0.85), d.clone().add(V(0, 0.4, 0)).addScaledVector(o, 0.25), (0.26 + 0.03 * j) * (0.75 + rand() * 0.5), 0.044, o, lock(j > 1 && j < 6 && (i + j) % 4 === 0 ? 0.85 : 0.08, 0.35 + j * 0.08)); } }
 
