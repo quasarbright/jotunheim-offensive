@@ -30,7 +30,7 @@
 @media (max-width: 374px) { .touch .tally { width: 158px; } .touch .top-right { width: 150px; } }
 @media (max-width: 345px) { #touch { --pad: 146px; --k: .84; } .touch #hud .tally { zoom: .7; } .touch #hud .top-right { width: 166px; } .touch #hud .top-right { right: calc(86px + env(safe-area-inset-right)); } .touch #burst { zoom: .7; } }
 /* The words on a hit stay clear of the runes and counts, which are at the top here. */
-@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #shout { top: 168px; } .touch #cutword { top: 158px; --u: clamp(.5px, .17vw, 1.1px); } }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #shout { top: 168px; } .touch #cutword { --u: clamp(.5px, .17vw, 1.1px); } }
 @media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #shout { top: 46px; } }
 /* and the bonuses share a line, so they stay above the buttons */
 .touch #cutword .under { white-space: nowrap; } .touch #cutword .bonuses { gap: 0 10px; padding: 0 10px; font-size: 13px; } .touch #cutword .bonuses .big { font-size: 15px; } .touch #cutword .bonuses span { white-space: nowrap; }
