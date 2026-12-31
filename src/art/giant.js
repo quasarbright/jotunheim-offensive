@@ -270,7 +270,6 @@ export class GiantArt {
   // You heaved at its fingers.
   tug() { this.heave = 1; }
   // A crack that runs out from a joint. Slots: 0 the neck, 1 the eyes, 2 the leg, 3 and 4 the hands.
-  zap(far, strong) { const z = this.material.userData.zap.value; if (strong > 0 && far > 0 && Math.random() < 0.35) z.y = Math.random() * 9; z.x = far; z.z = this.bind.neck.y; z.w = strong; this.zapped = strong; }
   crack(slot, joint, reach, time) { this.cracks[slot] = { at: this.bind[joint], reach, time, age: 0 }; }
   // Every limb gone and then the eyes: nothing comes off. Cracks run out of his eyes and all the way down him, the light in him climbs, and then he bursts (render.js).
   torture(t) { this.rank = 'tortured'; this.spots[SPOTS.indexOf('eyes')] = 0; this.crack(1, 'eyes', 34, RANK.torture * 0.92); this.still = {}; for (const k in t.local) this.still[k] = t.local[k].clone(); }
