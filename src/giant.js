@@ -763,6 +763,9 @@ export class Giant {
     }
     const to = aim.clone().sub(shoulder), back = V(x * 2.4, 1.6, 1.6).add(shoulder);
     const through = aim.clone().add(dir(V(-x * 0.8, 0, -0.5)).multiplyScalar(t > 0.5 ? 1.2 : -0.2));
+    if (a.spent) { // she was too fast to hold: he flings her off with an open hand, out to the side she goes, and his chest goes with it
+      const w = this.t - a.at, u = clamp01((w - 0.4) / 0.35), e = 1 - u * u * (3 - 2 * u); q.curl = -0.2 * e; q.twist = -x * 0.5 * e; q.pitch = lerp(q.pitch, 0.02, e); q.headYaw = -x * 0.6 * e; if (w < 0.4) { q['hand' + s] = shoulder.clone().add(V(x * 3.4, -0.6, -2.4)); handRate[s] = 0.34; } else handRate[s] = 0.1; return;
+    }
     if (t < 0.23) { q['hand' + s] = back; handRate[s] = 0.2; } else if (t < 0.7) { q['hand' + s] = through.addScaledVector(dir(to), -0.7); handRate[s] = 0.3; } else handRate[s] = 0.1;
   }
 }

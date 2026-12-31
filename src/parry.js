@@ -35,14 +35,14 @@ const meets = (t, p) => t.stage === 'fire' && t.lit < PARRY.window && !t.burned 
 // How long (s) till something can be sent back, below 0 while it can, or Infinity.
 export const spellDue = (t, p) => Witch.reaches(t.spell, p) - PARRY.window;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
-export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
+export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft ? t.coming : t.perched && !t.grand && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
 function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); game.emit('parry', { giant: t, point, way, ...more }); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.
 export function checkBeams(game) {
   const p = game.player;
   for (const t of game.giants) {
-    if (t.perched && !t.aloft && !t.dead) burnsOthers(game, t); if (t.back) burnsOn(game, t); if (t.back && (t.back.left -= TICK) <= 0) t.back = null; // it goes on from where she met it. Mike: "the start should be fixed in space"
+    if (t.grand) continue; if (t.perched && !t.aloft && !t.dead) burnsOthers(game, t); if (t.back) burnsOn(game, t); if (t.back && (t.back.left -= TICK) <= 0) t.back = null; // it goes on from where she met it. Mike: "the start should be fixed in space"
     if (!t.perched || t.aloft || t.dead || t.back || p.grabbed || p.frozen) { t.caught = null; continue; }
     // First her axes get to it, and that's when the picture stops. Then it goes back out, and only then does it hit anything. Mike: "the parry freeze frame should be at the moment of contact ... the moment your axe hits the projectile, not the moment that it hits them".
     if (!t.caught) { if (!parries(p) || !meets(t, p)) continue; t.caught = { in: Math.max(0, PARRY.strike - p.slash), met: false }; p.aimSlice(p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1)); }

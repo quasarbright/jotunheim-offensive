@@ -412,6 +412,7 @@ export const PLANTED = { at: V(0, -0.1, -0.3), way: V(0, -1, 0), edge: V(1, 0, 0
 
 const EMPTY = new THREE.BufferGeometry();
 const mix = (q, u, k) => { for (const n in u) if (u[n] && u[n].isVector3) q[n].lerp(u[n], k); else if (typeof u[n] === 'number') q[n] = lerp(q[n] || 0, u[n], k); };
+const UP3 = V(0, 1, 0);
 export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0, grip: {}, rate: null }; this.pose = rest(); this.phase = 0; this.windup = 0; this.cocked = [-1, -1]; this.ready = false; this.swing = -1; this.turn = 1;
@@ -462,6 +463,15 @@ export class PlayerArt {
     // It goes out of a wall at once, but turning straight back it's no faster than an arm could, or she'd shake between two ways out of a tight spot.
     let slow = false; ['hand', 'blade', 'foot', 'body'].flatMap((name) => K[name].map((v) => [v, (name === 'blade' ? 18 : 7) * dt])).forEach(([v, most], i) => { const by = v.clone().sub(last[i]), l = by.length(), went = (K.went ||= [])[i]; K.went[i] = by; if (l > most && went && went.dot(by) < 0) { v.copy(last[i]).addScaledVector(by, most / l); slow = true; } }); if (slow) { this.group.position.copy(pos0).add(K.body[0]); j = set(); }
     return j;
+  }
+  // Eaves stick out over the walls and she isn't solid with them, so shooting up past one she'd go through the wood. She's drawn swinging out round it: how far, along the wall's normal. Nothing about how she moves changes.
+  roundEave(p, pos, dt) {
+    const E = this.eave ||= { off: 0, n: V(), left: 9 }, w = p.wallRun || p.wallSlide, up = p.vel.y; if (w && p.wallNormal) { E.n.copy(p.wallNormal).setY(0).normalize(); E.left = 0; } else E.left += dt;
+    let want = 0; if (this.boards && dt && up > 4 && E.left < 1.2 && !p.grounded && !p.grabbed && !p.stun) {
+      const side = V(-E.n.z, 0, E.n.x), lead = up * 0.18, low = pos.y - 1.2, tall = 2.2 + lead, clear = (d) => [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.32], [0, -0.5]].every(([x, z]) => { const at = pos.clone().addScaledVector(E.n, d + z).addScaledVector(side, x).setY(low); return this.boards.hit(at, UP3, tall) === null; });
+      if (!clear(0)) { for (want = 0.2; want < 3.4 && !clear(want); want += 0.2); if (want >= 3.4) want = 0; }
+    }
+    const by = want - E.off; E.off += Math.sign(by) * Math.min(Math.abs(by), (by > 0 ? 5 + up * 0.6 : 5) * dt); return E.n.clone().multiplyScalar(E.off);
   }
   // Her boots land on those boards too, not in them.
   boots(n, shown, dt) {
@@ -562,7 +572,7 @@ export class PlayerArt {
         const d = this.joints[k].clone().applyQuaternion(was), l = d.length(); if (l < 0.1) continue; d.divideScalar(l); const hit = p.world.raycast(pos, d, l + 0.12, OBSTACLE); if (!hit) continue; const n = hit.normal, deep = (l + 0.12 - hit.dist) * -d.dot(n) - Math.max(0, want.dot(n)); if (deep > 0) want.addScaledVector(n, deep);
       }
       shy.lerp(want, 1 - Math.exp(-(want.lengthSq() > shy.lengthSq() ? 70 : 9) * dt)); pos.add(shy); }
-    rot.multiply(this.hang); this.shown = rot.clone(); this.group.position.copy(pos); this.group.quaternion.copy(rot); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x, 0, lean.z, 'XYZ')).invert(), wallAt = (x, y, z) => { const v = V(x, y, z).applyQuaternion(tilt); return v.set(v.x / 0.88, v.y + 0.08, v.z / 0.9); }, wallDir = (x, y, z) => V(x, y, z).applyQuaternion(tilt);
+    rot.multiply(this.hang); this.shown = rot.clone(); pos.add(this.roundEave(p, pos, dt)); this.group.position.copy(pos); this.group.quaternion.copy(rot); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x, 0, lean.z, 'XYZ')).invert(), wallAt = (x, y, z) => { const v = V(x, y, z).applyQuaternion(tilt); return v.set(v.x / 0.88, v.y + 0.08, v.z / 0.9); }, wallDir = (x, y, z) => V(x, y, z).applyQuaternion(tilt);
     const q = rest(), t = p.time; let run = clamp01(p.runSpeed / 10); let rate = 14, fast = 14, feet = 10;
     // Which way a slide takes her, as she faces: [ahead, to her right].
     if (p.sliding) { const v = flat(p.vel || V()); if (v.lengthSq() < 0.01) v.set(0, 0, -1); else v.normalize().applyQuaternion(rot.clone().invert()); const m = this.gliding ? 1 - Math.exp(-14 * dt) : 1, g = this.gliding || [0, 0]; this.gliding = [lerp(g[0], -v.z, m), lerp(g[1], v.x, m)]; } else this.gliding = null;

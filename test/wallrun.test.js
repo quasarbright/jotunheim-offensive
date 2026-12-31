@@ -97,6 +97,13 @@ test('Hook and forward held on a wall swing her round and back once, and then sh
     run(g, 250, (i) => { const s = p.vel.dot(a), way = Math.abs(s) > 3 ? Math.sign(s) : was; turns += +(was !== 0 && way !== was); was = way; if (i < 14) return { y: 1, look }; to ||= p.pos.clone().addScaledVector(a, 14).addScaledVector(n, -3).setY(p.pos.y + up); return { y: 1, look: i < 40 ? to.clone().sub(p.pos).normalize() : look, hooks: [true], reel: true }; });
     assert.ok(turns >= 1 && turns <= 2, `${v} ${up}: turned ${turns} times`); assert.ok(p.hooked && p.speed < 2, `${v} ${up}: still going at ${p.speed}`); }
 });
+// Mike, 12-31: "I held my grapple hook that whole time, and I was going to the right, but it kept pushing me to the left". Hooks all over the town, from any side.
+test('Hook and forward held anywhere in the town, she soon hangs by the hook instead of swinging left and right', () => {
+  let seed = 11, swings = 0, n = 0; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  while (n < 60) { const h = city.houses[Math.floor(rnd() * city.houses.length)], a = rnd() * 6.28, r = 8 + rnd() * 14, pos = V(h.x + Math.cos(a) * r, 3 + rnd() * 14, h.z + Math.sin(a) * r); if (city.world.raycast(V(pos.x, 60, pos.z), V(0, -1, 0), 61.5 - pos.y, 1)) continue; const hit = city.world.raycast(pos, V(h.x + (rnd() - 0.5) * 12, 2 + rnd() * 16, h.z + (rnd() - 0.5) * 12).sub(pos).normalize(), 60, 1); if (!hit || hit.dist < 6 || Math.abs(hit.normal.y) > 0.95) continue;
+    const g = fresh(pos), p = g.player, b = rnd() * 6.28, v = 10 + rnd() * 45; n++; p.vel.set(Math.cos(b) * v, rnd() * 10 - 3, Math.sin(b) * v); let was = null, turns = 0; run(g, 350, (i) => { const f = V(p.vel.x, 0, p.vel.z), l = f.length(); if (l > 4) { f.divideScalar(l); if (was && f.dot(was) < -0.5 && i > 150) turns++; was = f; } return { y: 1, reel: true, hooks: [true], look: hit.point.clone().sub(p.pos).normalize() }; }); swings += +(turns > 1); }
+  assert.ok(swings <= 5, `${swings} of ${n} still swinging after 3 s`);
+});
 test('Facing a wall, the keys run her any way over it but back: up, along and between, turning without letting go', () => {
   const m = RING[0].map((x, i) => (x + RING[1][i]) / 2), n = INWARD[0], hit = city.world.raycast(V(m[0], 8, m[1]).addScaledVector(n, 9), n.clone().negate(), 20, 1), foot = hit.point.clone().setY(0), right = V(n.z, 0, -n.x);
   const g = fresh(foot.clone().addScaledVector(n, 1).setY(3)), p = g.player; p.vel.copy(n).multiplyScalar(-10).setY(12); let off = 0; const go = [[0, 1, 0, 1], [1, 1, 1, 1], [1, 0, 1, 0], [1, 1, 1, 1], [0, 1, 0, 1], [1, 0, 1, 0], [1, 1, 1, 1]];

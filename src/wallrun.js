@@ -213,7 +213,8 @@ function runRoped(p, w, want, r, n, tow) {
   if (to !== null && !w.swung) { const d = r.clone().multiplyScalar(Math.cos(to)).setY(Math.sin(to)), most = Math.max(R.least, w.more), more = clamp((most - p.vel.dot(d)) / 4, 0, 1) * clamp01(1 + 4 * d.dot(tow)); p.vel.addScaledVector(d, R.gain * more * TICK); }
   // Turned round by the rope, not by her feet: the camera comes round with her, and she leans into it.
   const by = between(turn - before), quick = v > R.start && Math.abs(by) > R.round.turns * TICK; w.turn = turn; if (quick) { if (!w.swing) { w.swing = { side: Math.sign(by), done: 0 }; p.emit('wallswing'); } w.swing.done += Math.abs(by); w.swing.calm = 0; } else if (w.swing && (w.swing.calm += TICK) > 0.15) w.swing = null;
-  const along = p.vel.dot(r); if (Math.abs(along) > R.start) { w.first ??= Math.sign(along); const turned = Math.sign(along) !== w.first; if (w.turned && !turned) w.swung = true; w.turned = turned; } // run back the other way by the rope: the camera comes round
+  const along = p.vel.dot(r); if (Math.abs(along) > R.start) { w.first ??= Math.sign(along); w.turned = Math.sign(along) !== w.first; } // run back the other way by the rope: the camera comes round
+  const h = p.hooks[0], way = flat(p.vel), s = way.length(); if (s > R.round.slow) { way.divideScalar(s); if (h.way && way.dot(h.way) < -0.5) h.rounds++; h.way = way; } w.swung = h.rounds > 1; // the hook keeps count, so letting go of the wall for a moment doesn't start it over
   if (w.swung) p.vel.multiplyScalar(Math.exp(-R.round.tires * TICK)); // round and back again once is a swing. After that her feet stop her, or she'd go left and right with the camera following each time
   if (along * side < 0) w.hauled = true; // the rope's doing, so keys still held the old way don't brake her once it's let go
   Object.assign(w, { bent: true, k: 1, back: 0, braking: false, gone: 0, keys: '', free: w.swing ? R.round.free : w.free || 0 }); if (v >= w.more) w.more = 0;
@@ -224,7 +225,7 @@ function runOn(p, w, want, tow, ahead, n) {
   const set = (a, s) => p.vel.copy(r).multiplyScalar(s * Math.cos(a)).setY(s * Math.sin(a));
   if (onRope(p)) runRoped(p, w, want, r, n, tow);
   else {
-    w.swing = null; w.turned = w.swung = false; w.turn = w.first = undefined;
+    w.swing = null; w.turned = false; w.swung = false; w.turn = w.first = undefined;
     // She never turns round on the spot: pressing back brakes her, and only from a near stop can she go the other way.
     const side = want ? want.dot(r) : 0, way = Math.sign(along) || 1, face = facing(p, w, n), back = w.kind === 'side' && !!want && side * way < -0.5 && (!face || !tow && !w.on && p.input.y <= 0); if (Math.abs(along) > 0.3 * v) w.gone = way; if (!back) { w.keys = keys; w.back = 0; if (!(w.free > 0)) w.hauled = false; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
     w.braking = back && !w.hauled && w.back >= R.brake.look; if (w.braking) w.more = 0; if (v >= w.more) w.more = 0; if (back && tow && !w.hauled) { leave(p); return false; }

@@ -108,3 +108,10 @@ test('A warrior leaves the rope alone and goes for her as she flies by: caught w
   const slow = count(28), fast = count(48); assert.ok(slow.grabbed >= 6 && !slow.swat, JSON.stringify(slow)); assert.ok(fast.swat >= 5 && !fast.grabbed, JSON.stringify(fast));
   const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; t.roam = () => {}; t.alert = 100; const log = run(g, 90, () => { p.pos.set(0, 13, 66); p.vel.set(0, 0, 0); return { look: t.point('chest').sub(p.pos).normalize(), hooks: [true] }; }); assert.ok(!log.some((e) => e.type === 'attack'));
 });
+test('His hand never knocks her away without 0.6 s of his arm coming first, and then flings out to the side she goes', () => {
+  let n = 0; for (const v of [42, 50, 60]) for (const side of [-1, 1]) for (const off of [2.5, 3.5, 4.5]) {
+    const g = new Game(city, { giants: false, seed: n + 1 }), t = g.addGiant(V(0, 0, 100), 0, true), p = g.player; t.often = 0; t.alert = 100; t.angry = true; t.tryBite = () => false; p.reset(V(side * off, 12, 98 - v * 1.6)); let from = null, hit = null;
+    for (let i = 0; i < 130 && hit === null; i++) { p.vel.set(0, 0.13, v); g.tick(input(p, { look: V(0, 0, 1), eye: p.pos.clone() })); for (const e of g.events) { if (e.type === 'attack') from = i; if (e.type === 'stun' && e.kind === 'swat') hit = i; } g.events.length = 0; } if (hit === null) continue;
+    n++; assert.ok(hit - from >= 30, `${(hit - from) / 50} s at ${v}`); const s = t.attack.side, was = Math.abs(t.in(t.hand(s)).x); run(g, 14); const now = t.in(t.hand(s)); assert.ok(Math.abs(now.x) > Math.max(3.5, was - 0.5) && Math.sign(now.x) === (s === 'L' ? -1 : 1), `hand at ${now.x.toFixed(1)}, was ${was.toFixed(1)}`);
+  } assert.ok(n >= 6, `${n} knocks`);
+});
