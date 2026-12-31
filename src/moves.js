@@ -12,7 +12,8 @@ import { SEATS, roofSeats } from './starer.js';
 import { plainWall } from './wallrun.js';
 import { onFoot } from './player.js';
 import { V, clamp, clamp01, dir, rightOf } from './math.js';
-import { FREEZE, GRAVITY, STRUGGLE, SLASH } from './config.js';
+import { FREEZE, GRAVITY, PARRY, STRUGGLE, SLASH } from './config.js';
+import { inTime } from './parry.js';
 import { PLAN } from './town-plan.js';
 import { joint, INWARD, WALL_THICK } from './layout.js';
 
@@ -57,6 +58,8 @@ const shelter = (g, t) => { const p = g.player.pos, all = []; for (let x = -24; 
 // The witch over the street, already there, with a spell about to start.
 const near = (g) => { const t = g.aimAt, p = g.player, to = t.point('chest').sub(p.pos), d = to.length(); return !t.dead && d > 2.5 + Math.max(0, p.vel.clone().sub(t.vel).dot(to) / d) * 0.16; }; // holds the slash till she's almost in reach
 const witch = (g, at, wait = 0.1, stage = 'wait') => { const t = g.aimAt = g.addWitch(at); g.events.length = 0; t.here = 1; t.next(stage, wait); t.away = 99; return t; }, up = (g, spell = false) => { const t = g.aimAt, p = g.player; return dir((spell && t.spell && !t.spell.back ? t.spell.pos.clone() : t.point('chest')).sub(p.pos)); };
+// The valkyrie, `off` from you and about to cry out. `parry`: a slash as the spear gets to you.
+const rider = (g, off, wait = 0.2) => { const t = g.aimAt = g.addValkyrie(g.player.pos.clone().add(off)); g.events.length = 0; t.left = wait; t.seen = 1; return t; }, afoot = (g, x, z) => { const t = rider(g, V()); t.mounted = false; t.pos.set(x, 0, z); t.prevPos.copy(t.pos); t.next('hunt', 0.3); t.shift(); return t; }, meets = (g) => { const t = g.aimAt; return t.charging && inTime({ primed: false }, t.comes(g.player).due - PARRY.window); };
 const watch = (g, c, pos = V(-9, 1.03, 31)) => hero(g, c, pos, dir(V(0, 8, 4).sub(pos)));
 const RUN = { speed: 25, at: [[3.4, 164], [-3.4, 137], [3.4, 110], [-3.4, 83], [3.4, 56]] };
 const rest = () => keys(NORTH, { follow: false });
@@ -256,6 +259,11 @@ export const MOVES = [
   { id: 'g-low', name: 'Reaching for the ground', group: 'Giants Attacking', ...strikes('low', [-1, 1.2, 5.5]) },
   { id: 'g-neckSpot', name: 'Slapping its own neck', group: 'Giants Attacking', ...strikes('neckSpot', [-0.4, 14.3, -1.4]), cam: [2.6, 0.2, 22] },
   { id: 'g-kneelreach', name: 'Reaching while on its knee', group: 'Giants Attacking', ...strikes('grab', [-1, 9, 5.5], { ready: (t) => { t.hurtKnee('L'); t.go('kneel'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; } }), states: ['kneel', 'attack'] },
+  { id: 'ride-charge', name: 'The valkyrie cries out, charges, and her spear throws you', group: 'Giants Attacking', time: 5, on: 'hero', cam: [0.1, 0.1, 11], view: 'game', events: ['warcry', 'charge', 'speared', 'hurt'], set(g, c) { hero(g, c, V(2, 26, 190), NORTH, V(0, 13, -34)); rider(g, V(12, 4, -52)); }, act(g) { return keys(up(g)); } },
+  { id: 'ride-parry', name: 'Slash as her spear gets to you, and she comes off her horse', group: 'Kills and Cuts', time: 5, on: 'hero', cam: [0.1, 0.1, 9], view: 'game', events: ['warcry', 'charge', 'parry', 'unhorse', 'thrown'], set(g, c) { hero(g, c, V(2, 26, 190), NORTH, V(0, 13, -34)); rider(g, V(12, 4, -52)); }, act(g) { g.sent ||= meets(g); return keys(up(g), { slash: !!g.sent && (g.held = (g.held || 0) + 1) < 5 }); } },
+  { id: 'ride-horse', name: 'Hook her horse as she flies past: one slash and it breaks', group: 'Kills and Cuts', time: 4.6, on: 'hero', cam: [0.8, 0.15, 11], view: 'game', events: ['attach', 'unhorse', 'thrown'], set(g, c) { hero(g, c, V(7, 27, 170), NORTH, V(3, 14, -32)); const t = rider(g, V(4, 6, -42), 9); t.way.set(0.2, 0, -1).normalize(); t.next('away', 1.3); }, act(g) { const t = g.aimAt, p = g.player, on = t.mounted && g.time > 0.3, d = t.point('body', p.pos).distanceTo(p.pos); return keys(up(g), { hooks: [on], pull: on, snap: true, slash: on && d > 7 && d < 22 }); } },
+  { id: 'ride-foot', name: 'On foot she runs at you and charges, slower', group: 'Giants Attacking', time: 4.6, on: 'hero', cam: [0.4, 0.15, 11], view: 'game', events: ['warcry', 'charge', 'speared'], set(g, c) { hero(g, c, STREET(170), NORTH); afoot(g, 1, 128); }, act(g) { return keys(up(g)); } },
+  { id: 'ride-neck', name: 'Meet her spear on foot, then cut her neck while she’s down', group: 'Kills and Cuts', time: 5, on: 'hero', cam: [0.6, 0.15, 9], view: 'game', events: ['parry', 'thrown', 'kill'], set(g, c) { hero(g, c, STREET(170), NORTH); afoot(g, 1, 140); }, act(g) { const t = g.aimAt, p = g.player; g.sent ||= meets(g); if (!g.sent) return keys(up(g)); g.held = (g.held || 0) + 1; const to = t.point('neckSpot').sub(p.pos), d = to.length(), close = !t.dead && t.stage === 'down'; return keys(dir(to), { y: g.held > 5 && !t.dead ? 1 : 0, slash: g.held < 5 || close && d > 3.4 && d < 7 }); } },
   { id: 'witch-comes', name: 'A witch spins into the sky, waits, and gathers a star of ice', group: 'Giants Attacking', time: 5.4, on: 'hero', cam: [0.1, 0.1, 11], view: 'game', events: ['gather'], set(g, c) { hero(g, c, V(3, 1.03, 120), V(0, 0.25, -1).normalize()); g.aimAt = g.addWitch(V(0, 17, 82)); }, act(g) { return keys(up(g)); } },
   { id: 'witch-hit', name: 'Her spell hunts you down and costs a heart', group: 'Giants Attacking', time: 5.4, on: 'hero', cam: [0.1, 0.1, 11], view: 'game', events: ['gather', 'throw', 'spellhit', 'hurt'], set(g, c) { hero(g, c, V(3, 1.03, 120), V(0, 0.25, -1).normalize()); witch(g, V(0, 20, 72)); }, act(g) { return { ...keys(up(g)), x: g.time > 2.4 && g.time < 2.9 ? 1 : 0 }; } },
   { id: 'witch-parry', name: 'Parry the witch’s spell: any slash sends it where you aim, and at her it kills her', group: 'Kills and Cuts', time: 6, on: 'hero', cam: [0.1, 0.1, 9], view: 'game', events: ['throw', 'parry', 'kill'], set(g, c) { hero(g, c, V(2, 13, 165), V(0, 0.1, -1).normalize(), V(0, 19, -30)); witch(g, V(7, 38, 88), 1.1, 'gather'); }, act(g) { const s = g.spellMark(); g.sent ||= g.time > 1.3 && s.some((c) => c.now); return keys(up(g), { slash: !!g.sent && (g.held = (g.held || 0) + 1) < 5 }); } },
