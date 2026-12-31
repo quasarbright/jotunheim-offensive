@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
-import { Witch, hunt, ahead as leads } from '../src/witch.js';
+import { Witch, hunt } from '../src/witch.js';
 import { HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
@@ -91,20 +91,24 @@ test('However fast or wide you go by, the blades are on her when a cut lands', (
 test('A spell on its way only gets a mark while it’s off the screen, and one right at the edge doesn’t flicker', () => {
   const at = (x, y, z = 0.9) => V(x, y, z); for (const q of [at(0, 0), at(0.9, -0.9)]) assert.ok(inView(q)); for (const q of [at(1.1, 0), at(0, -1.2), at(0, 0, 1.4)]) assert.ok(!inView(q)); assert.ok(!inView(at(1.05, 0))); assert.ok(inView(at(1.05, 0), true)); });
 // Mike: "It also seems like the witch misses you so badly with the tracker. She shoots like below herself when you're right next to her."
-test('Close to her the spell leaves straight at you, never through her own body, and gets you if you go on as you were', () => {
+test('Close to her the spell leaves straight at you, never through her own body, and gets you if you hold still or come at her', () => {
   const rand = rng(5), clear = { raycast: () => null, blocked: () => false, collideSphere() {} }, moves = { still: () => V(), falling: () => V(0, -25, 0), swinging: (o) => V(-o.z, 0, o.x).normalize().multiplyScalar(30), 'coming at her': (o) => o.clone().normalize().multiplyScalar(-20) };
   for (const [how, move] of Object.entries(moves)) for (let k = 0; k < 24; k++) {
     const { g, t, p } = met(V(0, 150, 60)); t.world = clear; const a = k * 0.8, e = (rand() - 0.5) * 1.6, o = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(3 + 12 * k / 24), say = `${how}, ${o.length().toFixed(0)} m off`; p.pos.copy(t.point('chest')).add(o); p.prevPos.copy(p.pos); p.vel.copy(move(o)); t.next('gather', 0.001); t.tick(p, []); const s = t.spell, [c] = t.shape, way = dir(s.vel); assert.ok(s, say);
     assert.ok(way.angleTo(dir(p.pos.clone().sub(s.pos))) < 0.15, `${say}: aimed ${(way.angleTo(dir(p.pos.clone().sub(s.pos))) * 57.3).toFixed(0)} degrees off`); for (let d = 0; d < 3; d += 0.2) assert.ok(closestOnSegment(s.pos.clone().addScaledVector(way, d), c.a, c.b).distanceTo(s.pos.clone().addScaledVector(way, d)) > c.r, `${say}: through her`);
-    let hit = false; for (let i = 0; i < 100 && t.spell && !hit; i++) { p.prevPos.copy(p.pos); if (how !== 'coming at her' || p.pos.distanceTo(t.point('chest')) > 3) p.pos.addScaledVector(p.vel, 0.02); t.tick(p, []); hit = !!t.spell && t.touches(p); } assert.ok(hit, `${say}: missed`);
+    let hit = false; for (let i = 0; i < 100 && t.spell && !hit; i++) { p.prevPos.copy(p.pos); if (how !== 'coming at her' || p.pos.distanceTo(t.point('chest')) > 3) p.pos.addScaledVector(p.vel, 0.02); t.tick(p, []); hit = !!t.spell && t.touches(p); } if (['still', 'coming at her'].includes(how)) assert.ok(hit, `${say}: missed`);
   }
 });
 test('Even from right beside her a slash as she throws sends it back', () => {
   for (const d of [4, 7, 12]) { const m = met(OPEN, V(0, 0, -d)), { g, t, p } = m; t.next('gather', 0.05); let back = false; for (let i = 0; i < 40 && !back; i++) { if (t.stage === 'throw' && !p.attacking && !m.cut) { m.cut = true; swing(p); } back = hold(m, OPEN, 1, () => false, { look: dir(t.pos.clone().sub(OPEN)) }).some((e) => e.type === 'parry'); } assert.ok(back, `${d} m`); }
 });
+// Mike: "the ice tracker should always just get launched right at you, regardless of distance. No need to do the where you're going."
+test('Her spell is launched straight at you from any distance, however fast you go', () => {
+  for (const d of [8, 20, 40, 70, 110]) for (const v of [V(60, 0, 0), V(0, 0, 45), V(-30, 20, 30)]) { const { g, t, p } = met(V(0, 150, 60)); t.world = { raycast: () => null, blocked: () => false, collideSphere() {} }; p.pos.copy(t.point('chest')).add(V(0, -0.3, 1).normalize().multiplyScalar(d)); p.vel.copy(v); t.next('gather', 0.001); t.tick(p, []); const s = t.spell; assert.ok(s, `${d} m`); assert.ok(dir(s.vel).angleTo(dir(p.pos.clone().sub(s.pos))) < 0.02, `${d} m`); }
+});
 // Mike: "something is going for you, and then you make it hit a wall by running into the wall, but then quickly changing direction, and it can't turn that fast, so it just hits the wall".
-test('Flying at a wall with her spell behind you and turning away late sends it into the wall, and flying on in the open never shakes it', () => {
-  const chase = (go, gap, side, secs, wall) => { const p = V(-60, 20, 0), s = V(-60 - gap, 20, side), vel = dir(p.clone().sub(s)).multiplyScalar(HUNT.speed); for (let t = 0; t < secs; t += 0.02) { const v = go(p, t); p.addScaledVector(v, 0.02); if (wall) p.x = Math.min(p.x, -1); hunt(s, vel, leads(s, p, v), t, 0.02); if (s.distanceTo(p) < HEX.hit) return 'hit'; if (wall && s.x > 0) return 'wall'; } return 'lost'; };
+test('Flying at a wall with her spell behind you and turning away late sends it into the wall, and it gets you if you dawdle', () => {
+  const chase = (go, gap, side, secs, wall) => { const p = V(-60, 20, 0), s = V(-60 - gap, 20, side), vel = dir(p.clone().sub(s)).multiplyScalar(HUNT.speed); for (let t = 0; t < secs; t += 0.02) { const v = go(p, t); p.addScaledVector(v, 0.02); if (wall) p.x = Math.min(p.x, -1); hunt(s, vel, p, t, 0.02); if (s.distanceTo(p) < HEX.hit) return 'hit'; if (wall && s.x > 0) return 'wall'; } return 'lost'; };
   for (const v of [40, 50, 60]) for (const gap of [5, 10, 15]) for (const side of [-6, 0, 6]) { const end = chase((p) => (-p.x > v * 0.2 + 1 ? V(v, 0, 0) : V(0, 0, v)), gap, side, 5, true), at = `${v} m/s, ${gap} behind, ${side} off: ${end}`; assert.notEqual(end, 'hit', at); if (v < 60) assert.equal(end, 'wall', at); }
-  for (const v of [0, 5, 10, 15]) for (const turn of [0, 0.4]) for (const a of [0, 1.5, 3, 4.6]) assert.equal(chase((p, t) => V(Math.cos(a + turn * t), 0, Math.sin(a + turn * t)).multiplyScalar(v), 50, 0, HUNT.life, false), 'hit', `drifting at ${v}, ${a}, turning ${turn}`);
+  for (const v of [0, 5]) for (const turn of [0, 0.4]) for (const a of [0, 1.5, 3, 4.6]) assert.equal(chase((p, t) => V(Math.cos(a + turn * t), 0, Math.sin(a + turn * t)).multiplyScalar(v), 50, 0, HUNT.life, false), 'hit', `drifting at ${v}, ${a}, turning ${turn}`);
 });

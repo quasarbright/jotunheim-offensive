@@ -602,11 +602,11 @@ export class Player {
   // --- hooks ----------------------------------------------------------------------------------
   // A small help with aiming: close to a neck you can see, the hook goes for the neck, and just off a giant's body it goes for the body.
   snapAim(range) {
-    const { eye, look } = this.input, deg = THREE.MathUtils.degToRad, straight = this.world.raycast(eye, look, range, HOOKABLE); let best = null;
+    const { eye, look } = this.input, deg = THREE.MathUtils.degToRad, straight = this.beyond(eye, look, range); let best = null;
     const reach = (giant, spot, most, degrees, neck) => { // the hook must really be able to land there
-      const to = spot.clone().sub(eye), d = to.length(), along = to.dot(look); if (along < 3 || d > range || straight && !straight.giant && straight.dist < d * 0.6) return null; // aiming at something much closer means that
+      const to = spot.clone().sub(eye), d = to.length(), along = to.dot(look); if (along < 3 || d > range || spot.clone().sub(this.pos).dot(look) < -HOOK.back || straight && !straight.giant && straight.dist < d * 0.6) return null; // aiming at something much closer means that
       const off = to.clone().addScaledVector(look, -along).length(); if (off > Math.min(most, Math.tan(deg(degrees)) * along) * (this.snappedTo === giant && this.snappedNeck === !!neck ? SNAP.keep : 1)) return null; // what it already holds keeps it a little longer
-      const hit = this.world.raycast(eye, dir(to), range, HOOKABLE); return hit && hit.giant === giant ? { hit, off } : null;
+      const hit = this.beyond(eye, dir(to), range); return hit && hit.giant === giant ? { hit, off } : null;
     };
     const wall = !!straight && !straight.giant, most = wall ? SNAP.wallMost : SNAP.bodyMost, wide = wall ? SNAP.wall : SNAP.body; // a building in reach under the crosshair is probably what you want
     for (const giant of this.world.giants) {
@@ -628,7 +628,7 @@ export class Player {
     const range = this.hookRange(input.look);
     const snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.giant; this.snappedNeck = !!(snap && snap.neck);
     for (const aim of this.aim) {
-      const swept = this.sweptAim(range), hit = swept || snapped || this.world.raycast(input.eye, input.look, 500, HOOKABLE);
+      const swept = this.sweptAim(range), hit = swept || snapped || this.beyond(input.eye, input.look, 500);
       aim.ok = !!hit; aim.snapped = !!snapped && !swept;
       if (hit) { aim.point = hit.point; aim.giant = hit.giant || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; aim.convex = hit.convex; }
       aim.inRange = false;
@@ -639,13 +639,18 @@ export class Player {
     }
     this.aimed = { eye: input.eye.clone(), look: input.look.clone() };
   }
+  // What a line from the camera meets beyond her. The camera hangs behind her, so a post or a giant between the two is behind her back, and the hook never goes for it. Mike: "the hook grabbed behind me".
+  beyond(eye, look, range) {
+    const hit = this.world.raycast(eye, look, range, HOOKABLE), by = this.pos.clone().sub(eye).dot(look); if (!hit || hit.dist > by - HOOK.back) return hit;
+    const on = this.world.raycast(eye.clone().addScaledVector(look, by), look, range - by, HOOKABLE); return on && { ...on, dist: on.dist + by };
+  }
   // With the hook button held and nothing caught yet, the first thing in reach that the crosshair crossed since the last step, so something thin never slips by between two of them.
   // Mike: "what should happen is the next thing that is grappleable gets grappled".
   sweptAim(range) {
     const was = this.aimed, { eye, look, hooks } = this.input; if (!was || !hooks[0] || !this.heldHooks[0] || this.hooks[0].state !== 'idle') return null;
     const moved = eye.distanceTo(was.eye), turned = was.look.angleTo(look); if (moved > 5) return null; // the camera cut to somewhere else
     const n = Math.min(HOOK.sweep.most, Math.ceil((moved + turned * HOOK.sweep.at) / HOOK.sweep.gap));
-    for (let i = 1; i < n; i++) { const from = was.eye.clone().lerp(eye, i / n), hit = this.world.raycast(from, dir(was.look.clone().lerp(look, i / n)), range, HOOKABLE); if (hit && hit.point.distanceTo(this.pos) <= range) return hit; }
+    for (let i = 1; i < n; i++) { const from = was.eye.clone().lerp(eye, i / n), hit = this.beyond(from, dir(was.look.clone().lerp(look, i / n)), range); if (hit && hit.point.distanceTo(this.pos) <= range && dir(hit.point.clone().sub(eye)).dot(look) > HOOK.sweep.seen && hit.point.clone().sub(this.pos).dot(look) > -HOOK.back) return hit; }
     return null;
   }
 
