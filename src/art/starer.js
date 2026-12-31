@@ -20,6 +20,14 @@ export class StarerArt extends GiantArt {
     this.third = new ThirdEye(head, this.material); this.skull.add(this.third.group); on(whiskers(head), this.low);
     this.tails = [-1, 1].map((k) => { const t = tail(k), top = new THREE.Group(), low = new THREE.Group(); on(t.up, top); on(t.low, low); low.position.copy(t.knee); top.add(low); this.group.add(top); return { k, top, low }; });
   }
+  // Mike: "his head doesn't even rotate at all". On a wall he turns further than the numbers in his pose say, so his trunk and head are laid along his joints themselves: up along the bone, and square to his hips, his shoulders or his face.
+  get exact() { return true; }
+  exactly(j) {
+    const across = (q, a, b) => q[b].clone().sub(q[a]), face = (q) => { const up = across(q, 'neck', 'headTop'); return across(q, 'neck', 'eyes').cross(up); };
+    const lay = (up, side) => { const y = up.clone().normalize(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
+    const sides = (q) => ({ pelvis: across(q, 'hipL', 'hipR'), chest: across(q, 'shoulderL', 'shoulderR'), head: face(q) }), now = sides(j), was = sides(this.bind); for (const q of [now, was]) q.neck = q.chest.clone().normalize().add(q.head.clone().normalize());
+    for (const [n, a, b] of [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['neck', 'chest', 'neck'], ['head', 'neck', 'headTop']]) this.body.bones[n].matrix.compose(j[a], lay(across(j, a, b), now[n]).multiply(lay(across(this.bind, a, b), was[n]).invert()), new THREE.Vector3(1, 1, 1));
+  }
   update(t, alpha, dt) {
     super.update(t, alpha, dt); if (this.halves) return; const now = t.time; this.third.open(t.eye.open, t.eye.power); this.lids.geometry.boundingBox || this.lids.geometry.computeBoundingBox(); const top = this.lids.geometry.boundingBox.max.y, down = t.shut || 0; this.eyes.visible = down < 0.99; this.lids.visible = down > 0.01; this.lids.scale.y = Math.max(0.01, down); this.lids.position.y = top * (1 - down); // his own lids come down slowly over the light
     // The beard hangs straight down from the chin whichever way the head tips, and swings a little late.
