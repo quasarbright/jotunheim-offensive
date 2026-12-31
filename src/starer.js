@@ -4,7 +4,7 @@
 import { V, clamp, clamp01, dir } from './math.js';
 import { Giant, BUILDS, restPose, rotY, solvePose, toFace } from './giant.js';
 import { closestOnSegment } from './world.js';
-import { CLIMB, blend, dangle, fallTime, falling, gait, onWall, over } from './climb.js';
+import { CLIMB, blend, dangle, fallTime, falling, gait, onWall, over, EAVE } from './climb.js';
 import { RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK } from './layout.js';
 import { GIANT, HEAD, STARE, TICK, PARRY } from './config.js';
 
@@ -27,7 +27,11 @@ export class Starer extends Giant {
     const f = V(-Math.sin(seat.yaw), 0, -Math.cos(seat.yaw)); this.yaw = this.prevYaw = Math.atan2(f.x, f.z); this.pos.copy(seat.at).addScaledVector(f, seat.run + CLIMB.off).setY(0); this.prevPos.copy(this.pos); this.slope = 0; this.left = 2.2; this.wall = { stage: 'grab', t: 0, n: 0, from: 8.4, first: 8.4, h: 8.62, seat, wait: false, mix: null, look: { yaw: 0, up: 0, roll: 0 } }; this.head = [0, 0, 0]; this.spin = [0, 0, 0]; this.sit(TICK); this.prevLocal = this.local; return this;
   }
   // How far a whole stride takes him: big ones, a little less so that the last hold is just under the edge.
-  get stride() { const w = this.wall; if (w.limp || this.footless.L || this.footless.R) return CLIMB.limp.step; const far = w.seat.top - 1.2 - CLIMB.up - w.first, many = Math.max(1, Math.ceil(far / (CLIMB.step / 2) - 0.05)); return clamp(2 * far / many, 5, CLIMB.step); }
+  get stride() { const w = this.wall; if (w.limp || this.footless.L || this.footless.R) return CLIMB.limp.step; const far = this.ledge - 1.4 - CLIMB.up - w.first, many = Math.max(1, Math.ceil(far / (CLIMB.step / 2) - 0.05)); return clamp(2 * far / many, 5, CLIMB.step); }
+  // The underside of what's over the wall: a roof's eaves stick out and hang lower than the wall is high. His fingers stay under it until he reaches round it.
+  get ledge() { const s = this.wall.seat; return s.slope ? s.top - EAVE.out * s.slope - 0.25 : s.top + 0.2; }
+  // A house no taller than he is needs no climbing: he takes hold of the eaves from the ground.
+  get short() { return this.ledge - 1.4 - CLIMB.up < this.wall.first - 0.1; }
   get climbing() { return !!this.wall && ['grab', 'climb', 'hang'].includes(this.wall.stage); }
   // Whether he holds still enough to shoot: never while he moves. Mike: "He shouldn't be able to move, like walk around or anything when he is lasering you."
   get steady() { const w = this.wall; return !w || w.stage === 'hang' && w.t > 1.2 || w.stage === 'climb' && w.wait && w.n % 0.5 === 0; }
@@ -111,9 +115,9 @@ export class Starer extends Giant {
   }
   scale(dt) {
     const w = this.wall, limp = this.footless.L || this.footless.R, was = w.n; w.t += dt; if (w.mix && (w.mix.t += dt) >= w.mix.time) w.mix = null; const grip = (s, k = 1) => this.emit('grip', { k, point: this.point((k < 1 ? 'toe' : 'fingers') + s) });
-    if (w.stage === 'grab') { if (w.t >= CLIMB.grab) { grip('L'); grip('R'); w.stage = 'climb'; w.t = 0; } }
+    if (w.stage === 'grab') { if (w.t >= CLIMB.grab) { grip('L'); grip('R'); w.stage = 'climb'; w.t = 0; if (this.short) { w.h = this.local.pelvis.y; this.to('over', 0.5); } } }
     else if (w.stage === 'climb') {
-      const at = (n) => n % 0.5 === 0; if (at(w.n)) { if (w.wait || this.stage !== 'rest') return; if (gait(w.from, w.n, limp, this.stride).h + CLIMB.up + 0.9 >= w.seat.top) { w.h = this.local.pelvis.y; return this.to('over', 0.5); } if (w.limp !== limp) { w.from = gait(w.from, w.n, w.limp, this.stride).h - gait(0, w.n, limp, this.stride).h; w.limp = limp; this.mixIn(0.6); } }
+      const at = (n) => n % 0.5 === 0; if (at(w.n)) { if (w.wait || this.stage !== 'rest') return; if (gait(w.from, w.n, limp, this.stride).h + CLIMB.up + (limp ? 3.5 : 1.6) >= this.ledge) { w.h = this.local.pelvis.y; return this.to('over', 0.5); } if (w.limp !== limp) { w.from = gait(w.from, w.n, w.limp, this.stride).h - gait(0, w.n, limp, this.stride).h; w.limp = limp; this.mixIn(0.6); } }
       const next = Math.floor(w.n * 2 + 1) / 2, n = Math.min(next, w.n + dt / (limp ? CLIMB.limp.beat : CLIMB.beat)); w.n = next - n < 1e-6 ? next : n; w.h = gait(w.from, w.n, limp, this.stride).h; for (const [u, s, k] of [[0.36, 'R', 1], [0.46, 'R', 0.5], [0.86, 'L', 1], [0.96, 'L', 0.5]]) { const x = Math.floor(was) + u; if (was < x && w.n >= x && (k === 1 || !this.footless[s])) grip(s, k); }
     } else if (w.stage === 'hang') { if (this.injured.L <= 0 && this.injured.R <= 0 && this.stage === 'rest') { const up = w.at.y, S = this.stride; w.limp = limp; w.n = w.held === 'L' ? 0 : 0.5; w.from = w.held === 'L' ? up - CLIMB.up : up - CLIMB.up - S / 2; w.from += up - gait(w.from, w.n, limp, this.stride)[w.held].y; w.wait = false; this.to('climb', 0.9); } }
     else if (w.stage === 'fall') { if (w.t >= w.land) { w.stage = 'lie'; this.emit('drop', { points: ['pelvis', 'chest', 'headTop'].map((k) => this.point(k).setY(0)), k: 1, fall: true }); } }
@@ -128,12 +132,12 @@ export class Starer extends Giant {
     const w = this.wall, B = this.build, legs = { L: !this.footless.L, R: !this.footless.R }, look = this.target && this.stage !== 'rest' ? rotY(this.target.clone().sub(this.joints.eyes), -this.yaw) : null, L = CLIMB.look; let want = { yaw: 0, up: w.stage === 'climb' && !w.wait ? 0.55 : 0.2 };
     if (look) { let a = Math.atan2(-look.x, -look.z); if (Math.abs(a) > 2.5) a = Math.abs(a) * Math.sign(this.head[0] || a); want = { yaw: clamp(a, -L.side, L.side), up: clamp(Math.atan2(look.y, Math.hypot(look.x, look.z)), -L.down, L.up) }; }
     [[want.yaw, STARE.turn], [-want.up, STARE.turn], [-want.yaw * 0.12, STARE.turn]].forEach(([to, most], i) => { this.spin[i] = clamp(this.spin[i] + ((to - this.head[i]) * 7 - this.spin[i] * 5) * dt, -most, most); this.head[i] += this.spin[i] * dt; }); const face = { yaw: this.head[0], up: -this.head[1], roll: this.head[2] };
-    let j; const stay = () => onWall(B, gait(w.from, w.n, w.limp, this.stride), face, { legs, time: this.time, effort: 0 });
+    let j; const stay = () => this.short ? over(B, 8.62, w.seat.top, w.seat.slope, w.seat.run, 0) : onWall(B, gait(w.from, w.n, w.limp, this.stride), face, { legs, time: this.time, effort: 0 });
     if (w.stage === 'grab') { const p = { ...restPose(B), arms: { L: null, R: null }, brow: 2.62 }; j = blend(solvePose(p), stay(), smooth(w.t / CLIMB.grab)); }
     else if (w.stage === 'climb') { const g = gait(w.from, w.n, w.limp, this.stride); j = onWall(B, g, face, { legs, time: this.time, effort: g.work, sag: w.sag = (w.sag || 0) + ((w.wait && w.n % 0.5 === 0 ? 0.55 : 0) - (w.sag || 0)) * (1 - Math.exp(-dt * 2.6)) }); }
     else if (w.stage === 'hang') j = dangle(B, w.held, w.at, w.t, face, { legs });
     else if (w.stage === 'fall' || w.stage === 'lie') j = falling(B, w.h, w.t, w.turn);
-    else if (w.stage === 'over') j = over(B, w.h, w.seat.top, w.seat.slope, w.seat.run, clamp01(w.t / CLIMB.over), this.time);
+    else if (w.stage === 'over') j = over(B, w.h, w.seat.top, w.seat.slope, w.seat.run, clamp01(w.t / CLIMB.over), this.time, this.short ? null : gait(w.from, w.n, w.limp, this.stride));
     else if (w.stage === 'turn') j = this.turning(clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 0.9)));
     if (w.mix) j = blend(w.mix.from, j, smooth(w.mix.t / w.mix.time)); this.local = j; this.refresh();
   }
