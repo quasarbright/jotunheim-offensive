@@ -24,7 +24,14 @@ test('One slash anywhere on him kills him, and what it met comes off', () => {
   for (const k of ['FL', 'FR', 'HL', 'HR', 'neckSpot']) { const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); g.cut(t, k, 30, 0); const e = g.events.find((x) => x.type === 'kill'); assert.ok(t.dead && e, k); assert.ok(!has(g.events, 'maim')); assert.equal(t.cut[k === 'neckSpot' ? 'head' : k], true); assert.ok(e.point.distanceTo(t.point(k)) < 1.5); assert.equal(g.kills, 1); }
   let met = 0; for (const z of [-1.5, 0, 1.5]) { const g = fresh(V(0, 3, 100)), p = g.player, t = wolf(g, V(0, 0, 100), Math.PI, false); t.go('stun'); t.settled(0); const back = t.joints.belly.clone(); p.reset(V(back.x - 9, back.y + 1.4, back.z + z)); p.vel.set(24, 0, 0); for (let i = 0; i < 60 && !t.dead; i++) { t.t = 0; const look = V(1, -0.05, 0).normalize(); p.vel.y = 0; g.tick(input(p, { look, eye: p.pos.clone(), slash: p.pos.x < back.x - 3 })); } met += t.dead; } assert.equal(met, 3, 'flying over his back');
 });
-test('A slash he met with his teeth does nothing more to him', () => { const g = street(), t = wolf(g, V(0, 0, 100)); g.player.pos.copy(t.joints.mouth).addScaledVector(t.h, 2); g.swing = { from: 0 }; g.maim(t, 'FL'); assert.ok(has(g.events, 'hurt') && !t.dead); g.player.pos.set(0, 1, 90); g.maim(t, 'HL'); g.cut(t, 'neckSpot', 30, 0); assert.ok(!t.dead); });
+// Mike: "I kept hearing the sound of me hitting something, like hitting an enemy, but then the wolf kept not dying. The wolf should be a one-shot anywhere on the body like the witch."
+test('From every side, whatever he’s doing, any part of him she reaches kills him', () => {
+  const sides = { front: V(0, 0, 1), behind: V(0, 0, -1), left: V(-1, 0, 0), right: V(1, 0, 0), above: V(0, 1, 0) }; let n = 0;
+  for (const act of ['run', 'crouch', 'leap', 'bite', 'howl', 'sniff', 'stun', 'skid', 'land', 'side']) for (const side in sides) for (const k of ['FL', 'FR', 'HL', 'HR', 'neckSpot']) {
+    const g = street(), t = wolf(g, V(0, 0, 100)); t.act = act; t.t = 0.3; if (act === 'leap') { t.air = true; t.left = 0.2; } g.player.pos.copy(t.joints.mouth).addScaledVector(sides[side], 2.5); g.swing = { from: 0 }; g.cut(t, k, 30, 0); n++;
+    assert.ok(t.dead && has(g.events, 'kill'), `${act}, ${side}, ${k}`); assert.ok(!has(g.events, 'dull') && !has(g.events, 'hurt')); }
+  assert.equal(n, 250);
+});
 test('With the switch off only his neck kills him, and a leg drops him', (c) => { WOLF.oneHit = false; c.after(() => { WOLF.oneHit = true; }); const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); for (const k of ['FL', 'HR']) { g.maim(t, k); assert.ok(!t.dead && t.cut[k]); } assert.equal(t.act, 'side'); assert.ok(t.floored, 'two legs off and he stays down'); g.cut(t, 'neckSpot', 30, 0); assert.ok(t.dead && t.cut.head); });
 test('Every wolf stays in the town, on something solid, however you fly', () => {
   const g = fresh(V(0, 30, 100)), all = [V(0, 0, 60), V(0, 0, 0), V(0, 0, -60)].map((at) => wolf(g, at)); g.hurt = () => {};
@@ -37,11 +44,15 @@ test('He keeps coming at someone flying fast through the town: five tries a minu
     for (let i = 0; i < 1500; i++) { const a = (i * 0.0075 + seed) * (seed % 2 ? 1 : -1), p = g.player, at = V(75 * Math.sin(a), 20 + 12 * Math.sin(a * 5), 90 + 75 * Math.cos(a)), v = at.clone().sub(p.pos).multiplyScalar(50); p.reset(at); if (v.length() < 90) p.vel.copy(v); run(g, 1); if (t.act !== was && ['bite', 'leap'].includes(t.act) && !t.bitten) tries++; was = t.act; ticks++; } }
   assert.ok(tries / (ticks / 3000) >= 5, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
 });
-// Mike: "it's completely trivial to just go up to him and chop his face off."
-test('Straight at his face with a slash and he bites first; dazed or down, his neck is open', () => {
-  const at = (set, speed, y) => { const g = fresh(V(0, y, 148)), p = g.player, t = wolf(g, V(0, 0, 120)); set(t); let missed = false; for (let i = 0; i < 220; i++) { const to = t.point('neckSpot', p.pos).sub(p.pos), d = to.length(), look = to.normalize(); if (i < 60 && !p.stun) p.vel.copy(look).multiplyScalar(speed); const log = run(g, 1, () => ({ look, eye: p.pos.clone(), y: 1, slash: d >= 4 + speed * 0.06 })); if (has(log, 'hurt')) return 'bitten'; if (has(log, 'kill')) return missed ? 'when he was open' : 'kill'; missed = ['skid', 'land', 'side'].includes(t.act); } return 'none'; };
-  let bitten = 0, all = 0; const ends = {}; for (const v of [8, 14, 20, 28, 35, 45, 55]) for (const y of [1.03, 6]) { all++; const end = at(() => {}, v, y); ends[end] = (ends[end] || 0) + 1; bitten += end === 'bitten'; } assert.ok(!(ends.kill > 1) && bitten / all >= 0.6, JSON.stringify(ends)); // slow, she can still get his flank as his leap goes past her, or his neck once he has missed
-  for (const v of [20, 28, 35]) assert.equal(at((t) => t.lose('FL'), v, 6), 'when he was open', `down, ${v} m/s`);
+test('However she flies past and slashes, no slash gets to him and leaves him alive', () => {
+  let kills = 0; for (let s = 1; s <= 120; s++) { const r = rng(s), g = new Game(city, { giants: false, seed: s }), p = g.player, w = new Wolf(city, V(0, 0, 100), r() * 6.28, rng(s)), a = r() * 6.28, v = 10 + r() * 50, miss = V(r() - 0.5, r() - 0.3, r() - 0.5).multiplyScalar(5), early = 0.05 + r() * 0.15; g.giants = [w]; w.hunting = true; p.reset(V(Math.sin(a) * 22, 2 + r() * 10, 100 + Math.cos(a) * 22)); let end = '';
+    for (let i = 0; i < 120 && !end; i++) { const to = w.joints.chest.clone().add(miss).sub(p.pos), d = to.length(), look = to.normalize(); if (i < 50 && !p.stun && d > 3) p.vel.copy(look).multiplyScalar(v); g.tick(input(p, { look, eye: p.pos.clone(), slash: d > 3 + v * early && i < 100 })); for (const e of g.events) { assert.notEqual(e.type, 'dull', `flight ${s}`); if (['kill', 'hurt'].includes(e.type)) end ||= e.type; } g.events.length = 0; } kills += end === 'kill'; }
+  assert.ok(kills > 60, `${kills}`);
+});
+test('Flown straight at with a slash, he either gets her first or dies: no slash hits him for nothing', () => {
+  const ends = {}; for (const v of [8, 14, 20, 28, 35, 45, 55]) for (const y of [1.03, 6]) for (const early of [0.04, 0.08, 0.14]) {
+    const g = fresh(V(0, y, 148)), p = g.player, t = wolf(g, V(0, 0, 120)); let end = ''; for (let i = 0; i < 220 && !end; i++) { const to = t.point('neckSpot', p.pos).sub(p.pos), d = to.length(), look = to.normalize(); if (i < 60 && !p.stun) p.vel.copy(look).multiplyScalar(v); const log = run(g, 1, () => ({ look, eye: p.pos.clone(), y: 1, slash: d >= 4 + v * early })); assert.ok(!has(log, 'dull')); end = has(log, 'kill') ? 'kill' : has(log, 'hurt') ? 'bitten' : ''; if (end) assert.equal(t.dead, end === 'kill'); } ends[end] = (ends[end] || 0) + 1; }
+  assert.ok(ends.kill >= 30, JSON.stringify(ends));
 });
 test('Slip past beside his jaws as he leaps and slash, and his head comes off', () => {
   let dead = 0, n = 0; for (const speed of [15, 25, 35, 45]) for (const side of [6, 10]) for (const y of [6, 14, 22]) {

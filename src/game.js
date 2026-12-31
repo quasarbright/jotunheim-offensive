@@ -234,7 +234,7 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
-    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
+    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.mounted || t.aloft && !t.rides) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // Whether a warrior's hand takes this cut instead of his neck: when it was in between as she got to it, also if she let go a little late. Past it, or round the side it isn't on, the neck is open.
@@ -283,16 +283,10 @@ export class Game {
     const t = w.t, p = this.player; if (!t || t.dead) return false;
     const to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); return w.near < 9 || ahead > 0 && ahead < 0.7 && to.addScaledVector(v, -ahead).length() < 4;
   }
-  // Her slash meets the wolf's teeth, and he has her unless she's just dashing.
-  fend(t) {
-    const p = this.player; this.swing.hit = true; this.swing.fended = t; t.contact = 0.4; for (const w of this.passes) if (w.t === t) w.used = true; this.emit('dull', { giant: t, point: t.joints.mouth.clone(), dir: dir(p.vel) }); if (t.act !== 'bite' && !t.air) { t.bitten = false; t.go('bite'); } this.emit('snarl', { point: t.joints.mouth.clone(), k: 1 });
-    if (!p.safe && p.canStun) this.bitten(t);
-  }
   bitten(t) { const p = this.player; t.bitten = true; t.cool = WOLF.fed; this.emit('wolfbite', { giant: t, point: p.pos.clone() }); this.knock('wolf', t, aside(t, p)); }
   // Any speed cuts. Speed only counts toward the score.
   cut(t, part, speed, off = null, more = false) { // `more`: another giant in the same swing, so she keeps looking at the first, and the swing on it
     const p = this.player, other = part === 'calfL' ? 'calfR' : 'calfL', heels = /^calf/.test(part) && (!t.down && this.passes.some((w) => w.t === t && w.part === other && this.time - w.at <= SLASH.late) ? [part, other] : null) || [part]; // a slash that reaches both heels takes both
-    if (t.beast && this.swing.fended === t) return; if (t.beast && part === 'neckSpot' && t.fends(p.pos)) return this.fend(t);
     if (t.beast && part !== 'neckSpot') { if (!more) p.aimSlice(t.point(part)); return this.maim(t, part, more); }
     const hit = /^wrist/.test(part) ? [part] : heels.filter((k) => this.take(t, k)); if (!hit.length) return; t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
     if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(t.point(part)); // the axes go through whatever broke
@@ -344,7 +338,7 @@ export class Game {
   met(t) { const p = this.player.pos; return t.parts.map((k) => ({ k, d: t.point(k, p).distanceTo(p) })).reduce((a, b) => (b.d < a.d ? b : a)).k; }
   // A wolf's leg or tail comes off.
   // With `WOLF.oneHit` it kills him instead, wherever it lands, and what it met is what comes off. Mike: "Maybe we should just make the wolf a one-hit kill like the witch."
-  maim(t, part, more = false) { if (t.dead) return; const s = this.swing; if (s.fended === t) return; /* he had this one in his teeth */ if (t.fends(this.player.pos)) return this.fend(t); /* nor his legs, past his teeth */ if (WOLF.oneHit) { if (t.fronts(this.player.pos)) return; s.hit = true; for (const w of this.passes) if (w.t === t) w.used = true; t.slain = part; return this.killGiant(t, this.player.speed, 0, false, more && !!s.paid); } if (t.cut[part] || !this.take(t, part)) return; const point = t.point(part), points = this.payCut(point, t); this.swing.hit = true; for (const w of this.passes) if (w.t === t && w.part === part) w.used = true; t.contact = Math.max(t.contact, 0.3); this.unhook(t, part); t.lose(part); this.player.earnRunes(); this.emit('maim', { more, part, points, giant: t, point, dir: dir(this.player.vel) }); }
+  maim(t, part, more = false) { if (t.dead) return; const s = this.swing; if (WOLF.oneHit) { /* from any side, his face too, whatever he's doing. Mike: "The wolf should be a one-shot anywhere on the body like the witch" */ s.hit = true; for (const w of this.passes) if (w.t === t) w.used = true; t.slain = part; return this.killGiant(t, this.player.speed, 0, false, more && !!s.paid); } if (t.cut[part] || !this.take(t, part)) return; const point = t.point(part), points = this.payCut(point, t); this.swing.hit = true; for (const w of this.passes) if (w.t === t && w.part === part) w.used = true; t.contact = Math.max(t.contact, 0.3); this.unhook(t, part); t.lose(part); this.player.earnRunes(); this.emit('maim', { more, part, points, giant: t, point, dir: dir(this.player.vel) }); }
   // A hook in something that isn't there any more lets go.
   unhook(t, part) { const h = this.player.hooks[0]; if (h.giant === t && (part === 'neckSpot' || h.bone === 'paw' + part)) this.player.releaseHook(0); }
   behind(t) { const from = this.player.pos, n = t.throat; return t.hand(t.coverSide).sub(n).dot(from.clone().sub(n)) < 0; } // whether his neck is nearer to her than the hand at it

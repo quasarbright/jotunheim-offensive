@@ -38,8 +38,7 @@ export class Wolf extends Giant {
   get wary() { return !this.dead && !this.floored && (this.hunting && ['run', 'crouch', 'bite', 'leap'].includes(this.act) && !(this.act === 'leap' && this.left < -0.12) || this.act === 'howl'); }
   get upright() { return this.act === 'crouch' && this.t >= POSE.crouch.rear; }
   snap() { this.bitten = false; this.go('bite'); this.emit('snarl', { point: this.joints.mouth.clone(), k: 1 }); }
-  // From the front only his neck can be got at past his teeth, in a leap or reared up: the rest of him is behind them.
-  fronts(from) { const { head, mouth } = this.joints; return this.wary && dir(mouth.clone().sub(head)).angleTo(dir(from.clone().sub(head))) < WOLF.face[0]; }
+  // She's in front of his jaws.
   fends(from) { const { head, mouth } = this.joints; return this.wary && dir(mouth.clone().sub(head)).angleTo(dir(from.clone().sub(head))) < WOLF.face[this.act === 'leap' || this.upright ? 1 : 0]; }
   go(act) { this.act = act; this.t = 0; }
 
