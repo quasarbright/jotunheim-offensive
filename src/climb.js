@@ -6,20 +6,24 @@ import { restPose, solvePose, reach, rotY } from './giant.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, mix = (a, b, k) => a + (b - a) * k, SIDES = [['L', -1], ['R', 1]];
 const spin = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }, back = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x, v.y * c - v.z * s, v.y * s + v.z * c); };
-// `off`: how far the middle of him is from the wall. `wide`, `apart`: how far out his hands and feet hold. `up`: how far over his hips a hand takes hold, with the arm nearly straight, well over his head. Mike: "let's make sure that his arms go like way above it so that they can reasonably be targeted".
-// `step`, `beat`: meters and seconds for a pull with each arm. `limp`: the same with no feet, on his arms alone. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall.
-export const CLIMB = { off: 2.75, wide: 2.5, apart: 1.45, up: 9.15, low: -8.1, step: 2.4, beat: 1.95, limp: { step: 1.8, beat: 2.8 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 1.9, look: { side: 1.95, down: 1.05, up: 0.9 } };
+// How he goes up is from a photo Mike sent, "this is more what climbing looks like": one arm nearly straight, holding far over his head, the other hand at shoulder height with the elbow out and down, the knee under the high arm up at his hip and turned out,
+// and the other leg long and straight under him. Then the same from the other side, nearly a third of his height further up: "Each stride of climbing should be much bigger".
+// `off`: how far the middle of him is from the wall. `wide`, `apart`: how far out his hands and feet hold. `up`: how far over his hips the high hand holds, with that arm nearly straight. `low`: how far under them the foot of the straight leg is.
+// `step`, `beat`: meters and seconds for a stride with each side. `limp`: the same with no feet, on his arms alone. `shift`: how far his hips go over toward the high hand, or with a minus over the straight leg. `sway`, `calm`: how long one swing on one hand takes, and how long till it's nearly gone. `gee`, `away`: how he falls, m/s² and m/s off the wall.
+export const CLIMB = { off: 2.75, wide: 2.95, apart: 1.95, up: 8.95, low: -8.05, step: 9.4, beat: 4.4, shift: -0.6, limp: { step: 5.2, beat: 4 }, grab: 1.1, sway: 4.2, calm: 5.5, gee: 17, away: 3.4, slip: 0.4, over: 5.8, turn: 1.9, look: { side: 1.95, down: 1.05, up: 0.9 } };
 const HOLD = -(CLIMB.off - 0.5), TOE = -(CLIMB.off - 1.75);
 
-// Where his hands, feet and hips are after `n` pulls (a whole one is both arms), from the height `from` his hips had. One hand and the other foot move at once: they let go, reach up and take hold, and only then does the weight come up after them.
-export function gait(from, n, limp = false) {
-  const S = limp ? CLIMB.limp.step : CLIMB.step, whole = Math.floor(n), u = n - whole, half = (a) => smooth((u - a) / 0.3), pull = (a) => smooth((u - a) / 0.36) ** 1.2, base = from + whole * S, rise = (S / 2) * (pull(0.14) + pull(0.64));
-  const at = (k, one, two) => { const g = half(k); return { y: base + (one + S * g), out: Math.sin(g * Math.PI) * two }; }, up = CLIMB.up;
-  return { h: base + rise, R: at(0, up - S / 2, 1.1), L: at(0.5, up, 1.1), l: at(0.02, CLIMB.low - S / 2 + S * 0.55, 0.7), r: at(0.52, CLIMB.low + S * 0.55, 0.7), lean: 0.07 * (half(0) * (1 - pull(0.14)) - half(0.5) * (1 - pull(0.64))), work: Math.max(pull(0.14) * (1 - pull(0.14)), pull(0.64) * (1 - pull(0.64))) * 4 };
+// Where his hands, feet and hips are after `n` strides (a whole one is both sides), from the height `from` his hips had. At 0 his left hand is the high one and his left foot the high one, at a half it's the right ones.
+// He stands up on the high foot and pulls on the high hand, both of them still, and as his weight comes up the other hand goes past it to the next hold, and the leg that was straight comes up last. `S`: how long this climb's strides are.
+export function gait(from, n, limp = false, S = limp ? CLIMB.limp.step : CLIMB.step) {
+  const whole = Math.floor(n), u = n - whole, H = S / 2, base = from + whole * S, second = u >= 0.5, v = second ? u * 2 - 1 : u * 2, on = (a, b) => smooth((v - a) / (b - a)), h = base + (second ? H : 0) + H * on(0.06, 0.8), up = CLIMB.up;
+  const go = (a, b, out) => { const g = on(a, b); return [g, Math.sin(g * Math.PI) * out]; }, [hand, off] = go(0.16, 0.76, 1.3), [foot, clear] = go(0.22, 0.95, 0.9), still = (y) => ({ y, out: 0, go: 0 }), b2 = base + (second ? H : 0), high = still(b2 + up), low = { y: b2 + up - H + S * hand, out: off, go: hand };
+  const stay = still(b2 + CLIMB.low + H), step = { y: b2 + CLIMB.low + S * foot, out: clear, go: foot }, lean = (second ? 1 : -1) * (1 - 2 * on(0.1, 0.8)); // toward the hand that's high
+  return { h, R: second ? high : low, L: second ? low : high, r: second ? stay : step, l: second ? step : stay, lean, work: 4 * on(0.06, 0.8) * (1 - on(0.06, 0.8)) };
 }
 // His legs, knees out to the sides so they never go into the wall. `flat`: 1 when a foot's toes dig in, 0 when it dangles.
 function leg(j, s, k, foot, B, dug, turn = null) {
-  const pole = turn ? turn(V(k * 0.35, 0, -1)) : V(k, 0.15, -0.35), l = reach(j['hip' + s], foot, B.thigh, B.shin, pole), end = l.end, way = turn ? turn : (v) => v; j['knee' + s] = l.mid; j['ankle' + s] = end; j['calf' + s] = l.mid.clone().lerp(end, 0.7).add(way(V(0, 0, 0.45)));
+  const pole = turn ? turn(V(k * 0.35, 0, -1)) : V(k, 0.75, -0.3), l = reach(j['hip' + s], foot, B.thigh, B.shin, pole, 0.12), end = l.end, way = turn ? turn : (v) => v; j['knee' + s] = l.mid; j['ankle' + s] = end; j['calf' + s] = l.mid.clone().lerp(end, 0.7).add(way(V(0, 0, 0.45)));
   j['heel' + s] = end.clone().add(way(V(0, mix(0.35, -0.25, dug), mix(0.35, 0.5, dug)))); j['toe' + s] = end.clone().add(way(V(k * 0.35, mix(-1.35, 0.1, dug), mix(-0.75, -1.35, dug))));
 }
 // A hand lies up the wall with its fingers dug in. `off`: 1 while it's on its way.
@@ -30,10 +34,12 @@ function face(p, look) { p.twist = clamp(look.yaw * 0.22, -0.4, 0.4); p.headYaw 
 
 // On the wall with both hands: `g` is what gait() says. `legs` false: his feet are gone, and what's left of his legs hangs.
 export function onWall(build, g, look, { legs = { L: true, R: true }, time = 0, effort = 0, sag = 0 } = {}) {
-  const p = start(build), B = build.BODY, breath = Math.sin(time * 1.5); p.pelvisY = g.h - sag + 0.06 * breath; p.pelvisX = -g.lean * 3; p.pelvisZ = legs.L || legs.R ? 0 : -0.25; p.pitch = 0.04 + 0.05 * effort; p.roll = g.lean; face(p, look); p.twist *= 0.9;
-  for (const [s, k] of SIDES) p['hand' + s].set(k * CLIMB.wide, g[s].y, HOLD + g[s].out); const j = solvePose(p); for (const [s] of SIDES) hold(j, s, B, g[s].out / 1.1);
-  for (const [s, k] of SIDES) { const f = g[s.toLowerCase()], hang = Math.sin(time * 1.5 + k) * 0.18; leg(j, s, k, legs[s] ? V(k * CLIMB.apart + p.pelvisX * 0.3, f.y, TOE + f.out) : j['hip' + s].clone().add(V(k * 0.25 + hang * 0.6, -7.6, -0.2 + hang)), B, legs[s] ? 1 : 0); } return j;
+  const p = start(build), B = build.BODY, breath = Math.sin(time * 1.5), feet = legs.L || legs.R; p.pelvisY = g.h - sag + 0.06 * breath; p.pelvisX = g.lean * CLIMB.shift; p.pelvisZ = feet ? -0.55 : -0.25; p.pitch = feet ? -0.05 + 0.13 * effort : 0.04 + 0.05 * effort; p.roll = -g.lean * 0.1; face(p, look); p.twist = p.twist * 0.9 + (feet ? g.lean * 0.1 : 0); // hips in, back a little arched
+  for (const [s, k] of SIDES) p['hand' + s].set(k * CLIMB.wide, g[s].y, HOLD + g[s].out); const j = solvePose(p); for (const [s, k] of SIDES) { bend(j, s, k, B); hold(j, s, B, g[s].out / 1.3); }
+  for (const [s, k] of SIDES) { const f = g[s.toLowerCase()], hang = Math.sin(time * 1.5 + k) * 0.18; leg(j, s, k, legs[s] ? V(k * CLIMB.apart, f.y, TOE + f.out) : j['hip' + s].clone().add(V(k * 0.25 + hang * 0.6, -7.6, -0.2 + hang)), B, legs[s] ? 1 : 0); } return j;
 }
+// The elbow of a hand that holds at shoulder height or under it points out and down. One that holds far up goes out to the side, only a little bent.
+function bend(j, s, k, B) { const sh = j['shoulder' + s], at = j['wrist' + s], lift = clamp01((at.y - sh.y - 0.5) / 4), a = reach(sh, at, B.upperArm, B.foreArm, V(k * mix(0.75, 1, lift), mix(-1.6, -0.25, lift), mix(0.5, 0.35, lift)), 0.05); j['elbow' + s] = a.mid; j['wrist' + s] = a.end; j['hinge' + s] = dir(a.mid.clone().sub(sh).cross(a.end.clone().sub(a.mid))); }
 // Hanging from one hand (`s`, held at `at`), `t` seconds after the other one went. He drops onto that arm, his weight swings under it, slowly, and comes to rest.
 export function dangle(build, s, at, t, look, { legs = true, from = 0 } = {}) {
   const p = start(build), B = build.BODY, k = s === 'R' ? 1 : -1, o = k > 0 ? 'L' : 'R', w = (Math.PI * 2) / CLIMB.sway, fade = Math.exp(-t / CLIMB.calm * 1.6), first = -k * 0.3, a = first * fade * Math.cos(w * t) + 0.022 * Math.sin(w * t) * (1 - fade), late = first * fade * Math.cos(w * (t - 0.35)) + 0.022 * Math.sin(w * (t - 0.35)) * (1 - fade);
