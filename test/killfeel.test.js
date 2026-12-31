@@ -1,0 +1,8 @@
+// What a kill does to the picture and the ear. Mike: "Kills feel a little bit unsatisfying right now."
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { ChaseCamera } from '../src/camera.js'; import { RANK } from '../src/config.js'; import { fresh, V } from './help.js';
+const kick = (k, calm = false) => { const g = fresh(V(0, 30, 60)), c = new ChaseCamera(g.world), p = g.player; c.calm = calm; c.reset(p.pos, 0, -0.1); for (let i = 0; i < 40; i++) c.tick(p); c.draw(p, p.pos, 1, 1 / 60); const from = c.position.clone(), out = []; if (k) c.hit(p, k); for (let i = 0; i < 60; i++) { c.draw(p, p.pos, 1, 1 / 60); out.push(c.position.distanceTo(from)); } return out; };
+test('Every kill drags the picture along with the axes at once, and it is back within a second', () => { for (const rank of ['melted', 'iced', 'shattered', 'pulverized']) { const d = kick(RANK.hit[rank]); assert.ok(Math.max(...d.slice(0, 4)) > 0.25, `${rank}: ${Math.max(...d.slice(0, 4))}`); assert.ok(Math.max(...d) < 1.2); assert.ok(d.at(-1) < 0.06, `${rank} ends ${d.at(-1)} off`); } });
+test('A better kill never hits softer', () => { const r = ['killed', 'melted', 'iced', 'shattered', 'pulverized'].map((k) => RANK.hit[k]); for (let i = 1; i < r.length; i++) for (const k of ['zoom', 'yank', 'shake']) assert.ok(r[i][k] >= r[i - 1][k]); });
+test('Reduce Motion keeps the picture still', () => assert.ok(Math.max(...kick(RANK.hit.shattered, true)) < 0.02));
+test('The weight in a kill is ice, with no note and no drum', () => { const s = readFileSync(new URL('../src/sound.js', import.meta.url), 'utf8').match(/  heft\(r[\s\S]*?\n  }/)[0]; assert.ok(!/tone\(|'thump'/.test(s)); });

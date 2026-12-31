@@ -372,11 +372,11 @@ function faceJump(p, w) {
   p.vel.copy(w.heading).multiplyScalar(v * Math.cos(a)).addScaledVector(w.n, v * Math.sin(a)); p.faced = { n: w.n.clone(), at: p.time };
 }
 // And up or down it goes where the crosshair is, with the speed it has anyway, but never rising faster than `leapTop`. Looking back against the way she's jumping, that fades out. A backflip off a climb or a slide goes there sideways too.
-// Mike: "When I jump off the wall, sometimes it sends me above where I'm looking instead of where I'm looking." Only the Super Jump minded the crosshair's height: the rest left 12 to 35 degrees up whatever she aimed at.
+// Mike: "When I jump off the wall, sometimes it sends me above where I'm looking instead of where I'm looking." Then: "Wall jump go where you look should only apply within that 45° cone". Looking further off the wall than that, it's the plain jump.
 function aimJump(p, w, free = false) {
-  if (!(p.input.y > 0)) return; const v = p.vel, s = Math.min(v.length(), Math.max(p.speedXZ, R.topJump)), d = p.aimAt(s), way = flat(v).normalize(); if (p.height < 2) d.y = Math.max(0, d.y);
-  if (free) { d.addScaledVector(w.n, Math.max(0, R.kick.clear - d.dot(w.n))).normalize(); w.way = dir(flat(d)); v.copy(d).multiplyScalar(s); }
-  else { const much = clamp01((dir(flat(d)).dot(way) + 0.3) / 0.3), a = lerp(Math.asin(clamp(v.y / s, -1, 1)), Math.asin(clamp(d.y, -1, 1)), much); v.copy(way).multiplyScalar(s * Math.cos(a)).setY(s * Math.sin(a)); }
+  if (!(p.input.y > 0)) return; const F = R.kick.faced, look = dir(flat(p.input.look)), off = free ? Math.asin(clamp(look.dot(w.n), -1, 1)) : Math.atan2(look.dot(w.n), look.dot(w.heading)), in45 = clamp01(1 + off / F.ends[0]) * clamp01(1 + (F.most - off) / F.ends[1]); if (!in45) return; const v = p.vel, s = Math.min(v.length(), Math.max(p.speedXZ, R.topJump)), d = p.aimAt(s), way = flat(v).normalize(); if (p.height < 2) d.y = Math.max(0, d.y);
+  if (free) { d.addScaledVector(w.n, Math.max(0, R.kick.clear - d.dot(w.n))).normalize(); v.copy(v.clone().normalize().lerp(d, in45).normalize().multiplyScalar(s)); w.way = dir(flat(v)); }
+  else { const much = clamp01((dir(flat(d)).dot(way) + 0.3) / 0.3) * in45, a = lerp(Math.asin(clamp(v.y / s, -1, 1)), Math.asin(clamp(d.y, -1, 1)), much); v.copy(way).multiplyScalar(s * Math.cos(a)).setY(s * Math.sin(a)); }
   if (v.y > R.leapTop) v.multiplyScalar(R.leapTop / v.y);
 }
 function jumpOff(p, w) { p.jumpUsed = true; // early in a slam it's always the big flip, whatever key is held

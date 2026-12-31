@@ -71,7 +71,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Letting go early | up to 14 frames on the nape, 8 on a heel | up to 19 frames (0.32) on anything | My ask: spacing decides, not timing |
 | Letting go late | misses | cuts up to 0.2 after the closest point | Same |
 | Letting go when what she's going for is in reach | | always cuts, even if the giant shifts aside. Nothing on screen says what a slash would cut or when, and only the hook has a mark | Mike: "get rid of the whole thing that shows what you're about to chop and when it's good" (2026-12-31) |
-| A wall jump with W held | | goes where she faces, up to 45 degrees off the wall, a little further with the key away from it, and as high or low as the crosshair, off a climb or a slide too (`aimJump`) | Mike, 2026-12-27 and "it sends me above where I'm looking", 2026-12-31 |
+| A wall jump with W held | | goes where she faces, up to 45 degrees off the wall, a little further with the key away from it, and within those 45 degrees as high or low as the crosshair, off a climb or a slide too (`aimJump`). Looking further off the wall it is the plain jump, a little up | Mike, 2026-12-27, "it sends me above where I’m looking" and "should only apply within that 45° cone", 2026-12-31 |
 | A block of ice hitting something | | breaks only over 24 m/s and within 18 degrees of head-on, else slides on | Mike, 2026-12-27 |
 | Nobody left in town | | the next one comes at once | Mike, 2026-12-27 |
 | Angle of the slash | sideways | sideways flying level, up to straight up or down when you climb or dive | My ask |

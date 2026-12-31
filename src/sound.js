@@ -44,6 +44,11 @@ export class Sound {
   }
   setVolume(v) { this.volume = v; if (this.ctx) for (const o of [this.main, this.past]) o.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
   pause() { if (this.ctx) this.ctx.suspend(); }
+  // The old blue charge's sound, on a parry. Mike: "On parry, play the old blue charge sound".
+  supercharge() {
+    const into = this.hits; this.dip(0.35, 0.06); this.clip('anvil', { gain: 0.75, rate: 1.75, time: 0.3, into }); this.clip('snap', { gain: 0.6, rate: 1.5, from: 0.018, high: 900, into }); this.puff({ from: 6500, to: 9000, time: 0.014, gain: 2.4, q: 0.4, attack: 0.0005, into });
+    this.clink({ pitch: 2620, time: 0.6, gain: 0.28 }); this.clink({ pitch: 3930, time: 0.7, gain: 0.24, at: 0.045 }); this.puff({ from: 2600, to: 9000, time: 0.3, gain: 0.9, q: 1.6, attack: 0.02 }); this.tone({ from: 420, to: 170, time: 0.09, gain: 0.7 });
+  }
   charge(k = 1) { this.clink({ pitch: 1750, time: 0.55, gain: 0.16 * k }); this.clink({ pitch: 2620, time: 0.5, gain: 0.12 * k, at: 0.05 }); this.puff({ from: 2200, to: 6000, time: 0.32, gain: 0.5 * k, q: 2, attack: 0.05 }); } // a held slash is at its strongest
   // The raven's croak: a low voice broken into rattles, through a throat and an open beak.
   // Everything the game plays goes out over a tape, which runs slow while a clip does: what's on it, sounds that had already started too, comes out longer and lower. Mike: "slow down sounds gamewide".
@@ -166,6 +171,11 @@ export class Sound {
     const into = this.hits; this.dip(0.3, 0.09);
     this.puff({ from: 7000, to: 9000, time: 0.012, gain: 4 * k, q: 0.4, attack: 0.0005, into }); this.puff({ from: 11000 * r, to: 3200, time: 0.1, gain: 3.4 * k, q: 0.8, attack: 0.001, into });
     this.clip('chopice', { gain: 1.3 * k, rate: 1.2 * r, high: 700, into }); this.clip('shing', { gain: 1.1 * k, rate: 1.1 * r, high: 1800, into });
+  }
+  // The weight behind a kill: a thick block of ice breaking right under the edge. All at once with it, so it's one hit and not two. All of it is ice, with no note and no drum in it, since Mike turned a drum down.
+  heft(r, k = 1) {
+    const c = (n, o) => this.clip(n, { into: this.hits, ...o });
+    c('icedeep', { gain: 1.9 * k, rate: 0.82 * r, time: 0.34, low: 2200 }); c('icesmash', { gain: 1.7 * k, rate: 0.62 * r, from: 0.06, time: 0.4, low: 1700 }); c('icecrunch', { gain: 1.1 * k, rate: 0.55 * r, time: 0.4, low: 2600 });
   }
   // A leg or a hand comes off: the sound of a kill, a little quieter. Mike, after nine takes of its own: "Just do the kill sound". Two cuts in one swing are one sound.
   sever(r) {
@@ -296,7 +306,7 @@ export class Sound {
         else { this.cleave(r, 1.12); c('icecrack', { gain: 1.4, rate: 0.95 * r, at: 0.02 }); c('icebite', { gain: 1.2, rate: 1.05 * r, at: 0.02 }); this.glass(1568, 0.9, 0.16, 0.03, at); c('icesnap', { gain: 0.8, rate: 1.2, at: 0.1 }); c('icesnap', { gain: 0.9, rate: 1.45, at: 0.16 }); }
         if (e.streak > 1) this.chain(e.streak); break; }
         if (e.rank === 'killed') { for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 0.8, rate: 0.68 * r, time: 0.35, low: 2400, into: at }); this.clip('thump', { gain: 0.9, rate: 0.62 * r, at: 1.12, low: 900, into: at }); this.tone({ from: 88, to: 40, time: 0.25, gain: 0.5, at: 1.12 }); break; } // it cracks off, and a moment later it thuds into the snow
-        if (e.hands && e.hands[0] && e.hands[1]) this.puff({ from: 7600, to: 2600, time: 0.1, gain: 1.4, q: 0.9, at: 0.045, attack: 0.012 }); /* the second axe, right behind the first */ for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.cleave(r, 1.12); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
+        if (e.hands && e.hands[0] && e.hands[1]) this.puff({ from: 7600, to: 2600, time: 0.1, gain: 1.4, q: 0.9, at: 0.045, attack: 0.012 }); /* the second axe, right behind the first */ for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.cleave(r, 1.12); this.heft(r, e.rank === 'melted' ? 0.85 : 1); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
       case 'knee': case 'eyes': case 'evade': case 'sever': if (e.again) break; /* the second heel of one swing is one sound */ if (!e.ice) { if (e.type === 'eyes') this.cleave(r); else this.sever(r); } else this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
       case 'escape': this.puff({ from: 2300 * r, to: 480, time: 0.18, gain: 1.995, q: 0.8 }); this.clip('icecrack', { gain: 0.9, rate: 0.9 * r }); this.clip('icecrunch', { gain: 0.6, rate: r, time: 0.4 }); break;
       case 'dull': this.cleave(r, 0.75); break; // the edge hits him, and he doesn't care
@@ -343,9 +353,9 @@ export class Sound {
       case 'throw': { const at = this.place(e.point, player, 1.3, 220); this.puff({ from: 600, to: 3600, time: 0.4, gain: 1.4, q: 0.6, attack: 0.06, into: at }); this.clip('icesmash2', { gain: 0.8, rate: 1.5 * r, into: at }); this.glass(880, 1, 0.35, 0, at); break; }
       case 'seek': { const k = e.k, at = this.place(e.point, player, 1.2, 160); this.glass(760 + 640 * k ** 1.5, 0.22 - 0.08 * k, 0.12 + 0.24 * k, 0, at); this.puff({ from: 1600 + 1800 * k, to: 2600 + 2600 * k, time: 0.14, gain: 0.15 + 0.55 * k * k, q: 1.2, attack: 0.05, into: at }); break; }
       case 'parryready': [2637, 3951].forEach((f, i) => { this.tone({ from: f, time: 0.16, gain: 0.34 - 0.1 * i, at: 0.028 * i }); this.tone({ from: f * 2.76, time: 0.05, gain: 0.1, at: 0.028 * i }); }); break; // the twinkle on her ice: a tiny bright "ting", close by, since it's about your timing
-      case 'parry': if (e.beam) { // his beam caught on steel: a hard electric slam, a hum that bends up as it turns round, and out it goes again (beamback)
-        this.clip('icesmash', { gain: 1.1, rate: 0.95 * r }); this.clip('zap', { gain: 1.2, rate: 0.75 * r }); this.clip('anvil', { gain: 0.35, rate: 0.9 * r, time: 0.4 }); this.tone({ from: 120, to: 38, time: 0.4, gain: 1.3 }); this.tone({ from: 160 * r, to: 1250 * r, time: 0.2, gain: 0.32, type: 'sawtooth' }); this.puff({ from: 700, to: 5200, time: 0.3, gain: 1.2, q: 1.4, attack: 0.04 }); break; }
-        this.clip('icesmash', { gain: 1.2, rate: 1.25 * r }); this.clip('anvil', { gain: 0.5, rate: 1.3 * r, time: 0.5 }); this.clip('zap', { gain: 0.5, rate: 1.1 * r }); this.tone({ from: 150, to: 45, time: 0.35, gain: 1.1 }); this.glass(1568, 1.2, 0.3); this.glass(2349, 0.9, 0.16); this.puff({ from: 900, to: 4800, time: 0.7, gain: 1.1, q: 0.8, at: 0.05, attack: 0.05 }); break;
+      case 'parry': this.supercharge(); if (e.beam) { // her ring on top, and low under it his beam caught on steel, with a hum that bends up as it turns round, and out it goes again (beamback)
+        this.clip('icesmash', { gain: 0.45, rate: 0.95 * r }); this.clip('zap', { gain: 0.5, rate: 0.75 * r }); this.tone({ from: 120, to: 38, time: 0.4, gain: 0.9 }); this.tone({ from: 160 * r, to: 1250 * r, time: 0.2, gain: 0.14, type: 'sawtooth' }); break; }
+        this.clip('icesmash', { gain: 0.5, rate: 1.25 * r }); this.tone({ from: 150, to: 45, time: 0.35, gain: 0.8 }); this.puff({ from: 900, to: 4800, time: 0.7, gain: 0.45, q: 0.8, at: 0.4, attack: 0.05 }); break;
       case 'spellhit': this.clip('icesmash', { gain: 1, rate: 0.95 * r }); this.clip('icecrunch', { gain: 0.7, rate: 0.8 * r, at: 0.03 }); this.tone({ from: 170, to: 42, time: 0.4, gain: 0.9 }); this.glass(1175, 0.7, 0.2); break;
       case 'scorched': { const at = this.place(e.point, player, 1.2, 160); this.clip('zap', { gain: 1, rate: 0.8 * r, into: at }); this.clip('icesmash2', { gain: 0.6, rate: 1.1 * r, into: at }); break; }
       case 'spellbreak': { const at = this.place(e.point, player, 1, 120); this.clip('icesmash2', { gain: 0.8, rate: 1.25 * r, into: at }); this.clip('icefall', { gain: 0.35, rate: 1.3 * r, at: 0.08, time: 0.7, into: at }); this.glass(1397, 0.5, 0.12, 0, at); break; }

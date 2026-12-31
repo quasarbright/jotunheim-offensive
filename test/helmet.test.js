@@ -1,6 +1,7 @@
 // A warrior's helmet covers his neck: the first slash only breaks it, and then the neck can be cut like any other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GIANT } from '../src/config.js';
 import { V, fresh, run, charge, has } from './help.js';
 
 const above = (warrior) => { const g = fresh(V(0, 20, 30)), t = g.addGiant(V(0, 0, 0), 0, warrior); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; return [g, t]; };
@@ -81,4 +82,22 @@ test('Only a hand that’s in between takes the slash: from its own side it alwa
 test('Breaking a piece of armor, a helmet too, never stops an attack, and he can still take her with that hand', () => {
   for (const kind of ['stomp', 'grab', 'kick', 'rope']) for (const part of ['neckSpot', 'calfL', 'handR']) { const [g, t] = above(true), a = t.attack = { kind, side: 'R', aim: V(0, 0, -3), spot: V(0, 0, -3), hit: false }; t.go('attack'); const clock = t.clock.attack; g.swing = { near: 9 }; t.contact = 0; charge(g.player); g.events.length = 0; if (part === 'handR') g.cutHand(t, 'R'); else g.cut(t, part, 30); assert.ok(has(g.events, part === 'neckSpot' ? 'helmet' : 'armor'), `${kind} ${part}`); assert.ok(t.attack === a && t.state === 'attack' && !t.ouch && t.clock.attack === clock && t.canGrab, `${kind} ${part}`); }
   const [g, t] = above(true); t.cover = { side: 'R', front: false, left: 3, look: 0 }; g.swing = { near: 9 }; g.cutHand(t, 'R'); assert.ok(t.cover, 'the hand at his neck stays there without its armor'); g.swing = { near: 9 }; g.cutHand(t, 'R'); assert.ok(!t.cover && t.severed.R);
+});
+// Mike: "When a warrior is guarding his neck, he should be able to move his other hand freely to try to grab you or something."
+test('With one hand on his neck he goes for her with the other, the guard stays up, and cutting either hand only takes that one away', () => {
+  for (const x of [-2.5, 0, 2.5]) for (const cut of [null, 'free', 'guard']) {
+    const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player; t.helmet = false; t.armor.armL = t.armor.armR = false; t.alert = 100; t.tryBite = () => false; t.feel = () => {}; const hold = () => { p.pos.set(x, 12, 78.5); p.vel.set(0, 0, 0); return { look: V(0, 0, 1) }; };
+    p.pos.set(x, 12, 78.5); t.coverNeck(9, p); const s = t.cover.side, free = s === 'L' ? 'R' : 'L'; let tried = false; for (let i = 0; i < 90 && !tried; i++) { run(g, 1, hold); tried = t.state === 'attack' && !['kick', 'stomp'].includes(t.attack.kind); }
+    assert.ok(tried, `${x}: he never goes for her`); assert.equal(t.attack.side, free); assert.equal(t.cover?.side, s);
+    if (!cut) { run(g, 25, hold); assert.ok(t.cover?.side === s && t.covered, `${x}: his guard drops`); continue; }
+    g.swing = { from: g.time }; g.cutHand(t, cut === 'free' ? free : s); if (cut === 'free') assert.ok(t.state !== 'attack' && t.cover?.side === s, `${x}: ${t.state}`); else assert.ok(!t.cover);
+  }
+});
+// Mike: "if he's aware of you and then you hook him and the hook is on for like half a second, then he should reach for it."
+test('A warrior who has seen her reaches for a rope that has been in him for half a second, has it within about a second, and one who hasn’t seen her doesn’t', () => {
+  for (const seen of [true, false]) for (const guard of [false, true]) {
+    const g = fresh(), t = g.addGiant(V(0, 0, 85), 0, true), p = g.player, h = p.hooks[0]; t.tryAttack = t.tryBite = () => false; t.feel = () => {}; t.notice = () => {}; t.roam = () => {}; t.alert = seen ? 100 : 0; t.angry = seen; if (guard) { t.helmet = false; t.coverNeck(9, p); }
+    let reach = 0, got = 0; for (let i = 1; i < 90 && !got; i++) { run(g, 1, () => { p.pos.set(0, 13, 66); p.vel.set(0, 0, 0); return { look: t.point('chest').sub(p.pos).normalize(), hooks: [true] }; }).forEach((e) => { if (e.type === 'attack') reach = i; if (e.type === 'ropegrab') got = i; }); }
+    if (!seen) { assert.ok(!reach); continue; } assert.ok(reach / 50 > GIANT.rope.after && reach / 50 < GIANT.rope.after + 0.5, `reaches at ${reach / 50}`); assert.ok(got && (got - reach) / 50 < GIANT.rope.close + GIANT.rope.late, `has it ${(got - reach) / 50} s later`); if (guard && seen) assert.notEqual(t.attack.side, t.cover?.side);
+  }
 });

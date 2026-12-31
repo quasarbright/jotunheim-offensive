@@ -243,7 +243,7 @@ export class Giant {
     if (gone) { if (h) h.caught = null; this.clock.attack = 0.6; this.settle(); return; } // you let go in time
     if (!a.hit) {
       a.aim.lerp(this.in(this.ropeAt(player, a.side)), 0.2); const hand = this.hand(a.side), rope = this.ropeAt(player, a.side), gap = hand.distanceTo(closestOnSegment(hand, h.target, player.pos));
-      if (this.t >= R.close && gap < 1.1) { a.hit = true; a.at = this.t; a.from = this.in(hand); h.bone = 'hand' + a.side; h.local = this.toLocal(h.bone, hand); h.localOut = this.toLocal(h.bone, hand.clone().add(dir(player.pos.clone().sub(rope)))); h.short = R.dangle; h.caught = this; this.emit('ropegrab', { side: a.side, point: hand }); }
+      if (this.t >= R.close && gap < R.grip) { a.hit = true; a.at = this.t; a.from = this.in(hand); h.bone = 'hand' + a.side; h.local = this.toLocal(h.bone, hand); h.localOut = this.toLocal(h.bone, hand.clone().add(dir(player.pos.clone().sub(rope)))); h.short = R.dangle; h.caught = this; this.emit('ropegrab', { side: a.side, point: hand }); }
       else if (this.t > R.close + R.late) { this.roped = R.after - R.again; this.clock.attack = Math.max(this.clock.attack, 0.3); this.settle(); } return;
     }
     if (this.t - a.at > R.haul + 0.45) { h.caught = null; this.roped = 0; this.roar(); this.clock.attack = GIANT.attackCooldown; this.settle(); }
