@@ -10,10 +10,10 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Dash out of a reach.** A giant's hand commits 0.55 seconds in. Dash when it draws back and it grabs air.
 - **Stop dead.** A dash keeps the share of your speed that already goes its way, so one straight back cancels a dive past a giant and sends you off at 16 the other way. Sideways keeps half.
 - **Cut the hand.** Let a slash go as a hand comes for you and the axe meets it, and you fly on. Mashing doesn't work.
-- **One axe or two.** On the hook you cut with one axe. It kills, but it's narrower. Let go of the hook a third of a second before you get there and the other axe is ready too: wider, and both legs at once.
+- **Into the wall.** Her spell turns slowly. Fly at a wall with it behind you, turn away late, and it smashes into the wall.
 - **Sneak up.** Giants hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
-- **Both legs.** Slide between a giant's legs with both axes ready and one swing takes both. It sits down, and its neck is open from behind.
+- **Both legs.** Slide between a giant's legs and one swing takes both. It sits down, and its neck is open from behind.
 - **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth half.
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.

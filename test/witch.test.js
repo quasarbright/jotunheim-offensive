@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
-import { Witch, hunt } from '../src/witch.js';
+import { Witch, hunt, ahead as leads } from '../src/witch.js';
 import { HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
+import { inView } from '../src/hud.js';
 
 const OPEN = V(0, 60, 60); // over the roofs, with nothing in the way
 const met = (pos = OPEN, off = V(0, 0, -50)) => { const g = fresh(pos.clone()), t = g.addWitch(pos.clone().add(off)); t.here = 1; t.next('wait', 0.05); t.away = 99; return { g, t, p: g.player }; };
@@ -59,7 +60,6 @@ test('Her spell counts from the throw on, and never in time before you’re read
 test('She comes only after some kills, and never counts as one of the giants in the streets', () => {
   const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.aloft).length; for (let i = 0; i < 400; i++) g.conjure(); assert.equal(up(), 0); g.kills = HEX.come.at(-1)[0]; for (let i = 0; i < 6000; i++) g.conjure(); assert.equal(up(), HEX.come.at(-1)[1]); g.giants.forEach((t) => assert.ok(t.perched));
 });
-test('The arrow goes to the spell that’s coming, nearest first', () => { const m = thrown(met()), { t } = m; const far = t.danger; assert.ok(far > 0); t.spell.far = 5; assert.ok(t.danger > far); t.parry(); assert.equal(t.danger, 0); });
 test('She only casts where you can see her, and comes to where you look when you never do', () => { const m = met(), { t } = m; t.next('wait', 0.05); const away = { look: V(0, 0, 1) }, log = hold(m, OPEN, 200, () => false, away); assert.ok(!log.some((e) => e.type === 'gather')); const more = hold(m, OPEN, 400, (l) => l.some((e) => e.type === 'gather'), away); assert.ok(more.some((e) => e.type === 'fade') && more.some((e) => e.type === 'gather')); assert.ok(t.pos.clone().sub(OPEN).normalize().dot(away.look) > HEX.view); });
 test('She and a laser giant never go for you at the same moment, and both get their turn', () => {
   const m = met(), { g, t, p } = m, s = g.addStarer({ at: V(12, 0, 210), yaw: 0, slope: 0 }) /* straight behind her, where his beam never cuts the witch down */; let both = 0, cast = 0, beams = 0; p.hearts = 3;
@@ -74,8 +74,17 @@ test('Hanging on a hook in her, you stop at arm’s length, and she hardly moves
 });
 test('However fast or wide you go by, the blades are on her when a cut lands', () => {
   for (const speed of [15, 45, 80]) for (const wide of [0, 2, 3]) for (const blue of [false, true]) {
-    const { g, t, p } = met(OPEN, V(0, 0, -20)); t.away = 99; t.here = 1; const reach = 2.5 * (blue ? SLASH.wide : SLASH.one); if (wide + 0.4 > reach) continue; p.pos.set(wide, 60 + 2, 60); p.vel.set(0, 0, -speed); let gap = null, swung = false;
+    const { g, t, p } = met(OPEN, V(0, 0, -20)); t.away = 99; t.here = 1; const reach = 2.5 * SLASH.reach; if (wide + 0.4 > reach) continue; p.pos.set(wide, 60 + 2, 60); p.vel.set(0, 0, -speed); let gap = null, swung = false;
     for (let i = 0; i < 120 && gap === null; i++) { p.vel.set(0, 0, -speed); if (!swung && g.partsInReach(t).length) { swung = true; p.primed = false; p.slash = 0; p.cutHands = [true, blue]; g.swing = null; } g.tick(input(p)); if (t.dead) gap = t.point('neckSpot', p.pos).distanceTo(p.pos); }
     assert.ok(gap !== null, `missed at ${speed}, ${wide} wide`); assert.ok(gap < HEX.arm + 0.3 + speed * 0.01, `${gap.toFixed(1)} m off at ${speed}, ${wide} wide`);
   }
+});
+
+test('A spell on its way only gets a mark while it’s off the screen, and one right at the edge doesn’t flicker', () => {
+  const at = (x, y, z = 0.9) => V(x, y, z); for (const q of [at(0, 0), at(0.9, -0.9)]) assert.ok(inView(q)); for (const q of [at(1.1, 0), at(0, -1.2), at(0, 0, 1.4)]) assert.ok(!inView(q)); assert.ok(!inView(at(1.05, 0))); assert.ok(inView(at(1.05, 0), true)); });
+// Mike: "something is going for you, and then you make it hit a wall by running into the wall, but then quickly changing direction, and it can't turn that fast, so it just hits the wall".
+test('Flying at a wall with her spell behind you and turning away late sends it into the wall, and flying on in the open never shakes it', () => {
+  const chase = (go, gap, side, secs, wall) => { const p = V(-60, 20, 0), s = V(-60 - gap, 20, side), vel = dir(p.clone().sub(s)).multiplyScalar(HUNT.speed); for (let t = 0; t < secs; t += 0.02) { const v = go(p, t); p.addScaledVector(v, 0.02); if (wall) p.x = Math.min(p.x, -1); hunt(s, vel, leads(s, p, v), t, 0.02); if (s.distanceTo(p) < HEX.hit) return 'hit'; if (wall && s.x > 0) return 'wall'; } return 'lost'; };
+  for (const v of [40, 50, 60]) for (const gap of [5, 10, 15]) for (const side of [-6, 0, 6]) { const end = chase((p) => (-p.x > v * 0.2 + 1 ? V(v, 0, 0) : V(0, 0, v)), gap, side, 5, true), at = `${v} m/s, ${gap} behind, ${side} off: ${end}`; assert.notEqual(end, 'hit', at); if (v < 60) assert.equal(end, 'wall', at); }
+  for (const v of [0, 5, 10, 15]) for (const turn of [0, 0.4]) for (const a of [0, 1.5, 3, 4.6]) assert.equal(chase((p, t) => V(Math.cos(a + turn * t), 0, Math.sin(a + turn * t)).multiplyScalar(v), 50, 0, HUNT.life, false), 'hit', `drifting at ${v}, ${a}, turning ${turn}`);
 });

@@ -6,6 +6,7 @@ import { THREE, dir } from '../src/math.js';
 import { GiantArt } from '../src/art/giant.js';
 import { Slabs } from '../src/art/effects.js';
 import { Glow, PlayerArt } from '../src/art/player.js';
+import { SWINGS } from '../src/config.js';
 import { Fire } from '../src/art/fire.js';
 
 const drawn = (g, warrior) => { const t = g.addGiant(V(0, 0, 0), 0, warrior), a = new GiantArt(new THREE.Scene(), t.id); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; return [t, a]; };
@@ -40,7 +41,9 @@ test('Straight up a wall a boot on it stays put, never goes into it, one knee is
     if (Math.abs(feet[0].y - feet[1].y) > 0.45) apart++; if (was) { const v = Math.min(...feet.map((f, k) => Math.abs(f.y - was[k].y) * 200)); if (v < 5) planted++; } was = feet; } }
   assert.ok(n > 60 && apart > n * 0.6, `${apart} of ${n}`); assert.ok(planted > n * 0.1, `${planted} of ${n}`);
 });
-test('Only the axe that is wound up glows', () => {
+// Mike picked plain steel with a white streak, 12-31. The gold is still there behind `SWINGS.gold`.
+test('With gold on, only the axe that swings glows, and nothing does with it off', () => {
+  assert.equal(SWINGS.gold, false); SWINGS.gold = true;
   const g = new Glow([0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry()))), lit = (ready) => { for (let i = 0; i < 40; i++) g.update(0.02, ready, new THREE.Quaternion()); return g.parts.map((p) => p.lit.visible && p.lit.material.opacity > 0.05); };
-  assert.deepEqual(lit([false, false]), [false, false]); assert.deepEqual(lit([true, false]), [true, false]); assert.deepEqual(lit([true, true]), [true, true]); assert.deepEqual(lit([false, false]), [false, false]);
+  assert.deepEqual(lit([false, false]), [false, false]); assert.deepEqual(lit([true, false]), [true, false]); assert.deepEqual(lit([true, true]), [true, true]); assert.deepEqual(lit([false, false]), [false, false]); SWINGS.gold = false; assert.deepEqual(lit([true, true]), [false, false]);
 });

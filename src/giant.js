@@ -177,7 +177,7 @@ export class Giant {
   // --- brain --------------------------------------------------------------------------------
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local;
-    this.t += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
+    this.t += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.shell = Math.max(0, (this.shell || 0) - dt); this.bump = Math.max(0, this.bump - dt);
     for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt);
     if (!this.dead) { const soon = (left, lost, part) => { if (lost && left > GIANT.buds && left - dt <= GIANT.buds) this.emit('regrow', { part, point: this.point(part).clone() }); }; for (const k of ['L', 'R']) { soon(this.injured[k], this.severed[k], 'wrist' + k); soon(this.injured.knee - GIANT.footGrows, this.footless[k], 'heel' + k); } }
     for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; if (this.injured.knee <= GIANT.footGrows) this.footless[k] = false; } // hands grow back as they heal, feet in time to stand on
@@ -517,13 +517,17 @@ export class Giant {
     if (this.chipped) return false; const at = trunk(this.pose).in(this.in(from)); this.chipped = { a: Math.hypot(at.x, at.z - 0.1) < 0.2 ? Math.PI / 2 : Math.atan2(at.z - 0.1, at.x) }; this.jolted = 0.5; this.contact = GIANT.chipGap; this.alert = 100; return true;
   }
   // A warrior's helmet covers its neck: the first cut there only breaks the helmet, and the neck underneath is bare from then on.
-  breakHelmet() { if (!this.helmet) return false; this.helmet = false; this.jolted = 0.5; this.contact = GIANT.chipGap; this.alert = 100; this.angry = true; if (this.state === 'attack') this.settle(); this.coverNeck(GIANT.cover.first); return true; }
-  // Armor on one arm or leg breaks and never comes back. It hurts for a moment and stops whatever that limb was doing, but the arm still works and the leg still holds.
+  // It doesn't stop him: a bite, a kick or a grab goes on. Mike: "when you break armor, it should not stop whatever they're doing".
+  breakHelmet() { if (!this.helmet) return false; this.helmet = false; this.shed(); if (this.state !== 'attack' && !this.holding && !this.swipe) this.coverNeck(GIANT.cover.first); return true; }
+  // Armor on one arm or leg breaks and never comes back. He goes on with what that limb was doing. Only a giant with `plates` (Beli's kind) flinches, and that stops him.
   breakArmor(part) {
-    if (!this.armor[part]) return false; const s = part.slice(-1), leg = part.startsWith('leg'), a = this.attack, held = this.holding?.side === s; this.armor[part] = false;
-    this.ouch = { part, side: s, leg, t: 0 }; this.contact = Math.max(this.contact, GIANT.chipGap); this.alert = 100; this.angry = true; if (this.cover?.side === s) { this.cover = null; this.uncovered = GIANT.cover.off; }
+    if (!this.armor[part]) return false; const s = part.slice(-1), leg = part.startsWith('leg'), held = this.holding?.side === s; this.armor[part] = false; this.shed(); if (!this.plates) return true;
+    this.ouch = { part, side: s, leg, t: 0 }; if (this.cover?.side === s) { this.cover = null; this.uncovered = GIANT.cover.off; }
     if (this.state === 'attack' || this.swipe || held) { this.holding = held ? null : this.holding; this.settle(); } this.clock.attack = (leg ? GIANT.ouch.leg : GIANT.ouch.time) + GIANT.ouch.attack; return true;
   }
+  // `shell`: how long the cut that broke it still keeps other cuts off, which never keeps his hands off her.
+  shed() { this.contact = Math.max(this.contact, GIANT.chipGap); this.shell = 1; this.alert = 100; this.angry = true; this.jolted = 0.5; }
+  get canGrab() { return this.contact <= 0 || this.contact <= (this.shell || 0); }
   // The flinch: the arm jerks in against its chest and shakes, or the leg is snatched up and set down again, and the whole body winces after it.
   flinch(q, hand) {
     const o = this.ouch; if (!o) return; o.t += TICK; const u = o.t / (o.leg ? GIANT.ouch.leg : GIANT.ouch.time); if (u >= 1 || this.dead) { this.ouch = null; return; }

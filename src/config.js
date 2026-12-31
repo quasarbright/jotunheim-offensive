@@ -84,7 +84,7 @@ export const DRAG = { near: 1.15, lose: 1.35, slow: 3, up: 2 };
 // A corner she'd clear by moving out at most `most` m doesn't stop her: she moves round it, starting `ahead` seconds before and done `clear` m short of it. `body` is how wide she is, `speed` the least she must be flying at.
 export const CORNER = { most: 0.65, ahead: 0.2, clear: 1.6, body: 0.32, speed: 8 };
 
-export const SWINGS = { gold: true }; // axes and their trails shine gold in a swing, and only then: nothing shows that one is ready. `gold: false` leaves plain steel and white trails
+export const SWINGS = { gold: false }; // axes and their trails shine gold in a swing, and only then: nothing shows that one is ready. `gold: false` leaves plain steel and white trails
 export const HOOK = { speed: 250, sweep: { gap: 0.12, at: 30, most: 40 } }; // `sweep`: held with nothing caught yet, the crosshair is checked every `gap` meters of the way it went since the last step, a turn counted at `at` meters off, in no more than `most` places
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
@@ -127,8 +127,8 @@ export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, sure: 4.2
 export const SLASH = {
   dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts
-  windup: 0.3, // every slash winds up this long, each hand for itself, and then waits as long as it's held. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes"
-  one: 1.2, wide: 1.5, // how much further than REACH a slash with one axe cuts, and one with both
+  windup: 0.3, // every slash winds up this long, one axe or two, and then waits as long as it's held. A tap finishes the wind-up and swings. Mike: "there's a bit of a startup time on all slashes"
+  reach: 1.2, // how much further than REACH a slash cuts, with one axe or both
   blade: 1.6, thick: 1.4, across: 0.12, // what the axes go through (`brush` in game.js): how far out they reach from her middle (m, measured on the figure), how far off the plane of the swing still counts, and how long (s) they take to cross in front of her
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
   sees: [0.1, 0.8],        // a full charge marks another giant this long (s) before it's in reach: red with the first, white with the second
@@ -151,8 +151,8 @@ export const STUN = { out: 14, up: 6, kick: 2.6, beam: 2.6, stomp: 2.6, arm: 0.7
 // The Super Jump: for a moment after a hard landing or a wall slam, Space is a big jump that gives back all her speed. Time runs on as ever. Mike: "Let's keep super jump, but no slow-mo. And no blue aura."
 // How long (s) she has for it, by how fast she came in (m/s): the first up to the first speed, the second from the second.
 export const SUPER = { time: [0.6, 0.85], speed: [40, 70], lasts(speed) { return this.time[0] + (this.time[1] - this.time[0]) * Math.min(1, Math.max(0, (speed - this.speed[0]) / (this.speed[1] - this.speed[0]))); } };
-// Slashes that a warrior's armor takes, each piece for itself, one axe or two. It starts whole, and the first one cracks it. Mike: "armor not chipped at all initially. And then it's chipped if you hit it once".
-export const ARMOR = { hits: 2 };
+// Slashes that a warrior's armor takes, each piece for itself. One breaks it, and the next cuts what was under it. Mike: "Armor should get killed in one hit. We could save cracked armor for" Beli. A giant with `plates` takes that many instead, and shows cracks until then.
+export const ARMOR = { hits: 1 };
 
 // What a neck kill is worth: (base + speed + bonuses) × leg × streak. That sets the rank.
 export const SCORE = { tortured: 860, /* every limb and then the eyes: about what a clean hook kill pays */
@@ -229,11 +229,11 @@ export const STARE = { first: 1.5, wake: 1.4, aim: 2.6, hold: 0.45, fire: 1.3, r
 // `come`: how many at once, by how many giants you've killed. `soon`: how long the first takes then, `every`: how long till the next one after that.
 // `hold`: how far from her body you hang on it. `arm`: how close a cut on her carries you in, at `lunge` m/s.
 export const HEX = { size: 2.2, fade: 1.6, first: 2, gather: 1.9, throw: 0.55, rest: 6, view: 0.35, lost: 5, hop: 15, at: [38, 68], up: [20, 32], far: 130, drift: 3, arm: 1.7, hold: 2.2, lunge: 36, hit: 1.4, come: [[0, 0], [8, 1], [20, 2]], every: 30, soon: 5 };
-// How her spell hunts. It starts at a fair speed and never stops gaining, so nobody outruns it for long, and it turns harder the longer it lives. `back`: once it's sent back to her.
+// How her spell hunts. One speed all the way. It heads for where she'll be, up to `lead` seconds on, and turns slowly (`turn`, radians a second): fly at a wall, turn away late, and it smashes into the wall. Mike: "it can't turn that fast, so it just hits the wall". `back`: once it's sent back to her.
 // `view`: she only starts a spell when you're looking her way (the cosine of how far off), and after `lost` seconds of not being seen she turns up where you are looking.
 // She and the laser giants take turns, so "hide or go fast" and "stand and hit it back" never come at once. `turn`: how long one kind waits before the other kind holds off for it.
 export const TURN = 4;
-export const HUNT = { speed: 40, turn: 2.6, more: 0.9, life: 9, back: { speed: 320, turn: 26 } };
+export const HUNT = { speed: 40, turn: 0.7, lead: 1.5, life: 9, back: { speed: 320, turn: 26 } };
 // Sending things back (src/parry.js). Her spell goes after whoever is within `off` degrees of her aim, up to `far` meters off. The beam goes straight, to a part within `off` degrees or `near` meters of her aim. `neck`: the neck counts as this much nearer to her aim than it is.
 // `reach`: how near his beam has to be (m), `late`: how long after the slash it still counts, `lasts`: how long the beam then goes on at least (s). `hits`: how near the spell has to get (m), `tires`: when it stops missing him (s), `gone`: when one with nobody to chase is over (s).
 // `window`: a slash has to be going at some moment of this long (s), from when the laser comes out of his eye, or up to when her spell gets to you. The same for both and for every slash. Mike: "Laser parry window should be same size as other. All windows same size". `meets`: at most this long for a spell to reach the blades, `blade` meters out. `strike`: how far into a slash (s) her axes are out in front, so that's when they meet it. `after`: how long after that the beam goes back out. `freeze`: how long the picture stops as they meet, and nothing runs slow after it. Mike: "parry should have a very short freeze frame no slow mo".

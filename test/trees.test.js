@@ -18,7 +18,7 @@ test('Every pine in town can be felled from the ground, from at least one side',
   const missed = city.pines.filter((c, i) => ![V(0, 0, 1), V(1, 0, 0), V(0, 0, -1), V(-1, 0, 0)].some((from) => { const s = beside(i, { from, gap: 1.6 }); return has(swing(s, 28), 'treegoes'); })); assert.equal(missed.length, 0, missed.map((c) => `${c.x.toFixed()},${c.z.toFixed()} h${c.h.toFixed()}`).join(' '));
 });
 test('A tree out of reach, behind you, or with its boughs between you and the trunk isn’t cut', () => {
-  assert.ok(!has(swing(beside(roomy, { gap: TREE.reach * SLASH.wide + 0.4 }), 12), 'treehit')); const s = beside(); s.look.negate(); assert.ok(!has(swing(s), 'treehit'));
+  assert.ok(!has(swing(beside(roomy, { gap: TREE.reach * SLASH.reach + 0.4 }), 12), 'treehit')); const s = beside(); s.look.negate(); assert.ok(!has(swing(s), 'treehit'));
   const c = city.pines[roomy], g = fresh(V(c.x, c.h * 0.4, c.z + 5)); assert.ok(!has(run(g, 20, (k) => ({ slash: k < 10 })), 'treehit'));
 });
 test('Flying past fast and low still cuts it, a moment late too', () => {

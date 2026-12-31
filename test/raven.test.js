@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { V, fresh, run, input } from './help.js';
 import { THREE } from '../src/math.js';
 import { PlayerArt } from '../src/art/player.js';
+import { RAVEN } from '../src/art/raven.js';
+
+assert.equal(RAVEN.on, false, 'Mike took him off her shoulder'); RAVEN.on = true; // the rest keeps him working for when he comes back
 
 test('The raven never flaps: thrown about, falling, turned over or in Berserk, his wings stay folded and make no sound', () => {
   const g = fresh(V(0, 40, 0)), p = g.player, art = new PlayerArt(new THREE.Scene()), bird = art.raven, heard = []; bird.onSound = (e) => heard.push(e.type); let wide = 0;

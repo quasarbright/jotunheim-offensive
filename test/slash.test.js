@@ -20,14 +20,15 @@ test('A ready slash waits as long as it is held, and then swings the moment you 
   const log = only(run(air(), 560, (i) => ({ slash: i < 500 })), 'ready', 'slash'); assert.deepEqual(log.map((e) => e[0]), ['ready', 'slash']); assert.equal(log[1][1], 500);
 });
 test('Being knocked down loses the startup', () => { const g = air(), p = g.player, t = g.addGiant(V(0, 0, 85), 0); run(g, 40, () => ({ slash: true })); assert.ok(p.ready); g.knock('kick', t, V(1, 0, 1)); run(g, 2, () => ({ slash: true })); assert.ok(!p.ready && !p.primed); });
-// Mike: "when you release your other hand has to do the same charge time to get the two-handed".
-test('With the hook out one axe is ready, and once it’s let go the other does its own full startup before the slash has both', () => {
-  const go = (wait) => { const g = air(), p = g.player; hook(p); run(g, 30, () => ({ slash: true, hooks: [true] })); assert.equal(p.hits, 1); hook(p, false); p.hooks[0].state = 'idle'; run(g, wait, () => ({ slash: true })); const e = run(g, 1).find((x) => x.type === 'slash'); return [e.hands.filter(Boolean).length, p.reach]; };
-  const full = Math.round(SLASH.windup / TICK); assert.deepEqual(go(3), [1, SLASH.one]); assert.deepEqual(go(full - 2), [1, SLASH.one]); assert.deepEqual(go(full + 1), [2, SLASH.wide]);
+// Mike: "making 1 and 2 handed the same makes sense".
+test('One axe or two, a slash is the same: one startup, one reach, and letting go of the hook meanwhile only lets the other axe join in', () => {
+  const go = (held, wait) => { const g = air(), p = g.player; hook(p); let first = 0; run(g, held, (i) => { if (!first && p.ready) first = i; return { slash: true, hooks: [true] }; }); hook(p, false); p.hooks[0].state = 'idle'; run(g, wait, () => { return { slash: true }; }); const ready = p.ready, reach = p.reach, e = run(g, 1).find((x) => x.type === 'slash'); return { ready, reach, hands: e && e.hands.filter(Boolean).length }; };
+  assert.deepEqual(go(30, 3), { ready: true, reach: SLASH.reach, hands: 2 }); assert.ok(go(8, Math.round(SLASH.windup / TICK) - 7).ready, 'letting go starts nothing over');
+  const g = air(), p = g.player; hook(p); run(g, 30, () => ({ slash: true, hooks: [true] })); assert.ok(p.ready && p.reach === SLASH.reach); assert.equal(run(g, 1, () => ({ hooks: [true] })).find((x) => x.type === 'slash').hands.filter(Boolean).length, 1);
 });
 // Mike: "if an attack is one handed and i release my grapple hook during the slice it shouldn't become a two handed attack".
 test('Letting go of the hook during a slash leaves it with one axe, and throwing it takes that axe out of the next', () => {
-  const g = air(), p = g.player; hook(p); run(g, 25, () => ({ slash: true, hooks: [true] })); run(g, 1, () => ({ hooks: [true] })); assert.ok(p.attacking); for (let i = 0; i < 10; i++) { run(g, 1); assert.ok(p.hits === 1 && !p.twoHanded && p.reach === SLASH.one, `${i}`); }
+  const g = air(), p = g.player; hook(p); run(g, 25, () => ({ slash: true, hooks: [true] })); run(g, 1, () => ({ hooks: [true] })); assert.ok(p.attacking); for (let i = 0; i < 10; i++) { run(g, 1); assert.ok(p.cutHands.filter(Boolean).length === 1 && !p.twoHanded, `${i}`); }
 });
 // Mike: "Let's keep super jump, but no slow-mo."
 test('Nothing slows the game down: the clock knows how to stop for a hit, and has no slower speed', () => {
@@ -35,7 +36,7 @@ test('Nothing slows the game down: the clock knows how to stop for a hit, and ha
 });
 test('Two necks in one swing both count as a Double Kill, and one swing cuts every giant in reach', () => {
   const g = fresh(V(0, 40, 0)), a = g.addGiant(V(0, 0, 0), 0), b = g.addGiant(V(20, 0, 0), 0); g.swing = { hits: 2 }; g.events.length = 0; g.killGiant(a, 40, 0); g.killGiant(b, 40, 0, false, true); const [x, y] = g.events.filter((e) => e.type === 'kill'); assert.equal(y.times, 2); assert.equal(y.points, x.points * 3); assert.equal(g.score, x.points * 4);
-  const h = fresh(V(0, 15.5, 115)), p = h.player, T = [-2.4, 2.4].map((x) => { const t = h.addGiant(V(x, 0, 85), 0); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; return t; }); p.vel.set(0, 2, -30); const log = run(h, 60, () => ({ slash: p.pos.z > 86 })); assert.ok(T.every((t) => t.dead)); assert.equal(log.filter((e) => e.type === 'slash').length, 1);
+  const h = fresh(V(0, 15.5, 115)), p = h.player, T = [-2, 2].map((x) => { const t = h.addGiant(V(x, 0, 85), 0); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; return t; }); p.vel.set(0, 2, -30); const log = run(h, 60, () => ({ slash: p.pos.z > 86 })); assert.ok(T.every((t) => t.dead)); assert.equal(log.filter((e) => e.type === 'slash').length, 1);
 });
 // Mike: "attacks being purely hitbox-based", "there are often attacks that should hit the hand but dont".
 test('A leg or a hand the blades go through is cut wherever she aims, and not one behind her or out of reach', () => {

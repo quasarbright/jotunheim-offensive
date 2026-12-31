@@ -1,4 +1,4 @@
-// Black armor, split by glowing white cracks once it's been hit. Every pattern here is drawn by hand: it starts where something hit, one or two thick cracks run out from there and branch
+// Black armor, split by glowing white cracks on a piece that's been hit and holds (Beli's, not the warriors'). Every pattern here is drawn by hand: it starts where something hit, one or two thick cracks run out from there and branch
 // into thin ones, and big parts of the black stay calm. No two pieces of one warrior wear the same one.
 import { THREE, V, dir, lerp } from '../math.js';
 import { Skin } from './body.js';
