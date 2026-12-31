@@ -482,7 +482,8 @@ export class Player {
   // From a hard landing or a wall slam till she can move again, Space is the Super Jump, and nothing else is. Mike: "there's a period where you can't do the super jump and you still can't move. You should be able to just super jump in that still."
   get canSuper() { return !this.grabbed && !this.dead && !!(this.slammed || this.landing && this.landing.speed); }
   // About to come down that hard. Space now is for that landing, not a dash up.
-  get hard() { const { x, y } = this.input; return !this.hooked && !x && !y && -(this.grounded ? this.landVy || 0 : this.vel.y) > LAND.hardSpeed && this.speedXZ < this.slideStart(); }
+  get hard() { const { x, y } = this.input || {}; // nothing yet on the first frame of a run, when a phone already asks
+    return !this.hooked && !x && !y && -(this.grounded ? this.landVy || 0 : this.vel.y) > LAND.hardSpeed && this.speedXZ < this.slideStart(); }
   get dropping() { const down = -this.vel.y; return !this.grounded && this.hard && this.height - 1 < down * RUNWALL.early; }
   // It came in time.
   tookLeap() { this.after.by = 'jump'; this.after.from = null; this.emit('slamlate', { used: true }); }
