@@ -102,7 +102,7 @@ export class Valkyrie extends Giant {
     if (this.stage === 'down') { this.vel.multiplyScalar(0.8); if (this.left <= 0) { this.thrown = false; this.next('hunt', 0.3); } }
     else if (this.stage === 'hunt') {
       if (p && far > 6) this.step(dir(flatTo), RIDE.run, dt); else this.vel.multiplyScalar(0.85); this.face(far > 30 ? this.vel.lengthSq() > 1 ? this.vel : flatTo : flatTo, dt, 7); this.pitch = 0; this.way = this.forward.clone();
-      if (p && this.left <= 0 && !this.heldOff && far > 8 && far < RIDE.near && p.pos.y - this.pos.y < RIDE.tall && this.clear(p.pos) && !p.stun && !p.grabbed && !p.frozen) { this.next('cry', RIDE.yell); this.emit('battlecry', { point: this.hand, foot: true }); }
+      if (p && this.left <= 0 && !this.heldOff && far < RIDE.near && p.pos.y - this.pos.y < RIDE.tall && this.clear(p.pos) && !p.stun && !p.grabbed && !p.frozen) { this.next('cry', RIDE.yell); this.emit('battlecry', { point: this.hand, foot: true }); }
     } else if (this.stage === 'cry') { this.vel.multiplyScalar(0.8); this.way = dir(to.clone().setY(to.y - HAND.foot)); this.face(flatTo, dt, 12); if (this.left <= 0) { this.next('rush', RIDE.rushes); this.emit('charge', { point: this.hand, foot: true }); } }
     else if (this.stage === 'rush') { if (p && far > TIP + RIDE.rush * RIDE.lock) this.way = turned(this.way, dir(to.clone().setY(to.y - HAND.foot)), RIDE.turn * dt); this.face(this.way, dt, 25); const go = this.step(dir(flat(this.way)), RIDE.rush, dt); if (!go || this.left <= 0 || p && flatTo.dot(this.way) < -3) this.next('hunt', RIDE.tired); }
   }

@@ -73,3 +73,6 @@ test('From the cry on, where her spear is counts as a threat, and a glint says w
 test('The run ends in her words when her spear takes the last heart', () => {
   const m = met(); m.g.hearts = 1; const log = play(m, 900, { move: still(OPEN), done: saw('dead') }), e = log.find((q) => q.type === 'dead'); assert.equal(e.how, 'speared'); assert.equal(m.g.over.how, 'beaten');
 });
+test('On foot she charges however near you stand, with her cry first', () => {
+  for (const d of [1.5, 2.5, 4, 6, 7, 9]) { const m = onFoot(STREET, V(0, 0, -d)), log = play(m, 400, { move: still(STREET), done: saw('speared') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('speared') !== undefined, `never from ${d} m`); assert.ok((at('speared') - at('battlecry')) * TICK > RIDE.yell - 0.05, `no warning at ${d} m`); }
+});
