@@ -6,11 +6,11 @@ import { BURN } from './art/fire.js';
 
 const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
-export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', friendly: 'Friendly Fire', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws' };
+export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', friendly: 'Friendly Fire', knee: 'Cold Feet', unhorse: 'Unhorsed', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws' };
 // How a run ended, in a word: on the screen, in a replay and on the clips board.
-export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', frozen: 'Frozen' })[how] || 'Eaten';
+export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', speared: 'Run Through', frozen: 'Frozen' })[how] || 'Eaten';
 // The small line under it. Mike's words for the leg, both legs and the hand.
-export const SMALL = { knee: 'Having second thoughts about standing', sit: 'Sitting this one out', evade: 'Hand down! Hand down!', sever: 'Hand down! Hand down!', maim: 'He’s slower now', docktail: 'He turns wide now' };
+export const SMALL = { knee: 'Having second thoughts about standing', sit: 'Sitting this one out', unhorse: 'She’ll have to walk', evade: 'Hand down! Hand down!', sever: 'Hand down! Hand down!', maim: 'He’s slower now', docktail: 'He turns wide now' };
 // Kills in a run, each within five seconds of the last: what lands above the rank. From seven on it stays Mega Kill, with the count beside it.
 export const MULTI = [null, null, 'Double Kill', 'Triple Kill', 'Quad Kill', 'Penta Kill', 'Hexa Kill', 'Mega Kill'];
 export const multi = (n) => MULTI[Math.min(n, MULTI.length - 1)] || null;
@@ -20,7 +20,7 @@ function flames(blue) {
   return `<svg class="flames" viewBox="0 -100 300 100" preserveAspectRatio="none">${Array.from({ length: n }, (_, i) => { const at = (i + 0.5) / n, x = 8 + at * 284, w = 300 / n * (0.75 + 0.35 * r()), h = (0.55 + 0.45 * r()) * 100 * (0.62 + 0.38 * Math.sin(Math.PI * at)); return `<g style="--d:${(0.26 + 0.24 * r()).toFixed(2)}s;--o:${(-r()).toFixed(2)}s">${leaf(x, w, h, 'rim')}${leaf(x, w * 0.7, h * 0.7, 'mid')}${leaf(x, w * 0.4, h * 0.42, 'hot')}</g>`; }).join('')}</svg>`;
 }
 const LENGTH = { killed: 1200, melted: 1500, iced: 1700, shattered: 2100, pulverized: 2900, cut: 1300 };
-const READ = { knee: 2400, evade: 1800, sever: 1800 }; // long enough to read the line under it
+const READ = { knee: 2400, unhorse: 2400, evade: 1800, sever: 1800 }; // long enough to read the line under it
 const FROST = { killed: 0.15, melted: 0.45, iced: 0.75, shattered: 1, pulverized: 1, cut: 0.25 };
 
 // Ice crystals growing in from the edges and corners, as a few dozen flat shards.
