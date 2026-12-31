@@ -1,6 +1,7 @@
 // The frost wolf in the game: the look and the bones (wolf.js) following ../wolf-pose.js. The rules' wolf says where he is and what he's doing.
 import { THREE, V } from '../math.js';
 import { wolf } from './wolf.js';
+import { loose } from './rig.js';
 import { BONES, LIMB, WOLF, facing, rolled } from '../wolf-pose.js';
 
 const ORDER = Object.keys(BONES), ONE = V(1, 1, 1);
@@ -15,8 +16,7 @@ export class WolfArt {
   }
   // A leg ('FL' and so on), the tail or the head as it is right now, as a piece to throw (Slabs.add). Call it before the rules' cut is drawn. From then on it isn't drawn on him.
   cutOff(key) {
-    this.group.updateMatrixWorld(true); const parts = this.model.parts[LIMB[key]].map((mesh) => { mesh.skeleton.update(); const g = mesh.geometry.clone(), P = g.attributes.position, v = V(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(mesh.geometry.attributes.position, i); mesh.applyBoneTransform(i, v); v.applyMatrix4(mesh.matrixWorld); P.setXYZ(i, v.x, v.y, v.z); } g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.computeVertexNormals(); g.computeBoundingSphere(); return { geometry: g, material: mesh.material }; });
-    this.off[key] = true; this.model.cut(LIMB[key], true); const { center, radius } = parts[0].geometry.boundingSphere; return { bone: key, ...parts[0], face: parts.slice(1), matrix: new THREE.Matrix4(), center: center.clone(), r: radius * 0.6 };
+    this.group.updateMatrixWorld(true); const piece = loose(this.model.parts[LIMB[key]], key); this.off[key] = true; this.model.cut(LIMB[key], true); return piece;
   }
   dispose() { this.scene.remove(this.group); this.group.remove(this.model); kept.push(this.model); }
 }

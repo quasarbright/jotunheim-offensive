@@ -22,3 +22,17 @@ export class Rig {
     return Object.assign(group, { bones, parts, cut: (name, off = true) => { for (const q of parts[name]) q.visible = !off; } });
   }
 }
+// A mesh as it's bent right now, out in the world, with no bones left in it.
+export function posed(mesh) {
+  mesh.skeleton.update(); const g = mesh.geometry.clone(), P = g.attributes.position, v = V(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(mesh.geometry.attributes.position, i); mesh.applyBoneTransform(i, v); v.applyMatrix4(mesh.matrixWorld); P.setXYZ(i, v.x, v.y, v.z); }
+  g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.computeVertexNormals(); g.computeBoundingSphere(); return { geometry: g, material: mesh.material };
+}
+// Those meshes as one loose piece for `Slabs.add`.
+export function loose(meshes, bone) { const parts = meshes.map(posed), { center, radius } = parts[0].geometry.boundingSphere; return { bone, ...parts[0], face: parts.slice(1), matrix: new THREE.Matrix4(), center: center.clone(), r: radius * 0.6 }; }
+// Those meshes broken up: `groupOf(bone name)` says which piece a triangle goes in, by the bone that moves it most.
+export function broken(meshes, groupOf) {
+  const out = {}; for (const mesh of meshes) { const { geometry: g, material } = posed(mesh), at = mesh.geometry.attributes, names = mesh.skeleton.bones.map((b) => groupOf(b.name)), idx = g.index, n = idx ? idx.count : at.position.count, tri = {};
+    for (let i = 0; i < n; i += 3) { const v = idx ? idx.getX(i) : i; (tri[names[at.skinIndex.getX(v)]] ||= []).push(...[0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k))); }
+    for (const [name, list] of Object.entries(tri)) { const q = new THREE.BufferGeometry(); for (const [key, a] of Object.entries(g.attributes)) { const s = a.itemSize, o = new Float32Array(list.length * s); list.forEach((v, j) => { for (let k = 0; k < s; k++) o[j * s + k] = a.array[v * s + k]; }); q.setAttribute(key, new THREE.BufferAttribute(o, s)); } q.computeBoundingSphere(); (out[name] ||= []).push({ geometry: q, material }); } }
+  return Object.entries(out).map(([bone, parts]) => { const { center, radius } = parts[0].geometry.boundingSphere; return { bone, ...parts[0], face: parts.slice(1), matrix: new THREE.Matrix4(), center: center.clone(), r: radius * 0.6 }; });
+}
