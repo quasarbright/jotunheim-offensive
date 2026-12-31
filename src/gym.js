@@ -1,6 +1,7 @@
 // The gallery page (gallery.html, once the gym): plays any staged scene through the real rules and the real drawing, from any side and at any speed.
 // main.js runs a whole game; this runs one scene over and over. `happened` and `draw` do what main.js does with each step.
 import './saves.js';
+import { drawDisplay } from './art/display.js';
 import { V, clamp, lerp } from './math.js';
 import { RANK, TICK, LAND } from './config.js';
 import { buildCity } from './city.js';
@@ -199,7 +200,7 @@ async function boot() {
   const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slash' : keyName('slash');
   city = buildCity(); try { view = new View($('view'), city); view.player.raven.onSound = (e) => { if (sound && playing) sound.play(e, stage.game.player); }; view.timber.onBrush = () => { if (sound && playing) sound.play({ type: 'shed', point: stage.game.player.pos, size: 0.05 }, stage.game.player); }; view.onSmash = (e) => { if (sound && playing) sound.play(e, stage.game.player); stage.chase.jolt(e.whole ? 1 : 0.45); }; view.onShed = (o) => { if (sound && playing) sound.play({ type: 'shed', point: o.a, size: o.r }, stage.game.player); }; } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   if (view.look && view.look.ready) await view.look.wait(4000);
-  const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
+  const { Hud } = await import('./hud.js'); hud = new Hud(false); drawDisplay(); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
   const back = document.querySelector(`#groups a[href$="scene=${CSS.escape(location.hash.slice(1))}"]`), find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes.find((s) => s.id === 'kill')); if (back) returned(back); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); playing = false; wait('The 3D view stopped working. Reload the page to carry on.'); });
   window.gym = { events: () => info.log.filter((e) => MARKS[e.type] && e.tick > 5).map((e) => e.tick * TICK), get stage() { return stage; }, get scene() { return scene; }, view, orbit, seek: (t) => seek(Math.round(t * 50)), open: (id) => open(scenes.find((s) => s.id === id)), pick, pause, draw: () => { draw(0, 1); dirty = false; }, scenes }; // for checks
