@@ -53,6 +53,14 @@ original, which isn't in this repo.
 | thunder1.wav | Closeup Thunder Strike 01 | loganzsound | https://freesound.org/s/840628/ |
 | thunder2.wav | Thunderclap | Fission9 | https://freesound.org/s/534023/ |
 | thunderroll.wav | Thunder big crack explosive close (the roll after it) | TRP | https://freesound.org/s/574412/ |
+| battlecry.wav | female warrior cheer (its first shout) | skyrae | https://opengameart.org/node/68590 |
+| snarl.wav | Dog Snarl Grunt Grumble (the snarl) | qubodup | https://opengameart.org/node/5407 |
+
+This one was recorded by the US National Park Service, so it's in the public domain:
+
+| File | Recording | By | Link |
+|---|---|---|---|
+| howl.wav | Wolf, Denali National Park (one howl, sped up) | National Park Service | https://www.nps.gov/subjects/sound/sounds-wolf.htm |
 
 These two were generated for this game, not recorded:
 

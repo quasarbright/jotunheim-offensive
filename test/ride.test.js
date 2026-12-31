@@ -16,7 +16,7 @@ const onFoot = (at, off) => { const g = fresh(at.clone()), t = g.addValkyrie(at.
 const STREET = V(0, 1.03, 170);
 
 test('She cries out right before she charges, and the spear costs a heart', () => {
-  const m = met(), log = play(m, 500, { move: still(OPEN), done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('warcry') >= 0, 'no cry'); assert.ok(Math.abs((at('charge') - at('warcry')) * TICK - RIDE.cry) < 0.05); assert.ok(at('stun') > at('charge')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spear); assert.ok(m.p.stun);
+  const m = met(), log = play(m, 500, { move: still(OPEN), done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('battlecry') >= 0, 'no cry'); assert.ok(Math.abs((at('charge') - at('battlecry')) * TICK - RIDE.cry) < 0.05); assert.ok(at('stun') > at('charge')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spear); assert.ok(m.p.stun);
 });
 test('However fast you fly, she gets in front of you, and the charge takes as long', () => {
   const times = []; for (const speed of [0, 25, 45, 70]) { const m = met(V(0, 60, 200), V(0, 0, -90)), log = play(m, 700, { move: (p) => { if (p.stun) return; if (p.pos.z < -100) p.pos.z = p.prevPos.z = p.pos.z; p.pos.y = 60; p.vel.set(0, 0, -speed); if (p.pos.z < -150) { const back = V(0, 0, 350); for (const v of [p.pos, p.prevPos, m.t.pos, m.t.prevPos]) v.add(back); } }, done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('stun'), `she never got to you at ${speed}`); times.push((at('stun') - at('charge')) * TICK); }
@@ -37,7 +37,7 @@ test('Off the horse she falls to the snow, lies there, and lies longer after a p
   const down = [false, true].map((parried) => { const m = met(V(0, 40, 170), V(0, 0, -20)); m.t.unseat(V(0, 0, 0), parried); let n = 0; play(m, 600, { move: still(V(0, 60, 170)), done: () => { if (m.t.stage === 'down') n++; return m.t.stage === 'hunt'; } }); assert.equal(m.t.stage, 'hunt'); assert.ok(m.t.pos.y < 30); return n * TICK; }); assert.ok(down[1] > down[0] + 1, down.join());
 });
 test('On foot she runs at you, slower, cries out, charges, and it costs a heart', () => {
-  assert.ok(RIDE.rush < RIDE.close); const m = onFoot(STREET, V(0, 0, -45)), log = play(m, 700, { move: still(STREET), done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('warcry') < at('charge') && at('charge') < at('stun')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spear); assert.ok(m.t.pos.y < 1.5);
+  assert.ok(RIDE.rush < RIDE.close); const m = onFoot(STREET, V(0, 0, -45)), log = play(m, 700, { move: still(STREET), done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('battlecry') < at('charge') && at('charge') < at('stun')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spear); assert.ok(m.t.pos.y < 1.5);
 });
 test('A slash in time with it throws her on her back', () => {
   const m = onFoot(STREET, V(0, 0, -28)), log = play(m, 400, { move: (p) => { still(STREET)(p); if (m.t.stage === 'rush' && !(p.slash > 0) && m.t.comes(p).due < 0.1) swing(p); }, done: saw('parry') }); assert.ok(saw('parry')(log)); assert.equal(m.g.hearts, HEARTS.full); play(m, 60, { move: still(V(0, 30, 170)) }); assert.equal(m.t.stage, 'down');
