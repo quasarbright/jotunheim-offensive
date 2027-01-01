@@ -11,7 +11,7 @@ import { SmallSun, SmallQueen } from './coven.js';
 import { Wolf } from './wolf.js';
 import { Valkyrie } from './valkyrie.js';
 import { BigWitch } from './bigwitch.js';
-import { asked, TURN } from './record.js';
+import { asked } from './record.js';
 import { buildCity } from './city.js';
 import { TICK } from './config.js';
 import { Clip, KINDS as K } from './clip.js';
@@ -34,7 +34,7 @@ export function placesOf(city) {
   places.set(city, all); return all;
 }
 
-class Reel { constructor(size) { this.kinds = new Uint8Array(size[0]); this.nums = new Float32Array(size[1]); this.first = null; this.ends = []; this.keys = []; } }
+class Reel { constructor(size) { this.kinds = new Uint8Array(size[0]); this.nums = new Float32Array(size[1]); this.first = null; this.ends = []; this.keys = []; this.shots = []; } }
 export class Film {
   constructor(city) { this.city = city; this.places = placesOf(city); this.words = []; this.wordAt = new Map(); this.shapes = []; this.shapeAt = new Map(); this.shapeOf = new WeakMap(); this.k = new Uint8Array(1 << 16); this.n = new Float64Array(1 << 15); this.size = [90000, 90000]; this.spare = []; this.reset(); }
   reset() { this.notes = []; this.hold = Infinity; this.ids = new WeakMap(); this.nextId = 1; /* a thing keeps its number from step to step, so the picture knows it's the same one */ this.spare.push(...(this.reels || [])); this.spare.length = Math.min(this.spare.length, KEEP + 2); this.reels = []; this.steps = 0; this.gone = 0; } // gone: steps already let go of
@@ -42,8 +42,9 @@ export class Film {
 
   // --- writing ---------------------------------------------------------------------------------
   // One step: `more` is anything else to keep with it (`events`, where she looks), `numbers` what she was asked to do, as `steady` in record.js gave it.
+  // `shot` is how the camera stood (shots.js).
   // Steps from `hold` on stay longer than the rest, up to `LONGEST` seconds.
-  keep(game, more, numbers = null) {
+  keep(game, more, numbers = null, shot = null) {
     for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, speed: Math.round(e.speed), rank: e.rank, times: e.times || 1, ...(e.bonuses?.friendly ? { friendly: true } : {}), ...(e.bonuses?.oop ? { oop: true } : {}) }); else if (e.type === 'dead') this.note({ what: 'dead', how: e.how }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
     let r = this.reels[this.reels.length - 1]; if (!r || r.ends.length === STEPS) { r = this.fresh(); this.reels.push(r); }
     this.frame = (this.frame || 0) + 1; this.seen = new Set(); this.ki = this.ni = 0; if (this.steps % 25 === 0 && (this.k.length < 200000)) this.room();
@@ -52,10 +53,10 @@ export class Film {
     const was = r.ends[r.ends.length - 1] || [0, 0], to = [was[0] + this.ki, was[1] + this.ni];
     if (to[0] > r.kinds.length) r.kinds = grown(r.kinds, to[0], this.size, 0); if (to[1] > r.nums.length) r.nums = grown(r.nums, to[1], this.size, 1);
     r.kinds.set(this.k.subarray(0, this.ki), was[0]); r.nums.set(this.n.subarray(0, this.ni), was[1]); if (!r.ends.length) r.first = this.n.slice(0, this.ni); // the first step of each reel exactly, for playing on from it
-    r.ends.push(to); r.keys.push(numbers); this.steps++;
+    r.ends.push(to); r.keys.push(numbers); r.shots.push(shot); this.steps++;
     while (this.reels.length > KEEP + 1 && (this.gone + STEPS <= this.hold || this.reels.length > LONGEST)) { const old = this.reels.shift(); this.gone += STEPS; this.spare.push(old); if (this.notes.length && this.notes[0].step < this.gone - LASTS) this.notes = this.notes.filter((n) => n.step >= this.gone - LASTS); }
   }
-  fresh() { const r = this.spare.pop() || new Reel(this.size); r.ends = []; r.keys = []; r.first = null; return r; }
+  fresh() { const r = this.spare.pop() || new Reel(this.size); r.ends = []; r.keys = []; r.shots = []; r.first = null; return r; }
   // The scratch space doubles well before it could run out.
   room() { if (this.most > this.k.length / 2) { this.k = new Uint8Array(this.k.length * 2); this.n = new Float64Array(this.n.length * 2); } }
   word(s) { let i = this.wordAt.get(s); if (i === undefined) { i = this.words.length; this.words.push(s); this.wordAt.set(s, i); } return i; }
@@ -82,9 +83,9 @@ export class Film {
   note(what) { this.notes.push({ step: this.steps, ...what }); } // something worth a mark on the clip's line, in the step about to be kept
   // The steps from `from` to `to`, counted from the start of the run, as a clip of their own. It starts on a whole reel, so it can be played on from. The film keeps going round without touching them.
   cut(from, to) {
-    from = Math.max(this.gone, Math.floor(from / STEPS) * STEPS); to = Math.min(to, this.steps); const steps = [], keys = [];
-    for (let i = from; i < to; i++) { const at = i - this.gone, r = this.reels[Math.floor(at / STEPS)], j = at % STEPS, [a, b] = j ? r.ends[j - 1] : [0, 0], [c, d] = r.ends[j]; steps.push({ kinds: r.kinds.slice(a, c), nums: r.nums.slice(b, d), exact: i === from ? r.first : null }); if (i > from) keys.push(r.keys[j]); }
-    return Object.assign(new Clip({ steps, words: this.words.slice(), shapes: this.shapes.map(({ kind, keys }) => ({ kind, keys })), town: this.places.mark, keys, marks: this.notes.filter((n) => n.step >= from - (n.what === 'hole' ? LASTS : 0) && n.step < to).map((n) => ({ ...n, step: n.step - from })) }), { ours: true });
+    from = Math.max(this.gone, Math.floor(from / STEPS) * STEPS); to = Math.min(to, this.steps); const steps = [], keys = [], shots = [];
+    for (let i = from; i < to; i++) { const at = i - this.gone, r = this.reels[Math.floor(at / STEPS)], j = at % STEPS, [a, b] = j ? r.ends[j - 1] : [0, 0], [c, d] = r.ends[j]; steps.push({ kinds: r.kinds.slice(a, c), nums: r.nums.slice(b, d), exact: i === from ? r.first : null }); if (i > from) keys.push(r.keys[j]); if (r.shots[j]) shots.push(r.shots[j]); }
+    return Object.assign(new Clip({ steps, words: this.words.slice(), shapes: this.shapes.map(({ kind, keys }) => ({ kind, keys })), town: this.places.mark, keys, shots: shots.length === steps.length ? shots : [], marks: this.notes.filter((n) => n.step >= from - (n.what === 'hole' ? LASTS : 0) && n.step < to).map((n) => ({ ...n, step: n.step - from })) }), { ours: true });
   }
 }
 function grown(a, need, size, i) { size[i] = Math.ceil(need * 1.5); const b = new a.constructor(size[i]); b.set(a); return b; }
@@ -128,9 +129,7 @@ export function playOn(city, clip, i) {
 }
 // Plays the steps in `keys` with nobody watching. `each(events, n)` hears what happened in each.
 export function goOn(g, keys, each = () => {}) { for (const n of keys) { g.tick(n.look ? n : asked(n)); each(g.events.splice(0), n); } }
-// Where the mouse had the view `u` of the way from a step (`look`, its yaw and pitch) to the next one, whose keys are `next`.
-export function aimed(look, next, u) { if (!next) return look; const turn = next[0] / TURN - look.yaw; return { yaw: look.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * u, pitch: look.pitch + (next[1] / TURN - look.pitch) * u }; }
-// That `u`, in real time: `since` the last step, against how long till the next one, with whatever holds the picture meanwhile.
+// How far it is from one step to the next, in real time: `since` the last step, against how long till the next one, with whatever holds the picture meanwhile.
 export const towards = (clock, since) => since / (since + clock.held + TICK - clock.left);
 // Plays a pasted moment out again and films it, to watch what somebody copied.
 export function acted(city, { clip, keys }) {

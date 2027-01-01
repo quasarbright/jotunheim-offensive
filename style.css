@@ -28,9 +28,12 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 .thin i { display: block; height: 100%; background: var(--ember); transform-origin: left; }
 /* Her six runes in a row, low in the middle, so nothing below you is covered. */
 #burst { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 5px; line-height: 42px; font-weight: 700; }
-/* With one heart left a faint red stays at the edges and breathes. A blow itself turns her red instead (src/art/thin.js). */
-#low { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, #b0001800 72%, #a00016b0 108%); transition: opacity .5s; } #low.on { opacity: .5; animation: low 1.9s ease-in-out infinite; } @keyframes low { 0%, 100% { opacity: .32; } 45% { opacity: .62; } }
-@media (prefers-reduced-motion: reduce) { #low.on { animation: none; } }
+/* With one heart left the edges go red and beat like a heart: two quick swells, then a rest. Two layers, so the red never leaves and the beat reaches further in. The middle stays clear, where the giants and the marks round the crosshair are.
+   Mike: "make the red vignette stronger... like when you're one heart. More prominent and pulsing". A blow itself turns her red instead (src/art/thin.js). */
+#low { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; } #low.on { opacity: 1; } #low::before, #low::after { content: ''; position: absolute; inset: 0; }
+#low::before { background: radial-gradient(ellipse 74% 74% at center, #c0001000 62%, #b8000c66 84%, #8c0008c8 100%); } #low::after { background: radial-gradient(ellipse 74% 74% at center, #ff101800 50%, #f0081470 76%, #c8000ce0 100%); opacity: .25; will-change: opacity; }
+#low.on::after { animation: low 1.15s linear infinite; } @keyframes low { 0% { opacity: 0; } 9% { opacity: 1; } 24% { opacity: .35; } 34% { opacity: .85; } 72%, 100% { opacity: 0; } }
+body.calm #low.on::after { animation: calmlow 3s ease-in-out infinite; } @keyframes calmlow { 0%, 100% { opacity: .25; } 50% { opacity: .5; } } /* Reduce Motion: a slow, shallow swell */
 /* A spell on its way that you can't see: a small star with a chevron on a wide ring round the crosshair, on the side it comes from. */
 #coming { position: absolute; inset: 0; } #coming .warn, #coming canvas { position: absolute; will-change: transform; } #coming .warn { left: 0; top: 0; visibility: hidden; } #coming .on { visibility: visible; } #coming canvas { left: -83px; top: -83px; width: 166px; height: 166px; }
 /* Stones like the ones on her belt. Each rune fills from the bottom, and lights up once it's ready. */

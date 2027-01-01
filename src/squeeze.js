@@ -2,6 +2,7 @@
 // A kept clip holds every step as it was drawn, so it still plays after the rules change. A pasted one holds one exact step and the keys after it,
 // so whoever gets it can play the real thing on from there (tools/replay.mjs).
 import { Clip } from './clip.js';
+import { SIZE } from './shots.js';
 
 const through = async (bytes, how) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(how)).arrayBuffer());
 const pack = (bytes) => through(bytes, new CompressionStream('deflate-raw')), unpack = (bytes) => through(bytes, new DecompressionStream('deflate-raw'));
@@ -23,19 +24,21 @@ class In {
 }
 const alike = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
 
-const FINE = 4096; // numbers are kept to a quarter of a millimeter
+const FINE = 4096, CLOSE = 65536; // numbers are kept to a quarter of a millimeter, and the camera closer than that, since it turns everything you see
 export async function press(clip, about = {}) {
-  const o = new Out(); o.json({ about, words: clip.words, shapes: clip.shapes, town: clip.town, marks: clip.marks, steps: clip.length }); let a = null, b = null, kinds = null;
+  const o = new Out(); o.json({ about, words: clip.words, shapes: clip.shapes, town: clip.town, marks: clip.marks, steps: clip.length, shots: clip.shots?.length || 0 }); let a = null, b = null, kinds = null;
   for (const s of clip.steps) { // each number as how far it is from where the last two were heading, which is hardly anything
     const n = Array.from(s.nums, (x) => Math.round(x * FINE)), same = alike(s.kinds, kinds); if (same) o.int(1); else { o.int(0); o.bytes(s.kinds); a = b = null; } kinds = s.kinds; o.int(n.length);
     for (let i = 0; i < n.length; i++) o.int(n[i] - (b ? 2 * a[i] - b[i] : a ? a[i] : 0)); b = a; a = n;
   }
+  a = b = null; for (const s of clip.shots || []) { const n = s.map((x) => Math.round(x * CLOSE)); o.int(n.length); n.forEach((v, i) => { const own = i < SIZE, [p, q] = own ? [a && a[i], b && b[i]] : i < SIZE + 2 ? a ? [a[a.length - 2 + i - SIZE], null] : [null, null] : [n[i - 2], null]; o.int(v - (q != null ? 2 * p - q : p ?? 0)); }); b = a; a = n; } // each view from the one before it
   return pack(o.done);
 }
 export async function open(bytes) {
   const r = new In(await unpack(bytes)), h = r.json(), steps = []; let a = null, b = null, kinds = null;
   for (let k = 0; k < h.steps; k++) { if (!r.int()) { kinds = r.bytes(); a = b = null; } const n = new Array(r.int()), out = new Float32Array(n.length); for (let i = 0; i < n.length; i++) { n[i] = r.int() + (b ? 2 * a[i] - b[i] : a ? a[i] : 0); out[i] = n[i] / FINE; } b = a; a = n; steps.push({ kinds, nums: out }); }
-  return Object.assign(new Clip({ steps, words: h.words, shapes: h.shapes, town: h.town, marks: h.marks }), { about: h.about });
+  const shots = []; a = b = null; for (let k = 0; k < (h.shots || 0); k++) { const n = new Array(r.int()); for (let i = 0; i < n.length; i++) n[i] = r.int() + (i < SIZE ? b ? 2 * a[i] - b[i] : a ? a[i] : 0 : i < SIZE + 2 ? a ? a[a.length - 2 + i - SIZE] : 0 : n[i - 2]); b = a; a = n; shots.push(n.map((x) => x / CLOSE)); } // one kept before there were any has none
+  return Object.assign(new Clip({ steps, words: h.words, shapes: h.shapes, town: h.town, marks: h.marks, shots }), { about: h.about });
 }
 
 const MARK = 'MO1:', NUMBERS = 12; // numbers in one step's keys, the same as in record.js

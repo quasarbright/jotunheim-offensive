@@ -5,8 +5,10 @@ import { V, clamp } from './math.js';
 import { TICK } from './config.js';
 import { ChaseCamera } from './camera.js';
 import { Clock } from './clock.js';
-import { Projector, aimed, towards } from './film.js';
+import { Projector, towards } from './film.js';
+import { put, viewed } from './shots.js';
 import { Winder } from './wind.js';
+import { SOLID, HOOKABLE } from './world.js';
 import { icon } from './icons.js';
 import { still } from './picture.js';
 import { title } from '../ui/menus.js';
@@ -28,40 +30,44 @@ export class Replay {
   // `text` gives the clip as text to paste, `save` keeps it (null when it's already kept), and `done` is what to do when you leave.
   open(clip, { name, text, done, live = null, save = null, oldest = null, note = '' }) {
     const { hud, view } = this; this.clip = clip; this.film = new Projector(this.city, clip); this.film.show(0); this.last = clip.length - 1; this.first = Math.max(0, clip.length - LONG); /* it can start up to a second early, on a whole reel */ this.done = done; this.live = live; this.text = null; this.said = ''; this.dragging = false; this.want = null; this.on = true;
-    this.was = { hud: Object.fromEntries(['lesson'].map((k) => [k, hud[k]])), giants: this.city.world.giants }; Object.assign(hud, { lesson: null }); hud.reset(); $('hint').classList.remove('on'); $('taps').hidden = true;
-    this.before = this.use(this.film.game, this.chase, this.clock); this.city.world.giants = this.film.game.giants; this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush, view.player.raven.onSound];
+    this.was = { hud: Object.fromEntries(['lesson'].map((k) => [k, hud[k]])), giants: this.city.world.giants, decks: this.city.world.decks }; Object.assign(hud, { lesson: null }); hud.reset(); $('hint').classList.remove('on'); $('taps').hidden = true;
+    this.before = this.use(this.film.game, this.chase, this.clock); this.stand(this.film.game); this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush, view.player.raven.onSound];
     this.name = name; title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
     $('clipCopy').hidden = !text; this.save = save; this.oldest = oldest; this.keeping(save ? '' : 'Saved'); this.note(note || (this.film.same ? '' : 'The town has changed since this was kept')); this.copied(''); if (text) text().then((t) => { if (this.clip === clip) this.text = t; }, (e) => { console.error(e); if (this.clip === clip) this.copied('Couldn’t Copy'); });
   }
   close() {
     if (!this.on) return; const { view, hud, city } = this, { live } = this; this.playing = false;
     if (live) { this.seek(this.last); const all = [...live.game.giants, ...live.game.trees.cut]; view.adopt((o) => all.find((x) => (o.pose ? x.pose && x.id === o.id : x.c && x.i === o.i)) || o); } // the run's last moment, bits and all
-    this.on = false; clearTimeout(this.resting); this.use(...this.before); city.world.giants = this.was.giants; Object.assign(hud, this.was.hud); hud.reset(); this.winder.cancel(); this.sound.hush(); this.sound.pace(1); this.sound.pause(); this.clip = this.film = null; this.done();
+    this.on = false; clearTimeout(this.resting); this.use(...this.before); city.world.giants = this.was.giants; city.world.decks = this.was.decks; Object.assign(hud, this.was.hud); hud.reset(); this.winder.cancel(); this.sound.hush(); this.sound.pace(1); this.sound.pause(); this.clip = this.film = null; this.done();
   }
 
   // --- time --------------------------------------------------------------------------------------
   step(quiet = false) {
-    const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.since = 0; this.city.world.giants = g.giants; this.look = { yaw: more.yaw, pitch: more.pitch };
-    c.aimYaw = more.yaw; c.aimPitch = more.pitch; c.yaw = more.yaw; c.pitch = more.pitch; c.tick(g.player, c.look); for (const e of more.events) this.happened(e, quiet); return true;
+    const i = this.i + 1; if (i > this.last) return false; const more = this.film.show(i), g = this.film.game, c = this.chase; this.i = i; this.since = 0; this.stand(g); this.hang(i, more); for (const e of more.events) this.happened(e, quiet); return true;
+  }
+  stand(g) { const { world } = this.city; world.giants = g.giants; world.decks = g.giants.filter((t) => !t.dead && !t.aloft && !t.buried && Math.hypot(t.pos.x - g.player.pos.x, t.pos.z - g.player.pos.z) < 14).flatMap((t) => t.decks()); } // his helmet and shoulders are in the camera's way, as in game.js
+  // Hangs the camera where it was at step `i`. A clip kept before that was written down, or pasted, has it worked out again. `fresh`: nothing was shown just before.
+  hang(i, more, fresh = false) {
+    const c = this.chase, p = this.film.game.player, shot = this.clip.shots?.[i], aim = () => { c.aimYaw = c.yaw = more.yaw; c.aimPitch = c.pitch = more.pitch; }; if (fresh) { c.reset(p.pos, more.yaw, more.pitch); if (!shot) c.settle(p); } aim(); if (shot) { put(c, shot, fresh); c.mask = p.grabbed || p.dead ? SOLID : HOOKABLE; } else if (!fresh) { c.tick(p, c.look); aim(); }
   }
   // Her aim never waits for a step, not even while a hit holds the picture, so it goes on from this step's to where the mouse had it by the next one: `u` of the way.
   draw(dt, a = 1, u = 0) {
-    const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player, { yaw, pitch } = aimed(this.look, this.clip.keys?.[this.i], u); c.yaw = yaw; c.pitch = pitch;
+    const { chase: c, view, hud, clock } = this, g = this.film.game, p = g.player; Object.assign(c, viewed(this.clip, this.i, u));
     c.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(g, c, a, clock.moved(dt)); hud.update(g, view, dt); this.winder.wind(this.time);
   }
   // Goes to a step. A little further on it just plays there, unseen. Anywhere else it starts from what stood a moment before.
   seek(to, rough = false) {
     to = clamp(Math.round(to), this.first, this.last); const { view, hud, clock, chase } = this, from = this.i, lead = rough ? ROUGH : LEAD; [view.onShed, view.timber.onBrush, view.player.raven.onSound] = [null, null, null]; clock.reset();
     if (from === undefined || this.jumped !== this.clip || to < from || to > from + 60 || this.loose && !rough) {
-      const start = Math.max(0, to - lead), more = this.film.show(start), g = this.film.game, p = g.player; this.jumped = this.clip; this.i = start; this.time = start * TICK; this.look = { yaw: more.yaw, pitch: more.pitch }; this.city.world.giants = g.giants;
-      chase.reset(p.pos, more.yaw, more.pitch); hud.reset(); this.winder.cancel(); chase.apply(view.camera); view.moment(g, this.clip.marks.filter((m) => m.what === 'hole' && m.step <= start).map((m) => [{ id: m.id, pos: V(...m.at), yaw: m.yaw }, (start - m.step) * TICK])); this.draw(0);
+      const start = Math.max(0, to - lead), more = this.film.show(start), g = this.film.game, p = g.player; this.jumped = this.clip; this.i = start; this.time = start * TICK; this.stand(g); this.hang(start, more, true);
+      hud.reset(); this.winder.cancel(); Object.assign(chase, viewed(this.clip, start)); chase.draw(p, p.pos, 1, 0); chase.apply(view.camera); view.moment(g, this.clip.marks.filter((m) => m.what === 'hole' && m.step <= start).map((m) => [{ id: m.id, pos: V(...m.at), yaw: m.yaw }, (start - m.step) * TICK])); this.draw(0);
     }
     this.loose = rough; let owed = 0; while (this.i < to) { this.step(true); this.time = this.i * TICK; if (++owed < 3 && this.i < to) continue; clock.still = 0; this.draw(owed * TICK); owed = 0; }
     clock.reset(); [view.onShed, view.timber.onBrush, view.player.raven.onSound] = this.sheds; this.line();
   }
   frame(raw) {
     if (this.want !== null) { const [to, rough] = this.want; this.want = null; this.seek(to, rough); }
-    if (!this.playing) return; const { clock, sound } = this, dt = raw * this.speed; clock.speed = this.speed; this.time += dt; this.since = (this.since || 0) + dt; let ended = false, stepped = false; clock.advance(dt, 0, () => { ended = !this.step() || ended; stepped = true; }); if (stepped) this.since = clock.left;
+    if (!this.playing) return; const { clock, sound } = this, dt = raw * this.speed; clock.speed = this.speed; this.time += dt; this.since = (this.since || 0) + dt; let ended = false; clock.advance(dt, 0, () => { ended = !this.step() || ended; this.since = clock.left; /* before a hit takes that time for itself */ });
     this.draw(dt, ended ? 1 : clock.part, ended ? 0 : towards(clock, this.since)); sound.update(this.film.game.player, !!this.film.game.over); sound.pace(Math.min(1, this.speed)); this.line(); if (ended || this.i >= this.last) this.pause(true);
   }
   pause(on = this.playing) {

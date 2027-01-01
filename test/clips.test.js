@@ -5,9 +5,11 @@ import { Game } from '../src/game.js';
 import { Input } from '../src/input.js';
 import { Clock } from '../src/clock.js';
 import { TICK } from '../src/config.js';
-import { Film, Projector, acted, aimed, goOn, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
+import { Film, Projector, acted, goOn, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
 import { ASKS, TURN, asked, steady, stands, unpack } from '../src/record.js';
 import { checks, mend, open, press, read, write } from '../src/squeeze.js';
+import { SIZE, Shots, put, viewed } from '../src/shots.js';
+import { ChaseCamera } from '../src/camera.js';
 import { Clips, kindOf, newest, star } from '../src/clips.js';
 import { buildCity } from '../src/city.js';
 import { rng } from '../src/math.js';
@@ -93,9 +95,27 @@ test('A copy of a record marks the same kill as the record, and copies from one 
 test('Which of the three a warrior is goes by the game’s own count, so one that comes during a clip is the same one in the replay', () => {
   const kinds = () => { const g = fresh(V(0, 40, 0)); return [1, 2, 3, 4].map(() => g.addGiant(V(0, 0, -200), 0, true)).map((t) => [t.kind, t.build]); }, a = kinds(); kinds(); assert.deepEqual(kinds(), a); assert.equal(new Set(a.map(([k]) => k)).size, 3);
 });
-test('A replay turns the view just as it turned when you played, while a hit holds the picture too', () => {
-  const mouse = (t) => 1.4 * Math.sin(2.1 * t) + 0.5 * Math.sin(7 * t), happens = (clock, i) => { if (i === 20) clock.hold(0.12); if (i === 60) clock.hold(0.2, true); };
-  const live = new Clock(), keys = [], yaws = []; let i = 0; for (let t = 0; t < 3; t += 1 / 144) live.advance(1 / 144, t, (at) => { keys.push([mouse(at) * TURN, 0]); yaws.push(mouse(at)); happens(live, i++); }); // what each step was told
-  const clock = new Clock(); let j = -1, since = 0, worst = 0, late = 0; for (let t = 0; t < 2.6; t += 1 / 60) { let on = false; since += 1 / 60; clock.advance(1 / 60, t, () => { j++; on = true; happens(clock, j); }); if (on) since = clock.left; if (j < 0) continue; const off = Math.abs(aimed({ yaw: yaws[j], pitch: 0 }, keys[j + 1], towards(clock, since)).yaw - mouse(t)); worst = Math.max(worst, off); late = Math.max(late, Math.abs(yaws[j] - mouse(t))); }
-  assert.ok(worst < 0.13, `${worst} radians off`); assert.ok(late > 0.3, 'this would have passed before');
+// Mouse moves reach the page once a frame, so a step alone never says where the picture really pointed.
+const mouse = (t) => 1.4 * Math.sin(2.1 * t) + 0.5 * Math.sin(7 * t), happens = (clock, i) => { if (i === 20) clock.hold(0.12); if (i === 60) clock.hold(0.2, true); };
+function turning(fps = 60, seconds = 3) {
+  const live = new Clock(), shots = new Shots(), chase = new ChaseCamera(city.world), all = [], seen = []; let i = 0, told = 0;
+  for (let t = 1 / fps; t < seconds; t += 1 / fps) { const now = mouse(t); shots.frame(1 / fps); live.advance(1 / fps, t, (at) => { chase.aimYaw = chase.yaw = told; all.push(shots.step(chase, live.left, [now, now / 9])); happens(live, i++); }); told = now; chase.yaw = now; chase.pitch = now / 9; shots.drawn(chase); seen.push([i - 1, now]); }
+  return { all, seen };
+}
+test('A replay turns the view just as it turned when you played, at any frame rate, while a hit holds the picture too', () => {
+  for (const fps of [30, 60, 144]) {
+    const clip = { shots: turning(fps).all }, clock = new Clock(); let j = -1, since = 0, worst = 0, late = 0;
+    for (let t = 1 / 60; t < 2.6; t += 1 / 60) { since += 1 / 60; clock.advance(1 / 60, t, () => { j++; since = clock.left; happens(clock, j); }); if (j < 1) continue; const v = viewed(clip, j, towards(clock, since)), off = Math.abs(v.yaw - mouse(t)); worst = Math.max(worst, off); assert.ok(Math.abs(v.pitch - v.yaw / 9) < 1e-6); late = Math.max(late, Math.abs(clip.shots[j].at(-2) - mouse(t))); }
+    assert.ok(worst < (fps < 60 ? 0.01 : 0.004), `${fps} a second: ${worst} radians off`); assert.ok(late > 0.3, 'this would have passed before');
+  }
+});
+test('The camera and every view come back from a kept clip, and one from before there were any still plays', async () => {
+  const { film } = play(5, 120), clip = film.cut(0, film.steps), { all } = turning(); assert.deepEqual(clip.shots, [], 'a film without a camera has none'); clip.shots = all.slice(0, clip.length); assert.ok(new Set(clip.shots.map((s) => s.length)).size > 1, 'no long step');
+  const back = await open(await press(clip)); assert.equal(back.shots.length, clip.length); back.shots.forEach((s, i) => { assert.equal(s.length, clip.shots[i].length); s.forEach((x, k) => assert.ok(Math.abs(x - clip.shots[i][k]) < 1e-5, `step ${i}, number ${k}`)); });
+  clip.shots = []; const old = await open(await press(clip)); assert.deepEqual(old.shots, []); assert.deepEqual(viewed(old, 3, 0.5), { yaw: 0, pitch: 0 });
+});
+test('The camera hangs in a replay exactly where it hung', () => {
+  const c = new ChaseCamera(city.world), d = new ChaseCamera(city.world); c.now = { ...c.now, lag: V(1, 2, 3), slide: 0.3, dist: 5, fov: 81, roll: 0.1, low: 0.2, aside: V(0, 1, 0), lift: 0.1, held: 0.9, over: V(-1, 0.3, 0), rising: 0.4, down: 0.2 }; c.jolt(1); c.burst(V(0, 0, -1)); c.punch(3);
+  const s = new Shots(); s.frame(TICK); const shot = s.step(c, 0, [1, 0.1]); assert.equal(shot.length, SIZE + 4); put(d, shot, true); assert.deepEqual(d.now, c.now); assert.equal(d.was, d.now); assert.deepEqual([d.shake, d.kick, d.spring.wide, d.spring.v], [c.shake, c.kick, c.spring.wide, c.spring.v]);
+  const keys = new Set(Object.keys(c.now)); const g = fresh(V(0, 40, 0)); c.tick(g.player); for (const k of Object.keys(c.now)) assert.ok(keys.has(k), `the camera's "${k}" is not written down: add it to src/shots.js`);
 });

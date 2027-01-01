@@ -42,6 +42,10 @@ export class ChaseCamera {
   slam(k) { if (this.calm) return; this.spring.v.set(0, -k, 0); this.jolt(1.1 * k); } // a heavy landing drops the picture with you, and it comes back up
   jolt(k) { if (this.calm) return; this.shake = Math.max(this.shake, k); }
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }
+  // Hangs where it would by now if she had been going the way she is for a second, for a clip that starts in the middle of a flight.
+  settle(player) {
+    const { yaw, pitch } = this, n = 50; for (let i = n; i >= 0; i--) { const back = i * TICK, was = Object.create(player, { pos: { value: player.pos.clone().addScaledVector(player.vel, -back) }, frozen: { value: null }, wallRun: { value: player.grounded ? null : player.wallRun } }); this.tick(was, this.pointing(yaw, pitch)); } this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.was = this.now;
+  }
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
   tick(player, look = this.look) {
     const { convexes = NONE, eaves = NONE } = this.solid; if (this.from !== convexes || this.eaves !== eaves) { this.from = convexes; this.eaves = eaves; this.world.convexes = [...convexes, ...eaves]; } // the roofs' edges are only in its way, not in hers
