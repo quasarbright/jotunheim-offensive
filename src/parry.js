@@ -9,11 +9,11 @@ import { shardDue } from './icicles.js';
 const RAD = Math.PI / 180, SIDES = ['L', 'R'];
 // Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries." Only while the blades sweep, never in the follow-through. Mike: "you can parry like at the end of the swipe. Like after the swipe is really done".
 export const parries = (p) => p.attacking && p.slash <= PARRY.sweep;
-// Whether a slash let go now, or tapped now, is going at some moment of a window that opens in `due` seconds (it's open already below 0).
-export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + PARRY.sweep * 0.85; };
+// Whether a slash let go now, or tapped now, is going at some moment of a window that opens in `due` seconds (it's open already below 0) and `lasts` so long.
+export const inTime = (p, due, lasts = PARRY.window) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + lasts - 0.06 >= wind && due < wind + PARRY.sweep * 0.85; };
 // Whether a slash right now would do it: one let go, one tapped, or the one she's in the middle of. What's dark blue with a star on it goes by this at every moment, so it never promises more than her axes can do as she holds them.
 // Mike, 2027-01-01: "I slash at an ice tracker that turned dark blue for parry, and then it didn't actually parry." Her axes were drawn back, so they swung at once, and the blue had counted on a wind-up.
-export const answers = (p, due) => !p.frozen && (p.attacking ? due <= PARRY.sweep * 0.85 - p.slash : p.canSlash !== false && inTime(p, due));
+export const answers = (p, due, lasts) => !p.frozen && (p.attacking ? due <= PARRY.sweep * 0.85 - p.slash : p.canSlash !== false && inTime(p, due, lasts));
 // The same for a hand, a claw or a fist that gets to her in `due` seconds: whether a slash right now, as she holds her axes, would be there when it is. Mike, 2027-01-01, about the blue that only shows when her next slash would really do it: "We should do the same thing for all the types of twinkles."
 // EVERY twinkle goes by one of these two, at every moment, and its ting comes with the first of it.
 export const meetsHand = (p, due) => {

@@ -29,9 +29,13 @@ function play([add, lit], { speed, a, turn }, held, press) {
 const WAYS = [{ speed: 0, a: 0 }, ...[10, 25, 40].flatMap((speed) => [0, Math.PI / 2, 2.4].flatMap((a) => [0, 1].map((turn) => ({ speed, a, turn }))))];
 for (const [name, kind] of Object.entries(KINDS)) for (const held of [false, true]) test(`While the ${name} can be sent back it says so, and a slash then always does it, ${held ? 'with her axes drawn back' : 'from scratch'}`, () => {
   let met = 0; for (const way of WAYS) {
-    const all = play(kind, way, held); if (all.end !== 'hit') continue; met++; const say = `${way.speed} m/s, ${way.a}, turning ${way.turn}`, on = all.on; assert.ok(on.length * TICK >= 0.1 && on.length * TICK < 0.4, `${say}: ${on.length * TICK} s`); assert.ok(all.tings >= 1 && all.tings <= (name.startsWith('winter') ? 2 : 1), `${say}: ${all.tings} tings`); // the big one's next wave has its own
+    const all = play(kind, way, held); if (all.end !== 'hit') continue; met++; const say = `${way.speed} m/s, ${way.a}, turning ${way.turn}`, on = all.on; assert.ok(on.length * TICK >= 0.1 && on.length * TICK < 0.45, `${say}: ${on.length * TICK} s`); assert.ok(all.tings >= 1 && all.tings <= (name.startsWith('winter') ? 2 : 1), `${say}: ${all.tings} tings`); // the big one's next wave has its own
     for (const k of [0, on.length >> 1, on.length - 2]) assert.equal(play(kind, way, held, on[k]).end, 'parry', `${say}, ${k} of ${on.length}`);
   } assert.ok(met >= 4, String(met));
+});
+// Mike, 2027-01-01: "the shotgun blast because it's like, it just comes out like instantly. So I think maybe we want to twinkle on that with the same kind of when you release it will parry thing". By ear that takes about a quarter of a second, and there's a fight going on.
+for (const name of ['small witch’s icicles', 'winter sun’s icicles']) for (const held of [false, true]) test(`The ting for the ${name} leaves time to hear it and slash, from near and far, ${held ? 'with her axes drawn back' : 'from scratch'}`, () => {
+  for (const back of [0, 25, 45]) { const far = [(g) => { const t = KINDS[name][0](g); g.player.pos.z += back; g.player.prevPos.copy(g.player.pos); return t; }, KINDS[name][1]], all = play(far, { speed: 0, a: 0 }, held); assert.equal(all.end, 'hit'); const late = all.on[0] + Math.round(0.3 / TICK); assert.equal(play(far, { speed: 0, a: 0 }, held, late).end, 'parry', `${60 + back} m off`); }
 });
 test('Frozen in the ice she can’t slash, so nothing gets a star', () => {
   const g = fresh(V(0, 150, 60)), p = g.player, t = g.addWitch(AT(), 'star'); t.here = 1; p.freeze(8); for (const due of [-0.1, 0, 0.1, 0.25]) assert.equal(answers(p, due), false); p.frozen = null; assert.equal(answers(p, 0.25), true); assert.ok(t);
