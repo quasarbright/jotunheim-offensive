@@ -89,6 +89,7 @@ export class Valkyrie extends Giant {
 
   // Her spear met your axe: she reels back from you, open, and goes along with you for a while so you can get to her.
   reel(p) { const back = this.way.clone().negate(); if (!this.mounted) back.setY(0).normalize(); this.vel.copy(p.vel).multiplyScalar(RIDE.along); if (!this.mounted) this.vel.setY(0); this.push = back.multiplyScalar(RIDE.back); this.pitch = 0; this.thrown = false; this.contact = 0; this.next('reel', RIDE.reel); }
+  clang(from, p) { if (this.dead || ['reel', 'fall', 'down'].includes(this.stage)) return false; this.reel(p); return true; } // rung while the drum protects her
   reels(dt) { this.vel.multiplyScalar(Math.exp(-dt * RIDE.settles)); this.push.multiplyScalar(Math.exp(-dt * 3)); const v = this.vel.clone().add(this.push), l = v.length(); if (l > 1) { const hit = this.world.raycast(this.hand, v.clone().divideScalar(l), 2.5 + l * dt, OBSTACLE); if (hit) { for (const w of [this.vel, this.push, v]) w.addScaledVector(hit.normal, -Math.min(0, w.dot(hit.normal))); } } this.pos.addScaledVector(v, dt); if (this.pos.y < 0) this.pos.y = 0; }
   get falls() { return this.thrown && this.stage === 'fall'; } // off her horse and not down yet: a kill now is an Alley-Oop
   // Off the horse: it breaks, and she's thrown clear.
@@ -128,7 +129,7 @@ export class Valkyrie extends Giant {
 export function unhorse(game, t) { const p = game.player, point = t.point('body', p.pos).clone(), points = game.payCut(point, t); p.earnRunes(); game.emit('unhorse', { giant: t, point, points, dir: dir(p.vel) }); t.unseat(p.vel.clone().multiplyScalar(0.45).addScaledVector(flat(t.way), 6)); }
 // Whether the slash she's making now meets the spear, and what that does: she reels, and this swing does nothing more to her.
 export const spearMet = (t, p) => t.charging && !t.met && parries(p) && t.comes(p).due <= PARRY.window;
-export function parrySpear(game, t) { const p = game.player, point = p.pos.clone().addScaledVector(t.way, -1.2); if (game.swing) game.swing.hit = true; game.take(t, 'neckSpot'); for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(point); game.emit('parry', { giant: t, point, way: t.way.clone().negate(), spear: true }); p.earnRunes(); game.payCut(point, t); t.reel(p); t.openTill = game.time + RIDE.reel + RIDE.riposte; t.ready = false; }
+export function parrySpear(game, t) { const p = game.player, point = p.pos.clone().addScaledVector(t.way, -1.2); if (game.swing) game.swing.hit = true; game.take(t, 'neckSpot'); for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(point); game.emit('parry', { giant: t, point, way: t.way.clone().negate(), spear: true }); p.earnRunes(); if (!t.warded) { game.payCut(point, t); t.openTill = game.time + RIDE.reel + RIDE.riposte; } /* the drum's protection: she reels, and it pays nothing */ t.reel(p); t.ready = false; }
 // Every step: her spear against your axes, then against you.
 export function checkRides(game) {
   const p = game.player; if (p.grabbed || p.evade || p.frozen) return;

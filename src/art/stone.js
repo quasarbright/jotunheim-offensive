@@ -102,7 +102,7 @@ const clampTo = (x, m) => Math.max(-m, Math.min(m, x));
 const made = {};
 const nothing = () => { const s = new Skin(['a']); s.tri(V(), V(0, 0.001, 0), V(0, 0, 0.001), { a: 1 }, { a: 1 }, { a: 1 }, HOLLOW, V(1, 0, 0)); return s.geometry(); };
 function build(name) {
-  if (made[name]) return made[name]; const look = STONES[name], j = solvePose(bindPose(BUILDS.kinds[4])), skin = new Skin(BONES.map((q) => q[0])), colors = look.colors.map(C), [cx, cy, w, h] = look.chest, rand = rng(7), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), mid = P(cx, cy, 0);
+  if (made[name]) return made[name]; const look = STONES[name], j = solvePose(bindPose(BUILDS.kinds[5])), skin = new Skin(BONES.map((q) => q[0])), colors = look.colors.map(C), [cx, cy, w, h] = look.chest, rand = rng(7), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), mid = P(cx, cy, 0);
   // Darker low down and in the grooves, pale where it faces the sky, and snow on whatever is flat enough to hold it.
   const tone = (v, n, dark, jj, solid) => { if (solid(v) < -0.16) return HOLLOW;
     if (n.y > 0.8 && v.y > 10.8 && Math.abs(v.x) + Math.abs(v.z) > 0.3) return SNOW; const up = n.y * 0.5 + 0.5, lit = clamp01(0.18 + 0.045 * v.y + 0.35 * (up - 0.4)), c = colors[1].clone().lerp(colors[2], clamp01(lit * 1.6)).lerp(colors[3], clamp01(lit * 1.5 - 0.75));

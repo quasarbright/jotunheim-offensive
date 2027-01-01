@@ -72,7 +72,7 @@ export class Halos {
       fragmentShader: `varying float vA; varying float vHurt; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = max(0.0, 1.0 - d); gl_FragColor = vec4(mix(vec3(0.16, 0.8, 1.0), vec3(1.15, 0.2, 0.13), vHurt) * a * a * vA, 1.0); }` })); this.points.frustumCulled = false;
   }
   // r: how wide, in meters. on: 0 to 1. out: which way the spot faces, or none if it shows from everywhere. hurt: 0 to 1, how red.
-  set(name, at, out, r, on, hurt = 0) { const i = SHINES.indexOf(name), g = this.geometry.attributes; g.position.setXYZ(i, at.x, at.y, at.z); g.side.setXYZ(i, out ? out.x : 0, out ? out.y : 0, out ? out.z : 0); g.how.setXY(i, r, on); g.hurt.setX(i, hurt); for (const k in g) g[k].needsUpdate = true; }
+  set(name, at, out, r, on, hurt = 0) { const i = SHINES.indexOf(name), g = this.geometry.attributes; g.position.setXYZ(i, at.x, at.y, at.z); g.side.setXYZ(i, out ? out.x : 0, out ? out.y : 0, out ? out.z : 0); g.how.setXY(i, r, on * (this.dim ?? 1)); g.hurt.setX(i, hurt); for (const k in g) g[k].needsUpdate = true; }
   tall(px) { this.points.material.uniforms.uTall.value = px; }
   dispose() { this.geometry.dispose(); this.points.material.dispose(); }
 }

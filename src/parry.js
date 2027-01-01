@@ -59,13 +59,13 @@ export function checkBeams(game) {
     const c = t.caught; if (c.in > 1e-6) { c.in -= TICK; continue; }
     if (!c.met) { c.met = true; c.in = PARRY.after; t.burned = true; t.end = p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1.7); t.was = t.end.clone(); /* it stops at her blades at once, so the frozen picture never shows it going through her */ paid(game, t, p.pos.clone().addScaledVector(dir(t.source.sub(p.pos)), 1), dir(t.source.sub(p.pos)), { beam: true }); continue; }
     const { to, hit } = beamed(game), from = p.pos.clone(), way = dir(to.clone().sub(from)); t.caught = null; t.left = Math.max(t.left, PARRY.lasts); t.back = { from, to, left: t.left };
-    game.emit('beamback', { giant: t, from, to: to.clone(), at: hit && hit.point.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, 'neckSpot', way, t, toll(t)); burnsOn(game, t);
+    game.emit('beamback', { giant: t, from, to: to.clone(), at: hit && hit.point.clone(), hit: hit && hit.giant }); if (hit) game.sentCut(hit.giant, 'neckSpot', way, t, toll(t, hit.giant)); burnsOn(game, t);
   }
 }
 // The beam she sent back, for as long as it's there: whoever is in it dies too.
-function burnsOn(game, t) { const { from, to } = t.back; for (const o of game.giants) if (struck(o, from, to, from)) game.sentCut(o, 'neckSpot', dir(to.clone().sub(from)), t, toll(t)); }
+function burnsOn(game, t) { const { from, to } = t.back; for (const o of game.giants) if (struck(o, from, to, from)) game.sentCut(o, 'neckSpot', dir(to.clone().sub(from)), t, toll(t, o)); }
 // How many this beam has killed, counting the next one. Sent back it's still the same beam.
-const toll = (t) => (t.toll = (t.toll || 0) + 1);
+const toll = (t, o) => (o.warded ? t.toll || 0 : (t.toll = (t.toll || 0) + 1)); // whoever the drum protects isn't killed, so he doesn't count
 // What of him a line from `a` to `b` cuts, going through any part of his body: the neck if it's over that or his head, else what can be cut nearest to it. `wide`: how thick the line is.
 export function struck(o, a, b, from, wide = 0) {
   if (o.dead || o.buried) return null; const off = (at) => closestOnSegment(at, a, b).distanceTo(at), parts = partsOf(o).filter((k) => k !== 'eyes').map((part) => ({ part, by: Math.min(...(part === 'neckSpot' && !o.aloft ? [o.point(part, from), o.point('mouth'), o.point('eyes')] : [o.point(part, from)]).map(off)) })).sort((x, y) => x.by - y.by);
@@ -76,7 +76,7 @@ function burnsOthers(game, t) {
   if (t.stage !== 'fire' || t.fire < 1 || !t.end) { if (t.stage !== 'fire') { t.scorched = null; if (!t.back) t.toll = 0; } return; } const seen = t.scorched ||= new Set(), a = t.source, b = t.end, way = dir(b.clone().sub(a));
   for (const o of game.giants) { if (o === t || seen.has(o)) continue;
     const best = struck(o, a, b, game.player.pos);
-    if (best) { seen.add(o); game.emit('scorched', { giant: o, by: t, point: o.point(best.part, game.player.pos).clone() }); game.laserCut(o, 'neckSpot', way, true, toll(t)); } }
+    if (best) { seen.add(o); game.emit('scorched', { giant: o, by: t, point: o.point(best.part, game.player.pos).clone() }); game.laserCut(o, 'neckSpot', way, true, toll(t, o)); } }
 }
 // Whether her spell is near enough in time to be sent back. A slash then draws it onto the blades, and that's where it turns round.
 export const spellMet = (t, p) => spellDue(t, p) <= 0 || t.touches(p);

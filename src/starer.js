@@ -89,6 +89,7 @@ export class Starer extends Giant {
     else if (this.stage === 'fire') { if (!p && this.burned) this.left = Math.min(this.left, 0.22); /* she's in pieces: the light goes, so you see them */ this.fire = clamp01((STARE.fire - this.left) / 0.07) * clamp01(this.left / 0.25); if (p && !this.burned) this.chase(p, see, dt); if (this.left <= 0) { this.emit('rested'); return this.rest(); } }
     if (this.target) { const from = this.back ? this.back.from : this.caught && this.caught.met && p ? p.pos : null; this.end = from && p ? from.clone().addScaledVector(dir(this.source.sub(from)), 1.7) : this.reachOf(this.target); } // sent back, it stops at her blades
   }
+  clang() { if (this.dead || this.stage === 'rest') return false; this.emit('rested'); this.rest(); return true; } // rung while the drum protects him: the eye shuts, and he starts over
   rest() { this.next('rest'); this.lost = 0; if (this.wall) this.wall.wait = false; }
   // The thin light and the beam both come after you in one smooth line, the light faster, right up to the moment he fires. So what you see while he charges is what you get: if it's on you, he'll hit. Mike: "Laser tracking should be faster on the charge than when he's actually firing".
   // Going really fast neither gets there: they slide off to just behind you.
