@@ -6,6 +6,7 @@ import { through, CLEAN } from './limb.js';
 import { Halos, BEAT, beatNow, poly } from './look.js';
 import { GRAND } from '../config.js';
 import { queen } from './queens.js';
+import { FAN, burstOf } from '../icicles.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 9, SIDES = ['L', 'R'], NONE = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 
@@ -15,23 +16,41 @@ const plainIce = poly({ side: THREE.DoubleSide, rim: 0.5 }); { const was = plain
 // `weak` on her body says which weak spot each corner belongs to (queens.js).
 const glows = (m, lit) => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'grand'; m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, lit);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float weak; varying float vWeak;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWeak = weak;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWeak; uniform vec3 uSpots; uniform float uBeat;').replace('#include <opaque_fragment>', `{ float on = vWeak < 0.5 ? 0.0 : vWeak < 1.5 ? uSpots.x : vWeak < 2.5 ? uSpots.y : uSpots.z; outgoingLight = mix(outgoingLight, ${GLOW} * (0.82 + 0.3 * abs(normal.y)), on * min(1.0, vWeak)); }\n#include <opaque_fragment>`); }; };
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWeak; uniform vec3 uSpots; uniform float uBeat, uFan, uFlash;').replace('#include <opaque_fragment>', `{ if (vWeak > 9.5) { float lit = clamp(uFan - vWeak + 10.0, 0.0, 1.0); outgoingLight = mix(outgoingLight * mix(vec3(1.0), vec3(0.16, 0.3, 0.55), smoothstep(0.0, 1.0, uFan)), vec3(0.12, 1.25, 3.4) * (0.75 + 0.35 * abs(normal.y)) * (1.0 + 1.3 * uFlash), lit); } /* the icicles in her fan go dark, then light up from one side to the other, and all of it flares just before they fly. Blue, because near white is for what you can cut */ float on = vWeak < 0.5 || vWeak > 9.5 ? 0.0 : vWeak < 1.5 ? uSpots.x : vWeak < 2.5 ? uSpots.y : uSpots.z; outgoingLight = mix(outgoingLight, ${GLOW} * (0.82 + 0.3 * abs(normal.y)), on * min(1.0, vWeak)); }\n#include <opaque_fragment>`); }; };
+
+// The icicles in the air: as big as the ones in her fan, each with a streak of blue behind it so you see where it's going.
+class Icicles {
+  constructor(scene) {
+    const G = GRAND.sun, pick = new THREE.CylinderGeometry(0, 0.62, G.long * 0.72, 6).translate(0, -G.long * 0.36, 0), butt = new THREE.CylinderGeometry(0.62, 0.12, G.long * 0.28, 6).translate(0, -G.long * 0.86, 0), all = new THREE.BufferGeometry(), P = [pick, butt].map((g) => g.toNonIndexed()), at = P.flatMap((g) => [...g.attributes.position.array]); all.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); all.computeVertexNormals();
+    const tail = new THREE.ConeGeometry(1, 9, 6, 1, true).rotateX(Math.PI).translate(0, -G.long * 0.6 - 4.5, 0), glow = new THREE.MeshBasicMaterial({ color: 0x3fb4ff, transparent: true, opacity: 0.42, depthWrite: false, fog: false, side: THREE.DoubleSide }); glow.userData.shine = true; [pick, butt, ...P].forEach((g) => g.dispose());
+    this.scene = scene; this.parts = [new THREE.InstancedMesh(all, new THREE.MeshLambertMaterial({ color: 0xb9e6fb, emissive: 0x2c9cff, flatShading: true }), FAN.length), new THREE.InstancedMesh(tail, glow, FAN.length)]; for (const m of this.parts) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NONE); scene.add(m); } this.parts[0].castShadow = true;
+  }
+  update(t, alpha) {
+    const q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1), m = new THREE.Matrix4(); t.shards.forEach((s, i) => { q.setFromUnitVectors(up, s.way); const at = s.was.clone().lerp(s.pos, alpha); this.parts[0].setMatrixAt(i, m.compose(at, q, one)); this.parts[1].setMatrixAt(i, m.compose(at, q, V(1, clamp01(s.age / 0.4), 1))); });
+    for (const p of this.parts) { p.count = Math.max(1, t.shards.length); if (!t.shards.length) p.setMatrixAt(0, NONE); p.instanceMatrix.needsUpdate = true; }
+  }
+  dispose() { for (const p of this.parts) { this.scene.remove(p); p.geometry.dispose(); p.material.dispose(); p.dispose(); } }
+}
 
 export class BigHexArt extends HexArt {
-  constructor(scene, guise = 'glacier') { super(scene, GRAND.size, queen(guise)); this.next = 0; this.names = this.body.parts.map((p) => p[0]); this.lit = { uSpots: { value: V(1, 1, 1) }, uBeat: { value: 0.5 } }; glows(this.material, this.lit); this.halos = new Halos(); this.halos.points.renderOrder = 3; /* after her, or she'd be drawn over them */ scene.add(this.halos.points); }
+  constructor(scene, guise = 'glacier') { super(scene, GRAND.size, queen(guise)); this.next = 0; this.names = this.body.parts.map((p) => p[0]); this.lit = { uSpots: { value: V(1, 1, 1) }, uBeat: { value: 0.5 }, uFan: { value: 0 }, uFlash: { value: 0 } }; glows(this.material, this.lit); this.halos = new Halos(); this.halos.points.renderOrder = 3; /* after her, or she'd be drawn over them */ scene.add(this.halos.points); if (guise === 'sun') this.sharp = new Icicles(scene); }
   update(t, alpha, dt) {
-    if (this.death || this.broken) { for (const n of ['neckSpot', 'handL', 'handR']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
-    const h = smooth(t.here), gone = 1 - h, k = t.raising, pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5); this.off = SIDES.map((s) => t.injured[s] > 0);
-    WitchArt.prototype.update.call(this, dt, { pos: pos.add(V(0, 0.5 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: t.hands, charge: 0, look: -0.3, spin: SPIN * gone ** 1.2, turn: -SPIN * GRAND.fade * gone ** 2.2 / 2.2, here: h }, this.eye);
+    if (this.death || this.broken) { if (this.sharp) this.sharp.update(t, alpha, dt, this.eye); for (const n of ['neckSpot', 'handL', 'handR', 'fan']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
+    this.star1 = t.held; this.from1 = t.hand1; const h = smooth(t.here), gone = 1 - h, k = t.raising, lit = Math.max(k, t.gather), pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5); this.off = SIDES.map((s) => t.injured[s] > 0);
+    WitchArt.prototype.update.call(this, dt, { pos: pos.add(V(0, 0.5 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: t.hands, charge: smooth(t.gather), look: -0.3, spin: SPIN * gone ** 1.2, turn: -SPIN * GRAND.fade * gone ** 2.2 / 2.2, here: h }, this.eye);
     { const all = h > 0.999; this.first.visible = !all; this.material.depthWrite = all; } // once she's all there she's drawn as a solid thing, in one go
     { const c = t.claw, up = c ? smooth(c.t / 0.25) * (1 - smooth((c.t - GRAND.claw.wind - GRAND.claw.sweep) / GRAND.claw.done)) : 0; if (up > 0) this.body.bones['hand' + c.side].matrix.multiply(new THREE.Matrix4().makeScale(1 + 0.35 * up, 1 + 0.35 * up, 1 + 0.35 * up)); } // her fingers grow into claws
+    if (this.sharp) { const on = t.shining, back = t.grown; this.lit.uFan.value = on * FAN.length * 1.12; this.lit.uFlash.value = smooth((on - 0.9) / 0.07); FAN.forEach((_, i) => { const lit = clamp01(on * FAN.length * 1.12 - i), q = burstOf(i) < t.shot ? smooth(back * 1.6 - 0.6 * (i * 7 % 19) / 19) : 1, k = q * (1 + 0.2 * lit + 0.14 * this.lit.uFlash.value), m = this.body.bones[`fan${i}_0`].matrix; m.multiply(k < 0.01 ? NONE : new THREE.Matrix4().makeScale(k, k, k)); }); this.sharp.update(t, alpha, dt, this.eye); this.halos.set('fan', this.out(V(0, 1.75, 0.3)), null, 26, 0.75 * h * (t.stage === 'bare' ? 0 : this.lit.uFlash.value)); /* the flare behind her head that says now */ }
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
-    this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); const near = (at) => at.addScaledVector(dir(this.eye.clone().sub(at)), Math.min(3.4, 0.3 * this.eye.distanceTo(at))); /* in front of her hair and the ice behind her head, so you find her neck from any side */ this.halos.set('neckSpot', near(this.out(this.j.neck)), null, 4.2, 0.6 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 4.4 + (i ? 0 : 3 * smooth(k * 3)), this.off[i] ? 0 : (0.55 + (i ? 0 : 0.35 * smooth(k * 3))) * h));
+    this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); const near = (at) => at.addScaledVector(dir(this.eye.clone().sub(at)), Math.min(3.4, 0.3 * this.eye.distanceTo(at))); /* in front of her hair and the ice behind her head, so you find her neck from any side */ this.halos.set('neckSpot', near(this.out(this.j.neck)), null, 4.2, 0.6 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 4.4 + (s === t.busyHand ? 3 * smooth(lit * 3) : 0), this.off[i] ? 0 : (0.55 + (s === t.busyHand ? 0.35 * smooth(lit * 3) : 0)) * h));
     // Light runs from her raised hand down to the ones she's raising. Now and then it runs to the ones who walk, so you see they're hers.
-    if (k > 0 && t.grave && dt > 0 && (this.next -= dt) <= 0) { this.next = 0.12 - 0.07 * k; const at = t.group[this.turn = ((this.turn || 0) + 1) % t.group.length].at.clone().add(V((Math.random() - 0.5) * 5, 1 + 10 * k * Math.random(), (Math.random() - 0.5) * 5)); const by = this.out(V(-1.2 - 0.15 * Math.random(), 0.8, -0.2)), w = 0.009 + 0.012 * k; /* out past her side, never across her face */ this.storm.bolt(() => this.tip('L'), () => by, { life: 0.14, w, bow: 0.5, hot: 1.1, piece: 0.8 }); this.storm.bolt(() => by, () => at, { life: 0.14, w, bow: 0.5, piece: 0.8 }); }
+    if (k > 0 && t.grave && dt > 0 && (this.next -= dt) <= 0) { this.next = 0.12 - 0.07 * k; const at = t.group[this.turn = ((this.turn || 0) + 1) % t.group.length].at.clone().add(V((Math.random() - 0.5) * 5, 1 + 10 * k * Math.random(), (Math.random() - 0.5) * 5)); const by = this.out(V((t.caster === 'R' ? 1 : -1) * (1.2 + 0.15 * Math.random()), 0.8, -0.2)), w = 0.009 + 0.012 * k; /* out past her side, never across her face */ this.storm.bolt(() => this.tip(t.caster || 'L'), () => by, { life: 0.14, w, bow: 0.5, hot: 1.1, piece: 0.8 }); this.storm.bolt(() => by, () => at, { life: 0.14, w, bow: 0.5, piece: 0.8 }); }
     if (!k && h > 0.9 && dt > 0 && (this.next -= dt) <= 0) { const own = (t.own || []).filter((o) => !o.dead); this.next = 0.5 / Math.max(1, own.length); if (own.length) { const o = own[this.turn = ((this.turn || 0) + 1) % own.length]; this.storm.bolt(() => this.out(V(0, 1.15, 0)), () => o.joints.chest.clone(), { life: 0.3, w: 0.05, bow: 0.3, hot: 1, piece: 1.4 }); } }
-    this.spell.update(dt, pos, 0, 1); this.ready.update(dt, false, pos, this.eye);
+    this.flying1(t, alpha, dt, pos);
   }
+  // The star she gathers hangs over her palm, and not between her hands like the small witch's.
+  sparks() { return [this.from1]; }
+  held() { return this.star1 ? this.star1.clone() : super.held(); }
   // Where her arm ends once the hand is off, for the water out of it.
   stubAt(_, s) { const at = this.out(this.j['wrist' + s]); return { at, way: dir(at.clone().sub(this.out(this.j['elbow' + s]))) }; }
   // Her as she stands now, in two solid pieces: the head with all her hair, and the rest. `sweep`: the way the blades went, which tips the cut a little.
@@ -58,5 +77,5 @@ export class BigHexArt extends HexArt {
     return out;
   }
   clearDeath() { const d = this.death; if (!d) return; this.scene.remove(d.body); d.geometry.dispose(); d.faces.forEach((g) => g.dispose()); this.death = null; }
-  dispose() { super.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
+  dispose() { super.dispose(); this.sharp?.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
 }

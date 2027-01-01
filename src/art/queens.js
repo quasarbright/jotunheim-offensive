@@ -5,6 +5,7 @@ import { THREE, V, clamp01, dir, rng } from '../math.js';
 import { Skin, mirror } from './body.js';
 import { CORE, along } from './witch.js';
 import { HOLD } from '../bigwitch.js';
+import { FAN } from '../icicles.js';
 
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), mix = (a, b, t) => a.clone().lerp(b, clamp01(t)), TAU = Math.PI * 2, W = null, around = (a) => V(Math.sin(a), 0, -Math.cos(a)), SIDES = [['L', -1], ['R', 1]];
 const EYES = new THREE.Color(1.9, 2.9, 3.6), GLOW = C(0x9af4ff);
@@ -117,7 +118,7 @@ function sun(P) {
   for (let i = -3; i <= 3; i++) { const o = around(i * 0.27), n = Math.abs(i); K.shard(q(o.x * 0.112, 1.692, o.z * 0.112), V(o.x * 0.3, 1, o.z * 0.15), [0.15, 0.08, 0.1, 0.055][n], 0.013, 0.009, [NIGHT[3], ICE[3]], o); }
   // the fan behind her. It stands on her shoulders, so it stays when her head goes
   K.on({ chest: 1 });
-  const c = V(0, 1.5, 0.13), N = 19; for (let i = 0; i < N; i++) { const u = (i / (N - 1) - 0.5) * 2, a = u * 1.95, d = V(Math.sin(a), Math.cos(a), 0.12), big = i % 2 === 0; K.shard(c.clone().addScaledVector(d, 0.16), d, (big ? 0.78 : 0.47) * (1 - 0.32 * u * u), big ? 0.048 : 0.034, 0.018, big ? [NIGHT[2], ICE[3]] : [NIGHT[1], ICE[1]], V(0, 0, 1), { wideAt: big ? 0.45 : 0.4 }); }
+  const c = V(0, 1.5, 0.13); FAN.forEach(({ way, at, big, long }, i) => K.on({ [`fan${i}_0`]: 1 }).glow(10 + i, () => K.shard(at, way, long, big ? 0.048 : 0.034, 0.018, big ? [NIGHT[2], ICE[3]] : [NIGHT[1], ICE[1]], V(0, 0, 1), { wideAt: big ? 0.45 : 0.4 }))); K.on({ chest: 1 }); /* each on a bone of its own, because they fly off and grow back. 10 and up: how far along the fan, for the light */
   for (const k of [-1, 1]) for (let i = 0; i < 9; i++) { const at = (t) => { const a = k * t / 9 * 2.1, d = V(Math.sin(a), Math.cos(a), 0.12); return c.clone().addScaledVector(d, 0.3).add(V(0, 0, 0.02)); }; K.patch([c.clone().add(V(0, 0, 0.02)), at(i), at(i + 1)], W, NIGHT[(i % 2)], V(0, 1.5, 9)); } // dark behind her head, so her face stands out
   for (const [R, w, col] of [[0.3, 0.017, ICE[2]], [0.47, 0.012, ICE[1]]]) for (let i = 0; i < 22; i++) { const at = (t) => { const a = (t / 22 - 0.5) * 3.9, d = V(Math.sin(a), Math.cos(a), 0.12); return c.clone().addScaledVector(d, R).add(V(0, 0, -0.045)); }; K.tube([[at(i - 0.08), w, w], [at(i + 1.08), w, w]], col, { n: 4 }); }
   // shoulders: long smooth plates, swept down and out
@@ -158,7 +159,7 @@ function dead(P) {
 const SH = V(0.18, 1.375, 0), still = { ease: 4, fling: 0.3 };
 const PLANS = {
   glacier: () => frame(HOLD.glacier, SH, V(0.45, 1.24, 0.03), [...skirt(bell), ...FALLS.map(({ o, a, low }, i) => turned({ name: 'hair' + i, on: 'head', air: 0.2, sway: 0.02, phase: i * 1.7, out: o, ...still }, [1.42, (1.42 + low) / 2, low].map((y, k) => V(o.x * (0.17 + 0.075 * k), y, o.z * (0.15 + 0.06 * k) + 0.055))))]),
-  sun: () => frame(HOLD.sun, SH, V(0.42, 1.16, 0.05), [...skirt(petals), turned({ name: 'hair0', on: 'head', air: 0.25, sway: 0.03, phase: 0, out: V(0, 0, 1), ...still }, [[1.5, 0.2], [1.16, 0.28], [0.82, 0.355], [0.49, 0.46], [0.18, 0.59]].map(([y, z]) => V(0, y, z)))]),
+  sun: () => frame(HOLD.sun, SH, V(0.42, 1.16, 0.05), [...FAN.map(({ at, way, long }, i) => turned({ name: 'fan' + i, on: 'chest', from: 'waist', air: 0, sway: 0, phase: 0, fling: 0, ease: 20, out: V() }, [at, at.clone().addScaledVector(way, long)])), ...skirt(petals), turned({ name: 'hair0', on: 'head', air: 0.25, sway: 0.03, phase: 0, out: V(0, 0, 1), ...still }, [[1.5, 0.2], [1.16, 0.28], [0.82, 0.355], [0.49, 0.46], [0.18, 0.59]].map(([y, z]) => V(0, y, z)))]),
   dead: () => frame(HOLD.dead, SH, V(0.4, 1.08, -0.04), [...skirt(gown), ...Array.from({ length: VEIL }, (_, i) => { const u = i / (VEIL - 1) * 2 - 1; return turned({ name: 'veil' + i, on: 'chest', from: 'waist', air: 0.25, sway: 0.03, phase: i * 0.9, out: around(Math.PI + u * 2.4), ...still }, VEILS.map(([y, w, b, z, span]) => { const o = around(Math.PI + u * span); return V(o.x * w, y, o.z * b + z); })); })]),
 }, CARVE = { glacier, sun, dead }, made = {};
 // A look's bones and its carved body.
