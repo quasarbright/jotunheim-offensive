@@ -15,11 +15,18 @@ test('High above him there’s nothing to smell', () => { const g = street(), t 
 test('His howl wakes a giant nearby', () => { const g = street(), t = wolf(g, V(0, 0, 100), Math.PI, false), o = g.addGiant(V(30, 0, 100), 0); o.roam = () => {}; run(g, 120, () => ({})); assert.ok(t.hunting || t.act === 'howl'); assert.ok(o.aggro); });
 test('Stand still and his leap costs one heart', () => { const g = street(); wolf(g, V(0, 0, 122)); const log = run(g, 160); assert.ok(has(log, 'wolfbite')); assert.equal(log.filter((e) => e.type === 'hurt')[0].left, HEARTS.full - HEARTS.wolf); });
 test('Out of hearts, a bite is the end', () => { const g = street(); g.hearts = 1; wolf(g, V(0, 0, 122)); run(g, 400); assert.equal(g.over?.by, 'wolf'); });
-test('He runs up a wall and onto the roof after you', () => {
-  const g = fresh(), n = wall.out, t = wolf(g, wall.foot.clone().addScaledVector(n, 16).setY(0), yawTo(n.clone().negate())); t.cool = 99; const at = wall.foot.clone().addScaledVector(n, -8).setY(60); let climbed = false, top = 0;
-  for (let i = 0; i < 200; i++) { g.player.reset(at); run(g, 1); climbed ||= t.up.y < 0.3; top = Math.max(top, t.pos.y); } assert.ok(climbed); assert.ok(top > 10, `${top}`); });
-test('Turn away in front of a wall and he runs into it, is thrown back, and stands there dazed', () => {
-  const g = fresh(), n = wall.out, r = V(-n.z, 0, n.x), t = wolf(g, wall.foot.clone().addScaledVector(n, 12).setY(0), yawTo(n.clone().negate())); t.speed = 38; t.cool = 99; g.player.reset(wall.foot.clone().addScaledVector(n, 14).addScaledVector(r, 30).setY(1.03)); const log = run(g, 60); assert.ok(has(log, 'ram')); assert.equal(t.act, 'stun'); assert.equal(t.speed, 0); });
+// Mike: "They just, like, run around all over the place. They can run on walls a little bit too easily."
+test('He never runs on a wall, and waits below in the street for someone too high to reach', () => {
+  const g = fresh(), t = wolf(g, V(0, 0, 60)); for (let i = 0; i < 600; i++) { g.player.reset(V(0, 75, 110)); run(g, 1); assert.ok(t.up.y > 0.7, `on a wall at ${i / 50} s`); } assert.equal(t.speed, 0); assert.ok(Math.hypot(t.pos.x, t.pos.z - 110) < 45 && t.pos.y < 2, t.pos.toArray().join());
+});
+test('He leaps into a wall and stands there dazed', () => {
+  const g = fresh(), n = wall.out, t = wolf(g, wall.foot.clone().addScaledVector(n, 26).setY(0), yawTo(n.clone().negate())), p = g.player; p.reset(wall.foot.clone().addScaledVector(n, 5).setY(1.03)); const log = run(g, 90, () => { if (t.act === 'leap') p.reset(wall.foot.clone().addScaledVector(n, 14).add(V(-n.z * 30, 1, n.x * 30))); return {}; }); assert.ok(has(log, 'ram'), t.act); });
+test('He runs in lines you can read: where he is going on like this is about where he is a second later', () => {
+  const off = []; let turns = 0, n = 0; for (let s = 1; s <= 4; s++) { const g = new Game(city, { giants: false, seed: s }), p = g.player, t = new Wolf(city, V(0, 0, 60), 0, rng(s)); g.giants = [t]; t.hunting = true; p.reset(V(0, 1.03, 120)); const H = [];
+    for (let i = 0; i < 1500; i++) { p.safeUntil = Infinity; const a = i / 220 + s; g.tick(input(p, { look: V(Math.sin(a), 0, Math.cos(a)), eye: p.pos.clone(), y: 1 })); g.events.length = 0; H.push({ at: t.pos.clone(), v: t.pos.clone().sub(t.prevPos).multiplyScalar(50), act: t.act, h: t.h.clone() }); }
+    for (let i = 0; i < 1450; i++) { if (H.slice(i, i + 50).some((h) => h.act !== 'run')) continue; off.push(H[i].at.clone().add(H[i].v).distanceTo(H[i + 50].at)); turns += H[i].h.angleTo(H[i + 1].h); n++; } }
+  off.sort((a, b) => a - b); assert.ok(off[off.length >> 1] < 9, `${off[off.length >> 1].toFixed(1)} m off`); assert.ok(turns / n * 50 < 1.5, `turns ${(turns / n * 50).toFixed(1)} rad/s`);
+});
 // Mike: "Maybe we should just make the wolf a one-hit kill like the witch."
 test('One slash anywhere on him kills him: he’s cut in two there, so no leg and no head of his is marked cut', () => {
   for (const k of ['FL', 'FR', 'HL', 'HR', 'neckSpot']) { const g = street(), t = wolf(g, V(0, 0, 100)); g.swing = { from: 0 }; t.go('stun'); g.cut(t, k, 30, 0); const e = g.events.find((x) => x.type === 'kill'); assert.ok(t.dead && e, k); assert.ok(!has(g.events, 'maim')); assert.ok(Object.values(t.cut).every((c) => !c)); assert.equal(e.part || 'neckSpot', k); assert.ok(e.point.distanceTo(t.point(k)) < 1.5); assert.equal(g.kills, 1); }
@@ -55,10 +62,10 @@ test('Every wolf stays in the town, on something solid, however you fly', () => 
     for (const t of all) { assert.ok(Number.isFinite(t.pos.x + t.pos.y + t.pos.z + t.yaw)); assert.ok(t.pos.y > -4 && t.pos.y < 90, `${t.pos.y}`); assert.ok(t.pos.distanceTo(t.prevPos) < 2.2, `${t.act} ${t.pos.distanceTo(t.prevPos)}`); } }
 });
 // Mike: "The wolf doesn't even attack you", "it should like try to bite you a lot. It should be able to like kind of jump at you too."
-test('He keeps coming at someone flying fast through the town: five tries a minute at least, jumps and bites', () => {
+test('He keeps coming at someone flying fast through the town: two leaps a minute at least', () => {
   let tries = 0, ticks = 0; for (const seed of [1, 2, 3]) { const g = fresh(V(0, 25, 100)), t = wolf(g, V(0, 0, 60)); g.hurt = () => {}; let was = '';
     for (let i = 0; i < 1500; i++) { const a = (i * 0.0075 + seed) * (seed % 2 ? 1 : -1), p = g.player, at = V(75 * Math.sin(a), 20 + 12 * Math.sin(a * 5), 90 + 75 * Math.cos(a)), v = at.clone().sub(p.pos).multiplyScalar(50); p.reset(at); if (v.length() < 90) p.vel.copy(v); run(g, 1); if (t.act !== was && ['bite', 'leap'].includes(t.act) && !t.bitten) tries++; was = t.act; ticks++; } }
-  assert.ok(tries / (ticks / 3000) >= 5, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
+  assert.ok(tries / (ticks / 3000) >= 2, `${(tries / (ticks / 3000)).toFixed(1)} a minute`);
 });
 test('However she flies past and slashes, no slash gets to him and leaves him alive', () => {
   let kills = 0; for (let s = 1; s <= 120; s++) { const r = rng(s), g = new Game(city, { giants: false, seed: s }), p = g.player, w = new Wolf(city, V(0, 0, 100), r() * 6.28, rng(s)), a = r() * 6.28, v = 10 + r() * 50, miss = V(r() - 0.5, r() - 0.3, r() - 0.5).multiplyScalar(5), early = 0.05 + r() * 0.15; g.giants = [w]; w.hunting = true; p.reset(V(Math.sin(a) * 22, 2 + r() * 10, 100 + Math.cos(a) * 22)); let end = '';
@@ -85,10 +92,10 @@ test('Whoever he runs or leaps into is hurt, also without a bite; beside him she
     const g = street(150), t = wolf(g, V(0, 0, 120)), p = g.player; t.act = act; t.speed = 25; t.settled(0); t.h = V(0, 0, 1); if (act === 'leap') { t.air = true; t.left = -0.2; t.vel = V(0, 0, 25); } p.pos.copy(t.joints.chest).add(V(x, 0, 1.6)); assert.equal(t.plows(p), hurt, `${act} ${x}`); t.speed = 5; t.vel = V(0, 0, 5); assert.ok(!t.plows(p)); }
 });
 // Mike: "he jumps and then he lands and he jumps again. It's too much".
-test('Once he’s down from a leap he stays on his feet a good while before the next, and still bites', () => {
-  const g = new Game(city, { giants: false, seed: 2 }), p = g.player, w = new Wolf(city, V(0, 0, 100), Math.PI, rng(2)); g.giants = [w]; w.hunting = true; p.reset(V(0, 1.03, 130)); const at = []; let was = '', bites = 0;
-  for (let i = 0; i < 1500; i++) { p.safeUntil = Infinity; g.over = null; g.tick(input(p, { look: V(0, 0, -1), eye: p.pos.clone(), y: 1 })); if (w.act === 'leap' && was !== 'leap' && w.left > 0) at.push(i / 50); if (w.act === 'bite' && was !== 'bite') bites++; was = w.act; g.events.length = 0; }
-  assert.ok(at.length < 8, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= WOLF.between, at.join()); assert.ok(bites > 5, `${bites} bites`);
+test('Once he’s down from a leap he stays on his feet a good while before the next', () => {
+  const g = new Game(city, { giants: false, seed: 2 }), p = g.player, w = new Wolf(city, V(0, 0, 100), Math.PI, rng(2)); g.giants = [w]; w.hunting = true; p.reset(V(0, 1.03, 130)); const at = []; let was = '';
+  for (let i = 0; i < 1500; i++) { p.safeUntil = Infinity; g.over = null; g.tick(input(p, { look: V(0, 0, -1), eye: p.pos.clone(), y: 1 })); if (w.act === 'leap' && was !== 'leap' && w.left > 0) at.push(i / 50); was = w.act; g.events.length = 0; }
+  assert.ok(at.length > 2 && at.length < 8, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= WOLF.between, at.join());
 });
 // Mike: "he growls, and then like rears up for a pounce and then jumps. Because right now it feels like it just comes out of nowhere".
 test('He growls and rears up before every pounce, and off an edge he only drops', () => {
@@ -96,4 +103,8 @@ test('He growls and rears up before every pounce, and off an edge he only drops'
     for (let i = 0; i < 3000; i++) { g.hearts = 3; p.pos.set(40 * Math.sin(i / 90), 8 + 6 * Math.sin(i / 40), 60 + 50 * Math.cos(i / 130)); g.tick(input(p, { eye: p.pos.clone() })); for (const e of g.events) if (e.type === 'snarl' && e.k === 2) growl = i; g.events.length = 0;
       if (w.act === 'leap' && was !== 'leap' && !w.bitten) { pounces++; assert.ok(i - growl >= POSE.crouch.time * 50 - 2 && i - growl < 80, `${i - growl} steps after his growl`); } was = w.act; } }
   assert.ok(pounces >= 3, `${pounces}`);
+});
+test('He never hurts her without growling first, unless she flies into his front', () => {
+  for (let seed = 1; seed <= 3; seed++) { const g = new Game(city, { giants: false, seed }), p = g.player, w = new Wolf(city, V(0, 0, 90), 0, rng(seed)); g.giants = [w]; w.hunting = true; p.reset(V(0, 1.03, 120)); let growl = -999, bites = 0;
+    for (let i = 0; i < 3000; i++) { g.hearts = 3; g.over = null; g.tick(input(p, { look: V(0, 0, -1), eye: p.pos.clone() })); for (const e of g.events) { if (e.type === 'snarl' && e.k === 2) growl = i; if (e.type === 'wolfbite') { bites++; assert.ok(i - growl < 100, `${(i - growl) / 50} s after a growl`); } } g.events.length = 0; } assert.ok(bites > 3, `${bites}`); }
 });

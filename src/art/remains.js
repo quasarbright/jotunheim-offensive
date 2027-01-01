@@ -13,7 +13,7 @@ export class Remains {
   update(game, dt) {
     const by = game.giants.find((t) => t.grand && !t.dead), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0); this.shown = clamp01(this.shown + (by ? dt : -dt) / 0.8); let n = 0; this.mesh.visible = this.shown > 0; if (!this.shown) { this.mesh.count = 0; return; }
     for (const g of game.graves.slice(0, GRAND.keeps)) {
-      const k = by && by.grave === g ? by.raising : 0; q.setFromAxisAngle(up, g.yaw); const small = this.shown * clamp01(g.left / 3);
+      const k = by && by.group.includes(g) ? by.raising : 0; q.setFromAxisAngle(up, g.yaw); const small = this.shown * clamp01(g.left / 3);
       for (const l of this.lumps) { const u = smooth(k * 1.35 - 0.35 * l.late), at = l.down.clone().lerp(l.up, u); if (u > 0 && u < 1) { const a = (1 - u) * 5 + l.late * 6, w = 2.2 * Math.sin(Math.PI * u); at.x += Math.cos(a) * w; at.z += Math.sin(a) * w; } at.applyQuaternion(q).add(g.at); this.mesh.setMatrixAt(n++, m.compose(at, q.clone().multiply(l.turn), l.size.clone().multiplyScalar(Math.max(1e-3, small * (0.62 + 0.38 * u))))); }
     }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;

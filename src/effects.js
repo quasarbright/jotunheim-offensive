@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
 export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', friendly: 'Friendly Fire', oop: 'Alley-Oop', knee: 'Cold Feet', unhorse: 'Unhorsed', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws', hanging: 'Left Him Hanging', belayed: 'Belayed' };
 // How a run ended, in a word: on the screen, in a replay and on the clips board.
-export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', speared: 'Run Through', frozen: 'Frozen' })[how] || 'Eaten';
+export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', speared: 'Ran Through', frozen: 'Frozen' })[how] || 'Eaten';
 // The small line under it. Mike's words for the leg, both legs and the hand.
 export const SMALL = { knee: 'Having second thoughts about standing', sit: 'Sitting this one out', unhorse: 'She’ll have to walk', evade: 'Hand down! Hand down!', sever: 'Hand down! Hand down!', maim: 'He’s slower now', docktail: 'He turns wide now', hanging: 'Hand down! Hand down!', belayed: 'Hand down! Hand down!' };
 // Kills in a run, each within five seconds of the last: what lands above the rank. From seven on it stays Mega Kill, with the count beside it.
