@@ -12,7 +12,7 @@ import { GRAND, HEX, HUNT, TETHER, TICK } from './config.js';
 import { Witch } from './witch.js';
 import { wanted } from './graves.js';
 import { follows, mind, roomOf, steer } from './tether.js';
-import { MANY, loose, comes } from './icicles.js';
+import { MANY, loose, comes, warns, follows as tracks } from './icicles.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.5, 0), K = GRAND.claw; // where her neck is, in her own measure (she's 1.8 tall)
 // She has three looks (art/queens.js), a different one each time she comes. Mike: "I actually kind of like all of these".
@@ -86,7 +86,7 @@ export class BigWitch extends Giant {
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.t += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     if (this.dead) { this.deadFor += dt; if (this.deadFor > 4) this.gone = true; return; }
-    mind(this, others); this.others = others; if (this.stays) this.busy = Math.max(this.busy, 1); const p = player && !player.dead ? player : null, hooked = !!p && p.hooks.some((h) => h.state === 'attached' && h.giant === this); this.prey = p;
+    mind(this, others); this.others = others; if (this.stays) this.busy = Math.max(this.busy, 1); const p = player && !player.dead ? player : null, hooked = !!p && p.hooks.some((h) => h.state === 'attached' && h.giant === this); this.prey = p; if (this.magic.shoots) tracks(this, p, dt);
     for (const s of [...this.stars]) { this.now = s; this.fly(p, dt); } this.now = null; this.scratch(p, dt); this.float(p, dt); this.cast(p, hooked, dt); this.arms(dt); this.shift(); this.others = null;
   }
   // You're near, or will be by the time her hand comes round: she claws at you. With the hand on your side, but not the one she's raising somebody with if she has another. If it's all she has, he falls down again.
@@ -126,7 +126,7 @@ export class BigWitch extends Giant {
     this.unseen = seen ? 0 : this.unseen + dt; this.due = seen ? this.due + dt : 0; if (!seen || this.heldOff || d < GRAND.near || d > GRAND.far || dir(flat(to)).dot(this.forward) < 0.3) return false; if (this.world.blocked(this.held, p.pos)) { this.left = 0.3; return false; } this.due = 0; if (this.magic.shoots) { this.emit('shine', { point: this.point('headTop') }); return true; } this.hand1 = this.caster; this.emit('gather', { point: this.held }); return true;
   }
   fan(p) {
-    const G = GRAND.sun; if (!p) { this.stop(); return this.next('wait', G.rest); } if (this.left > 0) return; if (this.stage === 'shine') this.stage = 'loose';
+    const G = GRAND.sun; if (!p) { this.stop(); return this.next('wait', G.rest); } if (this.left > 0) return warns(this, p); if (this.stage === 'shine') this.stage = 'loose';
     loose(this, p, this.shot); this.emit('volley', { point: this.point('headTop'), n: this.shot }); this.shot++; if (this.shot >= G.bursts) this.next('bare', G.grow); else this.left = G.gap;
   }
   // She gathers and throws whatever else is in the air. If one got you, she lets you be. With `out` of them already after you, the one that's farthest from you breaks to make room for it.
@@ -135,7 +135,7 @@ export class BigWitch extends Giant {
     const on = this.stars.filter((s) => !s.back && s.met === undefined); if (on.length >= GRAND.ice.out) { this.now = on.reduce((a, b) => (b.far > a.far ? b : a)); this.fizzle(); }
     const at = this.held; this.next('throw', GRAND.ice.throw); this.gather = 0; this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.speed), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() });
   }
-  stop() { this.gather = 0; if (this.stage === 'shine' || this.stage === 'loose') this.emit('shinestop', { point: this.point('headTop') }); if (this.stage === 'raise') this.emit('raisestop', { point: this.point('chest') }); this.grave = null; this.group = []; }
+  stop() { this.gather = 0; this.tinged = false; if (this.stage === 'shine' || this.stage === 'loose') this.emit('shinestop', { point: this.point('headTop') }); if (this.stage === 'raise') this.emit('raisestop', { point: this.point('chest') }); this.grave = null; this.group = []; }
   // Out of sight, she turns up by one of the dead, or else in the sky near you.
   hop(p) {
     const g = this.dead1(); this.grave = g; if (g) this.pos.copy(BigWitch.beside(this.world, this.rand, g.at, p?.pos)); else if (p) this.pos.copy(BigWitch.spot(this.world, this.rand, p.pos, p.input?.look));

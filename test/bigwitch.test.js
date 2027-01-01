@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input, has } from './help.js';
-import { loose, flyShards, MANY, waveOf } from '../src/icicles.js';
+import { loose, flyShards, MANY, starred, waveOf } from '../src/icicles.js';
 import { BigWitch, LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
 import { GRAND, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
@@ -141,9 +141,10 @@ test('A slash sends a wave of icicles back, and it kills her in one', () => {
 test('A wave goes back where you look, and each one takes its own slash', () => {
   const up = (t, m) => (t.stage === 'wait' || t.stage === 'come' ? dir(t.point('neckSpot').sub(m.at)) : dir(V(0, 1, 0.4))), all = slasher(up), two = slasher(up, 1); assert.equal(all.log.filter((e) => e.type === 'parry').length, 3); assert.ok(!has(all.log, 'hurt') && !all.t.dead); assert.equal(two.log.filter((e) => e.type === 'parry').length, 1); assert.ok(has(two.log, 'hurt'), 'the next wave still gets her');
 });
-test('There’s room between her icicles: wherever you are in a burst, a few steps to the side are safe', () => {
-  const S = GRAND.sun, at = [[0, 0], ...S.rings.flatMap(([many, wide]) => Array.from({ length: many }, (_, k) => [Math.cos(k / many * 6.283) * wide, Math.sin(k / many * 6.283) * wide]))], free = (x, y) => at.every(([u, v]) => Math.hypot(u - x, v - y) > S.hit + 0.5);
-  for (let x = -15; x <= 15; x += 1.5) for (let y = -15; y <= 15; y += 1.5) assert.ok(Array.from({ length: 24 }, (_, i) => i).some((i) => [0, 1, 2, 3, 4].some((d) => free(x + Math.cos(i / 3.82) * d, y + Math.sin(i / 3.82) * d))), `no gap near ${x}, ${y}`); assert.ok(S.speed < HUNT.speed, 'faster than the small witch’s spell');
+test('A wave has no gap to slip through, and the ting comes about 0.6 s before it gets to you, from near and far', () => {
+  const S = GRAND.sun, at = [[0, 0], ...S.rings.flatMap(([many, wide]) => Array.from({ length: many }, (_, k) => [Math.cos(k / many * 6.283) * wide, Math.sin(k / many * 6.283) * wide]))], edge = S.rings.at(-1)[1];
+  for (let x = -edge; x <= edge; x += 0.5) for (let y = -edge; y <= edge; y += 0.5) if (Math.hypot(x, y) < edge) assert.ok(at.some(([u, v]) => Math.hypot(u - x, v - y) < S.hit + 0.7), `a gap at ${x}, ${y}`);
+  for (const z of [134, 165, 180]) { const m = one('sun', { pos: V(0, 20, z) }), log = watch(m, GRAND.fade + S.rest + S.build + 1.2), ting = log.find((e) => e.type === 'parryready').at, hit = log.find((e) => e.type === 'hurt').at; assert.ok(hit - ting > 0.5 && hit - ting < 0.75, `${z}: ${hit - ting} s`); }
 });
 test('A star that hits her while her fan is lit puts it out, and nothing flies', () => {
   const m = one('sun'); watch(m, GRAND.fade + GRAND.sun.rest + 1.5); assert.equal(m.t.stage, 'shine'); m.t.daze(V(0, 0, -1)); const log = watch(m, 2.5); assert.ok(has(log, 'dazzled') && !has(log, 'volley'));
@@ -153,7 +154,7 @@ test('the glacier leaves you alone for a moment once you are out of the ice', ()
   assert.ok(p.iced); t.aims(p, null, 0.02); assert.ok(t.left >= GRAND.ice.thaw); assert.equal(t.stage, 'wait');
 });
 test('one icicle of the first burst comes right through where you will be if you just keep going, as fast as you swing', () => {
-  for (const [far, speed] of [[35, 9], [25, 25], [60, 25], [60, 40], [90, 40]]) {
+  for (const [far, speed] of [[35, 9], [25, 25], [60, 25], [60, 40], [90, 40], [60, 60], [60, 80]]) {
     const g = fresh(V(0, 20, 104 + far)), t = g.addBigWitch(V(0, 11, 104), 'sun'), p = g.player; t.here = 1; t.world = { raycast: () => null }; p.pos.set(0, 20, 104 + far); p.vel.set(speed, 0, 0); loose(t, p, 0);
     const at = p.pos.clone(), game = { player: { dead: true, pos: at }, giants: [], emit() {} }; let near = 99; for (let i = 0; i < 5 / TICK; i++) { at.addScaledVector(p.vel, TICK); flyShards(game, t, TICK); for (const s of t.shards) near = Math.min(near, s.pos.distanceTo(at)); }
     assert.ok(near < GRAND.sun.hit, `${far} m, ${speed} m/s: ${near.toFixed(1)} m`);
@@ -171,4 +172,15 @@ test('With three stars after you the farthest one breaks for the next, and every
   t.hand1 = 'L'; t.stage = 'gather'; t.left = 0; t.hurl(p); assert.equal(t.stars.length, 3); assert.ok(!t.stars.includes(S[2]) && t.stars.includes(S[0]));
   p.pos.copy(m.at); p.prevPos.copy(m.at); g.events.length = 0; g.checkSpells(); assert.equal(S[0].ready, true); assert.ok(!S[1].ready); assert.equal(g.events.filter((e) => e.type === 'parryready').length, 1);
   t.now = S[0]; t.parry(V(1, 0, 0)); t.now = null; assert.ok(S[0].back && !S[1].back && t.coming); t.kill(); assert.equal(t.stars.length, 0);
+});
+test('Fly on, straight or turning, and the blast gets you at any speed, the big one’s and the small one’s', () => {
+  for (const big of [true, false]) for (const speed of [25, 45, 60]) for (const bend of [0, 0.5]) { // `bend`: radians a second she turns
+    const g = fresh(V(0, 150, 60)), t = big ? g.addBigWitch(V(0, 150, 0), 'sun') : g.addWitch(V(0, 150, 0), 'sun'), p = g.player; t.here = 1; t.next(big ? 'shine' : 'shine', 1); let a = Math.PI / 2, hit = false; p.pos.set(-speed * 0.9, 150, 55);
+    for (let i = 0; i < 3 / TICK && !hit; i++) { g.grandIn = g.hexIn = g.gazeIn = 1e9; a += bend * TICK; if (!p.stun) p.vel.set(Math.sin(a) * speed, 0, Math.cos(a) * speed); g.tick(input(p, { look: dir(t.pos.clone().sub(p.pos)) })); hit ||= g.events.some((e) => e.type === 'hurt'); g.events.length = 0; }
+    assert.ok(hit, `${big ? 'big' : 'small'} ${speed} m/s, turning ${bend}`);
+  }
+});
+
+test('The star on her blast shows from the ting, first on her and then on an icicle of the wave', () => {
+  const m = one('sun', { pos: V(0, 20, 165) }); let before = 0, riding = 0; watch(m, GRAND.fade + GRAND.sun.rest + GRAND.sun.build + 1, () => { if (m.t.tinged) before++; const s = starred(m.t, m.p); if (s) { riding++; assert.ok(s.told && !s.back); } }); assert.ok(before > 5 && riding > 5, `${before} ${riding}`);
 });

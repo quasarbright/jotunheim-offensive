@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input, has } from './help.js';
+import { FEW, MANY, waveOf } from '../src/icicles.js';
 import { SISTERS, SmallSun, SmallQueen } from '../src/coven.js';
 import { bury } from '../src/graves.js';
 import { SisterArt } from '../src/art/smallhex.js';
@@ -13,8 +14,8 @@ const AT = V(0, 20, 150);
 const met = (guise, { dead = [], at = V(0, 22, 100) } = {}) => { const g = fresh(AT.clone()); for (const k of dead) { const t = { giant: () => g.addGiant(V(4, 0, 104), 0), ride: () => g.addValkyrie(V(-6, 20, 110)), big: () => g.addBigWitch(V(0, 14, 90), 'sun') }[k](); g.giants.pop(); bury(g, t); } const t = g.addWitch(at.clone(), guise); t.here = 1; t.away = 99; t.next('wait', 0.05); g.events.length = 0; return { g, t, p: g.player }; };
 const play = ({ g, t, p }, secs, { slash = () => false, each = () => {}, at = AT } = {}) => { const log = []; for (let i = 0; i < secs / TICK; i++) { p.pos.copy(at); p.prevPos.copy(at); p.vel.set(0, 0, 0); p.stun = p.frozen = null; g.hearts = 3; if (slash(t, p)) { p.primed = false; p.slash = 0.05; p.cutHands = [true, false]; } g.tick(input(p, { look: dir(t.point('chest').sub(at)) })); each(i * TICK); log.push(...g.events.map((e) => ({ ...e, when: i * TICK }))); g.events.length = 0; } return log; };
 
-test('The small winter sun fires one wave of five icicles after a long buildup, and it costs a heart', () => {
-  const m = met('sun'); let most = 0; const log = play(m, HEX.sun.build + 3, { each: () => { most = Math.max(most, m.t.shards.length); } }), fire = log.filter((e) => e.type === 'volley'); assert.ok(m.t instanceof SmallSun); assert.equal(fire.length, 1); assert.equal(most, 5); assert.ok(fire[0].when > 2); assert.equal(log.filter((e) => e.type === 'hurt').length, 1); assert.ok(!has(log, 'throw') && !has(log, 'gather'));
+test('The small winter sun fires one wave of five icicles after a buildup, and it costs a heart', () => {
+  const m = met('sun'); let most = 0; const log = play(m, HEX.sun.build + 3, { each: () => { most = Math.max(most, m.t.shards.length); } }), fire = log.filter((e) => e.type === 'volley'); assert.ok(m.t instanceof SmallSun); assert.equal(fire.length, 1); assert.equal(most, waveOf(FEW)); assert.ok(waveOf(FEW) < waveOf(MANY) / 3); assert.ok(fire[0].when > HEX.sun.build * 0.9); assert.equal(log.filter((e) => e.type === 'hurt').length, 1); assert.ok(!has(log, 'throw') && !has(log, 'gather'));
   assert.equal(play(m, HEX.sun.grow + HEX.sun.rest + HEX.sun.build).filter((e) => e.type === 'volley').length, 1); // and again, once it has grown back
 });
 test('The ting comes before her wave gets to you, and a slash sends it back and kills her', () => {

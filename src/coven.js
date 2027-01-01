@@ -1,9 +1,9 @@
 // The small witch's two sisters. Mike, 2027-01-01: "small less grand variants of all 3 witches. small shotgun is one wave with fewer pieces. small necro resurrects one at a time". The small witch herself (witch.js) is the small glacier: she's the one who throws ice trackers.
 // They come, drift, go and die just as she does: one slash anywhere kills them, and so does anything sent back. Only what they do is their own. How they look is in art/smallhex.js.
 import { V, clamp01 } from './math.js';
-import { HEX } from './config.js';
+import { HEX, TICK } from './config.js';
 import { Witch } from './witch.js';
-import { FEW, loose, comes } from './icicles.js';
+import { FEW, loose, comes, warns, follows } from './icicles.js';
 import { wanted } from './graves.js';
 import { mind, roomOf, steer } from './tether.js';
 
@@ -15,13 +15,13 @@ export class SmallSun extends Witch {
   get shining() { return !this.dead && this.stage === 'shine' ? clamp01(1 - this.left / FEW.build) : 0; }
   get grown() { return this.stage === 'bare' ? clamp01(1 - this.left / FEW.grow) : 1; }
   get threat() { if (this.dead) return null; const p = this.prey, on = p && comes(this, p); return on ? on.pos : this.shining > 0 ? this.point('chest') : null; }
-  tick(player, ...more) { this.prey = player && !player.dead ? player : null; super.tick(player, ...more); }
+  tick(player, ...more) { this.prey = player && !player.dead ? player : null; follows(this, this.prey, TICK); super.tick(player, ...more); }
   starts() { this.next('shine', FEW.build); this.emit('shine', { point: this.point('chest') }); }
   works(p) {
-    if (this.stage === 'shine') { this.act = 'spread'; if (!p) { this.emit('shinestop', { point: this.point('chest') }); this.next('wait', HEX.rest); } else if (this.left <= 0) { loose(this, p, 0); this.shot = 1; this.emit('volley', { point: this.point('chest'), n: 0 }); this.next('bare', FEW.grow); } }
+    if (this.stage === 'shine') { this.act = 'spread'; if (!p) { this.tinged = false; this.emit('shinestop', { point: this.point('chest') }); this.next('wait', HEX.rest); } else if (this.left > 0) warns(this, p); else { loose(this, p, 0); this.shot = 1; this.emit('volley', { point: this.point('chest'), n: 0 }); this.next('bare', FEW.grow); } }
     else if (this.stage === 'bare') { this.act = this.left > FEW.grow - 0.5 ? 'throw' : 'drift'; if (this.left <= 0) { this.shot = 0; this.next('wait', FEW.rest); } }
   }
-  kill() { if (this.stage === 'shine') this.emit('shinestop', { point: this.point('chest') }); this.shards = []; super.kill(); }
+  kill() { if (this.stage === 'shine') this.emit('shinestop', { point: this.point('chest') }); this.shards = []; this.tinged = false; super.kill(); }
 }
 
 // She turns up over one of the dead and gets them up, those who fly first, but never a big witch. Only one at a time. She stays: how she keeps near hers, and what becomes of them, is in tether.js.

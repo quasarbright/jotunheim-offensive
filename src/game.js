@@ -7,7 +7,7 @@ import { Starer, climbs, footOf } from './starer.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
-import { flyShards, nextShard, shardDue } from './icicles.js';
+import { flyShards, shardAt, shardDue } from './icicles.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
 import { Wolf } from './wolf.js';
@@ -197,7 +197,7 @@ export class Game {
   guardNow(c) { return this.guarded(c) && cutsNow({ part: 'guard', point: c.point }, this.player); } // any slash takes a hand, charged or not
   slashTargets() { return [...this.spellMark(), ...this.picks()].map((c) => (this.guarded(c) ? { ...c, part: 'hand' + c.giant.coverSide, now: c.now || this.guardNow(c), point: c.giant.hand(c.giant.coverSide) } : c)); }
   // Her spell on its way, and a beam about to fire. `now`: a slash sends it back.
-  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellDue(t, p)) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => shardDue(t, p) < 1).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: nextShard(t, p).s.pos.clone(), now: inTime(p, shardDue(t, p)) || p.ready && shardDue(t, p) <= 0 })), ...this.giants.filter((t) => t.perched && !t.aloft && !t.grand && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
+  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellDue(t, p)) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => shardDue(t, p) < 1).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: shardAt(t, p), now: inTime(p, shardDue(t, p)) || p.ready && shardDue(t, p) <= 0 })), ...this.giants.filter((t) => t.perched && !t.aloft && !t.grand && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
   picks() {
     const p = this.player; if (p.attacking || p.grabbed || p.evade) return []; const aim = p.nearestGiant(), hand = p.handComing(), list = aim ? [{ giant: aim.giant, part: aim.part, point: aim.point, now: cutsNow(aim, p) }] : [];
     if (hand && !list.some((c) => c.giant === hand.giant && c.now)) { const h = { ...hand, now: this.handNow(hand) }, i = list.findIndex((c) => c.giant === hand.giant); if (i < 0) list.push(h); else list[i] = h; }
@@ -458,7 +458,7 @@ export class Game {
   clash(t, s) {
     const p = this.player, S = GIANT.strike.throws, at = t.hand(s), v = Math.min(p.speed, S.top), way = flat(p.pos.clone().sub(t.joints.chest)), out = way.lengthSq() > 1 ? dir(way) : t.forward.clone();
     if (this.swing) { this.swing.hit = true; (this.swing.ended ||= new Set()).add(t); } for (const w of this.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); t.clash(s); t.contact = 0;
-    this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s }); this.payCut(at, t);
+    this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s, clash: true }); this.payCut(at, t);
     p.rebound(out.multiplyScalar(S.out[0] + S.out[1] * v).setY(S.up[0] + S.up[1] * v), S.slack); return true;
   }
   // The big witch's claws: a slash that's cutting as they get there takes the hand off. Too early or too late, and they knock you away for a heart.
