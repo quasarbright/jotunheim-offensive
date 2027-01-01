@@ -1,7 +1,7 @@
 // Sending things back: any slash meets the laser giant's beam or the witch's spell, and it goes where she aims.
 // The beam goes there in a straight line, on through everyone and every pine in its way till a wall stops it, and kills whoever it touches, anywhere on the body, armor or not, the same as when he fires it. Mike: "If a laser hits an enemy anywhere, they die. That includes parries too." (not the boss) The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
 import { V, dir } from './math.js';
-import { GIANT, TICK, PARRY, SLASH } from './config.js';
+import { GIANT, GRAND, TICK, PARRY, SLASH } from './config.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
 import { Witch } from './witch.js';
 import { shardDue } from './icicles.js';
@@ -68,8 +68,8 @@ function burnsOn(game, t) { const { from, to } = t.back; for (const o of game.gi
 const toll = (t, o) => (o.warded ? t.toll || 0 : (t.toll = (t.toll || 0) + 1)); // whoever the drum protects isn't killed, so he doesn't count
 // What of him a line from `a` to `b` cuts, going through any part of his body: the neck if it's over that or his head, else what can be cut nearest to it. `wide`: how thick the line is.
 export function struck(o, a, b, from, wide = 0) {
-  if (o.dead || o.buried) return null; const off = (at) => closestOnSegment(at, a, b).distanceTo(at), parts = partsOf(o).filter((k) => k !== 'eyes').map((part) => ({ part, by: Math.min(...(part === 'neckSpot' && !o.aloft ? [o.point(part, from), o.point('mouth'), o.point('eyes')] : [o.point(part, from)]).map(off)) })).sort((x, y) => x.by - y.by);
-  const neck = parts.find((k) => k.part === 'neckSpot'); if (neck && neck.by < PARRY.others.neck + wide) return neck; if (!parts.length) return null; if (parts[0].by < PARRY.others.limb) return parts[0]; if (!o.capsules().some((c) => { let near = Infinity; for (let i = 0; i <= 8; i++) near = Math.min(near, off(c.a.clone().lerp(c.b, i / 8))); return near < c.r + PARRY.others.body + wide; })) return null; return parts[0];
+  if (o.dead || o.buried) return null; const off = (at) => closestOnSegment(at, a, b).distanceTo(at), parts = partsOf(o).filter((k) => k !== 'eyes').map((part) => ({ part, by: Math.min(...(part === 'neckSpot' && !o.aloft ? [o.point(part, from), o.point('mouth'), o.point('eyes')] : o.grand ? [o.point(part), o.point(part.replace('wrist', 'fingers'))] : [o.point(part, from)]).map(off)) })).sort((x, y) => x.by - y.by);
+  const neck = parts.find((k) => k.part === 'neckSpot'); if (neck && neck.by < (o.grand ? PARRY.others.grand : PARRY.others.neck) + wide) return neck; if (!parts.length) return null; if (parts[0].by < PARRY.others.limb) return parts[0]; if (!o.skirted?.(a, b, wide) && !o.capsules().some((c) => { let near = Infinity; for (let i = 0; i <= 8; i++) near = Math.min(near, off(c.a.clone().lerp(c.b, i / 8))); return near < c.r + PARRY.others.body + wide; })) return null; return { ...parts[0], body: true };
 }
 // His beam burns whoever else stands in it too, and kills them, wherever it touches them. Mike: "his laser actually hurts other enemies".
 function burnsOthers(game, t) {
@@ -81,7 +81,16 @@ function burnsOthers(game, t) {
 // Whether her spell is near enough in time to be sent back. A slash then draws it onto the blades, and that's where it turns round.
 export const spellMet = (t, p) => spellDue(t, p) <= 0 || t.touches(p);
 // On its way in, it hits whoever is standing in it, and breaks. Mike: "you should also be able to make it hit an enemy and it should count like a supercharge attack".
-export function strayed(game, t) { const s = t.spell; for (const o of game.giants) { if (o === t || o.pos.distanceTo(s.pos) > 30) continue; const hit = struck(o, s.was, s.pos, game.player.pos, 0.5); if (!hit) continue; const way = dir(s.vel), point = s.pos.clone(); t.spell = null; game.emit('spellbreak', { giant: t, point }); if (o.grand) o.daze(way); else game.laserCut(o, hit.part, way); return true; } return false; }
+// Her own star counts too, once it has been clear of her and comes back: it used to fly right through the one who threw it.
+export function strayed(game, t) {
+  const s = t.spell; for (const o of game.giants) {
+    if (o.pos.distanceTo(s.pos) > 30) { if (o === t) s.out = true; continue; } if (o === t && !s.out) { s.out = !struck(o, s.was, s.pos, game.player.pos, 2.5); continue; }
+    const hit = struck(o, s.was, s.pos, game.player.pos, 0.5); if (!hit) continue; const way = dir(s.vel), point = s.pos.clone(); t.spell = null; game.emit('spellbreak', { giant: t, point }); byFriend(game, o, hit, way); return true;
+  } return false;
+}
+// Somebody else's star or icicle gets to him: the same as a slash there, so on a big witch's neck it kills her and on a hand it takes that off. On the rest of her, where a slash does nothing, it stuns her, and a whole blast stuns her once. Whoever the drum protects rings instead.
+// Mike, 2027-01-01: "shotgun blasts and ice trackers weren't properly doing friendly fire. They were just going right through the enemies, particularly big witches."
+export function byFriend(game, o, hit, way) { if (!o.grand || !hit.body || o.warded) game.laserCut(o, hit.part, way); else if (!(o.dazed > GRAND.daze - 0.5)) o.daze(way); }
 export function sendSpell(game, t) { delete t.spell.met; const p = game.player, point = t.spell.pos.clone(), to = chased(game), way = to ? dir(to.point.clone().sub(point)) : eyeOf(p).look.clone(); t.parry(way, to && { giant: to.giant, part: to.part }); paid(game, t, point, way); }
 // On its way out: it lands on who it's after, or on anybody it passes through. With nobody left to chase it flies straight on.
 export function flySpell(game, t) {

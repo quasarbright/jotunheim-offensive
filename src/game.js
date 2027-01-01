@@ -552,7 +552,7 @@ export class Game {
   }
   // One star in the air.
   checkStar(t, s) {
-    const p = this.player; if (t.spell && t.spell.back && !t.dead) return flySpell(this, t); if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; return; }
+    const p = this.player; if (t.spell && t.spell.back && !t.dead) return flySpell(this, t); if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; if (t.coming) strayed(this, t); /* in a fist she's safe from it, but nobody else is */ return; }
     if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); return; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); return; }
     if (strayed(this, t)) return;
     const due = spellDue(t, p); s.ready = answers(p, due); /* a slash now would send it back */ if (s.rang && due > SLASH.windup + PARRY.sweep + 0.3) s.rang = false; /* you got away from it, so it says so again when it's back */ if (!s.rang && s.ready) { s.rang = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); }

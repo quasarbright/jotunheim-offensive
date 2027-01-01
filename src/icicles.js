@@ -5,7 +5,7 @@
 import { V, clamp01, dir } from './math.js';
 import { closestOnSegment } from './world.js';
 import { GRAND, HEX, PARRY, SLASH } from './config.js';
-import { struck, answers, parries, chased, paid, eyeOf } from './parry.js';
+import { struck, byFriend, answers, parries, chased, paid, eyeOf } from './parry.js';
 
 // Her fan, in her own measure: where each icicle grows, which way, how long, and whether it's one of the big ones. Left to right.
 const MID = V(0, 1.5, 0.13), ROOT = 0.16;
@@ -67,7 +67,7 @@ export function flyShards(game, t, dt) {
   for (const s of t.shards) {
     if (t.dead && !s.back) continue; s.was.copy(s.pos); s.age += dt; const step = (s.back ? G.back : s.speed * clamp01(0.25 + s.age / WAKES)) * dt; s.pos.addScaledVector(s.way, step); s.left -= step; const tail = s.pos.clone().addScaledVector(s.way, -G.long);
     if (s.left <= 0) { s.over = true; if (s.wall) game.emit('shardbreak', { giant: t, point: s.pos.clone() }); continue; }
-    for (const o of game.giants) { if (s.over || !s.back && (o === t || o.grand)) continue; const hit = o.pos.distanceTo(s.pos) < 30 && struck(o, s.was, s.pos, p.pos, 0.5); if (hit) { s.over = true; game.emit('shardbreak', { giant: t, point: s.pos.clone() }); if (s.back) game.sentCut(o, o.grand ? 'neckSpot' : hit.part, s.way.clone(), t); else game.laserCut(o, hit.part, s.way.clone()); } }
+    for (const o of game.giants) { if (s.over || !s.back && o === t) continue; const hit = o.pos.distanceTo(s.pos) < 30 && struck(o, s.was, s.pos, p.pos, 0.5); if (hit) { s.over = true; game.emit('shardbreak', { giant: t, point: s.pos.clone() }); if (s.back) game.sentCut(o, o.grand ? 'neckSpot' : hit.part, s.way.clone(), t); else byFriend(game, o, hit, s.way.clone()); } }
     if (s.over || s.back || met || p.dead || p.grabbed || p.safe || p.iced || !p.canStun) continue; const near = Math.min(closestOnSegment(p.pos, s.pos, tail).distanceTo(p.pos), closestOnSegment(p.prevPos, s.was, tail).distanceTo(p.prevPos)); if (near > G.hit) continue;
     s.over = true; game.emit('shardbreak', { giant: t, point: p.pos.clone(), hit: true }); game.knock('swat', t, dir(V(s.way.x, 0, s.way.z)));
   }
