@@ -38,7 +38,7 @@ for (const kind of KINDS) test(`${kind}: whatever happens while she leaves, she'
   for (const [how, act] of Object.entries(WAYS)) {
     const g = fresh(FAR.clone()), p = g.player, w = add(g, kind); let low = 1; leave(w);
     for (let i = 0; i < 400; i++) { act(w, i, p); w.t.tick(p, g.giants, TICK); w.art.update(w.t, 1, TICK); check(w, how); low = Math.min(low, w.t.here); }
-    if (how === 'left alone') assert.equal(low, 0, 'she never left');
+    if (how === 'left alone') { if (kind === 'dead') assert.ok(w.t.here > 0.9, 'the queen of the dead never leaves'); else assert.equal(low, 0, 'she never left'); }
   }
 });
 test('With two witches, the one who stays doesn’t bring back the one who left', () => {
