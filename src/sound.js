@@ -332,11 +332,8 @@ export class Sound {
     if (e.type === 'kill') this.killedAt = this.ctx.currentTime;
     if (e.type === 'kill' && e.streak > 1) this.chain(e.streak);
     if (e.giant && ['kill', 'death'].includes(e.type)) this.silence(e.giant);
-<<<<<<< HEAD
     if (e.type === 'breathstop') { if (this.drawn) { this.drawn.gain.setTargetAtTime(0, this.ctx.currentTime, 0.07); this.drawn = null; } return; } // Beli's breath is cut short
-=======
     if (!this.fits(e, player)) return;
->>>>>>> origin/master
     const cuts = CUTS.includes(e.type) && !e.clash, wait = cuts ? this.inTurn(e) : 0; if (wait === null) return; this.late = wait; try { this.sounds(e, player, r, far); } finally { this.late = 0; }
   }
   // Every part that comes off is heard, never two at once: the next one waits for as long as a blade takes from one to the other, and at least a moment. Mike: "when you slice two things at once ... it only plays one sound", "a minimum amount of staggering". How long this one waits (s), or null if a whole crowd goes at once and it would come too late.

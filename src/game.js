@@ -11,7 +11,7 @@ import { COVEN, SISTERS } from './coven.js';
 import { flyShards, shardAt, shardDue } from './icicles.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
-import { Beli, breathed, cutBeli, drawIn, hitPlate, wayIn } from './beli.js';
+import { Beli, breathed, cutBeli, dragged, drawIn, hitPlate, wayIn } from './beli.js';
 import { Stone, clank, crackChest, punched } from './stone.js';
 import { Wolf } from './wolf.js';
 import { DRUM, Drummer, reach } from './drummer.js';
@@ -72,7 +72,7 @@ export class Game {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
     this.world.decks = this.giants.filter((t) => !t.dead && !t.aloft && !t.buried && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < 14).flatMap((t) => t.decks());
-    if (!this.over) { drawIn(this); p.tick(input); this.noteAir(); }
+    if (!this.over) { drawIn(this); p.tick(input); dragged(p); this.noteAir(); }
     this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants); wake(this);
     if (this.giants.some((t) => t.gone)) for (const g of this.graves) if (g.body?.gone) g.body = null; /* or every picture of a replay holds him for as long as his grave is there */
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
@@ -650,5 +650,7 @@ export class Game {
     if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
-  die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' && this.player.stun?.kind === 'breath' ? 'frozen' : how } : {}) }; this.emit('dead', { how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
+  // What took the last heart, as a player reads it.
+  get endedBy() { const t = this.beaten; return t?.rides ? 'speared' : t?.king && { breath: 'frozen', stomp: 'stomped' }[this.player.stun?.kind] || 'beaten'; }
+  die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' ? this.endedBy : how } : {}) }; this.emit('dead', { ...(giant?.king && how === 'beaten' ? { said: this.endedBy } : {}), how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
 }

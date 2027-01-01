@@ -47,6 +47,6 @@ export function kingHelm() {
   const shut = (c) => { for (let i = 0; i < c.length; i += 3) if (Math.abs(c[i] - EDGE.r) < 1e-4) UNDER.toArray(c, i); return c; }; // a broken edge is only pale once the piece is loose
   const join = (list) => { const g = new THREE.BufferGeometry(); for (const n of ['position', 'color', 'normal', 'round']) g.setAttribute(n, new THREE.Float32BufferAttribute((n === 'color' ? shut : (c) => c)(list.flatMap((p) => [...p.geometry.attributes[n].array])), 3)); return g; };
   Object.entries(PARTS).forEach(([n, p], i) => { const few = moved(strip(p, p.few, 7 + i)), many = moved(strip(p, [...p.few, ...p.more], 7 + i)); made[n] = { at: place(over((p.from + p.to) / 2).add(V(0, STRIP.tall, 0))), whole: join(moved(strip(p, [], 7 + i))), sparse: join(few), dense: join(many), pieces: out(many) }; });
-  const rest = moved([...helmet({ head: HEAD }, 4, 'bare', true).pieces, ...Object.values(PARTS).flatMap((p, i) => scar(p, 21 + i))]), whole = join(rest); made.helm = { at: place(V(0, 1.2, 0)), sparse: whole, dense: whole, pieces: rest };
+  const rest = moved([...helmet({ head: HEAD }, 4, 'bare', true).pieces, ...Object.values(PARTS).flatMap((p, i) => scar(p, 21 + i))]), web = join(moved([...helmet({ head: HEAD }, 4, 'bare').pieces, ...Object.values(PARTS).flatMap((p, i) => scar(p, 21 + i))])); made.helm = { at: place(V(0, 1.2, 0)), sparse: join(rest), dense: web, pieces: rest }; // once it's hit, cracks run all over it, down over his neck too
   return made;
 }

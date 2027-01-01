@@ -80,6 +80,7 @@ export class Beli extends Giant {
   // --- the breath ------------------------------------------------------------------------------------
   // He needs you within his reach, and his turn for it (tokens.js). He can do it on one knee too.
   get casting() { return !!this.air; }
+  get threat() { return this.air && (!this.after || this.after.distanceTo(this.joints.mouth) < BELI.breath.range) ? this.joints.mouth : null; } // marked at the edge of the picture when he's out of sight, from the first of the breath in till the ice is over
   ready(player) { return !this.air && this.left <= 0 && this.ableTo && this.reachable(player); }
   get ableTo() { return !this.dead && !this.downAs && ['idle', 'kneel'].includes(this.state); }
   reachable(player) { return !player.dead && this.joints.mouth.distanceTo(player.pos) < BELI.breath.from && this.hiddenFor < 0.5; }
@@ -109,7 +110,7 @@ export class Beli extends Giant {
   }
   stopBreath() { if (!this.air) return; this.air = null; this.left = BELI.rest[1]; this.emit('breathstop'); }
   go(state) { if (state !== 'breathe') this.stopBreath(); super.go(state); }
-  roam(player, others, dt) { if (this.air) this.tickBreath(player, others, dt); else super.roam(player, others, dt); }
+  roam(player, others, dt) { if (this.air) this.tickBreath(player, others, dt); else if (this.ate > 0) { this.ate -= dt; this.speed = 0; this.move(others, dt, true); } /* she's down his throat: he stands there and swallows */ else super.roam(player, others, dt); }
   tick(player, others, dt = TICK) { this.t0 -= dt; this.after = player?.pos.clone() || null; if (!this.air) this.left = Math.max(0, this.left - dt); super.tick(player, others, dt); }
   kill() { this.stopBreath(); super.kill(); }
 
@@ -136,15 +137,17 @@ export class Beli extends Giant {
 }
 
 // --- the rules, each step -----------------------------------------------------------------------------
-// The wind into his mouth, before she moves. On her feet she's only dragged along, so she can walk out of it. It lets go of her while she can't do a thing about it.
+// The wind into his mouth, before she moves. On her feet she's only dragged along (`dragged`), so she can run out of it. It lets go of her while she can't do a thing about it.
 export function drawIn(game) {
-  const p = game.player; p.drawn = 0; if (p.dead || p.grabbed || p.evade || p.helpless) return;
-  for (const t of game.giants) { const k = t.king ? t.pull(p.pos) : 0; if (!k || t.world.blocked(t.joints.mouth, p.pos)) continue; const to = dir(t.joints.mouth.clone().sub(p.pos)); if (p.grounded) to.setY(0).multiplyScalar(BELI.breath.feet); p.vel.addScaledVector(to, k * TICK); p.drawn = Math.max(p.drawn, k / BELI.breath.pull); }
+  const p = game.player; p.drawn = 0; p.slid = null; if (p.dead || p.grabbed || p.evade || p.helpless) return;
+  for (const t of game.giants) { const k = t.king ? t.pull(p.pos) : 0; if (!k || t.world.blocked(t.joints.mouth, p.pos)) continue; const to = dir(t.joints.mouth.clone().sub(p.pos)); if (p.grounded) { if (!p.stand) p.slid = flat(to).multiplyScalar(k / BELI.breath.pull * BELI.breath.feet * TICK); } else p.vel.addScaledVector(to, k * TICK); p.drawn = Math.max(p.drawn, k / BELI.breath.pull); }
 }
+// Her feet hold her, so there the wind drags her over the snow (after her own step, and never into a wall).
+export function dragged(p) { const s = p.slid; if (!s || !p.grounded || p.dead) return; for (const y of [-0.5, 0.4]) { const at = p.pos.clone().add(V(0, y, 0)); if (p.world.blocked(at, at.clone().addScaledVector(dir(s), 0.9))) return; } p.pos.add(s); p.next.add(s); }
 // His mouth is wide open while he breathes in, and whoever gets to it is gone. What he blows takes a heart and carries her off with it, once a breath, and there's no ice round her after. Mike never wants to be hit while she's stunned.
 export function breathed(game, t) {
   const p = game.player, a = t.air; if (!a || p.safe || !p.canStun || p.helpless) return false;
-  if (a.stage === 'in') { const m = t.joints.mouth; if (a.t > BELI.breath.eats && m.distanceTo(closestOnSegment(m, p.prevPos, p.pos)) < BELI.reach.mouth && !p.attacking) { game.die('eaten', t, 'bitten'); return true; } return false; }
+  if (a.stage === 'in') { const m = t.joints.mouth; if (a.t > BELI.breath.eats && m.distanceTo(closestOnSegment(m, p.prevPos, p.pos)) < BELI.reach.mouth && !p.attacking) { t.stopBreath(); t.settle(); t.ate = 6; p.vel.set(0, 0, 0); game.die('eaten', t, 'bitten'); return true; } return false; }
   if (a.hit || !t.inBreath(p.pos)) return false; a.hit = true; game.knock('breath', t, flat(a.way).lengthSq() > 0.01 ? flat(a.way) : t.forward); p.vel.copy(a.way).multiplyScalar(BELI.breath.throws).setY(Math.max(6, p.vel.y)); return true;
 }
 // One slash on his armor. His helmet hangs down over his neck and is one thing wherever it's hit, the neck included: the first slash cracks all of it, the next breaks it off. An arm's or a leg's goes at once. Every one throws her back off him, so it's another way in. True if there was armor there.
