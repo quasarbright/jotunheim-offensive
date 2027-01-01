@@ -268,6 +268,8 @@ export class Sound {
   }
   // Notes she had still to play, when she's cut or dies: they stop there.
   silence(giant) { this.casting = (this.casting || []).filter((c) => { if (giant && c.giant !== giant) return true; c.at.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); return false; }); }
+  // Whatever is being gathered drops away for a moment, so the "ting" that says parry stands alone.
+  hush() { const now = this.ctx.currentTime; for (const c of this.casting || []) { c.loud ??= c.at.gain.value; c.at.gain.setTargetAtTime(0.12 * c.loud, now, 0.01); c.at.gain.setTargetAtTime(c.loud, now + 0.3, 0.08); } }
   casts(giant, at) { (this.casting ||= []).push({ giant, at }); if (this.casting.length > 12) this.casting.shift(); return at; }
   // Ice gathering for a spell: a chord that swells, chimes over it, and two cracks. `time`: how long it takes (s). `strum`: how far apart the notes of a chord start (s), from the low one up. `after`: when it begins.
   gathering(at, r, { time = HEX.gather, strum = 0, after = 0 } = {}) {
@@ -376,7 +378,7 @@ export class Sound {
       case 'burned': this.clip('icesmash', { gain: 1.3, rate: 1.1 * r }); this.clip('zap', { gain: 0.9, rate: 0.7 * r }); this.tone({ from: 190, to: 40, time: 0.5, gain: 1 }); break;
       // The witch: a whirl of snow with chimes in it as she comes or goes, a chord that swells while she gathers, the throw, and a chime that comes quicker and higher as her spell gets near.
       case 'appear': case 'fade': { const at = this.casts(e.giant, this.place(e.point, player, 1.1, 170)), up = e.type === 'appear', notes = [1175, 2093, 1397, 2349, 1568, 1865]; for (let i = 0; i < 5; i++) this.puff({ from: up ? 500 + 260 * i : 1500 - 230 * i, to: up ? 900 + 300 * i : 700 - 90 * i, time: 0.36, gain: 0.9 * Math.sin((i + 1) / 6 * 3.14), q: 0.7, at: i * 0.27, attack: 0.15, into: at }); for (let i = 0; i < 9; i++) this.glass(notes[(up ? i : 8 - i) % 6] * (i % 2 ? 1.5 : 1), 0.5, 0.05, 0.12 + 1.3 * (i / 9) ** 1.2, at); break; }
-      case 'gather': this.gathering(this.casts(e.giant, this.place(e.point, player, 1.2, 190)), r); break;
+      case 'gather': this.gathering(this.casts(e.giant, this.place(e.point, player, 1.2, 190)), r, e.giant?.grand ? { time: GRAND.ice.gather } : {}); break;
       // The big witch raises the dead: a low chant that climbs for as long as it takes (GRAND.raise), ice grinding together and a growl coming back under it, with a few of the small witch's chimes over it. It stops the moment she does.
       // Mike, of the first take: "there's like an icy resurrection sound. I think that might be fine if it's just a little bit louder... Just throw like just a twinge of the... not giant witch sound". Its first seconds were the quiet part, so that's where most of it was added.
       case 'raise': {
@@ -401,7 +403,7 @@ export class Sound {
       case 'raised': if (e.nth) { this.clip('icesmash', { gain: 0.8, rate: 0.6 * r, at: 0.08 * e.nth, into: this.place(e.point, player, 1.3, 260) }); break; } else { const at = this.place(e.point, player, 1.6, 340); this.clip('icesmash', { gain: 1.1, rate: 0.7 * r, into: at }); this.tone({ from: 120, to: 36, time: 0.5, gain: 0.9, into: at }); [587, 880, 1175].forEach((f, i) => this.glass(f, 1.1, 0.13, 0.03 * i, at)); break; }
       case 'throw': this.flung(this.place(e.point, player, 1.3, 220), r); break;
       case 'seek': { const k = e.k, at = this.place(e.point, player, 1.2, 160); this.glass(760 + 640 * k ** 1.5, 0.22 - 0.08 * k, 0.12 + 0.24 * k, 0, at); this.puff({ from: 1600 + 1800 * k, to: 2600 + 2600 * k, time: 0.14, gain: 0.15 + 0.55 * k * k, q: 1.2, attack: 0.05, into: at }); break; }
-      case 'parryready': [2637, 3951].forEach((f, i) => { this.tone({ from: f, time: 0.16, gain: 0.34 - 0.1 * i, at: 0.028 * i }); this.tone({ from: f * 2.76, time: 0.05, gain: 0.1, at: 0.028 * i }); }); break; // the twinkle on her ice: a tiny bright "ting", close by, since it's about your timing
+      case 'parryready': this.hush(); [2637, 3951].forEach((f, i) => { this.tone({ from: f, time: 0.16, gain: 0.34 - 0.1 * i, at: 0.028 * i }); this.tone({ from: f * 2.76, time: 0.05, gain: 0.1, at: 0.028 * i }); }); break; // the twinkle on her ice: a tiny bright "ting", close by, since it's about your timing
       case 'parry': this.supercharge(); if (e.beam) { // her ring on top, and low under it his beam caught on steel, with a hum that bends up as it turns round, and out it goes again (beamback)
         this.clip('icesmash', { gain: 0.45, rate: 0.95 * r }); this.clip('zap', { gain: 0.5, rate: 0.75 * r }); this.tone({ from: 120, to: 38, time: 0.4, gain: 0.9 }); this.tone({ from: 160 * r, to: 1250 * r, time: 0.2, gain: 0.14, type: 'sawtooth' }); break; }
         this.clip('icesmash', { gain: 0.5, rate: 1.25 * r }); this.tone({ from: 150, to: 45, time: 0.35, gain: 0.8 }); this.puff({ from: 900, to: 4800, time: 0.7, gain: 0.45, q: 0.8, at: 0.4, attack: 0.05 }); break;

@@ -103,7 +103,7 @@ const watch = (m, secs, each = () => {}) => { const log = [], { g, t, p } = m; f
 const times = (log, type, t) => log.filter((e) => e.type === type && e.giant === t).map((e) => e.at);
 
 test('The glacier throws ice trackers one at a time, far more often than the small witch, and raises nobody', () => {
-  const m = one('glacier', { dead: 3 }); let most = 0; const log = watch(m, 40, () => { most = Math.max(most, m.t.spell ? 1 : 0); }), thrown = times(log, 'throw', m.t); assert.ok(thrown.length >= 6, `${thrown.length} in 40 s`); assert.equal(most, 1); assert.ok(!has(log, 'raise') && !has(log, 'raised'));
+  const m = one('glacier', { dead: 3 }); let most = 0; const log = watch(m, 40, () => { most = Math.max(most, m.t.spell ? 1 : 0); }), thrown = times(log, 'throw', m.t); assert.ok(thrown.length >= 11, `${thrown.length} in 40 s`); assert.equal(most, 1); assert.ok(!has(log, 'raise') && !has(log, 'raised'));
   const s = fresh(V(0, 20, 165)), w = s.addWitch(V(0, 26, 104)), small = watch({ g: s, t: w, p: s.player, at: V(0, 20, 165) }, 40); assert.ok(thrown.length >= 2 * times(small, 'throw', w).length, `${thrown.length} and ${times(small, 'throw', w).length}`);
 });
 test('Her tracker sent back at the glacier kills her', () => {
@@ -157,4 +157,10 @@ test('one icicle of the second burst comes right through where you will be if yo
     const at = p.pos.clone(), game = { player: { dead: true, pos: at }, giants: [], emit() {} }; let near = 99; for (let i = 0; i < 5 / TICK; i++) { at.addScaledVector(p.vel, TICK); flyShards(game, t, TICK); for (const s of t.shards) near = Math.min(near, s.pos.distanceTo(at)); }
     assert.ok(near < GRAND.sun.hit, `${far} m, ${speed} m/s: ${near.toFixed(1)} m`);
   }
+});
+test('The glacier throws about every 1.8 s, never lets go of a star while the last one is flying, and stops while you are in the ice', () => {
+  const m = one('glacier'), at = [], over = []; let had = null, iced = 0; m.t.here = 1; m.t.next('wait', 0); m.t.busy = 99;
+  const log = watch(m, 12, () => { const s = m.t.spell; if (s && s !== had) { at.push(m.t.t); if (had && !had.gone) over.push(m.t.t); had = s; } else if (!s && had) had.gone = true; m.p.frozen = null; }); const gaps = at.slice(1).map((t, i) => t - at[i]).sort((a, b) => a - b);
+  assert.ok(gaps.length >= 4 && gaps[gaps.length >> 1] < 2.3 && gaps[0] > 1.7, gaps.map((g) => g.toFixed(2)).join(' ')); assert.deepEqual(over, []);
+  m.t.spell = null; m.t.next('gather', 0.5); m.t.hurl(Object.create(m.p, { iced: { value: true } })); assert.equal(m.t.stage, 'wait');
 });

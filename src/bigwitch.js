@@ -114,15 +114,16 @@ export class BigWitch extends Giant {
   get rests() { return this.magic.haunts ? GRAND.after : this.magic.throws ? GRAND.ice.rest : GRAND.sun.rest; }
   // Whether the glacier throws now, or the winter sun lights her fan: like the small witch, only one at a time, when you look her way and nothing is between you. Up close she claws instead.
   aims(p, hooked, dt) {
-    if (this.spell) this.left = Math.max(this.left, GRAND.ice.rest); if (this.magic.throws && p?.iced) this.left = Math.max(this.left, GRAND.ice.thaw); if (!p || this.left > 0 || this.claw || this.dazed || this.magic.throws && !this.caster || this.busy <= 0 && !hooked) return false; const to = p.pos.clone().sub(this.throat), d = to.length(), seen = !p.input?.look || dir(to.clone().negate()).dot(p.input.look) > HEX.view;
+    if (this.spell?.back) this.left = Math.max(this.left, GRAND.ice.rest); if (this.magic.throws && p?.iced) this.left = Math.max(this.left, GRAND.ice.thaw); if (!p || this.left > 0 || this.claw || this.dazed || this.magic.throws && !this.caster || this.busy <= 0 && !hooked) return false; const to = p.pos.clone().sub(this.throat), d = to.length(), seen = !p.input?.look || dir(to.clone().negate()).dot(p.input.look) > HEX.view;
     this.unseen = seen ? 0 : this.unseen + dt; this.due = seen ? this.due + dt : 0; if (!seen || this.heldOff || d < GRAND.near || d > GRAND.far || dir(flat(to)).dot(this.forward) < 0.3) return false; if (this.world.blocked(this.held, p.pos)) { this.left = 0.3; return false; } this.due = 0; if (this.magic.shoots) { this.emit('shine', { point: this.point('headTop') }); return true; } this.hand1 = this.caster; this.emit('gather', { point: this.held }); return true;
   }
   fan(p) {
     const G = GRAND.sun; if (!p) { this.stop(); return this.next('wait', G.rest); } if (this.left > 0) return; if (this.stage === 'shine') this.stage = 'loose';
     loose(this, p, this.shot); this.emit('volley', { point: this.point('headTop'), n: this.shot }); this.shot++; if (this.shot >= G.bursts) this.next('bare', G.grow); else this.left = G.gap;
   }
+  // She gathers the next star while the last one is flying, and holds it till that one is gone. If it got you, she lets you be.
   hurl(p) {
-    if (!p || this.injured[this.hand1] > 0) { this.stop(); return this.next('wait', GRAND.ice.rest); } this.gather = this.stage === 'gather' ? clamp01(1 - this.left / GRAND.ice.gather) : 0; if (this.left > 0) return; if (this.stage === 'throw') return this.next('wait', GRAND.ice.rest);
+    if (this.stage === 'gather' && this.spell) this.left = Math.max(this.left, GRAND.ice.clear); if (!p || p.iced && this.stage === 'gather' || this.injured[this.hand1] > 0) { this.stop(); return this.next('wait', GRAND.ice.rest); } this.gather = this.stage === 'gather' ? clamp01(1 - this.left / GRAND.ice.gather) : 0; if (this.left > 0) return; if (this.stage === 'throw') return this.next('wait', GRAND.ice.rest);
     const at = this.held; this.next('throw', GRAND.ice.throw); this.gather = 0; this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.speed), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() });
   }
   stop() { this.gather = 0; if (this.stage === 'shine' || this.stage === 'loose') this.emit('shinestop', { point: this.point('headTop') }); if (this.stage === 'raise') this.emit('raisestop', { point: this.point('chest') }); this.grave = null; this.group = []; }
