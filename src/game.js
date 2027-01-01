@@ -137,7 +137,8 @@ export class Game {
   addWolf(at, yaw = Math.atan2(at.x - this.player.pos.x, at.z - this.player.pos.z)) { const t = new Wolf(this.city, at, yaw, this.rand); t.lure = this.player.pos; if (this.meets === 'wolf') t.alert = 100; /* he howls and comes at once */ this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Which armor a warrior turns up in: on both arms from the start, so nobody flies in from the front for free, and on a leg likelier the more you've killed. One leg at least is always bare. Mike: "we should always have at least one thing unarmored", "make it random which armor a warrior has, and each armor piece becomes more likely over time".
   dress(t) {
-    const { from, to, arms, legs } = SPAWN.armor, odds = { armL: arms, armR: arms }; odds.legL = odds.legR = legs[0] + (legs[1] - legs[0]) * ratio(this.kills, from, to); for (const n in t.armor) t.armor[n] = this.rand() < odds[n];
+    const { from, to, bare, both, legs } = SPAWN.armor, late = ratio(this.kills, from, to), now = ([a, b]) => a + (b - a) * late, arms = this.rand(), one = this.rand() < 0.5; for (const n of ['legL', 'legR']) t.armor[n] = this.rand() < now(legs);
+    const none = arms < now(bare), two = arms > 1 - now(both); t.armor.armL = two || !none && one; t.armor.armR = two || !none && !one;
     if (t.armor.legL && t.armor.legR) t.armor[this.rand() < 0.5 ? 'legL' : 'legR'] = false;
   }
   // Valkyries come flying in from far off, where you're looking.

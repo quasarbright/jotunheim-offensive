@@ -195,7 +195,7 @@ export class Giant {
       this.speakUp(dt);
       const alive = player && !player.dead;
       if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
-      this.feel(alive ? player : null, dt); if (this.warrior) { this.lookAhead(alive ? player : null, dt); this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
+      this.feel(alive ? player : null, dt); if (this.warrior) { this.feelSide(alive ? player : null, dt); this.lookAhead(alive ? player : null, dt); this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
       switch (this.state) {
         case 'fall': this.speed = 0; if (this.t > (this.downAs ? this.goneDown.time ?? DOWN.fall[this.downAs] : 1)) this.settle(); break;
         case 'kneel':
@@ -445,8 +445,13 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     for (let s = 0.05; s <= S.time + 1e-6; s += 0.05) for (const curve of [1, 0.5, 0]) if (this.in(this.predict(player, s, curve)).distanceTo(chest) <= S.reach) return s;
     const closing = player.vel.dot(to) / d; return closing > player.speed * S.toward ? (d - S.reach) / closing : null;
   }
+  // Which side of him she's on, for the arm he swings: where she'll pass him, and which way round him she has come lately, since he keeps turning to face her.
+  sideOf(p) { return p.x + GIANT.strike.round * (this.rounds || 0); }
+  feelSide(player, dt) {
+    const d = player && Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z), at = d > 1 ? Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z) : null; if (at !== null && this.roundAt != null) { const by = this.roundAt - at; this.rounds = (this.rounds || 0) * Math.exp(-dt / GIANT.strike.recalls) + Math.atan2(Math.sin(by), Math.cos(by)); } this.roundAt = at;
+  }
   strike(player) {
-    const m = this.meets(player); if (!m) return false; const A = this.armor, side = Math.abs(m.p.x) < GIANT.strike.middle && A.armL !== A.armR ? (A.armL ? 'L' : 'R') : m.p.x < 0 ? 'L' : 'R', hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < GIANT.strike.across && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
+    const m = this.meets(player); if (!m) return false; const by = this.sideOf(m.p), side = (Math.abs(by) < GIANT.strike.middle ? this.rand() < 0.5 : by < 0) ? 'L' : 'R', hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < GIANT.strike.across && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
     if (this.cover) { this.lowering = this.cover.side; this.cover = null; } this.uncovered = Math.max(this.uncovered || 0, m.s + GIANT.strike.after);
     this.attack = { kind: 'grab', side: hand, aim: m.p, hit: false, strike: m.s }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true }); return true;
   }

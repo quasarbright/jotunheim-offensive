@@ -7,10 +7,12 @@ import { V, city, fresh, input, charge, has } from './help.js';
 
 const PIECES = ['armL', 'armR', 'legL', 'legR'], worn = (t) => PIECES.filter((n) => t.armor[n]);
 const dressed = (g, kills) => { const t = g.addGiant(V(0, 0, 0), 0, true); g.kills = kills; g.dress(t); g.giants.length = 0; return worn(t); };
-test('Every warrior starts with both arms armored, his legs are as likely armored as config says, more so late in a run, and one leg at least is always bare, and never a helmet', () => {
-  for (const [kills, want] of [[SPAWN.armor.from, SPAWN.armor.legs[0]], [(SPAWN.armor.from + SPAWN.armor.to) / 2, (SPAWN.armor.legs[0] + SPAWN.armor.legs[1]) / 2], [SPAWN.armor.to, SPAWN.armor.legs[1]], [99, SPAWN.armor.legs[1]]]) {
-    const g = fresh(), n = 1000, all = Array.from({ length: n }, () => dressed(g, kills)); assert.ok(all.every((w) => w.includes('armL') && w.includes('armR') && w.length < 4)); assert.ok(!g.addGiant(V(0, 0, 0), 0, true).helmet); g.giants.length = 0;
-    for (const p of ['legL', 'legR']) { const share = all.filter((w) => w.includes(p)).length / n; assert.ok(Math.abs(share - want * (1 - want / 2)) < 0.05, `${p} at ${kills}: ${share}`); }
+test('A warrior mostly has one armored arm and one bare one, either side; the rest, and armor on his legs, go by config and how late it is in the run. One leg at least is always bare, and never a helmet', () => {
+  const A = SPAWN.armor, mid = ([a, b]) => (a + b) / 2; for (const [kills, now] of [[A.from, ([a]) => a], [(A.from + A.to) / 2, mid], [A.to, ([, b]) => b], [99, ([, b]) => b]]) {
+    const g = fresh(), n = 1500, all = Array.from({ length: n }, () => dressed(g, kills)), share = (f) => all.filter(f).length / n, near = (got, want, what) => assert.ok(Math.abs(got - want) < 0.05, `${what} at ${kills}: ${got}, not ${want}`), L = (w) => w.includes('armL'), R = (w) => w.includes('armR');
+    assert.ok(all.every((w) => w.length < 4 && !(w.includes('legL') && w.includes('legR')))); assert.ok(!g.addGiant(V(0, 0, 0), 0, true).helmet); g.giants.length = 0;
+    near(share((w) => !L(w) && !R(w)), now(A.bare), 'both bare'); near(share((w) => L(w) && R(w)), now(A.both), 'both armored'); const one = 1 - now(A.bare) - now(A.both); assert.ok(one > 0.5); near(share((w) => L(w) && !R(w)), one / 2, 'left'); near(share((w) => R(w) && !L(w)), one / 2, 'right');
+    const legs = now(A.legs); for (const p of ['legL', 'legR']) near(share((w) => w.includes(p)), legs * (1 - legs / 2), p);
   }
 });
 test('The same run deals the same armor', () => {

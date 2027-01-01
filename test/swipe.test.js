@@ -18,7 +18,7 @@ const fly = (speed, { x = 5, y = 17, curve = 0, worn = [], when = () => false, d
     for (const e of g.events) { o.log.push(e.type); if (e.type === 'parryready') o.ting ??= i; if (['grabbed', 'stun', 'dead'].includes(e.type) && !o.killed) { o.hurt = true; o.hit ??= i; } if (e.type === 'kill') o.killed = true; } g.events.length = 0; if (o.hurt || o.killed) break;
   } return { ...o, t };
 };
-const SPEEDS = [25, 35, 45, 55], ontime = (t, far, since) => since === 9; // 0.18 s after the twinkle
+const ARMS = ['armL', 'armR'], SPEEDS = [25, 35, 45, 55], ontime = (t, far, since) => since === 9; // 0.18 s after the twinkle
 
 test('Fly at a warrior’s neck from the front without a slash and he always gets her, straight or on a slight curve', () => { for (const speed of SPEEDS) for (const curve of [-12, 0, 12]) for (const x of [-5, 1, 5]) assert.ok(fly(speed, { curve, x }).hurt, `${speed} ${curve} ${x}`); });
 test('A slash timed for his neck alone is too late for his hand', () => { for (const speed of SPEEDS) for (const x of [-5, 5]) { const o = fly(speed, { x, when: (t, far) => far <= 0.3 }); assert.ok(o.hurt && !o.killed, `${speed} ${x}: ${o.log}`); } });
@@ -27,11 +27,14 @@ test('The twinkle comes about half a second before his hand does, at any speed, 
   for (const speed of SPEEDS) for (const worn of [[], ['armL', 'armR']]) { const o = fly(speed, { worn }), s = (o.hit - o.ting) / 50; assert.ok(o.ting !== null && s > 0.4 && s < 0.7, `${speed}: ${s}`); const n = o.star.length / 50; assert.ok(n > 0.2 && n < 0.32, `the star is on ${n} s`); }
 });
 test('A slash on any moment the star is on takes the hand', () => { for (const speed of SPEEDS) for (const since of [1, 5, 9, 11]) { const o = fly(speed, { when: (t, far, n) => n === since }); assert.ok(o.log.includes('evade') && !o.hurt, `${speed} ${since}: ${o.log}`); } });
-test('He swings the arm on the side she comes from, stretched all the way out, and with no side given the one with armor on', () => {
-  for (const speed of SPEEDS) { for (const [curve, side] of [[-12, 'L'], [12, 'R']]) { const o = fly(speed, { x: 0, curve }); assert.equal(o.side, side, `${speed} ${curve}`); assert.ok(o.reach > 0.9, `${o.reach} of his arm`); } for (const [arm, side] of [['armL', 'L'], ['armR', 'R']]) assert.equal(fly(speed, { x: 0, worn: [arm] }).side, side); }
+test('Come round the side of his bare hand, time it, and it comes off with his head. Get the time wrong and he gets her', () => {
+  for (const speed of SPEEDS) for (const [curve, armored] of [[-12, 'armR'], [12, 'armL']]) { const at = { x: 0, curve, worn: [armored] }, o = fly(speed, { ...at, when: ontime }); assert.ok(!o.hurt && o.log.includes('evade') && !o.log.includes('parry') && o.killed, `${speed} ${curve}: ${o.log}`); for (const since of [-12, 22, 26]) { const bad = fly(speed, { ...at, when: (t, far, n) => (since < 0 ? t.strikeDue < 0.56 - since / 50 : n === since) }); assert.ok(bad.hurt && !bad.killed, `${speed} ${curve} ${since}: ${bad.log}`); } const wrong = fly(speed, { x: 0, curve: -curve, worn: [armored], when: ontime }); assert.ok(wrong.log.includes('parry') && !wrong.killed, `${speed} the armored side: ${wrong.log}`); }
+});
+test('He swings the arm on the side she comes from, stretched all the way out, whichever one wears armor, and dead straight at him it’s either', () => {
+  for (const speed of SPEEDS) { for (const [curve, side] of [[-12, 'L'], [12, 'R']]) { const o = fly(speed, { x: 0, curve }); assert.equal(o.side, side, `${speed} ${curve}`); assert.ok(o.reach > 0.9, `${o.reach} of his arm`); } }
+  for (const arm of ARMS) { for (const speed of SPEEDS) for (const [curve, side] of [[-12, 'L'], [12, 'R']]) assert.equal(fly(speed, { x: 0, curve, worn: [arm] }).side, side, `${arm} ${speed} ${curve}`); const sides = Array.from({ length: 12 }, (_, i) => fly(35, { x: 0, worn: [arm], seed: i + 1 }).side); assert.ok(sides.includes('L') && sides.includes('R'), `${arm}: ${sides}`); }
 });
 // The clash. Mike: "If his hand was armored, that would make sense. Having a clash and then you end up getting knocked back, he maybe gets stunned a little bit. And then the armor breaks".
-const ARMS = ['armL', 'armR'];
 const ofKind = (g, at, kind) => { let t; do { g.giants.length = 0; t = g.addGiant(at.clone(), 0, true); } while (t.kind !== kind); return t; };
 // Flies in, slashes on the twinkle, and after the clash does what `then(p, t, k, d)` says, `k` steps in.
 const clash = (speed, { x = 5, seed = 1, then = () => ({}), at = V(0, 0, 60), from = null, hooked = false, kind } = {}) => {
@@ -56,4 +59,4 @@ test('Stunned, his arms, head and feet never jump from one step to the next, and
 test('With a hook in him the whole way the rope gives, and she’s thrown just as far', () => { for (const speed of [25, 45]) { const o = clash(speed, { hooked: true }); assert.equal(o.g.player.hooks[0].state, 'attached'); assert.ok(o.far > 11, `${o.far}`); } });
 test('Low down his legs are open, so a warrior with armored arms still goes down', () => { let n = 0; for (const speed of SPEEDS) for (const x of [-5, 5]) { const o = fly(speed, { x, y: 5, part: x < 0 ? 'calfR' : 'calfL', worn: ['armL', 'armR'], when: (t, far) => far <= 0.3 }); n += o.log.includes('knee') && !o.hurt; } assert.ok(n >= 7, `${n} of 8`); });
 test('A dash up or to the side gets her clear while his arm is on its way, but not once it’s there', () => { for (const speed of SPEEDS) { assert.ok(!fly(speed, { dash: [0.32, V(0, 16, 0)] }).hurt, `up ${speed}`); assert.ok([-16, 16].some((v) => !fly(speed, { dash: [0.3, V(v, 0, 0)] }).hurt), `aside ${speed}`); assert.ok(fly(speed, { dash: [0.05, V(16, 0, 0)] }).hurt, `late ${speed}`); } });
-test('`?meet=warrior` makes every giant a warrior', () => { const g = new Game(city, { seed: 2 }); g.meets = 'warrior'; for (let i = 0; i < 5; i++) g.tick(input(g.player)); assert.ok(g.giants.length && g.giants.every((t) => t.warrior && t.armor.armL && t.armor.armR)); });
+test('`?meet=warrior` makes every giant a warrior', () => { const g = new Game(city, { seed: 2 }); g.meets = 'warrior'; for (let i = 0; i < 5; i++) g.tick(input(g.player)); assert.ok(g.giants.length && g.giants.every((t) => t.warrior && !(t.armor.legL && t.armor.legR))); });
