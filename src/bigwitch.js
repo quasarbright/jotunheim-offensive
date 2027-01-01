@@ -10,6 +10,7 @@ import { V, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
 import { GRAND, HEX, HUNT, TICK } from './config.js';
 import { Witch } from './witch.js';
+import { wanted } from './graves.js';
 import { loose } from './icicles.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.5, 0), K = GRAND.claw; // where her neck is, in her own measure (she's 1.8 tall)
@@ -66,12 +67,14 @@ export class BigWitch extends Giant {
   get reaching() { const c = this.claw; return !this.dead && c && c.t >= K.wind - 0.2 && c.t < K.wind + K.sweep ? c.side : null; }
   // How far along the ones she's raising are, 0 to 1.
   get raising() { return !this.dead && this.stage === 'raise' ? clamp01(1 - this.left / GRAND.raise) : 0; }
-  // The nearest of the dead nobody is raising yet, if that hand is on and there aren't enough walking already.
-  dead1() { if (!this.magic.raises || !this.caster || this.crowd >= GRAND.most) return null; const open = this.graves.filter((g) => !g.up); return open.length ? open.reduce((a, g) => (g.at.distanceTo(this.pos) < a.at.distanceTo(this.pos) ? g : a)) : null; }
+  // Whoever of the dead she wants most (graves.js), if a hand is on and hardly any she raised are still about.
+  dead1() { return this.magic.raises && this.caster && this.crowd <= GRAND.still ? wanted(this.graves)[0] || null : null; }
+  // She waits till there are enough of them for a whole group, or as long as she can stand it. Mike: "up to 3 at once".
+  enough(dt) { const n = this.dead1() ? this.graves.filter((g) => !g.up).length : 0; this.waited = n ? (this.waited || 0) + dt : 0; return n >= GRAND.most || n > 0 && this.waited > GRAND.patience; }
 
   next(stage, time) { if (stage === 'raise' || stage === 'gather') this.hand1 = this.magic.hands.find((s) => !(this.injured[s] > 0)) || 'L'; this.stage = stage; this.left = time; if (stage === 'raise') this.muster(); }
-  // One chant raises as many of them as there's room for, the nearest to the one she came to first, wherever they lie.
-  muster() { const at = this.grave.at, rest = this.graves.filter((g) => !g.up && g !== this.grave).sort((a, b) => a.at.distanceTo(at) - b.at.distanceTo(at)); this.group = [this.grave, ...rest].slice(0, Math.max(1, GRAND.most - this.crowd)); }
+  // One chant raises the hardest of them, wherever they lie, with the one she came to among them.
+  muster() { this.group = [this.grave, ...wanted(this.graves).filter((g) => g !== this.grave)].slice(0, GRAND.most); }
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.t += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     if (this.dead) { this.deadFor += dt; if (this.deadFor > 4) this.gone = true; return; }
@@ -94,8 +97,8 @@ export class BigWitch extends Giant {
   }
   cast(p, hooked, dt) {
     this.left -= dt; this.busy -= dt; const G = GRAND;
-    if (this.stage === 'come') { this.here = clamp01(this.here + dt / G.fade); if (this.here >= 1) { if (this.grave && this.graves.includes(this.grave) && this.caster) { this.next('raise', G.raise); this.emit('raise', { point: this.grave.at.clone() }); } else { this.grave = null; this.next('wait', this.rests); } } }
-    else if (this.stage === 'away') { this.here = 0; if (this.left <= 0 && p && this.dead1()) this.hop(p); } // nobody knows where she is
+    if (this.stage === 'come') { this.here = clamp01(this.here + dt / G.fade); if (this.here >= 1) { if (this.magic.haunts) this.next('wait', this.grave ? G.before : this.rests); else if (this.grave && this.graves.includes(this.grave) && this.caster) { this.next('raise', G.raise); this.emit('raise', { point: this.grave.at.clone() }); } else { this.grave = null; this.next('wait', this.rests); } } }
+    else if (this.stage === 'away') { this.here = 0; if (this.left <= 0 && p && this.enough(dt)) { this.waited = 0; this.hop(p); } } // nobody knows where she is
     else if (this.stage === 'go') { this.here = clamp01(this.here - dt / G.fade); if (hooked && !this.magic.haunts || this.magic.haunts && !this.caster) this.next('come', G.fade); else if (this.here <= 0) { if (this.magic.haunts) this.next('away', G.away); else this.hop(p); } }
     else if (this.stage === 'gather' || this.stage === 'throw') this.hurl(p);
     else if (this.stage === 'shine' || this.stage === 'loose') this.fan(p);
@@ -103,12 +106,12 @@ export class BigWitch extends Giant {
     else if (this.stage === 'raise') {
       if (this.injured[this.hand1] > 0 || !this.graves.includes(this.grave)) { this.stop(); this.next('wait', this.rests); }
       else if (this.left <= 0) { this.wakes = this.group.filter((g) => this.graves.includes(g)); for (const g of this.wakes) g.up = true; this.grave = null; this.group = []; this.next('wait', this.rests); }
-    } else if (this.magic.haunts) { if (this.left <= 0 && !this.claw && !this.dazed && this.caster) this.vanish(); } // without a hand she can't leave, and she hangs there for you
+    } else if (this.magic.haunts) { if (this.left <= 0 && !this.claw && !this.dazed && this.caster) { if (this.grave && this.graves.includes(this.grave)) { this.next('raise', G.raise); this.emit('raise', { point: this.grave.at.clone() }); } else this.vanish(); } } // without a hand she can't leave, and she hangs there for you
     else if (this.aims(p, hooked, dt)) { if (this.magic.throws) this.next('gather', G.ice.gather); else this.next('shine', G.sun.build); } else if (!hooked && this.left <= 0 && p && !this.claw && !this.spell && !this.shards.length && (this.fed > G.fed || this.unseen > HEX.lost || (this.dead1() || this.busy <= 0 || this.pos.distanceTo(p.pos) > G.far))) this.vanish();
   }
   vanish() { this.unseen = 0; this.next('go', GRAND.fade); this.emit('fade', { point: this.point('chest') }); }
-  // How long she takes before the next thing she does. The queen of the dead is off at once.
-  get rests() { return this.magic.haunts ? 0.3 : this.magic.throws ? GRAND.ice.rest : GRAND.sun.rest; }
+  // How long she takes before the next thing she does. The queen of the dead stays on a little. Mike: "she should also stick around for a bit longer before and after".
+  get rests() { return this.magic.haunts ? GRAND.after : this.magic.throws ? GRAND.ice.rest : GRAND.sun.rest; }
   // Whether the glacier throws now, or the winter sun lights her fan: like the small witch, only one at a time, when you look her way and nothing is between you. Up close she claws instead.
   aims(p, hooked, dt) {
     if (this.spell) this.left = Math.max(this.left, GRAND.ice.rest); if (this.magic.throws && p?.iced) this.left = Math.max(this.left, GRAND.ice.thaw); if (!p || this.left > 0 || this.claw || this.dazed || this.magic.throws && !this.caster || this.busy <= 0 && !hooked) return false; const to = p.pos.clone().sub(this.throat), d = to.length(), seen = !p.input?.look || dir(to.clone().negate()).dot(p.input.look) > HEX.view;
@@ -165,10 +168,3 @@ for (const k of ['fly', 'straight', 'fizzle', 'touches', 'parry']) BigWitch.prot
 
 // How many she raised are still walking.
 export const hers = (game, t) => game.giants.filter((o) => o.by === t && !o.dead).length;
-// Where the dead are, every step, and what she does with them. Once her head is off, all she raised fall to bits, the nearest first.
-export function bury(game, t) { if (t.perched || t.beast || t.raised) return; /* once each */ game.graves.push({ at: t.pos.clone().setY(0), yaw: t.yaw, kind: t.kind, warrior: t.warrior, left: GRAND.lies, up: false }); if (game.graves.length > GRAND.keeps) game.graves.splice(game.graves.findIndex((g) => !game.giants.some((w) => w.group?.includes(g))), 1); }
-export function wake(game) {
-  for (const t of game.giants) if (t.wakes) { const all = t.wakes; t.wakes = null; all.forEach((g, nth) => { const o = new Giant(game.city, g.at, g.yaw, game.rand, g.warrior, g.kind); o.helmet = false; for (const k in o.armor) o.armor[k] = false; o.raised = true; o.by = t; o.alert = 100; o.lure = game.player.pos; game.giants.push(o); game.graves.splice(game.graves.indexOf(g), 1); game.emit('spawn', { giant: o }); game.emit('raised', { giant: o, by: t, nth, point: o.point('chest') }); }); }
-  for (const t of game.giants) if (t.raised && !t.dead && t.by?.dead) { t.crumbles ??= GRAND.crumble[0] + t.pos.distanceTo(t.by.pos) / GRAND.crumble[1]; if ((t.crumbles -= TICK) <= 0) { t.kill(); t.rank = 'crumbled'; game.emit('crumble', { giant: t, point: t.point('chest') }); } }
-  for (const g of game.graves) if (!game.giants.some((t) => t.grave === g || t.group?.includes(g))) g.left -= TICK; if (game.graves.some((g) => g.left <= 0)) game.graves = game.graves.filter((g) => g.left > 0); for (const t of game.giants) if (t.grand) t.graves = game.graves;
-}

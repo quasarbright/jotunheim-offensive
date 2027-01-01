@@ -7,7 +7,8 @@ import { Starer, climbs, footOf } from './starer.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
 import { flyShards, nextShard, shardDue } from './icicles.js';
-import { BigWitch, LOOKS, bury, wake, hers } from './bigwitch.js';
+import { BigWitch, LOOKS, hers } from './bigwitch.js';
+import { bury, wake } from './graves.js';
 import { Wolf } from './wolf.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
@@ -143,7 +144,7 @@ export class Game {
   // The big witch, one at a time. `?meet=bigwitch` brings her at once, with a few of the dead about.
   summon() {
     const up = this.giants.some((t) => t.grand && !t.dead), most = Math.max(this.grandMeet ? 1 : 0, GRAND.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up || !most || (this.grandIn -= TICK) > 0) return; this.grandIn = this.grandMeet ? 8 : GRAND.every; const p = this.player.pos;
-    if (this.grandMeet && !this.graves.length) { const far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; this.graves.push({ at: V(n.x, 0, n.z), yaw: this.rand() * 6.283, kind: i, warrior: false, left: GRAND.lies, up: false }); } }
+    if (this.grandMeet && !this.graves.length) { const far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
     this.addBigWitch(BigWitch.spot(this.world, this.rand, p, this.look));
   }
   // `guise`: which of her looks. Left out, it's the next one round, from a different one each run.
