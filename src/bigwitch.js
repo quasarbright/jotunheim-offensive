@@ -13,6 +13,7 @@ import { Witch } from './witch.js';
 import { wanted } from './graves.js';
 import { follows, mind, roomOf, steer } from './tether.js';
 import { MANY, loose, comes, warns, follows as tracks } from './icicles.js';
+import { meetsHand } from './parry.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.5, 0), K = GRAND.claw; // where her neck is, in her own measure (she's 1.8 tall)
 // She has three looks (art/queens.js), a different one each time she comes. Mike: "I actually kind of like all of these".
@@ -71,7 +72,7 @@ export class BigWitch extends Giant {
   get clawing() { const c = this.claw; return !this.dead && c && c.t >= K.wind && c.t < K.wind + K.sweep ? c.side : null; }
   // How long till her claws get to you (s), and whether a slash right now meets them, for the star on that hand. The same times as a warrior's.
   get clawDue() { const c = this.claw; return c && !c.hit && !this.dead && !(this.injured[c.side] > 0) ? K.wind + K.lands - c.t : Infinity; }
-  get chops() { return !!this.claw?.told && Number.isFinite(this.clawDue) && this.clawDue > GIANT.strike.late; }
+  get chops() { return !!this.claw?.ready && Number.isFinite(this.clawDue); }
   get reaching() { const c = this.claw; return !this.dead && c && c.t >= K.wind - 0.2 && c.t < K.wind + K.sweep ? c.side : null; }
   // How far along the ones she's raising are, 0 to 1.
   get raising() { return !this.dead && this.stage === 'raise' ? clamp01(1 - this.left / GRAND.raise) : 0; }
@@ -95,7 +96,7 @@ export class BigWitch extends Giant {
   // You're near, or will be by the time her hand comes round: she claws at you. With the hand on your side, but not the one she's raising somebody with if she has another. If it's all she has, he falls down again.
   scratch(p, dt) {
     this.dazed = Math.max(0, this.dazed - dt); this.clawIn -= dt; const d = p ? this.throat.distanceTo(p.pos) : Infinity, near = !!p && !this.buried && d < GRAND.near; this.fed = near ? this.fed + dt : 0;
-    if (this.claw) { const c = this.claw, was = c.t; c.t += dt; if (p && c.t < K.wind) c.at = this.in(this.predict(p, K.wind + K.lands - c.t, 0.5)).divideScalar(S); /* where you'll be as it gets there */ if (was < K.wind && c.t >= K.wind) this.emit('claw', { point: this.hand(c.side) }); if (!c.told && !this.dazed && this.clawDue <= GIANT.strike.tells) { c.told = true; this.emit('parryready', { point: this.hand(c.side) }); } if (this.injured[c.side] > 0 || this.dazed) this.claw = null; else if (c.t > K.wind + K.sweep + K.done) this.claw = null; if (!this.claw) this.clawIn = K.rest; return; }
+    if (this.claw) { const c = this.claw, was = c.t; c.t += dt; if (p && c.t < K.wind) c.at = this.in(this.predict(p, K.wind + K.lands - c.t, 0.5)).divideScalar(S); /* where you'll be as it gets there */ if (was < K.wind && c.t >= K.wind) this.emit('claw', { point: this.hand(c.side) }); c.ready = !!p && !this.dazed && meetsHand(p, this.clawDue); if (c.ready && !c.told) { c.told = true; this.emit('parryready', { point: this.hand(c.side) }); } if (this.injured[c.side] > 0 || this.dazed) this.claw = null; else if (c.t > K.wind + K.sweep + K.done) this.claw = null; if (!this.claw) this.clawIn = K.rest; return; }
     if (!p || this.here < 0.8 || this.dazed || this.clawIn > 0 || this.stage === 'bare' || !this.live.length || p.grabbed || p.stun) return; const all = K.wind + K.lands, soon = this.arrives(p); if (soon === null || soon > all) return;
     const at = this.in(p.pos), flat2 = at.clone().sub(NECK.clone().multiplyScalar(S)).setY(0); if (flat2.length() > 0.5 && -flat2.z / flat2.length() < K.front) return;
     const busy = this.busyHand, free = this.live.filter((s) => s !== busy), list = free.length ? free : this.live, side = list.length > 1 ? (at.x < 0 ? 'L' : 'R') : list[0]; if (side === busy) { this.stop(); this.next('wait', this.rests); }

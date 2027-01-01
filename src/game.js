@@ -15,7 +15,7 @@ import { Stone, clank, crackChest, punched } from './stone.js';
 import { Wolf } from './wolf.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
-import { answers, parries, inTime, beamDue, spellDue, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
+import { answers, meetsHand, parries, inTime, beamDue, spellDue, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
 
 export { REACH };
 // `flown` is the same with bursts allowed. `move` is what carried her into it: 'slide', 'wall', 'dash', 'jump', or null for the hook. `front` is 0 from behind to 1 straight at his front, see headOn. `air` is seconds of pure airtime, see noteAir.
@@ -353,7 +353,7 @@ export class Game {
     t.nth = nth; if (dead) this.killGiant(t, 0, 0, false, nth > 1); else this.cut(t, part, 0, 0, true); if (!t.dead) t.returned = was; this.swing = swing; this.passes = passes; delete p.aimSlice;
   }
   // A warrior's hand, over his neck or on your rope: it comes off, and if it had your rope you're free.
-  cutHand(t, s, more = false) { if (!this.take(t, 'hand' + s)) return; if (t.claw?.told && t.claw.side === s && !t.claw.hit) return this.handOff(t, s); /* the one she's clawing with */ if (t.attack?.strike && t.attack.side === s && t.armor['arm' + s] && !t.attack.hit && !t.attack.spent && t.in(this.player.pos).z < GIANT.strike.side) return this.clash(t, s); /* the arm he's swiping with */ if (this.swing && t.covered && t.coverSide === s) (this.swing.spent ||= new Set()).add(t); /* that slash is spent on the hand and never gets to the neck behind it */ const p = this.player, point = t.hand(s), hauled = t.hauling, whole = this.armorFirst(t, s, point, more); if ((!whole || t.plates) && t.cover?.side === s) { t.cover = null; t.uncovered = GIANT.cover.off; } /* a hand that only lost its armor stays where it was */ const named = whole ? null : t.hurtHand(s) || null; /* off a wall that has a name of its own */ t.contact = whole ? GIANT.chipGap : 0.3; if (this.swing) this.swing.hit = true; if (!more) p.aimSlice(point); if (hauled && !whole) { p.dropHooks(); p.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } if (whole) return; p.earnRunes(); const extra = named ? SCORE[named] : 0; this.score += extra; this.emit('evade', { points: this.payCut(point, t) + extra, named, giant: t, point, dir: dir(p.vel) }); }
+  cutHand(t, s, more = false) { if (!this.take(t, 'hand' + s)) return; if (t.claw?.side === s && t.clawDue < GIANT.strike.meets.soonest) return this.handOff(t, s); /* the one she's clawing with */ if (t.attack?.strike && t.attack.side === s && t.armor['arm' + s] && !t.attack.hit && !t.attack.spent && t.in(this.player.pos).z < GIANT.strike.side) return this.clash(t, s); /* the arm he's swiping with */ if (this.swing && t.covered && t.coverSide === s) (this.swing.spent ||= new Set()).add(t); /* that slash is spent on the hand and never gets to the neck behind it */ const p = this.player, point = t.hand(s), hauled = t.hauling, whole = this.armorFirst(t, s, point, more); if ((!whole || t.plates) && t.cover?.side === s) { t.cover = null; t.uncovered = GIANT.cover.off; } /* a hand that only lost its armor stays where it was */ const named = whole ? null : t.hurtHand(s) || null; /* off a wall that has a name of its own */ t.contact = whole ? GIANT.chipGap : 0.3; if (this.swing) this.swing.hit = true; if (!more) p.aimSlice(point); if (hauled && !whole) { p.dropHooks(); p.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } if (whole) return; p.earnRunes(); const extra = named ? SCORE[named] : 0; this.score += extra; this.emit('evade', { points: this.payCut(point, t) + extra, named, giant: t, point, dir: dir(p.vel) }); }
   // Armor goes first: each piece takes ARMOR.hits slashes, and what's under it is still whole after the one that breaks it.
   hitArmor(t, part, point, more = false) {
     const p = this.player, worn = t.worn ||= {}; worn[part] = (worn[part] || 0) + 1; p.earnRunes();
@@ -475,7 +475,7 @@ export class Game {
   }
   // A warrior's strike. A slash that's cutting as his hand gets to her meets it: a bare hand comes off and the same slash goes on into his neck if she gets there, and armor on the arm is a clash. Too early or too late and he has her, or knocks her away.
   struck1(t) {
-    const p = this.player, a = t.attack, s = a.side; if (a.hit || a.spent) return false; if (!a.told && t.strikeDue <= GIANT.strike.tells) { a.told = true; this.emit('parryready', { giant: t, point: t.hand(s) }); } // now is the moment
+    const p = this.player, a = t.attack, s = a.side; if (a.hit || a.spent) return false; a.ready = meetsHand(p, t.strikeDue); if (a.ready && !a.told) { a.told = true; this.emit('parryready', { giant: t, point: t.hand(s) }); } // now is the moment
     const arm = [t.joints['elbow' + s].clone().lerp(t.joints['wrist' + s], 0.5), t.joints['wrist' + s].clone(), t.hand(s)], was = a.arm || arm; a.arm = arm; if (!t.activeHand) return false; // the arm sweeps as fast as she flies, so both are followed between two steps, and his forearm counts too
     if (this.armGap(arm, was) >= GIANT.strike.wide) return false;
     if (this.axesDue) return false; // he's a moment late

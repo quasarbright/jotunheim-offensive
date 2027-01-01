@@ -471,7 +471,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     this.cover = null; this.uncovered = Math.max(this.uncovered || 0, S.longest + S.after); this.attack = { kind: 'grab', side, aim: p, hit: false, strike: S.longest, waits: true }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true });
   }
   // Whether a slash right now meets his hand, for the star on it: from the ting till a slash would come too late.
-  get chops() { const a = this.attack; return !!a?.told && Number.isFinite(this.strikeDue) && this.strikeDue > GIANT.strike.late; }
+  get chops() { return !!this.attack?.ready && Number.isFinite(this.strikeDue); }
   // How long till his hand gets to her, while it's on its way.
   get strikeDue() { const a = this.attack; return this.state === 'attack' && a.strike && !a.hit && !a.spent && this.injured[a.side] <= 0 ? a.strike - this.t : Infinity; }
   tryAttack(player, soon) {
@@ -557,7 +557,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   tickStrike(player) {
     if (this.attack.waits && this.attack.strike - this.t > GIANT.strike.swing + 0.1) { // his arm is back, but nobody is coming: no twinkle and no swing at nothing, and after a while he lowers it
       const a = this.attack, S = GIANT.strike, here = player && !player.dead && !player.grabbed, soon = here ? this.arrives(player) : null; if (!here || this.t > S.longest) { this.clock.attack = 0.3; return this.settle(); }
-      if (soon === null || soon > S.tells + 0.1) { a.strike = this.t + S.tells + 0.15; a.aim.copy(this.in(player.pos)); a.spot = this.out(a.aim); return; } a.waits = false; a.strike = this.t + Math.max(soon, S.hurries);
+      if (soon === null || soon > S.meets.soonest + 0.06) { a.strike = this.t + S.meets.soonest + 0.11; a.aim.copy(this.in(player.pos)); a.spot = this.out(a.aim); return; } a.waits = false; a.strike = this.t + Math.max(soon, S.hurries);
     }
     const a = this.attack, S = GIANT.strike, soon = a.strike - this.t > S.swing + 0.1 && player && !player.dead ? this.arrives(player) : null; if (soon !== null) a.strike = clamp(this.t + soon, Math.max(S.least, this.t + S.swing + 0.08), S.longest); const left = a.strike - this.t; // he waits for her with his arm back, or goes sooner
     if (player && !player.dead && !player.grabbed && left > S.lock) { const to = this.in(this.predict(player, left, left > 0.35 ? 0.5 : 1)), chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5), d = to.clone().sub(chest); if (d.length() > S.reach) to.copy(chest).addScaledVector(dir(d), S.reach); a.aim.copy(to); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));

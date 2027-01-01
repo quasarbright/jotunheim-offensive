@@ -28,7 +28,7 @@ export function follows(t, p, dt) { const v = p && p.vel.clone(), was = t.wasVel
 // How long till the wave that isn't out yet gets to her, counting how fast she's coming or going.
 function arrives(t, p) { const to = t.point('headTop').sub(p.pos), d = to.length(), near = p.vel.dot(to) / Math.max(d, 1e-3), left = Math.max(0, t.left); return left + Math.max(0, d - near * left - t.blast.hit) / Math.max(20, t.blast.speed + near) + SLOW; }
 // The next wave leaves in `t.left` s. The ting comes `tells` s before it gets to you, whether it's out yet or not.
-export function warns(t, p) { if (t.tinged) return; /* with her axes drawn back already they're there at once, so it waits for them */ if (arrives(t, p) > t.blast.tells - (p.primed ? SLASH.windup - p.windsUp : 0) || t.world.blocked(t.point('headTop'), p.pos)) return; t.tinged = true; t.emit('parryready', { point: t.point('headTop') }); }
+export function warns(t, p) { if (t.tinged) return; /* with her axes drawn back already they're there at once, so it waits for them */ if (arrives(t, p) > t.blast.tells - (p.primed ? SLASH.windup - p.windsUp : 0) || !answers(p, arrives(t, p) - PARRY.window) || t.world.blocked(t.point('headTop'), p.pos)) return; t.tinged = true; t.emit('parryready', { point: t.point('headTop') }); }
 export function loose(t, p, n) {
   const G = t.blast, mine = G.fan.map((f, i) => [f, i]).filter(([, i]) => burstOf(i, G) === n), from = root(t, mine.at(-1)[0]); let at = p.pos.clone(); for (let i = 0; i < 4; i++) at = ahead(t, p, flight(t, from, at)); at.y = Math.max(at.y, 1.5); const told = !!t.tinged; t.tinged = false;
   const way = dir(at.clone().sub(from)), x = dir(V(-way.z, 0, way.x).lengthSq() > 1e-4 ? V(-way.z, 0, way.x) : V(1, 0, 0)), y = x.clone().cross(way);

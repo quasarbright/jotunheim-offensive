@@ -1,7 +1,7 @@
 // Sending things back: any slash meets the laser giant's beam or the witch's spell, and it goes where she aims.
 // The beam goes there in a straight line, on through everyone and every pine in its way till a wall stops it, and kills whoever it touches, anywhere on the body, armor or not, the same as when he fires it. Mike: "If a laser hits an enemy anywhere, they die. That includes parries too." (not the boss) The spell locks onto whoever is nearest to her aim and chases them. Mike: "the beam should go wherever you're aiming when you parry it", "it should auto track to the nearest thing that you hit it at".
 import { V, dir } from './math.js';
-import { TICK, PARRY, SLASH } from './config.js';
+import { GIANT, TICK, PARRY, SLASH } from './config.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
 import { Witch } from './witch.js';
 import { shardDue } from './icicles.js';
@@ -14,6 +14,12 @@ export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.wi
 // Whether a slash right now would do it: one let go, one tapped, or the one she's in the middle of. What's dark blue with a star on it goes by this at every moment, so it never promises more than her axes can do as she holds them.
 // Mike, 2027-01-01: "I slash at an ice tracker that turned dark blue for parry, and then it didn't actually parry." Her axes were drawn back, so they swung at once, and the blue had counted on a wind-up.
 export const answers = (p, due) => !p.frozen && (p.attacking ? due <= PARRY.sweep * 0.85 - p.slash : p.canSlash !== false && inTime(p, due));
+// The same for a hand, a claw or a fist that gets to her in `due` seconds: whether a slash right now, as she holds her axes, would be there when it is. Mike, 2027-01-01, about the blue that only shows when her next slash would really do it: "We should do the same thing for all the types of twinkles."
+// EVERY twinkle goes by one of these two, at every moment, and its ting comes with the first of it.
+export const meetsHand = (p, due) => {
+  const { chop, meets: T } = GIANT.strike; if (p.frozen || due > T.soonest) return false; if (p.attacking) return due > -p.slash + T.early && due < chop - p.slash - T.late;
+  const wind = p.primed ? p.windsUp : SLASH.windup; return p.canSlash !== false && due > wind + T.early && due < wind + chop - T.late;
+};
 // What can be cut off him from afar. His head goes for his neck.
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft || t.beast ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 export const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });

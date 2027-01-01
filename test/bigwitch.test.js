@@ -49,10 +49,10 @@ test('Her hand twinkles about half a second before it gets to you, like a warrio
   for (const speed of SPEEDS) for (const way of WAYS) { const o = raid(speed, () => false, way), s = (o.hit - o.ting) * TICK; assert.ok(o.hit && o.ting !== null && s > 0.45 && s < 0.65, `${speed}: ${s}`); assert.ok(o.star * TICK > 0.2 && o.star * TICK < 0.32, `the star is on ${o.star * TICK} s`); assert.equal(o.log.filter((e) => e.type === 'parryready').length, 1); }
 });
 test('Slash while the star is on and her hand comes off, with no clash and no knock, and the same slash takes her head', () => {
-  for (const speed of [20, 35, 45, 55]) for (const way of WAYS) for (const n of [1, 6, 12]) { const o = raid(speed, (t, far, since) => since === n, way); assert.ok(has(o.log, 'evade') && (has(o.log, 'kill') || speed < 30) /* slower than that the slash is over before she gets there */ && !has(o.log, 'stun') && !has(o.log, 'parry'), `${speed} ${n}: ${o.log.map((e) => e.type)}`); }
+  for (const speed of [20, 35, 45, 55]) for (const way of WAYS) for (const n of [1, 5, 9]) { const o = raid(speed, (t, far, since) => since === n, way); assert.ok(has(o.log, 'evade') && (has(o.log, 'kill') || speed < 30) /* slower than that the slash is over before she gets there */ && !has(o.log, 'stun') && !has(o.log, 'parry'), `${speed} ${n}: ${o.log.map((e) => e.type)}`); }
 });
 test('A slash timed for her neck alone is too late for her hand, and one before the star is too early', () => {
-  for (const speed of [20, 35, 50]) for (const way of WAYS) for (const when of [(t, far) => (far - 2.5) / speed <= 0.3, (t) => !!t.claw && t.clawDue < GIANT.strike.tells + 0.2]) { const o = raid(speed, when, way); assert.ok(has(o.log, 'stun') && !o.t.dead, `${speed}: ${o.log.map((e) => e.type)}`); }
+  for (const speed of [20, 35, 50]) for (const way of WAYS) for (const when of [(t, far) => (far - 2.5) / speed <= 0.3, (t) => !!t.claw && t.clawDue < 0.76]) { const o = raid(speed, when, way); assert.ok(has(o.log, 'stun') && !o.t.dead, `${speed}: ${o.log.map((e) => e.type)}`); }
 });
 // Which way her drawn head looks, and how far that is from `at` (radians).
 const looks = (a, at) => { const q = new THREE.Quaternion(), from = a.out(a.j.neck.clone().lerp(a.j.headTop, 0.4)); a.body.bones.head.matrixWorld.decompose(V(), q, V()); return V(0, 0, -1).applyQuaternion(q).angleTo(at.clone().sub(from)); };

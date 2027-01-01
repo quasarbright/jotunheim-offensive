@@ -1,9 +1,10 @@
 // The stone giant: Hrungnir's kin, whose head and heart are stone. Nothing cuts him anywhere but in his chest, which is cracked already. One hit there, or meeting his fist, and it breaks open for good, and the next one into his heart is the end of him.
 // Mike, 2027-01-01: "crack his chest open by hitting it once, and then his heart is vulnerable", "a parry opening his chest. That's actually perfect", "we don't want to make it feel like you have to wait for him to attack", and "an unsatisfying sound when you hit his stone".
-import { GIANT, SLASH, STONE } from './config.js';
+import { GIANT, STONE } from './config.js';
 import { arm } from './arms.js';
 import { Giant, BUILDS, restPose, sweepDistance, trunk } from './giant.js';
 import { V, clamp01, dir, flat, lerp } from './math.js';
+import { meetsHand } from './parry.js';
 
 export const LOOKS = ['crag', 'slab']; // the Mountain and the Runestone. Only their looks differ
 const soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); };
@@ -47,7 +48,7 @@ export class Stone extends Giant {
 
 // Her axe broke his chest open. That slash ends there, and it throws her a little way back off him, so the heart is in front of her.
 export function crackChest(game, t, how = null) {
-  if (!t.opened && !how && t.attack?.told && t.strikeDue < STONE.meets.soonest) return meet(game, t, t.attack.side); // she slashed on the twinkle and got to his chest before his fist got to her, which is as good
+  if (!t.opened && !how && t.attack?.told && t.strikeDue < GIANT.strike.meets.soonest) return meet(game, t, t.attack.side); // she slashed on the twinkle and got to his chest before his fist got to her, which is as good
   if (!t.open()) return false; const p = game.player, point = t.point('neckSpot'); (game.swing ? (game.swing.ended ||= new Set()) : new Set()).add(t); t.contact = 0; p.earnRunes();
   game.emit('chestcrack', { giant: t, point, dir: dir(p.slashVel || p.vel), parried: how === 'parry', points: how === 'sent' ? 0 : game.payCut(point, t) }); if (!how) throwBack(game, t, STONE.throws); return true;
 }
@@ -58,14 +59,9 @@ export function clank(game, t, point) {
   game.emit('clank', { giant: t, point: point.clone(), dir: dir(p.vel) }); return true;
 }
 
-// Whether a slash right now, as she holds her axes, would be there when his fist is, `due` seconds from now. The star on his fist goes by this at every moment. Mike, 2027-01-01, about the blue that only shows when her next slash would really do it: "We should do the same thing for all the types of twinkles."
-export const meetsFist = (p, due) => {
-  const T = STONE.meets; if (p.frozen || due > T.soonest) return false; if (p.attacking) return due > -p.slash + T.early && due < GIANT.strike.chop - p.slash - T.late;
-  const wind = p.primed ? p.windsUp : SLASH.windup; return p.canSlash !== false && due > wind + T.early && due < wind + GIANT.strike.chop - T.late;
-};
 // His fist. A slash on the twinkle meets it, and that breaks his chest open and leaves him reeling. Anything else and it sends her flying for a heart.
 export function punched(game, t) {
-  const p = game.player, a = t.attack, s = a.side, S = GIANT.strike; if (a.hit || a.spent) return false; a.ready = meetsFist(p, t.strikeDue); if (a.ready && !a.told) { a.told = true; game.emit('parryready', { giant: t, point: t.hand(s) }); }
+  const p = game.player, a = t.attack, s = a.side, S = GIANT.strike; if (a.hit || a.spent) return false; a.ready = meetsHand(p, t.strikeDue); if (a.ready && !a.told) { a.told = true; game.emit('parryready', { giant: t, point: t.hand(s) }); }
   const line = [t.joints['elbow' + s].clone(), t.joints['wrist' + s].clone(), t.hand(s)], was = a.arm || line; a.arm = line; if (!t.activeHand || game.armGap(line, was) >= STONE.fist || game.axesDue) return false;
   if (p.attacking && p.slash <= S.chop && game.take(t, 'hand' + s)) return meet(game, t, s);
   if (p.safe || !p.canStun || p.iced) return false; a.hit = true; game.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); p.vel.multiplyScalar(STONE.hard); return true;
