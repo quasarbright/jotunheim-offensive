@@ -891,6 +891,11 @@ export class Player {
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
     this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
   }
+  // Her axe met his armored arm, and the blow throws her off it. She's in control the whole time.
+  rebound(v, slack) {
+    this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = this.wallRun = this.skim = this.flip = this.kick = this.leftWall = this.whip = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = this.grounded = false; this.accel.set(0, 0, 0);
+    this.vel.copy(v); this.lastVel.copy(v); this.next.copy(this.pos); if (this.hooked) this.slack = slack;
+  }
   // One clock for all of it, in the air and on the ground, so a long fall can end with her in control again before she lands. Mike: "a concept of total stun time". Only the blow that ends the run (`last`) holds her till she's down.
   tickStun(input) {
     const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); if (s.time - s.t > 0.3) this.emit('dazed', { time: s.time - s.t }); } }

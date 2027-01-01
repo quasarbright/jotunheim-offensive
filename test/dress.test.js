@@ -7,10 +7,10 @@ import { V, city, fresh, input, charge, has } from './help.js';
 
 const PIECES = ['armL', 'armR', 'legL', 'legR'], worn = (t) => PIECES.filter((n) => t.armor[n]);
 const dressed = (g, kills) => { const t = g.addGiant(V(0, 0, 0), 0, true); g.kills = kills; g.dress(t); g.giants.length = 0; return worn(t); };
-test('Each piece of a warrior’s armor is as likely as config says, at the start and late in a run, and he always has one, and a limb that’s bare, and never a helmet', () => {
-  for (const kills of [SPAWN.armor.from, SPAWN.armor.to, 99]) {
-    const g = fresh(), n = 1500, all = Array.from({ length: n }, () => dressed(g, kills)); assert.ok(all.every((w) => w.length && w.length < 4)); assert.ok(!g.addGiant(V(0, 0, 0), 0, true).helmet); g.giants.length = 0; if (kills === SPAWN.armor.from) assert.equal(new Set(all.map(String)).size, 14, 'every mix turns up');
-    for (const p of PIECES) { const [a, b] = SPAWN.armor[p], want = kills > SPAWN.armor.from ? b : a, of = (f) => PIECES.reduce((m, q) => m * f(SPAWN.armor[q][kills > SPAWN.armor.from ? 1 : 0]), 1), none = of((v) => 1 - v), every = of((v) => v), share = all.filter((w) => w.includes(p)).length / n; assert.ok(Math.abs(share - want - none / 4 + every / 4) < 0.05, `${p} at ${kills}: ${share}`); }
+test('Every warrior starts with both arms armored, his legs are as likely armored as config says, more so late in a run, and one leg at least is always bare, and never a helmet', () => {
+  for (const [kills, want] of [[SPAWN.armor.from, SPAWN.armor.legs[0]], [(SPAWN.armor.from + SPAWN.armor.to) / 2, (SPAWN.armor.legs[0] + SPAWN.armor.legs[1]) / 2], [SPAWN.armor.to, SPAWN.armor.legs[1]], [99, SPAWN.armor.legs[1]]]) {
+    const g = fresh(), n = 1000, all = Array.from({ length: n }, () => dressed(g, kills)); assert.ok(all.every((w) => w.includes('armL') && w.includes('armR') && w.length < 4)); assert.ok(!g.addGiant(V(0, 0, 0), 0, true).helmet); g.giants.length = 0;
+    for (const p of ['legL', 'legR']) { const share = all.filter((w) => w.includes(p)).length / n; assert.ok(Math.abs(share - want * (1 - want / 2)) < 0.05, `${p} at ${kills}: ${share}`); }
   }
 });
 test('The same run deals the same armor', () => {

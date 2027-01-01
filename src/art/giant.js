@@ -404,7 +404,7 @@ export class GiantArt {
     this.lump.visible = u > 0 && u < 1; if (!this.lump.visible) return; this.group.updateWorldMatrix(false, false);
     const top = this.on('neck', this.bind.neck.clone().add(V(0, 0.1, 0.05))), low = this.on('chest', this.bind.neck.clone().add(V(0, -1.5, 0))), size = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 || 0; this.lump.position.lerpVectors(top, low, u * u * (3 - 2 * u)); this.lump.scale.setScalar(Math.max(0.01, size)); this.lump.rotation.y = this.group.rotation.y;
   }
-  // The star on a bare hand that's coming for her: a slash now takes it off (`struck1` in game.js). An armored one never has it.
+  // The star on a hand that's coming for her: a slash now meets it (`struck1` in game.js), bare or armored.
   twinkle(t, alpha, dt, eye) {
     const a = t.attack, on = t.chops && !t.dead; if (!on && !this.ready) return;
     const at = on ? t.out(t.prevLocal['wrist' + a.side].clone().lerp(t.prevLocal['fingers' + a.side], 0.6).lerp(t.local['wrist' + a.side].clone().lerp(t.local['fingers' + a.side], 0.6), alpha)) : this.group.position; (this.ready ||= new Ready(this.scene, 1.5)).update(dt, on, at, eye);

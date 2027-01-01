@@ -203,6 +203,7 @@ export class Giant {
           break;
         case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
+        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); this.again(alive ? player : null); } break;
         case 'eat': this.speed = 0; if (this.t > this.eatAt + (this.holding ? 0.8 : 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
         case 'turn': this.yaw += this.turnBy * dt / GIANT.turnTime * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / GIANT.turnTime)); this.speed = 0; if (this.t >= GIANT.turnTime) { if (this.aggro) this.clock.turn = GIANT.turnCooldown; this.go('idle'); } break;
@@ -445,12 +446,17 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     const closing = player.vel.dot(to) / d; return closing > player.speed * S.toward ? (d - S.reach) / closing : null;
   }
   strike(player) {
-    const m = this.meets(player); if (!m) return false; const A = this.armor, side = Math.abs(m.p.x) < GIANT.strike.middle && A.armL !== A.armR ? (A.armL ? 'L' : 'R') : m.p.x < 0 ? 'L' : 'R', hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < 3 && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
+    const m = this.meets(player); if (!m) return false; const A = this.armor, side = Math.abs(m.p.x) < GIANT.strike.middle && A.armL !== A.armR ? (A.armL ? 'L' : 'R') : m.p.x < 0 ? 'L' : 'R', hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < GIANT.strike.across && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
     if (this.cover) { this.lowering = this.cover.side; this.cover = null; } this.uncovered = Math.max(this.uncovered || 0, m.s + GIANT.strike.after);
     this.attack = { kind: 'grab', side: hand, aim: m.p, hit: false, strike: m.s }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true }); return true;
   }
-  // Whether a slash right now takes his hand off, for the star on it: a bare one, from the ting till a slash would come too late.
-  get chops() { const a = this.attack; return !!a?.bare && Number.isFinite(this.strikeDue) && this.strikeDue > GIANT.strike.late; }
+  // Over the clash and she's still about in front of him: he draws his other arm back at once and waits with it, so she can't hang there and then beat him to it.
+  again(player) {
+    const S = GIANT.strike; if (!player || player.grounded || this.state !== 'idle' || player.grabbed || player.stun) return; const p = this.in(player.pos), o = this.stung === 'L' ? 'R' : 'L', x = o === 'L' ? -1 : 1, side = this.injured[o] <= 0 && p.x * x > -S.across ? o : this.injured[this.stung] <= 0 ? this.stung : null; if (!side || p.z > S.side || p.y < S.over || Math.hypot(p.x, p.z) > S.near) return;
+    this.cover = null; this.uncovered = Math.max(this.uncovered || 0, S.longest + S.after); this.attack = { kind: 'grab', side, aim: p, hit: false, strike: S.longest, waits: true }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true });
+  }
+  // Whether a slash right now meets his hand, for the star on it: from the ting till a slash would come too late.
+  get chops() { const a = this.attack; return !!a?.told && Number.isFinite(this.strikeDue) && this.strikeDue > GIANT.strike.late; }
   // How long till his hand gets to her, while it's on its way.
   get strikeDue() { const a = this.attack; return this.state === 'attack' && a.strike && !a.hit && !a.spent && this.injured[a.side] <= 0 ? a.strike - this.t : Infinity; }
   tryAttack(player, soon) {
@@ -534,11 +540,17 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     if (this.swingTime >= end) { if (a.kind === 'grab' && !a.hit) this.roar(); this.clock.attack = GIANT.attackCooldown; this.settle(); }
   }
   tickStrike(player) {
+    if (this.attack.waits && this.attack.strike - this.t > GIANT.strike.swing + 0.1) { // his arm is back, but nobody is coming: no twinkle and no swing at nothing, and after a while he lowers it
+      const a = this.attack, S = GIANT.strike, here = player && !player.dead && !player.grabbed, soon = here ? this.arrives(player) : null; if (!here || this.t > S.longest) { this.clock.attack = 0.3; return this.settle(); }
+      if (soon === null || soon > S.tells + 0.1) { a.strike = this.t + S.tells + 0.15; a.aim.copy(this.in(player.pos)); a.spot = this.out(a.aim); return; } a.waits = false; a.strike = this.t + Math.max(soon, S.hurries);
+    }
     const a = this.attack, S = GIANT.strike, soon = a.strike - this.t > S.swing + 0.1 && player && !player.dead ? this.arrives(player) : null; if (soon !== null) a.strike = clamp(this.t + soon, Math.max(S.least, this.t + S.swing + 0.08), S.longest); const left = a.strike - this.t; // he waits for her with his arm back, or goes sooner
     if (player && !player.dead && !player.grabbed && left > S.lock) { const to = this.in(this.predict(player, left, left > 0.35 ? 0.5 : 1)), chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5), d = to.clone().sub(chest); if (d.length() > S.reach) to.copy(chest).addScaledVector(dir(d), S.reach); a.aim.copy(to); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));
     if (!a.swung && left <= S.swing + S.ahead) { a.swung = true; this.emit('swipe', { side: a.side, point: this.hand(a.side) }); }
     if (this.t >= a.strike + S.after) { if (!a.hit) this.roar(); this.clock.attack = S.rest; this.settle(); }
   }
+  // His armored arm met her axe: the armor is off, and for a moment he's stunned where he stands.
+  clash(side) { this.breakArmor('arm' + side); this.stung = side; this.attack = null; this.clock.attack = 0; this.go('stunned'); }
   hold(player, side) { this.eatAt = GIANT.eatTime; this.holding = { player, side }; this.ate = side; this.attack = null; this.go('eat'); }
   letGo() { this.holding = null; }
   hurtHand(side) { this.injured[side] = this.lasts('hands', GIANT.handHeals); this.severed[side] ||= true; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat') { this.holding = null; this.settle(); } this.fallBack(); }
@@ -566,6 +578,14 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     if (!o.leg) { if (this.injured[o.side] > 0) return; const sh = this.local['shoulder' + o.side]; q['hand' + o.side] = V(x * 1.7 + shake, sh.y - 1.5 + shake, sh.z - 2.1).lerp(q['hand' + o.side], u < 0.55 ? 0 : (u - 0.55) / 0.45); hand[o.side] = GIANT.ouch.arm; q.roll += x * 0.13 * up; q.twist -= x * 0.22 * up; q.curl = 1; return; }
     if (this.down) return; const f = q['foot' + o.side], knee = this.local['knee' + o.side]; f.y += 2.9 * up + shake; f.z -= 1.3 * up; q.roll -= x * 0.1 * up; q.pitch += 0.42 * up; q.pelvisY -= 0.35 * up; q.curl = 0.8 * up;
     for (const [n, k] of [['L', -1], ['R', 1]]) if (this.injured[n] <= 0) { q['hand' + n].lerp(V(knee.x + k * 0.9 + shake, knee.y - 0.5, knee.z - 0.7), Math.min(1, up * 1.2)); hand[n] = GIANT.ouch.arm; } // it hops on the other leg, both hands to its shin
+  }
+  // The arm is knocked back the way it came, his chest with it, and it hangs there while he sways and tries to shake it off. At the end he finds her again.
+  daze(q, r) {
+    const s = this.stung, o = s === 'L' ? 'R' : 'L', x = s === 'L' ? -1 : 1, t = this.t, soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); }, blow = 1 - soft((t - 0.2) / 0.35), up = soft((t - GIANT.strike.stuns + 0.3) / 0.3), on = (1 - blow) * (1 - up), sway = Math.sin(t * 5.2), sh = this.local['shoulder' + s], so = this.local['shoulder' + o];
+    q.twist = x * (0.6 * blow + 0.16 * on); q.pitch = -0.24 * blow + 0.26 * on; q.roll = x * (0.1 * blow + 0.15 * on * sway); q.pelvisX += 0.45 * on * sway; q.pelvisY -= 0.3 * blow + 0.45 * on; q.pelvisZ += 0.6 * blow + 0.2 * on; q.headPitch = -0.35 * blow + 0.45 * on; q.headYaw = x * (0.35 * blow - 0.1 * on); q.headRoll = 0.36 * on * Math.sin(t * 5.2 - 0.7); q.jaw = 0.7 * blow + 0.25 * on; r.body = blow > 0.5 ? 0.2 : 0.13;
+    { const f = q['foot' + s], step = (a) => { const u = clamp01((t - a) / 0.42); return u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0; }; f.z += 1.3 * (1 - up); f.x += x * 0.3 * (1 - up); f.y += 1.1 * step(0) + 0.5 * step(GIANT.strike.stuns - 0.38); q['foot' + o].y += 0.5 * step(0.28); r.foot = 0.1; } // one real step back, then the other foot after it
+    q['hand' + s] = V(x * 5, sh.y + 0.2, sh.z - 0.6).lerp(V(x * 3.1, sh.y - 4.6, sh.z - 0.9 + 0.5 * sway), 1 - blow); r.hand[s] = lerp(0.14, 0.4, blow); q.curl = -0.3;
+    if (this.injured[o] <= 0) { q['hand' + o] = V(-x * 4.4, so.y - 1.6, so.z - 1.6).lerp(V(-x * 3.3, so.y - 4.2, so.z - 1 - 0.5 * sway), 1 - blow).lerp(V(-x * 4.9, so.y + 0.3, so.z + 0.3), up); r.hand[o] = 0.14; }
   }
   // The head can't move on its own any more: whatever it would have done, the whole upper body does instead, in one stiff piece.
   lockNeck(q, dt) {
@@ -617,7 +637,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
 
   // Coming at its face, you see the mouth come open well before you're there: that's your warning.
   watch(player, p, q) {
-    const open = this.state !== 'eat' && this.state !== 'fall' && this.sees(player); if (open && !this.gaping) this.emit('gape'); this.gaping = open; if (!open || this.state === 'attack') return;
+    const open = this.state !== 'eat' && this.state !== 'fall' && this.state !== 'stunned' && this.sees(player); if (open && !this.gaping) this.emit('gape'); this.gaping = open; if (!open || this.state === 'attack') return;
     q.jaw = WATCH.wide + 0.05 * Math.sin(this.sway * 7); q.headPitch -= 0.2; q.pitch += 0.1; q.pelvisZ -= 0.25; // chin up, leaning at you
   }
   // --- body ---------------------------------------------------------------------------------------
@@ -655,7 +675,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     if (this.state === 'eat' && !this.holding && this.ate && this.t >= this.eatAt) { // you're in: it stays like that while the mouth shuts, then lowers its arm and head slowly
       const s = this.ate, e = this.t - this.eatAt, x = s === 'L' ? -1 : 1, m = 1 - clamp01((e - 0.2) / 0.8); if (e < 0.2) q['hand' + s] = V(x * 1.25, 15, -3.3); handRate[s] = e < 0.2 ? 0.14 : 0.05; q.headPitch = -m; q.headYaw = 0; q.jaw = 0; q.curl = 0.5; q.pitch *= 1 - m;
     }
-    this.flinch(q, handRate); if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
+    this.flinch(q, handRate); if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); if (this.state === 'stunned') this.daze(q, r); rate = r.body; footRate = r.foot; }
     if (this.dead) {
       q.fall = clamp01((this.t - 0.25) / 1.6) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
       if (this.wasKneeling) { q.pelvisY = lerp(4.7, 7, q.fall); for (const n of ['footL', 'footR']) { q[n].z = lerp(3.1, 0.3, q.fall); } } // the folded legs straighten out as it goes over
