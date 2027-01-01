@@ -6,7 +6,7 @@ import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
-import { BigWitch, bury, wake, hers } from './bigwitch.js';
+import { BigWitch, LOOKS, bury, wake, hers } from './bigwitch.js';
 import { Wolf } from './wolf.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
@@ -144,7 +144,8 @@ export class Game {
     if (this.meets === 'bigwitch' && !this.graves.length) { const far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; this.graves.push({ at: V(n.x, 0, n.z), yaw: this.rand() * 6.283, kind: i, warrior: false, left: GRAND.lies, up: false }); } }
     this.addBigWitch(BigWitch.spot(this.world, this.rand, p, this.look));
   }
-  addBigWitch(at) { const p = this.player.pos, t = new BigWitch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand, this.graves); this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
+  // `guise`: which of her looks. Left out, it's the next one round, from a different one each run.
+  addBigWitch(at, guise = LOOKS[this.guises = ((this.guises ?? Math.floor(this.rand() * LOOKS.length)) + 1) % LOOKS.length]) { const p = this.player.pos, t = new BigWitch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand, this.graves, guise); this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
   warriorNext() { const share = SPAWN.warriors.filter(([k]) => k <= this.kills).pop()[1]; if ((this.warriorsDue += share) < 1) return false; this.warriorsDue -= 1; return true; }
   // The most that can be alive right now: few at first, and more the better you do, up to `limit`.
   most(limit = arrivals(this.time).alive) { return Math.min(limit, Math.max(this.kills + 1, SPAWN.most.filter(([t]) => t <= this.time).pop()[1], this.time > SPAWN.most.at(-1)[0] ? limit : 0)); }
