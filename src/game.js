@@ -386,7 +386,8 @@ export class Game {
     if (t.perched && !t.aloft && !t.grand && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; }
     if (!light && !from && !t.returned && (this.onWall || t.climbing && t.perched)) bonuses.offwall = SCORE.offwall;
     const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;
-    const gazed = (bonuses.oop || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.risen || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0), sent = !!t.returned;
+    if (t.rides && !light && !from && !t.returned && this.time < t.openTill) bonuses.riposte = SCORE.riposte;
+    const gazed = (bonuses.oop || 0) + (bonuses.riposte || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.risen || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0), sent = !!t.returned;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : rankOf(own * times);

@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
-import { Valkyrie } from '../src/valkyrie.js';
+import { Valkyrie, parrySpear } from '../src/valkyrie.js';
 import { HEARTS, HEX, RIDE, SCORE, TICK } from '../src/config.js';
 import { dir, flat, rng } from '../src/math.js';
 import { MOVES } from '../src/moves.js';
-import { killName } from '../src/hud.js';
+import { bonusLines, killName } from '../src/hud.js';
+import { diedAs } from '../src/effects.js';
 
 const OPEN = V(0, 60, 60), NORTH = V(0, 0, -1); // over the roofs, with nothing in the way
 const met = (pos = OPEN, off = V(0, 0, -48)) => { const g = fresh(pos.clone()), t = g.addValkyrie(pos.clone().add(off)); g.events.length = 0; t.left = 0; return { g, t, p: g.player }; };
@@ -97,7 +98,7 @@ test('From the cry on, where her spear is counts as a threat, and a glint says w
   const m = met(), log = play(m, 500, { move: (p) => { still(OPEN)(p); assert.equal(!!m.t.threat, m.t.casting); }, done: saw('stun') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('parryready') > at('charge') && at('parryready') < at('stun')); assert.equal(m.t.stage, 'away', 'she stays on top of you');
 });
 test('The run ends in her words when her spear takes the last heart', () => {
-  const m = met(); m.g.hearts = 1; const log = play(m, 900, { move: still(OPEN), done: saw('dead') }), e = log.find((q) => q.type === 'dead'); assert.equal(e.how, 'speared'); assert.equal(m.g.over.how, 'beaten');
+  for (const foot of [false, true]) { const at = foot ? STREET : OPEN, m = foot ? onFoot(STREET, V(0, 0, -28)) : met(); m.g.hearts = 1; const log = play(m, 900, { move: still(at), done: saw('dead') }), e = log.find((q) => q.type === 'dead'); assert.equal(e?.how, 'speared', foot ? 'on foot' : 'riding'); assert.equal(m.g.over.how, 'beaten'); assert.equal(diedAs(e.how), 'Ran Through'); } // Mike: "valkyrie death should be ran through"
 });
 test('On foot she charges however near you stand, with her cry first', () => {
   for (const d of [1.5, 2.5, 4, 6, 7, 9]) { const m = onFoot(STREET, V(0, 0, -d)), log = play(m, 400, { move: still(STREET), done: saw('speared') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('speared') !== undefined, `never from ${d} m`); assert.ok((at('speared') - at('battlecry')) * TICK > RIDE.yell - 0.05, `no warning at ${d} m`); }
@@ -109,3 +110,8 @@ test('Killed as she falls off her horse it is an Alley-Oop, and not once she has
   for (const [say, ready] of [['landed', (t) => { t.unseat(V()); for (let i = 0; i < 200 && t.falls; i++) t.tick(null, []); }], ['riding', () => {}]]) { const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 6, 160)); ready(t); g.events.length = 0; g.killGiant(t, 30, 0.5); assert.ok(!g.events.find((e) => e.type === 'kill').bonuses.oop, say); }
 });
 test('Low over the snow she still falls long enough to be caught', () => { const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 1, 160)); t.unseat(V()); let n = 0; while (t.falls && n < 300) { t.tick(null, []); n++; } assert.ok(n / 50 > 1.3 && n < 300, `${n / 50} s`); });
+// Mike: "If you kill a Valkyrie shortly after parrying, it should be called riposte." Then: "not called that, but a bonus."
+test('Killed while she reels from a parry or half a second after, there is a Riposte bonus and the kill keeps its name', () => {
+  for (const [wait, pays] of [[0.5, true], [1.8, true], [2.3, false]]) { const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 20, 150)); parrySpear(g, t); g.time += wait; g.events.length = 0; g.killGiant(t, 30, 0.5); const k = g.events.find((e) => e.type === 'kill'); assert.equal(k.bonuses.riposte || 0, pays ? SCORE.riposte : 0, `${wait} s`); assert.ok(!/Riposte/.test(killName(k))); assert.equal(bonusLines(k.bonuses).some(([n]) => n === 'Riposte'), pays); }
+  const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 20, 150)); g.events.length = 0; g.killGiant(t, 30, 0.5); assert.ok(!g.events.find((e) => e.type === 'kill').bonuses.riposte, 'no parry, no bonus');
+});
