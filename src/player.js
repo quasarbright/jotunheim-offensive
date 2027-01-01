@@ -898,7 +898,7 @@ export class Player {
     this.thaw('blow');
     this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
-    this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
+    this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 };
   }
   // Her axe met his armored arm, and the blow throws her off it. She's in control the whole time.
   rebound(v, slack) {
@@ -907,7 +907,7 @@ export class Player {
   }
   // One clock for all of it, in the air and on the ground, so a long fall can end with her in control again before she lands. Mike: "a concept of total stun time". Only the blow that ends the run (`last`) holds her till she's down.
   tickStun(input) {
-    const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); if (s.time - s.t > 0.3) this.emit('dazed', { time: s.time - s.t }); } }
+    const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); } }
     if (s.t >= s.time && !s.last) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
     if (s.down) this.runSpeed *= 0.85; this.heldHooks = [...input.hooks];
     return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };
@@ -923,6 +923,8 @@ export class Player {
   get iced() { return !!this.frozen && this.frozen.taps > 0 && !this.frozen.broke; }
   // Can't do a thing about whatever comes at her. Giants only pick her up then.
   get helpless() { return !!this.stun || !!this.frozen; }
+  // Stunned, or only just on her feet again: what was already on its way breaks on her.
+  get shaken() { return !!this.stun || this.time < this.stunSafe - STUN.safe + FREEZE.safe; }
   // The ice breaks off her: she broke it herself or it melted ('out'), she crashed ('crash'), or something hit it ('blow'). She keeps her speed.
   thaw(how) {
     if (!this.iced) return; this.frozen = null; this.grounded = false; if (how !== 'blow' && !this.grabbed) this.safeUntil = this.time + FREEZE.safe; this.base = this.rot.clone(); this.emit('icebreak', { how, point: this.pos.clone() });

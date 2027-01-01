@@ -523,13 +523,13 @@ export class Game {
     if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); return; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); return; }
     if (strayed(this, t)) return;
     const due = spellDue(t, p); s.ready = answers(p, due); /* a slash now would send it back */ if (s.rang && due > SLASH.windup + PARRY.sweep + 0.3) s.rang = false; /* you got away from it, so it says so again when it's back */ if (!s.rang && s.ready) { s.rang = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); }
-    if (!t.touches(p) || p.frozen && !p.iced || p.safe) return; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); return; } // ice on ice
-    this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
+    if (!t.touches(p) || p.frozen && !p.iced || p.safe) return; const point = t.spell.pos.clone(); t.spell = null; if (p.iced || p.shaken) { this.emit('spellbreak', { giant: t, point }); return; } // ice on ice, and nothing takes a heart while she's stunned
+    this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = Math.round(STRUGGLE.ice(this.lost)), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
     p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
   }
   // The laser giant's beam. With hearts to spare it throws her out of the air. Otherwise she goes to pieces. Mike: "your body can just turn into pieces or something with no blood".
   burn(t) {
-    const p = this.player; t.burned = true; if (!p.canStun) return; this.emit('burned', { giant: t, point: p.pos.clone() }); if (this.hearts <= HEARTS.beam) { this.hurt(HEARTS.beam, t); this.beaten = null; this.die('blasted', t); return; }
+    const p = this.player; t.burned = true; if ((p.iced || p.shaken) && !p.grabbed && !p.dead) { this.emit('spellbreak', { giant: t, point: p.pos.clone() }); return; } /* it breaks on her while she can't do a thing about it, and she's still in the ice if she was */ if (!p.canStun) return; this.emit('burned', { giant: t, point: p.pos.clone() }); if (this.hearts <= HEARTS.beam) { this.hurt(HEARTS.beam, t); this.beaten = null; this.die('blasted', t); return; }
     this.knock('beam', t, flat(p.pos.clone().sub(t.source)));
   }
   // Bodies are solid. You glance off along them, and only flying straight in costs half your speed. Around a cut nothing does, except its face and chest. One you just killed is as solid until it falls apart, so you pass beside it.
@@ -557,8 +557,8 @@ export class Game {
     }
   }
   // How many taps it takes to get out of whatever gets her now. `gentle`: the tutorial, where it's always the easy one.
-  get taps() { return STRUGGLE.taps(this.lost); }
-  get lost() { return this.gentle ? 0 : HEARTS.full - Math.min(this.hearts, HEARTS.full); }
+  get taps() { return Math.round(STRUGGLE.taps(this.lost)); }
+  get lost() { return this.gentle ? 0 : clamp01((HEARTS.full - this.hearts) / (HEARTS.full - 1)); } // 0 with every heart, 1 on the last
   // Tapping in the ice. In a giant's hand it's the ice first, then his fingers.
   mash(tap) {
     const p = this.player, f = p.frozen; if (tap) { f.k += 1 / f.taps; f.tapped = this.time; this.emit('tug', { ice: true, k: f.k }); }

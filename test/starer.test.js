@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, run, input, charge } from './help.js';
 import { SEATS, Starer, roofSeats } from '../src/starer.js';
-import { STARE, SCORE, HEARTS, CAMERA, GIANT } from '../src/config.js';
+import { capOf, STARE, SCORE, HEARTS, CAMERA, GIANT } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { WALL_HEIGHT } from '../src/layout.js';
 
@@ -11,7 +11,7 @@ const seat = SEATS.reduce((a, s) => (Math.hypot(s.at.x, s.at.z - 210) < Math.hyp
 const met = (pos) => { const g = fresh(pos), t = g.addStarer(seat); t.left = 0; return { g, t, p: g.player }; };
 const LONG = Math.ceil((STARE.wake + STARE.aim + STARE.hold + STARE.fire + 0.6) * 50);
 // Carries her along a path, holding her there each step, till he has fired once.
-const flown = (from, vel, hearts = 3) => { const { g, t, p } = met(from.clone()); g.hearts = hearts; let hit = false, fired = false; const log = []; for (let i = 0; i < LONG && !g.over; i++) { if (!p.stun) { const s = i / 50, turn = Math.sin(s * 0.9); p.pos.copy(from).addScaledVector(vel, vel.length() ? turn / 0.9 : 0); p.vel.copy(vel).multiplyScalar(vel.length() ? Math.sign(Math.cos(s * 0.9)) || 1 : 1); } g.tick(input(p)); log.push(...g.events); g.events.length = 0; } hit = log.some((e) => e.type === 'burned'); fired = log.some((e) => e.type === 'beam'); return { g, t, p, log, hit, fired }; };
+const flown = (from, vel, hearts = HEARTS.full) => { const { g, t, p } = met(from.clone()); g.hearts = hearts; let hit = false, fired = false; const log = []; for (let i = 0; i < LONG && !g.over; i++) { if (!p.stun) { const s = i / 50, turn = Math.sin(s * 0.9); p.pos.copy(from).addScaledVector(vel, vel.length() ? turn / 0.9 : 0); p.vel.copy(vel).multiplyScalar(vel.length() ? Math.sign(Math.cos(s * 0.9)) || 1 : 1); } g.tick(input(p)); log.push(...g.events); g.events.length = 0; } hit = log.some((e) => e.type === 'burned'); fired = log.some((e) => e.type === 'beam'); return { g, t, p, log, hit, fired }; };
 const eyeUp = (t) => { t.stage = 'aim'; t.left = 99; t.wake = 1; t.aim = 0.5; t.stare = () => {}; for (let i = 0; i < 60; i++) t.sit(0.02); return t; };
 
 test('He sits on top of the wall, with his neck clear of it', () => { for (const s of SEATS) { const t = new Starer(city, s.at, s.yaw, () => 0.5); assert.ok(Math.abs(t.point('pelvis').y - WALL_HEIGHT) < 3, String(t.point('pelvis').y)); assert.ok(t.point('neckSpot').y > WALL_HEIGHT + 4); } });
@@ -40,7 +40,7 @@ test('A shut third eye can’t be cut, and an open one is what a swing near both
 test('A cut hand makes him shut the eye and start over', () => { const { t } = met(V(0, 40, 0)); t.stage = 'aim'; t.hurtHand('L'); assert.equal(t.stage, 'rest'); assert.equal(t.left, STARE.hurt); });
 test('He comes only after some kills, up out of the snow at the foot of a wall, one more at a time, and never with two side by side', () => {
   const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.perched); g.kills = 0; for (let i = 0; i < 400; i++) g.seat(); assert.equal(up().length, 0); g.kills = STARE.come.at(-1)[0];
-  for (let i = 0; i < 8000; i++) { const n = up().length; g.seat(); if (up().length > n) { const t = up().at(-1); assert.equal(t.wall?.stage, 'rise'); assert.equal(t.downAs, 'snow'); assert.ok(t.pos.y < 1); } g.player.input && (g.player.input.look = V(Math.sin(i / 90), 0, Math.cos(i / 90))); } assert.ok(up().length >= 1 && up().length <= STARE.come.at(-1)[1], String(up().length)); for (const a of up()) for (const b of up()) if (a !== b) assert.ok(a.pos.distanceTo(b.pos) >= STARE.apart[1] - 24);
+  for (let i = 0; i < 8000; i++) { const n = up().length; g.seat(); if (up().length > n) { const t = up().at(-1); assert.equal(t.wall?.stage, 'rise'); assert.equal(t.downAs, 'snow'); assert.ok(t.pos.y < 1); } g.player.input && (g.player.input.look = V(Math.sin(i / 90), 0, Math.cos(i / 90))); } assert.ok(up().length >= 1 && up().length <= capOf(STARE, g.kills), String(up().length)); for (const a of up()) for (const b of up()) if (a !== b) assert.ok(a.pos.distanceTo(b.pos) >= STARE.apart[1] - 24);
 });
 test('A laser giant doesn’t count as one of the giants in the streets', () => { const many = (extra) => { const g = fresh(V(0, 1.03, 60)); if (extra) for (const s of SEATS.slice(0, 6)) g.addStarer(s).stare = () => {}; g.spawning = true; g.seat = () => {}; g.kills = 20; let n = 0; for (let i = 0; i < 1500; i++) { g.time = 60 + i / 50; g.spawn(); } return g.giants.filter((t) => !t.perched).length; }; assert.ok(many(true) > 0); assert.equal(many(true), many(false)); });
 

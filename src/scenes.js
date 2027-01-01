@@ -93,7 +93,7 @@ export const SCENES = [
   { id: 'reach', name: 'Standing in front of an alert giant', states: ['attack'], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.25); giant(g, 0, 87, 0, 100); } },
   { id: 'turn', name: 'An alert giant turns round', states: ['turn'], set(g, c) { spot(g, c, V(0, 1.03, 112), 0, 0.2); giant(g, 0, 87, 0, 100); } },
   { id: 'grab', name: 'A grab: tap out of it, easy', states: ['eat'], set(g, c) { spot(g, c, V(0, 1.03, -3), Math.PI, 0.3); giant(g, 0, 4, 0, 100); } },
-  { id: 'grab2', name: 'A grab with a heart gone: tap out of it, hard', states: ['eat'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); g.hearts = 2; } },
+  { id: 'grab2', name: 'A grab with a heart gone: tap out of it, hard', states: ['eat'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); g.hearts = 3; } },
   { id: 'grab3', name: 'A grab on your last heart: close to impossible', states: ['eat'], events: ['dead'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); g.hearts = 1; } },
   { id: 'kick', name: 'A kick throws you, stuns you and takes two hearts', states: ['attack'], events: ['stun', 'hurt'], set(g, c) { spot(g, c, V(0.8, 1.03, -0.4), Math.PI, 0.3); const t = giant(g, 0, 4, 0, 100); t.only = 'kick'; } },
   { id: 'crush', name: 'A stomp kills you: the shadow of the foot, then the foot', states: ['attack'], events: ['dead'], set(g, c) { spot(g, c, V(2.6, 1.03, 4), Math.PI / 2, 0.05); const t = giant(g, 0, 4, 0, 100); t.only = 'stomp'; } },

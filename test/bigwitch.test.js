@@ -8,7 +8,7 @@ import { BigHexArt } from '../src/art/bighex.js';
 import { HexArt } from '../src/art/hex.js';
 import { SisterArt } from '../src/art/smallhex.js';
 import { GAZE } from '../src/art/witch.js';
-import { BEHIND, GIANT, GRAND, HEX, HUNT, PARRY, SCORE, TETHER, TICK } from '../src/config.js';
+import { HEARTS, BEHIND, GIANT, GRAND, HEX, HUNT, PARRY, SCORE, TETHER, TICK } from '../src/config.js';
 import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
@@ -33,11 +33,11 @@ test('Her neck is never covered: one good slash takes her head', () => {
   const m = met(false), { t, g } = m; t.clawIn = 99; const log = play(m, 60, () => by(t, 0), (i) => i === 30); assert.ok(has(log, 'kill')); assert.ok(log.find((e) => e.type === 'kill').bonuses.grand === SCORE.grand); assert.equal(g.kills, 1);
 });
 test('Come close and she claws at you, with a warning first, and it costs a heart', () => {
-  const m = met(false), { g } = m, log = clash(m, null), of = (k) => log.findIndex((e) => e.type === k); assert.ok(of('clawready') >= 0 && of('clawready') < of('claw') && of('claw') < of('stun'), log.map((e) => e.type).join()); assert.equal(g.hearts, 2);
+  const m = met(false), { g } = m, log = clash(m, null), of = (k) => log.findIndex((e) => e.type === k); assert.ok(of('clawready') >= 0 && of('clawready') < of('claw') && of('claw') < of('stun'), log.map((e) => e.type).join()); assert.equal(g.hearts, HEARTS.full - 1);
 });
 test('A slash timed to her claws takes that hand off and costs nothing; too early or too late she gets you', () => {
-  const K = GRAND.claw, m = met(false), log = clash(m, K.wind); assert.ok(has(log, 'evade') && !has(log, 'stun')); assert.equal(m.g.hearts, 3); assert.equal(m.t.live.length, 1);
-  for (const when of [0.05, K.wind + K.sweep + 0.05]) { const o = met(false), l = clash(o, when); assert.ok(has(l, 'stun'), `at ${when}`); assert.equal(o.g.hearts, 2); }
+  const K = GRAND.claw, m = met(false), log = clash(m, K.wind); assert.ok(has(log, 'evade') && !has(log, 'stun')); assert.equal(m.g.hearts, HEARTS.full); assert.equal(m.t.live.length, 1);
+  for (const when of [0.05, K.wind + K.sweep + 0.05]) { const o = met(false), l = clash(o, when); assert.ok(has(l, 'stun'), `at ${when}`); assert.equal(o.g.hearts, HEARTS.full - 1); }
 });
 // Flies at her neck from the front, `curve` degrees off the straight line. `when(t, far, since)`: whether to slash now, `since` the twinkle in steps.
 const raid = (speed, when, { curve = 0, x = 0, guise = 'glacier' } = {}) => {
@@ -157,7 +157,7 @@ test('She’s still yours to kill while she raises them, and those who got up fa
 });
 
 test('The winter sun lights her fan for a long while, then shoots it all in bursts, and her fan is bare till it grows back', () => {
-  const S = GRAND.sun, m = one('sun', { dead: 2 }); let most = 0, clawed = false; const log = watch(m, GRAND.fade + S.rest + S.build + S.bursts * S.gap + S.grow, () => { most = Math.max(most, m.t.shards.length); m.p.stun = { left: 9 }; clawed ||= m.t.stage === 'bare' && !!m.t.claw; }), lit = times(log, 'shine', m.t), flown = times(log, 'volley', m.t); assert.equal(lit.length, 1); assert.equal(flown.length, S.bursts); assert.ok(Math.abs(flown[0] - lit[0] - S.build) < 0.1); assert.ok(most >= waveOf(MANY) && most <= S.bursts * waveOf(MANY)); assert.ok(!has(log, 'raise') && !clawed);
+  const S = GRAND.sun, m = one('sun', { dead: 2 }); let most = 0, clawed = false; const log = watch(m, GRAND.fade + S.rest + S.build + S.bursts * S.gap + S.grow, () => { most = Math.max(most, m.t.shards.length); m.p.stunSafe = 1e9; clawed ||= m.t.stage === 'bare' && !!m.t.claw; }), lit = times(log, 'shine', m.t), flown = times(log, 'volley', m.t); assert.equal(lit.length, 1); assert.equal(flown.length, S.bursts); assert.ok(Math.abs(flown[0] - lit[0] - S.build) < 0.1); assert.ok(most >= waveOf(MANY) && most <= S.bursts * waveOf(MANY)); assert.ok(!has(log, 'raise') && !clawed);
 });
 test('Each wave of icicles you stand in costs a heart', () => {
   const m = one('sun'), log = watch(m, GRAND.fade + GRAND.sun.rest + GRAND.sun.build + 8); assert.equal(times(log, 'volley', m.t).length, 3); const hurt = log.filter((e) => e.type === 'hurt').map((e) => e.at); assert.ok(hurt.length >= 2 && hurt.length <= 3, `${hurt.length} hearts`); for (let i = 1; i < hurt.length; i++) assert.ok(hurt[i] - hurt[i - 1] > 0.8, 'no moment between the waves');

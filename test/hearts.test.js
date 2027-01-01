@@ -1,4 +1,4 @@
-// Three hearts, what takes them and what gives them back, and which giants come.
+// Four hearts, what takes them and what gives them back, and which giants come.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, charge, fresh, run } from './help.js';
@@ -9,14 +9,14 @@ import { HEARTS, SCORE, SPAWN } from '../src/config.js';
 
 const hit = (g, kind, t = g.addGiant(V(0, 0, 60), 0)) => { t.roam = () => {}; g.player.stun = null; g.player.stunSafe = -9; g.knock(kind, t, V(0, 0, 1)); return t; };
 const kill = (g, o = {}) => { const t = g.addGiant(V(0, 0, -90), 0, !!o.warrior); if (o.saw) t.alert = 100; g.swing = { full: true }; g.killGiant(t, 45, 0); return g.events.filter((e) => e.type === 'kill').pop(); };
-test('A kick takes two hearts and a grab one, and every kill gives one back up to three', () => {
-  const g = fresh(V(0, 40, 0)); assert.equal(g.hearts, 3); g.hurt(HEARTS.grab, null); assert.equal(g.hearts, 2); kill(g); assert.equal(g.hearts, 3); kill(g); assert.equal(g.hearts, HEARTS.full); hit(g, 'kick'); assert.equal(g.hearts, 1); assert.equal(g.over, null);
+test('A kick takes two hearts and a grab one, and every kill gives one back up to four', () => {
+  const g = fresh(V(0, 40, 0)); assert.equal(g.hearts, 4); g.hurt(HEARTS.grab, null); assert.equal(g.hearts, 3); kill(g); assert.equal(g.hearts, 4); kill(g); assert.equal(g.hearts, HEARTS.full); hit(g, 'kick'); assert.equal(g.hearts, 2); assert.equal(g.over, null);
 });
 test('With no hearts left she flies from the blow, goes down and the run is over, and nothing gives them back', () => {
   const g = fresh(V(0, 6, 60)); g.hearts = 2; const t = hit(g, 'kick'); assert.equal(g.hearts, 0); assert.ok(!g.over, 'she still flies'); g.heal(); assert.equal(g.hearts, 0); const log = run(g, 200, () => ({})); assert.equal(g.over?.how, 'beaten'); assert.ok(log.some((e) => e.type === 'dead')); assert.ok(g.player.pos.y < 2 && g.player.dead); void t;
 });
 test('A grab takes one heart but never the last', () => {
-  for (const [had, left] of [[3, 2], [2, 1], [1, 1]]) { const g = fresh(V(0, 1.03, 6)), t = g.addGiant(V(0, 0, 0), 0); t.alert = 100; g.hearts = had; for (let i = 0; i < 400 && !g.player.grabbed && !g.over; i++) { g.player.pos.set(...t.hand('R').toArray()); g.player.prevPos.copy(g.player.pos); t.contact = 0; Object.defineProperty(t, 'liveHands', { value: ['R'], configurable: true }); g.checkGiantHits(); } assert.ok(g.player.grabbed); assert.equal(g.hearts, left); }
+  for (const [had, left] of [[4, 3], [3, 2], [2, 1], [1, 1]]) { const g = fresh(V(0, 1.03, 6)), t = g.addGiant(V(0, 0, 0), 0); t.alert = 100; g.hearts = had; for (let i = 0; i < 400 && !g.player.grabbed && !g.over; i++) { g.player.pos.set(...t.hand('R').toArray()); g.player.prevPos.copy(g.player.pos); t.contact = 0; Object.defineProperty(t, 'liveHands', { value: ['R'], configurable: true }); g.checkGiantHits(); } assert.ok(g.player.grabbed); assert.equal(g.hearts, left); }
 });
 test('Warriors come once you have killed a few, dealt out evenly', () => {
   const g = fresh(); const deal = (kills, n) => { g.kills = kills; let k = 0; for (let i = 0; i < n; i++) k += g.warriorNext(); return k; }; assert.equal(deal(0, 20), 0); const share = SPAWN.warriors.at(-1)[1]; assert.ok(Math.abs(deal(99, 30) - 30 * share) <= 1);

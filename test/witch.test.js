@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
 import { Witch, hunt } from '../src/witch.js';
-import { BEHIND, HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
+import { capOf, BEHIND, HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
 import { closestOnSegment } from '../src/world.js';
@@ -66,7 +66,7 @@ test('Frozen standing still, she stands there a moment first', () => { const g =
 test('Frozen while she winds up, nothing of it goes on in the ice', () => { const g = fresh(V(0, 60, 60)), p = g.player; for (let i = 0; i < 90; i++) { p.pos.set(0, 60, 60); p.vel.set(0, 0, 0); g.tick(input(p, { slash: true })); } assert.ok(p.ready); p.freeze(); for (let i = 0; i < 5; i++) { assert.ok(!p.ready && !p.primed); g.tick(input(p, { slash: true })); } });
 test('Her spell counts from the throw on, and never in time before you’re ready', () => { const { g, t, p } = thrown(met()); p.primed = false; assert.equal(g.spellMark().length, 1); t.spell.pos.copy(p.pos); t.spell.far = 1; assert.ok(!g.spellMark()[0].now); });
 test('She comes only after some kills, and never counts as one of the giants in the streets', () => {
-  const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.aloft).length; for (let i = 0; i < 400; i++) g.conjure(); assert.equal(up(), 0); g.kills = HEX.come.at(-1)[0]; for (let i = 0; i < 6000; i++) g.conjure(); assert.equal(up(), HEX.come.at(-1)[1]); g.giants.forEach((t) => assert.ok(t.perched));
+  const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.aloft).length; for (let i = 0; i < 400; i++) g.conjure(); assert.equal(up(), 0); g.kills = HEX.come.at(-1)[0]; for (let i = 0; i < 6000; i++) g.conjure(); assert.equal(up(), capOf(HEX, g.kills)); g.giants.forEach((t) => assert.ok(t.perched));
 });
 test('With `BEHIND` off she only casts where you can see her, and comes to where you look when you never do', () => { BEHIND.on = false; const m = met(), { t } = m; t.next('wait', 0.05); const away = { look: V(0, 0, 1) }, log = hold(m, OPEN, 200, () => false, away); assert.ok(!log.some((e) => e.type === 'gather')); const more = hold(m, OPEN, 400, (l) => l.some((e) => e.type === 'gather'), away); BEHIND.on = true; assert.ok(more.some((e) => e.type === 'fade') && more.some((e) => e.type === 'gather')); assert.ok(t.pos.clone().sub(OPEN).normalize().dot(away.look) > HEX.view); });
 // Mike: "let's try dropping it ... Right now I want there to be threats that you have to deal with ASAP".

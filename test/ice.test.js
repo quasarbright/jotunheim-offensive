@@ -15,7 +15,7 @@ test('Tapping breaks the ice, she can do nothing before that, and she flies on a
 });
 test('Holding slash isn’t tapping, and left alone the ice melts by itself', () => { const m = iced(2, V(0, 200, 60)), log = play(m, 400, 0, (l) => has(l, 'icebreak'), { slash: true }); assert.ok(Math.abs(log.steps / 50 - FREEZE.melts) < 0.1, String(log.steps)); });
 test('The fewer hearts you had, the more taps, for the ice and for a grab, and it’s never harder for having got out before', () => {
-  const g = fresh(V(0, 60, 60)); const n = [3, 2, 1].map((h) => { g.hearts = h; return Math.round(g.taps); }); assert.deepEqual(n, [0, 1, 2].map(STRUGGLE.taps)); assert.ok(n[0] < n[1] && n[1] < n[2]); g.hearts = 3; for (let i = 0; i < 3; i++) { g.player.freeze(g.taps); play({ g, p: g.player }, 200, 8, (l) => has(l, 'icebreak')); } assert.equal(g.taps, STRUGGLE.taps(0)); g.hearts = 1; g.gentle = true; assert.equal(g.taps, STRUGGLE.taps(0));
+  const g = fresh(V(0, 60, 60)); const n = [4, 3, 2, 1].map((h) => { g.hearts = h; return g.taps; }); assert.deepEqual(n, [8, 13, 19, 24]); g.hearts = 4; for (let i = 0; i < 3; i++) { g.player.freeze(g.taps); play({ g, p: g.player }, 200, 8, (l) => has(l, 'icebreak')); } assert.equal(g.taps, STRUGGLE.taps(0)); g.hearts = 1; g.gentle = true; assert.equal(g.taps, STRUGGLE.taps(0));
 });
 test('A hard crash in the ice breaks it and costs a heart, a soft landing doesn’t', () => {
   const hard = iced(2, V(0, 40, 140), V(0, -10, 0)), log = play(hard, 250, 0, (l) => has(l, 'icebreak')); assert.equal(log.find((e) => e.type === 'icebreak').how, 'crash'); assert.equal(hard.g.hearts, 2 - HEARTS.crash); assert.ok(!hard.g.over);
