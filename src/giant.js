@@ -177,7 +177,7 @@ export class Giant {
   settle() {
     this.attack = null;
     if (this.downAs && this.down) { if (!this.whole) this.go('kneel'); else { this.down = false; this.cutLegs = { L: false, R: false }; this.goneDown.from = caught(this.pose); this.goneDown.landed = 0; this.go('rise'); this.emit('getup'); } return; } // it needs its hands to hold itself up
-    if (this.state === 'rise') this.downAs = null; if (this.injured.knee <= 0) this.cutLegs = { L: false, R: false };
+    if (this.state === 'rise') this.downAs = this.goneDown = null; if (this.injured.knee <= 0) this.cutLegs = { L: false, R: false };
     if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
   }
   emit(type, data = {}) { this.events.push({ type, giant: this, ...data }); }
@@ -722,7 +722,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   lieDown(p, q, player, k, dt) {
     const d = this.goneDown, snow = this.downAs === 'snow', up = this.state === 'rise' || snow, frames = up ? d.rise : d.fall, was = this.at || 0, t = this.at = this.dead ? was : snow ? was + dt : up || this.state === 'fall' ? this.t : 99, f = between(frames, d.from, t), biting = this.state === 'attack' && !snow, ache = this.dead ? 0 : clamp01((t - 1.2) / 0.5) * (up ? 0 : 1);
     if (!this.dead) for (; d.landed < frames.length && frames[d.landed].t <= t; d.landed++) { const { hit, dig } = frames[d.landed]; if (dig) this.emit('burrow', { point: this.out(this.local[['', 'wristR', 'wristL', 'headTop'][dig]]).setY(this.pos.y), dig }); if (hit) d.thud = { hit, k: frames[d.landed].k }; }
-    if (snow && !this.dead && this.state !== 'rise' && t > RISE.time) this.downAs = null;
+    if (snow && !this.dead && this.state !== 'rise' && t > RISE.time) this.downAs = this.goneDown = null;
     const handRate = { L: 0.3, R: 0.3 }, breath = Math.sin(this.sway * 2.1) * ache, shiver = (Math.sin(this.sway * 17) + Math.sin(this.sway * 23.7)) * 0.006 * ache; // it breathes hard, and its arms shake
     f.pitch += breath * 0.035 + shiver; f.headPitch += breath * 0.05; f.jaw = Math.max(f.jaw, 0.12 * ache * (1 + breath));
     let yaw = 0; if (this.aggro && player && !this.dead) { const v = this.in(player.pos).sub(this.local.chest); yaw = clamp(Math.atan2(Math.sin(Math.atan2(-v.x, -v.z) - f.twist), Math.cos(Math.atan2(-v.x, -v.z) - f.twist)), -0.9, 0.9) * (0.3 + 0.7 * ache); }

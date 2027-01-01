@@ -73,6 +73,7 @@ export class Game {
     this.world.decks = this.giants.filter((t) => !t.dead && !t.aloft && !t.buried && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < 14).flatMap((t) => t.decks());
     if (!this.over) { p.tick(input); this.noteAir(); }
     this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants); wake(this);
+    if (this.giants.some((t) => t.gone)) for (const g of this.graves) if (g.body?.gone) g.body = null; /* or every picture of a replay holds him for as long as his grave is there */
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
     this.shield(); if (!this.over) { this.checkGrab(input); this.checkCrash(); this.checkSlash(); this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten, this.beaten.beast ? 'wolf' : this.beaten.rides ? 'speared' : 'beaten'); }
     this.trees.tick(this);

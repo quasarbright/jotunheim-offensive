@@ -303,7 +303,7 @@ export class Storybook {
   strike(k) { if (!k && !this.struck) return; this.struck = k; const h = HOURS[this.hour]; if (h) U.tUp.value.set(...h.up).multiplyScalar(1 + 0.8 * k).add(V(0.03, 0.05, 0.08).multiplyScalar(k)); }
   draw() {
     if (!ahead && !U.uLow.value) heights(this.view);
-    const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later
+    const { renderer: r, scene, camera } = this.view; scene.traverseVisible((o) => { const m = o.material; if (m) { if (Array.isArray(m)) m.forEach(paint); else paint(m); } }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later
     if (this.moved) { this.moved = false; wholeTown(this.view); }
     this.glow.last.uniforms.pop.value = this.pop || 0; this.pop = 0; // the colors drain for an instant on a kill (effects.js), which asks for it every frame it lasts
     this.glow.draw(r, scene, camera, this.bloom);
