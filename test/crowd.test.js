@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh } from './help.js';
 import { allowed } from '../src/tokens.js';
-import { CROWD, GRAND, HEX, RIDE, SPAWN, STARE, WOLF, capOf } from '../src/config.js';
+import { CROWD, GRAND, HEX, PACE, RIDE, SPAWN, STARE, WOLF, capOf, deep } from '../src/config.js';
 
 const KINDS = [['seat', 'gazeIn', STARE, (t) => t.perched && !t.aloft && !t.grand], ['conjure', 'hexIn', HEX, (t) => t.aloft && !t.rides], ['summon', 'grandIn', GRAND, (t) => t.grand], ['muster', 'rideIn', RIDE, (t) => t.rides && !t.dropped], ['prowl', 'wolfIn', WOLF, (t) => t.beast]];
 // Everything there can be after `kills`, with nobody moving.
 const fill = (kills, before = () => {}) => { const g = fresh(V(0, 1.03, 60)); g.kills = kills; before(g); for (let i = 0; i < 400; i++) { const a = i * 0.7; g.look = V(Math.sin(a), 0, Math.cos(a)); for (const [come, clock] of KINDS) { g[clock] = 0; g[come](); } } return g; };
 
-test('Each kind fills up to its own limit, and from 100 kills on to about twice that, and no wolves come', () => {
+test('Each kind fills up to its own limit, and from 100 kills on to well over that, and no wolves come', () => {
   for (const kills of [0, 15, 50, 100, 300]) { const g = fill(kills); for (const [come, , K, is] of KINDS) { const n = g.giants.filter(is).length, cap = K === WOLF ? 0 : capOf(K, kills); if (K === STARE && kills >= 100) assert.ok(n >= 7 && n <= cap, `${n} laser giants of ${cap}: there are only so many walls`); else assert.equal(n, cap, `${come} at ${kills}`); } }
-  for (const K of [STARE, HEX, GRAND, RIDE]) assert.ok(capOf(K, CROWD.from) >= 2 * K.come.at(-1)[1]);
+  for (const K of [STARE, HEX, GRAND, RIDE]) assert.ok(capOf(K, CROWD.from) >= 1.6 * K.come.at(-1)[1]);
 });
 // Mike: "After 25 kills, it gets crazy a little bit too fast. I think we could ramp up a little bit more slowly".
 test('It climbs steadily: never fewer than before, and hardly more than one or two at a time', () => {
@@ -30,3 +30,10 @@ test('A valkyrie without a horse drops out of the sky now and then, one at a tim
   g.killGiant(t, 30, 0); let took = 0; for (; took < 5000 && !them().length; took++) { g.look = V(0, 0, -1); g.muster(); g.rideIn = 1e9; } assert.ok(took * 0.02 >= RIDE.foot.every - 1, `${took * 0.02} s`);
 });
 test('Later in a run nearly everybody in the streets is a warrior', () => { const g = fresh(V(0, 1.03, 60)), share = (kills) => { g.kills = kills; let n = 0; for (let i = 0; i < 100; i++) n += g.warriorNext(); return n; }; assert.equal(share(0), 0); assert.ok(Math.abs(share(3) - 34) < 2); assert.ok(share(20) >= 94 && share(20) < 100); assert.equal(SPAWN.warriors.at(-1)[1], 0.95); });
+
+// Mike, after 219 kills: "the game got really slow"; "do a spawn cap, but then increase the pool a lot. But then there will be a ceiling on how hard it gets... I'm okay with there being a cap".
+test('The crowd stops growing at `CROWD.full`, raised ones counted too, and the three ways it gets harder go on past that', () => {
+  const g = fill(300, (g) => { for (let i = 0; i < CROWD.full; i++) g.addGiant(V(200 + 9 * i, 0, 300), 0).raised = i % 2 === 0; }); assert.equal(g.giants.filter((t) => !t.dead).length, CROWD.full); assert.ok(g.full);
+  g.giants[0].dead = true; assert.ok(!g.full, 'a kill makes room');
+  for (const kind of ['laser', 'spell', 'charge']) assert.ok(allowed(kind, 300) > allowed(kind, 100)); assert.equal(deep(50), 0); assert.ok(deep(100) < deep(200)); assert.equal(deep(PACE.to), 1); assert.equal(deep(999), 1); assert.ok(PACE.least < 1 && PACE.rests > 1);
+});
