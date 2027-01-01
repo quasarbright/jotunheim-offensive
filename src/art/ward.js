@@ -43,8 +43,8 @@ export class Wave {
     this.mesh = new THREE.Mesh(ball(), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'attribute float shard; varying float vS; varying vec3 vN, vP; void main() { vS = shard; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float uK, uLeft, uFoot, uTall; varying float vS; varying vec3 vN, vP;
-        void main() { if (vS > uLeft) discard; vec3 e = cameraPosition - vP; float d = length(e), edge = 1.0 - abs(dot(e / d, normalize(vN))), foot = 1.0 - clamp((vP.y - uFoot) / (uTall * (0.55 + 0.9 * vS)), 0.0, 1.0), lit = step(0.9, fract(vS * 7.31));
-          float a = 0.07 + 0.1 * vS + 0.55 * edge * edge * edge + 0.72 * smoothstep(0.0, 0.75, foot); a = min(a, 0.9) * uK * (0.25 + 0.75 * smoothstep(1.0, 9.0, d));
+        void main() { if (vS > uLeft) discard; vec3 e = cameraPosition - vP; float d = length(e), edge = 1.0 - abs(dot(e / d, normalize(vN))), foot = 1.0 - clamp((vP.y - uFoot) / (uTall * (0.55 + 0.9 * vS)), 0.0, 1.0), lit = step(0.9, fract(vS * 7.31)) * smoothstep(0.25, 0.7, edge);
+          float a = 0.1 + 0.13 * vS + 0.7 * edge * edge + 0.85 * smoothstep(0.0, 0.6, foot); a = min(a, 0.93) * uK * (0.25 + 0.75 * smoothstep(1.0, 9.0, d));
           gl_FragColor = vec4(mix(vec3(0.008, 0.010, 0.016), vec3(0.42, 0.50, 0.62), lit * 0.75), a); 
           #include <colorspace_fragment>
         }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = -1; this.mesh.visible = false; scene.add(this.mesh);
