@@ -1,6 +1,6 @@
 // The dead, and who the queen of the dead gets up again. Mike: "necromancer should be able to, and generally should prioritize, resurrecting more powerful/difficult enemies like other witches, laser guys, valkyries, etc. and should be able to resurrect up to 3 at once".
 import { V } from './math.js';
-import { GRAND, TETHER, TICK } from './config.js';
+import { GIANT, GRAND, TETHER, TICK } from './config.js';
 import { Giant } from './giant.js';
 import { Witch } from './witch.js';
 import { able, flatGap } from './tether.js';
@@ -38,7 +38,7 @@ function rise(game, g) {
     case 'grand': return game.addBigWitch(at, g.guise);
     case 'ride': { const t = game.addValkyrie(at); t.left = GRAND.stirs; return t; } // she looks round before her first charge
   }
-  const o = new Giant(game.city, g.at, g.yaw, game.rand, g.warrior, g.kind); o.helmet = false; for (const k in o.armor) o.armor[k] = false; game.giants.push(o); game.emit('spawn', { giant: o }); return o;
+  const o = new Giant(game.city, g.at, g.yaw, game.rand, g.warrior, g.kind); o.helmet = false; for (const k in o.armor) o.armor[k] = false; /* he finds his feet first, so nobody who stands in the heap is grabbed as he gets up */ o.clock.attack = TETHER.dizzy * (o.warrior ? GIANT.eager : 1); o.clock.bite = TETHER.dizzy; game.giants.push(o); game.emit('spawn', { giant: o }); return o;
 }
 function stand(game, g, by, nth) {
   const o = rise(game, g); o.raised = true; o.by = by; o.alert = 100; o.lure = game.player.pos; if (g.body) g.body.gone = true; /* he gets up out of what was lying there */ game.graves.splice(game.graves.indexOf(g), 1);
@@ -48,7 +48,7 @@ function stand(game, g, by, nth) {
 export function wake(game) {
   for (const g of game.graves) g.held = game.giants.find((t) => !t.dead && t.group?.includes(g)) || null;
   for (const t of [...game.giants]) if (t.wakes) { const all = t.wakes; t.wakes = null; all.forEach((g, nth) => stand(game, g, t, nth)); }
-  for (const g of [...game.graves]) if (g.by) { if (!able(g.by)) { g.by = null; g.left = Math.min(g.left, 1); } else if ((g.again -= TICK) <= 0) stand(game, g, g.by, 0); }
+  for (const g of [...game.graves]) if (g.by) { if (!able(g.by)) { g.by = null; g.left = Math.min(g.left, 1); } else if ((g.again -= TICK) <= 0) stand(game, g, g.by, 0); else if (g.again <= TETHER.stirs && g.again + TICK > TETHER.stirs) game.emit('stirs', { point: g.at.clone(), what: what(g) }); } // the last second is a warning: get off the heap
   let nth = 0; for (const t of game.giants) if (t.raised && !t.dead && t.by?.dead) { const point = t.point('chest'); t.kill(); t.rank = 'crumbled'; game.emit('crumble', { giant: t, point, nth: nth++ }); }
   for (const g of game.graves) if (!g.by && !game.giants.some((t) => t.grave === g || t.group?.includes(g))) g.left -= TICK; if (game.graves.some((g) => g.left <= 0)) game.graves = game.graves.filter((g) => g.left > 0); for (const t of game.giants) if (t.magic?.raises) t.graves = game.graves;
 }

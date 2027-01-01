@@ -173,6 +173,7 @@ export class View {
     if (e.type === 'charge') { w.ring(e.giant.hand, e.foot ? 4 : 8, 0.4); if (e.foot) w.snow(e.giant.pos.clone(), 10, 1.2); return true; }
     // One of the dead gets up: he was in pieces a moment ago, and the last of the light goes off him.
     if (e.type === 'raise') { w.ring(e.point, 12, 0.6); w.snow(e.point.clone(), 14, 2); return true; }
+    if (e.type === 'stirs') { w.ring(e.point, 11, 0.5); w.snow(e.point.clone().setY(0.5), 26, 3); for (let i = 0; i < 5; i++) w.cut(e.point.clone().add(V(Math.cos(i * 1.26) * 2.6, 0.8, Math.sin(i * 1.26) * 2.6)), UP, { k: 0.8, chips: 5, drops: 0, up: 3, speed: 9 }); return true; }
     if (e.type === 'raisestop' || e.type === 'shine') return true;
     if (e.type === 'volley') { w.bloom(e.point, 9, 0.9); w.ring(e.point, 14, 0.35); return true; }
     if (e.type === 'shinestop') { burst(e.point, 18, 9); return true; }

@@ -4,7 +4,7 @@ import { HexArt } from './hex.js';
 import { WitchArt, Spell } from './witch.js';
 import { Ready } from './twinkle.js';
 import { Threads } from './threads.js';
-import { Auras, lying, pulls } from './aura.js';
+import { Auras, bond, lying, pulls } from './aura.js';
 import { through, CLEAN } from './limb.js';
 import { Halos, BEAT, beatNow, poly } from './look.js';
 import { GRAND } from '../config.js';
@@ -57,7 +57,7 @@ export class BigHexArt extends HexArt {
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
     this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); const near = (at) => at.addScaledVector(dir(this.eye.clone().sub(at)), Math.min(3.4, 0.3 * this.eye.distanceTo(at))); /* in front of her hair and the ice behind her head, so you find her neck from any side */ this.halos.set('neckSpot', near(this.out(this.j.neck)), null, 4.2, 0.6 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 4.4 + (s === t.busyHand ? 3 * smooth(lit * 3) : 0), this.off[i] ? 0 : (0.55 + (s === t.busyHand ? 0.35 * smooth(lit * 3) : 0)) * h));
     // Strands wave from her raised hand down to the ones she's raising, and to all of hers for as long as she lives. There's a dark aura round those.
-    if (this.threads) { this.threads.update(dt, h > 0.9 ? pulls(t, [this.tip(t.caster || 'L')], this.out(V(0, 1.15, 0))) : [], this.eye); this.auras.update(dt, t.own || [], lying(t)); }
+    if (this.threads) { const on = bond(this, t, dt); this.threads.update(dt, h > 0.9 ? pulls(t, [this.tip(t.caster || 'L')], this.out(V(0, 1.15, 0)), on) : [], this.eye); this.auras.update(dt, t.own || [], lying(t), on); }
     this.flying1(t, alpha, dt, pos);
   }
   // The star she gathers hangs over her palm, and not between her hands like the small witch's.

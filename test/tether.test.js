@@ -5,7 +5,7 @@ import { V, fresh, input } from './help.js';
 import { GRAND, TETHER, TICK } from '../src/config.js';
 import { dir } from '../src/math.js';
 import { bury } from '../src/graves.js';
-import { Auras, lying, pulls } from '../src/art/aura.js';
+import { Auras, bond, lying, pulls } from '../src/art/aura.js';
 import { Threads } from '../src/art/threads.js';
 import { THREE } from '../src/math.js';
 
@@ -38,4 +38,14 @@ test('She never has more than three, or one, however many lie dead', () => {
 });
 test('There’s a thread and a dark aura for everybody who’d get up again, walking or lying there, and none once she’s dead', () => {
   const m = met('big', ['ride', 'giant', 'hex'], V(0, 60, 165)), { g, q } = m; run(m, 0.1); g.killGiant(g.giants.find((t) => t.raised && !t.perched), 30, 0); run(m, 0.5); const scene = new THREE.Scene(), a = new Auras(scene, 3), h = new Threads(scene, 3); const all = pulls(q, [V()], V()); assert.equal(all.length, 3); assert.ok(all.every((o) => o.on > 0.5)); a.update(0.1, q.own, lying(q)); h.update(0.1, all, V(0, 0, 50)); assert.equal(a.mesh.geometry.instanceCount, 3); assert.ok(a.mesh.visible); a.update(0.1, [], []); assert.ok(!a.mesh.visible);
+});
+test('A giant who gets up under your feet gives you time to get away, and the heap warns you a second before', () => {
+  for (const who of ['big', 'small']) {
+    const m = met(who, ['giant'], V(0, 1.03, 102)), { g, q } = m, o = g.giants.find((t) => t.raised); run(m, 0.1); g.killGiant(o, 30, 0); let t = 0; const at = {}, stop = TETHER.again + TETHER.dizzy + 3; q.clawIn = 99;
+    run(m, stop, (now) => { t = now; const n = g.giants.find((x) => x.raised && !x.dead); if (n && at.up === undefined) at.up = t; if (n?.state === 'attack' && at.hit === undefined) at.hit = t; if (!g.graves.some((x) => x.by === q && x.again > TETHER.stirs) && at.warn === undefined) at.warn = t; });
+    assert.ok(at.up - at.warn > TETHER.stirs - 0.1, `${who} warned ${at.up - at.warn}`); assert.ok(at.hit === undefined || at.hit - at.up >= TETHER.dizzy - 0.05, `${who} ${at.hit - at.up}`);
+  }
+});
+test('With both hands off she gets nobody up again, and the auras and threads fade', () => {
+  const m = met('big', ['giant'], V(0, 60, 165)), art = {}; for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 1); m.q.hurtHand('L'); m.q.hurtHand('R'); for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 0); run(m, 0.1); assert.ok(pulls(m.q, [V()], V(), art.bond).every((o) => o.on === 0));
 });
