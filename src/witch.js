@@ -117,6 +117,10 @@ export class Witch extends Giant {
     if (s.far > PARRY.reach + (HUNT.speed + p.speed) * most) return Infinity; const pos = s.pos.clone(), vel = s.vel.clone(), at = p.pos.clone(), go = p.vel.clone(), falls = !p.grounded && !p.hooked && !p.wallRun; let near = s.far, when = 0;
     for (let t = TICK; t <= most; t += TICK) { if (falls) go.y -= GRAVITY * TICK; at.addScaledVector(go, TICK); hunt(pos, vel, toward(s, pos, at, s.age + t), s.age + t, TICK, false, null, s.pace); const d = pos.distanceTo(at); if (d < HEX.hit) return t; if (d < near) { near = d; when = t; } else if (near < PARRY.reach && d > near + 0.5) break; } return near < PARRY.reach && when < most - TICK ? when : Infinity;
   }
+  // Flies it on for up to `most` seconds with her going on as she is, and tells `each` (time, how far off, where it is, where she is) till that says stop.
+  static ahead(s, p, most, each) {
+    const pos = s.pos.clone(), vel = s.vel.clone(), at = p.pos.clone(), go = p.vel.clone(), falls = !p.grounded && !p.hooked && !p.wallRun; for (let t = 0; t <= most; t += TICK) { if (t) { if (falls) go.y -= GRAVITY * TICK; at.addScaledVector(go, TICK); hunt(pos, vel, toward(s, pos, at, s.age + t), s.age + t, TICK, false, null, s.pace); } if (each(t, pos.distanceTo(at), pos, at)) return; }
+  }
   // Whether it passed through her this step, counting how she moved too.
   touches(p) { const s = this.spell, a = s.was.clone().sub(p.prevPos), b = s.pos.clone().sub(p.pos); return this.coming && closestOnSegment(V(), a, b).length() < HEX.hit; }
   // Hit back: off along `way`, and after `goal` ({ giant, part }) if there is one.

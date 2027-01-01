@@ -43,7 +43,16 @@ export function beamed(game) {
 // Whether his beam is on her blades. Going fast it burns just behind her, and that's near enough to reach.
 const meets = (t, p) => t.stage === 'fire' && t.lit < PARRY.window && !t.burned && !!t.end && closestOnSegment(p.pos, t.source, t.end).distanceTo(p.pos) < PARRY.reach && t.clear(p.pos, true);
 // How long (s) till something can be sent back, below 0 while it can, or Infinity.
-export const spellDue = (t, p) => Witch.reaches(t.spell, p) - PARRY.window;
+// For the spell: how long till a slash sends it back, and for how long it then does (`lasts`).
+// Close behind her a slash sends it back though her axes don't get there, for as long as it's within `PARRY.behind`. In front it's only the last moment before it gets to her, as ever. Running from one, it can hang a few meters behind her and never come to that.
+// Mike, 2027-01-01: "if you're running away from an ice tracker, it's like impossible to parry it because your swipes only go in front of you", "just make an exception for when it's behind you, and otherwise we just do the normal thing. Like how it works now".
+export function spellOpen(t, p) {
+  const s = t.spell, hit = Witch.reaches(s, p), due = hit - PARRY.window; if (s.far > PARRY.behind + 45) return { due, lasts: PARRY.window }; const B = PARRY.behind * (p.attacking ? 1.4 : 1); /* the slash carries her on a little, and that mustn't take her away from it */
+  let from = Infinity, till = 0; Witch.ahead(s, p, 0.7, (time, d, pos, at) => { if (time > hit) return true; const in_ = d < B && isBehind(p, pos, at); if (in_) { if (from === Infinity) from = time; till = time; } else if (from < Infinity) return true; return false; });
+  return from < due ? { due: from <= TICK * 1.5 ? 0 : from, lasts: Math.max(till, hit < Infinity ? hit : 0) - (from <= TICK * 1.5 ? 0 : from) } : { due, lasts: PARRY.window };
+}
+const isBehind = (p, pos, at = p.pos) => { const f = eyeOf(p).look, x = pos.x - at.x, z = pos.z - at.z, n = Math.hypot(f.x, f.z), d = Math.hypot(x, z); return n > 0.05 && d > 0.5 && (x * f.x + z * f.z) / (n * d) < PARRY.back; };
+export const spellDue = (t, p) => spellOpen(t, p).due;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
 export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.shards?.length || t.tinged) soon = Math.min(soon, Math.max(0, shardDue(t, p))); else if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
@@ -91,7 +100,7 @@ export function strayed(game, t) {
 // Somebody else's star or icicle gets to him: the same as a slash there, so on a big witch's neck it kills her and on a hand it takes that off. On the rest of her, where a slash does nothing, it stuns her, and a whole blast stuns her once. Whoever the drum protects rings instead.
 // Mike, 2027-01-01: "shotgun blasts and ice trackers weren't properly doing friendly fire. They were just going right through the enemies, particularly big witches."
 export function byFriend(game, o, hit, way) { if (!o.grand || !hit.body || o.warded) game.laserCut(o, hit.part, way); else if (!(o.dazed > GRAND.daze - 0.5)) o.daze(way); }
-export function sendSpell(game, t) { delete t.spell.met; const p = game.player, point = t.spell.pos.clone(), to = chased(game), way = to ? dir(to.point.clone().sub(point)) : eyeOf(p).look.clone(); t.parry(way, to && { giant: to.giant, part: to.part }); paid(game, t, point, way); }
+export function sendSpell(game, t, more) { delete t.spell.met; const p = game.player, point = t.spell.pos.clone(), to = chased(game), way = to ? dir(to.point.clone().sub(point)) : eyeOf(p).look.clone(); t.parry(way, to && { giant: to.giant, part: to.part }); paid(game, t, point, way, more); }
 // On its way out: it lands on who it's after, or on anybody it passes through. With nobody left to chase it flies straight on.
 export function flySpell(game, t) {
   const s = t.spell, g = s.goal; if (g && g.giant.dead) s.goal = null; const near = (o, part) => { const at = o.point(part, s.pos); return closestOnSegment(at, s.was, s.pos).distanceTo(at); };

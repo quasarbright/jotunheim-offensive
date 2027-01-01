@@ -68,7 +68,7 @@ function happened(e, quiet) {
   if (size && !calm) { if (!quiet && !e.sent && !e.afar) clock.hold((RANK.hold[size]) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ if (e.type !== 'kill') chase.punch(1.5); else if (e.sent || e.afar) chase.punch(RANK.hit[size].zoom); else chase.hit(p, RANK.hit[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm) chase.jolt(0.9);
-  if (e.type === 'parry' && !calm) { if (!quiet) clock.hold(PARRY.freeze * Math.min(1, speed), true); chase.punch(5); }
+  if (e.type === 'parry' && !e.more && !calm) { if (!quiet) clock.hold(PARRY.freeze * Math.min(1, speed), true); chase.punch(5); }
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));

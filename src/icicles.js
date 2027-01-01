@@ -51,8 +51,9 @@ export const starred = (t, p) => { const next = p && nextShard(t, p); return nex
 export const glints = (t, p) => { if (!p || !t.tinged) return false; const { due, lasts } = leaving(t, p); return answers(p, due, lasts) && !t.world.blocked(t.point('headTop'), p.pos); };
 export const shardAt = (t, p) => { const next = nextShard(t, p); return next ? next.s.pos.clone() : t.point('headTop'); };
 // One slash sends back the whole wave. Mike: "if your parry hits multiple icicles, at least one of them should go right where you're aiming, but the others can spread a little bit". So the first goes right where she aims, the next at whoever is nearest to that, and the rest spread round it (`G.spread`, degrees).
-function sendWave(game, t, n) {
-  const G = t.blast, p = game.player, to = chased(game), { eye, look } = eyeOf(p), mine = t.shards.filter((s) => s.n === n && !s.back && s.pos.distanceTo(p.pos) < G.reach), point = nextShard(t, p).s.pos.clone();
+// `more`: it only goes back along with something else, so only what's that near.
+export function sendWave(game, t, n, more = false) {
+  const G = t.blast, p = game.player, to = chased(game), { eye, look } = eyeOf(p), mine = t.shards.filter((s) => s.n === n && !s.back && s.pos.distanceTo(p.pos) < (more ? PARRY.sphere : G.reach)), point = (more ? mine[0] : nextShard(t, p).s).pos.clone();
   const met = game.world.raycast(eye, look, G.range * 2), mark = eye.clone().addScaledVector(look, met ? Math.max(met.dist, 15) : G.range * 2), aim = dir(mark.clone().sub(p.pos)), x = Math.abs(aim.y) > 0.98 ? V(1, 0, 0) : dir(V(-aim.z, 0, aim.x)), y = x.clone().cross(aim), each = Math.max(1, Math.ceil(mine.length / SEEN));
   // They turn round at her blades, in a bunch in front of her that opens as it flies, so none of them hangs over the picture while it stops.
   for (const [i, s] of mine.entries()) {
@@ -60,7 +61,7 @@ function sendWave(game, t, n) {
     s.pos = from.addScaledVector(aim, wall ? wall.dist : AWAY); s.was = s.pos.clone(); s.way = dir((i === 1 && to ? to.point : i ? p.pos.clone().addScaledVector(dir(aim.clone().addScaledVector(out, Math.tan(G.spread * Math.PI / 180))), 1000) : mark).clone().sub(s.pos));
     const end = game.world.raycast(s.pos, s.way, G.range * 2); s.back = true; s.age = 0; s.left = end ? end.dist : G.range * 2; s.wall = !!end;
   }
-  paid(game, t, point, to ? dir(to.point.clone().sub(point)) : look);
+  paid(game, t, point, to ? dir(to.point.clone().sub(point)) : look, more ? { more } : undefined);
 }
 // Every step: they fly straight, break on what's solid, and hurt whoever is in the way, her own side too. Sent back they kill her in one. Mike: "the giant witch should die in one hit if you deflect a projectile at her. Just like anything else."
 export function flyShards(game, t, dt) {
