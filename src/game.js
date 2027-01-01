@@ -301,7 +301,7 @@ export class Game {
     if (/^wrist/.test(part)) return this.cutHand(t, part.slice(5), more);
     if (part === 'neckSpot' && this.settle(t) && t.coverSide) return this.cutHand(t, t.coverSide, more); // his hand is in the way
     if (part === 'neckSpot' && t.helmet) return this.hitArmor(t, 'helmet', t.point('neckSpot', p.pos), more);
-    if (t.mounted && !this.swing.sent && !this.onRider(t)) { this.swing.broke = t; return unhorse(this, t); } // only the horse: it breaks, and she lives
+    if (t.mounted && !this.swing.sent && !this.onRider(t)) { return unhorse(this, t); } // only the horse: it breaks, and she lives
     if (part === 'neckSpot') return this.killGiant(t, speed, off, false, more, null, !!t.limbless); // `limbless`: all four limbs first, then the neck: Tortured. And on a bare neck any hit kills, and so does one anywhere on the witch
     if (part === 'eyes') return this.killGiant(t, speed, off, false, more, null, false, true); // the open third eye: that's the end of him, however light the cut
     const hard = hit.filter((k) => t.armor['leg' + k.slice(-1)]); if (hard.length) { for (const k of hard) this.hitArmor(t, 'leg' + k.slice(-1), t.point(k), more); return; }
@@ -336,7 +336,7 @@ export class Game {
     const p = this.player, s = this.swing; if (!s || !p.attacking || p.grabbed || p.slash > SLASH.across) return; const done = s.brushed ||= new Set(), mine = (t, part) => s.landing && s.landing[0] === t && s.landing[1] === part;
     for (const t of this.giants) {
       if (t.beast) { if (!t.dead && WOLF.oneHit) { if (!mine(t, 'neckSpot') && t.capsules().some((c) => this.bladeOn(c.a, c.b, c.r))) this.maim(t, this.met(t), true); } else if (!t.dead) for (const k of t.parts) if (k !== 'neckSpot' && !mine(t, k) && this.bladeOn(...t.limb(k), 0.5)) this.maim(t, k, true); continue; }
-      if (t.rides && !t.dead) { if (!mine(t, 'neckSpot') || s.landed) { const on = t.capsules().filter((c) => this.bladeOn(c.a, c.b, c.r)); if (on.length && !this.took(t, 'neckSpot')) this.cut(t, 'neckSpot', p.speed, null, true); else if (s.broke === t && on.some((c) => !c.horse)) this.killGiant(t, p.speed, 0, false, true); /* through the horse and on into her */ } continue; }
+      if (t.rides && !t.dead) { if (!mine(t, 'neckSpot') || s.landed) { const on = t.capsules().filter((c) => this.bladeOn(c.a, c.b, c.r)); if (on.length && !this.took(t, 'neckSpot')) this.cut(t, 'neckSpot', p.speed, null, true); } continue; }
       if (t.dead || t.buried || t.aloft || Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) continue; const blocks = this.settle(t), cover = t.covered && (blocks || this.behind(t) || this.passes.some((w) => w.t === t && w.part === 'neckSpot' && this.time - w.seen < 0.3)) ? t.coverSide : null; // the hand at his neck is only ever hit from its own side: never through the neck, or when the neck is open
       for (const k of ['L', 'R']) if (!(t.injured[k] > 0) && k !== cover && !mine(t, 'wrist' + k) && !done.has(t.id + 'h' + k) && this.bladeOn(t.point('wrist' + k), t.point('fingers' + k), 0.45)) { done.add(t.id + 'h' + k); const was = t.contact; this.cutHand(t, k, true); t.contact = was; }
       if (t.perched && !t.legsOpen) continue;
@@ -375,17 +375,22 @@ export class Game {
   headOn(t) { const v = this.player.vel; return v.length() < 1 ? 0 : v.angleTo(t.forward) / Math.PI * (1 - (1 - SCORE.front.below) * Math.max(0, dir(v).y)); }
   // A kill sends her on a little faster to the next one.
   shove() { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); }
+  // Running, sliding or hanging with her feet on a wall, or slammed into one. A giant's body isn't one. Mike: "when you kill anybody while you're actually on the wall, it should be called on the wall."
+  get onWall() { const p = this.player, w = p.wallRun || p.wallSlide, on = (x) => !(x.giant || x.on && x.on.giant); return !p.grounded && !!(w ? on(w) : p.skim ? on(p.skim) : p.hang && p.hang.n ? !p.hooks[0].giant : p.slammed); }
   killGiant(t, speed, off, light = false, more = false, from = null, tortured = false, unfocused = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top. `from`: Berserk's lightning jumped here from another giant, so it pays the same and moves nothing of hers
     const { great, bonuses, points: graded } = light || from || t.returned ? { great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, knee: t.down && !t.climbing, camped: t.perched ? t.downAs === 'snow' : t.climbing, move: this.swing?.move, stunt: this.swing?.stunt, warrior: t.warrior, unseen: !t.aggro && !t.down && !t.chipped, far: this.swing?.move ? this.shot(t.point('neckSpot', this.player.pos)) : 0, air: this.air, flown: this.flown, front: this.headOn(t) }), worth = tortured ? Math.max(graded, SCORE.tortured) : graded;
     if (t.aloft && !light && !from) { bonuses[t.rides ? 'ride' : 'hex'] = t.rides ? SCORE.ride : SCORE.hex; }
     if (t.beast && !light && !from) bonuses.wolf = SCORE.wolf;
     if (t.returned === 'home') bonuses.parried = SCORE.parried; if (t.returned === 'friend') bonuses.friendly = SCORE.friendly; if (t.returned && t.nth > 1) bonuses.collateral = SCORE.collateral * (t.nth - 1);
     if (t.grand && !light && !from) bonuses.grand = SCORE.grand;
-    if (t.perched && !t.aloft && !t.grand && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; if (t.climbing && !t.returned) bonuses.offwall = SCORE.offwall; } const gazed = (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0), sent = !!t.returned;
+    if (t.perched && !t.aloft && !t.grand && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; }
+    if (!light && !from && !t.returned && (this.onWall || t.climbing && t.perched)) bonuses.offwall = SCORE.offwall;
+    const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;
+    const gazed = (bonuses.oop || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0), sent = !!t.returned;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : rankOf(own * times);
-    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, friendly: t.returned === 'friend' }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
+    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, friendly: t.returned === 'friend', oop }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t);
     this.heal(); t.kill(); t.rank = rank; bury(this, t); if ((t.aloft || t.beast || t.grand) && this.player.hooks[0].giant === t) this.player.releaseHook(0); if (!more && !sent) this.shove(); // on to the next one
     this.emit('kill', { giant: t, points, rank, great, bonuses, light, sent, more: more || !!from, hands: sent ? [true, true] : [...this.player.cutHands], streak: this.streak, times, point: t.point(unfocused ? 'eyes' : t.slain || 'neckSpot', this.player.pos), part: t.slain, dir: sent && t.sentWay ? t.sentWay.clone() : dir(this.player.vel), speed });

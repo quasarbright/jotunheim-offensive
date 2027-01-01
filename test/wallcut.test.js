@@ -8,3 +8,7 @@ const film = (id) => { const s = MOVES.find((m) => m.id === id), g = fresh(V(0, 
 for (const [id, way] of [['wallcut-below', -1], ['wallcut-above', 1], ['wallcut-up', 1]]) test(`${id}: the cut lands, goes the right way, and she runs on as fast as before`, () => {
   const o = film(id); assert.ok(o.hit, 'nothing cut'); assert.ok(o.over * way > 0.35, `goes ${o.over.toFixed(2)}`); assert.ok(!o.off, 'she came off the wall'); assert.ok(o.slow > o.before - 1.5, `${o.before.toFixed(1)} to ${o.slow.toFixed(1)}`);
 });
+test('wall-kill: she kills the witch without leaving the wall, and it says On the Wall', () => {
+  const s = MOVES.find((m) => m.id === 'wall-kill'), g = fresh(V(0, 1, 0)); s.set(g, null); let k = null; for (let i = 0; i < 130 && !k; i++) { const u = s.act(g), p = g.player; g.tick({ ...u, eye: p.pos.clone().add(V(0.6, 0.9, 0)).addScaledVector(u.look, -6) }); k = g.events.find((e) => e.type === 'kill'); g.events.length = 0; }
+  assert.ok(k, 'nothing killed'); assert.ok(k.bonuses.offwall, JSON.stringify(k.bonuses)); assert.ok(g.player.wallRun, 'she came off');
+});

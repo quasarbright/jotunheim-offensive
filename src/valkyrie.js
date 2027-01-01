@@ -18,7 +18,7 @@ export class Valkyrie extends Giant {
   }
   // What her body (valkyrie-pose.js) is doing, from what she's up to here: { act, t }.
   get acts() {
-    const k = this.stage, u = this.went, v = Math.hypot(this.vel.x, this.vel.z); if (this.dead) return { act: 'dead', t: this.deadFor }; if (k === 'reel') return { act: VALKYRIE.reel ? 'reel' : this.mounted ? 'parried' : 'stun', t: u }; if (this.mounted) return { act: { ride: 'fly', cry: 'aim', charge: 'charge', away: 'pass' }[k], t: k === 'cry' ? Math.min(1, u / RIDE.cry) * VALKYRIE.aim.time * 0.95 : u };
+    const k = this.stage, u = this.went, v = Math.hypot(this.vel.x, this.vel.z); if (this.dead) return { act: 'dead', t: this.deadFor }; if (k === 'reel') return { act: 'reel', t: u }; if (this.mounted) return { act: { ride: 'fly', cry: 'aim', charge: 'charge', away: 'pass' }[k], t: k === 'cry' ? Math.min(1, u / RIDE.cry) * VALKYRIE.aim.time * 0.95 : u };
     if (k === 'fall') return { act: 'fall', t: u }; if (k === 'down') return u < VALKYRIE.land.time ? { act: 'land', t: u } : { act: 'stand', t: u };
     if (k === 'cry') return { act: 'thrust', t: Math.min(u, 0.18) }; /* her spear drawn back */ return { act: v > 1.5 ? 'run' : 'stand', t: u };
   }
@@ -88,6 +88,7 @@ export class Valkyrie extends Giant {
   // Her spear met your axe: she reels back from you, open, and goes along with you for a while so you can get to her.
   reel(p) { const back = this.way.clone().negate(); if (!this.mounted) back.setY(0).normalize(); this.vel.copy(p.vel).multiplyScalar(RIDE.along); if (!this.mounted) this.vel.setY(0); this.push = back.multiplyScalar(RIDE.back); this.pitch = 0; this.thrown = false; this.contact = 0; this.next('reel', RIDE.reel); }
   reels(dt) { this.vel.multiplyScalar(Math.exp(-dt * RIDE.settles)); this.push.multiplyScalar(Math.exp(-dt * 3)); const v = this.vel.clone().add(this.push), l = v.length(); if (l > 1) { const hit = this.world.raycast(this.hand, v.clone().divideScalar(l), 2.5 + l * dt, OBSTACLE); if (hit) { for (const w of [this.vel, this.push, v]) w.addScaledVector(hit.normal, -Math.min(0, w.dot(hit.normal))); } } this.pos.addScaledVector(v, dt); if (this.pos.y < 0) this.pos.y = 0; }
+  get falls() { return this.thrown && this.stage === 'fall'; } // off her horse and not down yet: a kill now is an Alley-Oop
   // Off the horse: it breaks, and she's thrown clear.
   unseat(vel) { this.mounted = false; this.pos.y += 0.47 * S; this.prevPos.copy(this.pos); this.vel.copy(vel).setY(Math.max(vel.y * 0.3, 0) + RIDE.toss); this.pitch = 0; this.thrown = true; this.dazed = RIDE.downed; this.next('fall'); this.contact = 0; this.shift(); }
 

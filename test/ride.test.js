@@ -5,6 +5,8 @@ import { V, city, fresh, input } from './help.js';
 import { Valkyrie } from '../src/valkyrie.js';
 import { HEARTS, HEX, RIDE, SCORE, TICK } from '../src/config.js';
 import { dir, flat, rng } from '../src/math.js';
+import { MOVES } from '../src/moves.js';
+import { killName } from '../src/hud.js';
 
 const OPEN = V(0, 60, 60), NORTH = V(0, 0, -1); // over the roofs, with nothing in the way
 const met = (pos = OPEN, off = V(0, 0, -48)) => { const g = fresh(pos.clone()), t = g.addValkyrie(pos.clone().add(off)); g.events.length = 0; t.left = 0; return { g, t, p: g.player }; };
@@ -100,3 +102,10 @@ test('The run ends in her words when her spear takes the last heart', () => {
 test('On foot she charges however near you stand, with her cry first', () => {
   for (const d of [1.5, 2.5, 4, 6, 7, 9]) { const m = onFoot(STREET, V(0, 0, -d)), log = play(m, 400, { move: still(STREET), done: saw('speared') }), at = (k) => log.find((e) => e.type === k)?.at; assert.ok(at('speared') !== undefined, `never from ${d} m`); assert.ok((at('speared') - at('battlecry')) * TICK > RIDE.yell - 0.05, `no warning at ${d} m`); }
 });
+// Mike: "When you destroy the Valkyrie's horse and then kill her as she's falling, it should be called alley-oop."
+test('Killed as she falls off her horse it is an Alley-Oop, and not once she has landed, nor in the saddle', () => {
+  const s = MOVES.find((m) => m.id === 'ride-oop'), g = fresh(V(0, 1, 0)); s.set(g, null); const log = []; for (let i = 0; i < 200 && !log.some((e) => e.type === 'kill'); i++) { const u = s.act(g); g.tick(input(g.player, { eye: g.player.pos.clone(), ...u })); log.push(...g.events.map((e) => ({ ...e, at: i }))); g.events.length = 0; }
+  const [horse, kill] = ['unhorse', 'kill'].map((n) => log.find((e) => e.type === n)); assert.ok(horse && kill, log.map((e) => e.type).join()); assert.ok(kill.at > horse.at + 10, 'one slash took both'); assert.equal(kill.bonuses.oop, SCORE.oop); assert.equal(killName(kill), 'Alley-Oop'); assert.equal(killName(g.topKill), 'Alley-Oop');
+  for (const [say, ready] of [['landed', (t) => { t.unseat(V()); for (let i = 0; i < 200 && t.falls; i++) t.tick(null, []); }], ['riding', () => {}]]) { const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 6, 160)); ready(t); g.events.length = 0; g.killGiant(t, 30, 0.5); assert.ok(!g.events.find((e) => e.type === 'kill').bonuses.oop, say); }
+});
+test('Low over the snow she still falls long enough to be caught', () => { const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 1, 160)); t.unseat(V()); let n = 0; while (t.falls && n < 300) { t.tick(null, []); n++; } assert.ok(n / 50 > 1.3 && n < 300, `${n / 50} s`); });

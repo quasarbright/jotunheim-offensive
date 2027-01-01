@@ -70,9 +70,15 @@ test('Stay beside him on the wall and he turns his head to you and shoots, where
   const f = V(-Math.sin(high.yaw), 0, -Math.cos(high.yaw)), side = V(-f.z, 0, f.x), go = (d) => { const t = out(); till(t, 'climb', 1.5); t.left = 6; const off = (k) => t.point('eyes').clone().addScaledVector(side, d * k).addScaledVector(f, 9), p = { pos: t.clear(off(1)) ? off(1) : off(-1), vel: V(), speed: 0, dead: false }; let first = null; run(t, 5, p, (g) => { if (first === null && g.stage !== 'rest') first = g.time; }); return [first !== null, t]; };
   assert.ok(go(16)[0], 'he never minded her'); assert.ok(!go(STARE.near + 20)[0], 'he minds her from far off');
 });
-test('Left Him Hanging, Belayed and Off the Wall pay once each, and only on the wall', () => {
+test('Left Him Hanging, Belayed and On the Wall pay once each, and only on the wall', () => {
   const g = fresh(V(0, 1.03, 60)), t = g.addStarer(high, true).rise(), paid = (go) => { const was = g.score; g.events.length = 0; go(); return [g.score - was, g.events.slice()]; }; till(t, 'climb', 4);
   let [n, ev] = paid(() => g.cutHand(t, 'R')); assert.equal(ev.find((e) => e.type === 'evade').named, 'hanging'); assert.ok(n >= SCORE.hanging); g.swing = null; run(t, 0.6); [n, ev] = paid(() => g.cutHand(t, 'L')); assert.equal(ev.find((e) => e.type === 'evade').named, 'belayed');
   const k = g.addStarer(walls.filter((s) => !s.slope).at(-1), true).rise(); till(k, 'climb', 4); [n, ev] = paid(() => g.killGiant(k, 38, 0.5)); const b = ev.find((e) => e.type === 'kill').bonuses; assert.equal(b.offwall, SCORE.offwall); assert.ok(!b.camped);
   const c = g.addStarer(walls.filter((s) => !s.slope)[8], true).rise(); run(c, 2.6); [n, ev] = paid(() => g.killGiant(c, 38, 0.5)); const d = ev.find((e) => e.type === 'kill').bonuses; assert.ok(!d.offwall && d.camped, JSON.stringify(d));
+});
+// Mike: "Generally, when you kill anybody while you're actually on the wall, it should be called on the wall."
+test('A kill while she is on a wall pays On the Wall, and not on the ground, in the air or on a giant', () => {
+  const pays = (as) => { const g = fresh(V(0, 1.03, 60)), t = g.addWitch(V(0, 8, 70)), p = g.player; Object.assign(p, { grounded: false }, as(t)); g.events.length = 0; g.killGiant(t, 30, 0.5); return g.events.find((e) => e.type === 'kill').bonuses.offwall || 0; }, n = V(1, 0, 0);
+  for (const [say, as] of [['running', { wallRun: { n } }], ['running on the rope', { skim: { n, giant: null } }], ['sliding', { wallSlide: { n } }], ['slammed', { slammed: { n } }], ['hanging', { hang: { n, feet: [null, null] } }]]) assert.equal(pays(() => as), SCORE.offwall, say);
+  for (const [say, as] of [['in the air', () => ({})], ['standing', () => ({ grounded: true })], ['hanging free', () => ({ hang: { n: null } })], ['on a giant', (t) => ({ wallRun: { n, on: { giant: t } } })], ['past a giant on the rope', (t) => ({ skim: { n, giant: t } })]]) assert.equal(pays(as), 0, say);
 });
