@@ -1,6 +1,6 @@
 // The big witch's rules, rough: as tall as a giant, slow, and she has a spell in each hand. Mike: "more and stronger spells. Left hand one spell right hand another".
 // Left hand: she raises the dead. The queen of the dead turns up by where they died and stays, holds that hand up for a long, loud while, and he puts himself back together. Mike: she "would have to teleport or fly over", "a long animation so you could kill her while she's doing it", "it needs to have a sound".
-// Only taking her head off kills her. Mike: "shouldn't be a one-hit kill, should be a decapitation kill". A slash on the rest of her does nothing, unless something sent back hits her: that kills her in one. Another witch's star that strays into her only stuns her.
+// Only taking her head off kills her. Mike: "shouldn't be a one-hit kill, should be a decapitation kill". A slash on the rest of her does nothing, unless something sent back hits her: that kills her in one. Another witch's star or blast that strays into her kills her too if it's her neck, takes a hand off, and anywhere else stuns her (`byFriend` in parry.js).
 // Come close and she claws at you with either hand she still has. Mike: "the witch blocking her neck is kind of boring. Instead, it should like claw at you or something", "it should just destroy her hand if you time it". It works like a warrior's bare hand (GIANT.strike in config.js): a star and a ting say when, and a slash then takes the hand off and goes on. Mike, 2027-01-01: "The witch hand attack should also have a twinkle for the parry thing, but it should be like a bare hand situation".
 // Each look has its own, and only the queen of the dead raises anybody now. They have magic of their own, out of whichever hand they have left, and the winter sun's is in the fan behind her head (icicles.js). Mike, 2027-01-01: "glacier shoots ice trackers", then "Not more at once. Just more often", and "Skeleton raises the dead and only appears while doing so".
 // The glacier throws the small witch's star, and each flies, breaks and is sent back by the same rules (witch.js). She doesn't wait for one to be gone before the next. Mike: "glacier should be able to shoot another while the first one is still out". The queen of the dead comes once somebody lies dead to raise, and then she's there till you kill her (tether.js).
@@ -9,7 +9,7 @@
 import { V, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
 import { BEHIND, GIANT, GRAND, HEX, HUNT, TETHER, TICK } from './config.js';
-import { Witch } from './witch.js';
+import { GOWNS, Witch, inGown } from './witch.js';
 import { wanted } from './graves.js';
 import { follows, mind, roomOf, steer } from './tether.js';
 import { MANY, loose, comes, warns, follows as tracks } from './icicles.js';
@@ -43,6 +43,7 @@ export class BigWitch extends Giant {
     this.shape = [{ bone: 'pelvis', a: at(0, -0.6, 0.06), b: at(0, 0.3), r: 0.4 * S }, { bone: 'hips', a: at(0, 0.3), b: at(0, 0.62), r: 0.26 * S }, { bone: 'chest', a: at(0, 0.94), b: at(0, 1.3), r: 0.13 * S }, { bone: 'head', a: at(0, 1.62), b: at(0, 1.76), r: 0.1 * S }, ...SIDES.map(([s]) => ({ bone: 'foreArm' + s, a: J['shoulder' + s].clone().lerp(J['wrist' + s], 0.55), b: J['wrist' + s].clone(), r: 0.045 * S }))];
   }
   capsules() { return this.dead || this.buried ? [] : this.shape; }
+  skirted(a, b, wide = 0) { return inGown(this, GOWNS[this.guise], S, a, b, wide); }
   decks() { return []; }
   covers() { return false; }
   get buried() { return this.here < 0.2; }

@@ -24,8 +24,13 @@ export const STEPS = 50, KEEP = 30, LONGEST = 90; // steps in a reel, and second
 const LASTS = 1000; // steps the hole a giant climbs out of stays
 const [UNDEF, NULL, NO, YES, NUM, ZERO, INF, LOW, NAN, TEXT, VEC, QUAT, LIST, THING, SAME, PLACE, MAP, SET] = Array(K).keys();
 // What is never written: the town, what follows from the rest, and what's only passing through.
+<<<<<<< HEAD
 const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal'], Trees: ['city', 'world', 'were'] };
 SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.SmallSun = SKIP.SmallQueen = SKIP.Stone = SKIP.Drummer = SKIP.Giant; SKIP.Beli = [...SKIP.Giant, 'path', 'view', 'after']; export const CAST = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch, SmallSun, SmallQueen, Stone, Drummer, Beli }; /* every enemy there is: one that isn't in here breaks every replay he's in (test/clips.test.js) */ const KINDS = CAST, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+=======
+const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal', 'sounded'], Trees: ['city', 'world', 'were'] };
+SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.SmallSun = SKIP.SmallQueen = SKIP.Stone = SKIP.Drummer = SKIP.Giant; export const CAST = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch, SmallSun, SmallQueen, Stone, Drummer }; /* every enemy there is: one that isn't in here breaks every replay he's in (test/clips.test.js) */ const KINDS = CAST, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+>>>>>>> origin/master
 
 // Everything in the town that never changes, in a fixed order, so a step can point at a wall or a street corner by number.
 const places = new WeakMap();

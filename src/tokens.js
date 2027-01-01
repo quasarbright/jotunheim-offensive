@@ -1,8 +1,9 @@
 // Who may go for you right now. Everybody who shoots, casts or charges needs a token to begin, and gives it back when it's over: the shot fired, the spell gone, or they're dead, stunned or lost you. There are only so many of each kind (`TOKENS`), so a crowd can be huge and you can still read it.
 // Mike, 2027-01-01, about Doom's demons sharing a limited number of attacks: "Yeah, let's try that." Hands, bites and claws need none.
-import { HEX, RIDE, TICK, TOKENS, TURN } from './config.js';
+import { HEX, RIDE, TICK, TOKENS, TURN, PACE, deep } from './config.js';
 import { clamp01, dir } from './math.js';
 
+const RESTS = ['rest', 'wait', 'ride']; // what a laser giant, a witch and a valkyrie call getting ready for the next one
 export const kindOf = (t) => (t.king ? 'breath' : t.magic?.raises || !t.perched ? null : t.rides ? 'charge' : t.aloft || t.grand ? 'spell' : 'laser'); // the queens only raise the dead, and that's no attack
 const at = (t) => (kindOf(t) === 'laser' ? t.stage !== 'rest' : t.casting); // also Beli, filling his lungs or blowing
 // Rested, and with you in sight.
@@ -18,10 +19,11 @@ export function handOut(game) {
   if (game.ease > 0) { for (const t of game.giants) if (kindOf(t)) t.heldOff = true; if (game.tokens) game.tokens.given = null; }
 }
 function give(game) {
-  const p = game.player, T = game.tokens ||= { calm: 0, mix: 0, laser: 0, spell: 0, charge: 0, breath: 0, given: null }, all = game.giants.filter((t) => !t.dead && kindOf(t)), out = { laser: 0, spell: 0, charge: 0, breath: 0 };
+  const p = game.player, T = game.tokens ||= { calm: 0, mix: 0, laser: 0, spell: 0, charge: 0, breath: 0, given: null }, all = game.giants.filter((t) => !t.dead && kindOf(t)), far = deep(game.kills), soon = (PACE.rests - 1) * far, out = { laser: 0, spell: 0, charge: 0, breath: 0 };
   for (const k in out) T[k] = Math.max(0, T[k] - TICK); T.calm = Math.max(0, T.calm - TICK);
   for (const t of all) {
-    const kind = kindOf(t), on = at(t); if (on && !t.atIt) { T.mix = (T.mix + 0.618) % 1; if (kind !== 'breath') T.calm = TURN * (0.9 + T.mix / 5); /* his takes so long to start that nobody has to wait for it */ T[kind] = TOKENS.gap * (0.7 + 0.6 * T.mix) * Math.min(1, 2 / allowed(kind, game.kills)); /* never the same gap twice in a row, and without touching the game's own dice */ t.waited = t.kept = 0; if (T.given === t) T.given = null; } t.atIt = on; if (on) { out[kind]++; t.kept += TICK; }
+    const kind = kindOf(t), on = at(t); if (on && !t.atIt) { T.mix = (T.mix + 0.618) % 1; if (kind !== 'breath') /* his takes so long to start that nobody has to wait for it */ T.calm = TURN * (1 - (1 - PACE.least) * far) * (0.9 + T.mix / 5); T[kind] = TOKENS.gap * (0.7 + 0.6 * T.mix) * Math.min(1, 2 / allowed(kind, game.kills)); /* never the same gap twice in a row, and without touching the game's own dice */ t.waited = t.kept = 0; if (T.given === t) T.given = null; } t.atIt = on; if (on) { out[kind]++; t.kept += TICK; }
+    if (soon > 0 && !on && t.left > 0 && RESTS.includes(t.stage)) t.left -= TICK * soon; // deep into a run they rest less, too: fewer of them, each at it more often
     t.up = ready(t, p); t.waited = t.up ? (t.waited || 0) + TICK : Math.max(0, (t.waited || 0) - TICK); t.heldOff = true;
   }
   for (const t of all) if (t.atIt && t.magic?.throws && (t.kept < TOKENS.keeps || !all.some((o) => o.up && kindOf(o) === 'spell'))) t.heldOff = false; // the glacier goes on throwing with the same one, till somebody else has waited for it
