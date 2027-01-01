@@ -392,6 +392,7 @@ export class Giant {
   }
   nearestNode(p) { let best = null, bd = 1e9; for (const n of this.city.nodes) { const d = (n.x - p.x) ** 2 + (n.z - p.z) ** 2; if (d < bd) { bd = d; best = n; } } return best; }
   wander() {
+    if (this.by && this.lure) return this.follow(this.lure); // one a queen raised always knows where you are, or he'd lead her and all of hers away from you
     if (!this.target || Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 3) {
       const from = this.target || this.nearestNode(this.pos);
       if (!this.target) this.target = from;

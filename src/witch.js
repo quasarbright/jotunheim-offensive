@@ -4,7 +4,8 @@
 import { V, clamp01, dir } from './math.js';
 import { Giant } from './giant.js';
 import { closestOnSegment } from './world.js';
-import { GRAVITY, HEX, HUNT, PARRY, TICK } from './config.js';
+import { GRAVITY, HEX, HUNT, PARRY, TETHER, TICK } from './config.js';
+import { follows } from './tether.js';
 
 const S = HEX.size, LOW = 0.27 * S, TALL = 1.62 * S, THICK = 0.32 * S; // her body, from the hem of her gown to her eyes
 // One step of the hunt: turns `vel` toward `goal` and moves `pos`. `clear(pos, way, far)` says what's in the way ({ dist, normal }), and it goes round that.
@@ -48,17 +49,20 @@ export class Witch extends Giant {
   // She drifts, never fast, and turns to face you. A hook in her changes nothing for her: it only takes you to her. Mike: "the witch doesn't go towards you when you pull".
   float(p, dt) {
     if (p) { const v = p.pos.clone().sub(this.pos), off = Math.atan2(-v.x, -v.z) - this.yaw; this.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * 4)); }
-    const want = V(); if (!this.goal || this.goal.distanceTo(this.pos) < 1) this.goal = this.pos.clone().add(V(this.rand() - 0.5, (this.rand() - 0.5) * 0.3, this.rand() - 0.5).multiplyScalar(18)); want.copy(dir(this.goal.clone().sub(this.pos))).multiplyScalar(HEX.drift);
+    if (this.by) return this.trails(dt); const want = V(); if (!this.goal || this.goal.distanceTo(this.pos) < 1) this.goal = this.pos.clone().add(V(this.rand() - 0.5, (this.rand() - 0.5) * 0.3, this.rand() - 0.5).multiplyScalar(18)); want.copy(dir(this.goal.clone().sub(this.pos))).multiplyScalar(HEX.drift);
     this.vel.lerp(want, 1 - Math.exp(-dt * 2.2)); this.pos.addScaledVector(this.vel, dt);
     Witch.fits(this.world, this.pos.clone(), (n, deep) => { this.vel.addScaledVector(n, Math.max(0, -this.vel.dot(n))); this.pos.addScaledVector(n, Math.min(deep, HEX.drift * dt)); this.goal = this.pos.clone().addScaledVector(n, 6); });
   }
+  // One who was raised floats along with the queen who did it, and never turns up anywhere else. Mike: "That's also going to get weird if she's tethered to someone and they teleport".
+  get stays() { return !!this.by; }
+  trails(dt) { follows(this, TETHER.beside, dt); Witch.fits(this.world, this.pos.clone(), (n, deep) => { this.vel.addScaledVector(n, Math.max(0, -this.vel.dot(n))); this.pos.addScaledVector(n, Math.min(deep, 6 * dt)); }); }
   // Comes, waits, gathers, throws, and now and then goes slowly out of sight and turns up somewhere else.
   cast(p, hooked, dt) {
     this.left -= dt; this.away -= dt; this.gather = this.stage === 'gather' ? clamp01(1 - this.left / HEX.gather) : this.stage === 'throw' ? 1 : 0;
     if (this.stage === 'come') { this.here = clamp01(this.here + dt / HEX.fade); this.act = 'cross'; if (this.here >= 1) this.next('wait', HEX.first); }
     else if (this.stage === 'go') { this.here = clamp01(this.here - dt / HEX.fade); this.act = 'cross'; if (hooked) this.next('come', HEX.fade); /* held on to, she can't get away */ else if (this.here <= 0) this.hop(p); }
     else if (this.stage === 'wait') { this.act = this.spell?.back ? 'ward' : 'drift';
-      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) this.leave();
+      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && !this.stays && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) this.leave();
       else if (this.left <= 0) this.begins(p, hooked, dt);
     } else if (this.stage === 'gather') { this.act = this.left < HEX.throw ? 'draw' : 'hold'; if (!p) this.next('wait', HEX.rest); else if (this.left <= 0) { this.next('throw', HEX.throw); const at = this.leaves(p.pos); this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.speed), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() }); } }
     else if (this.stage === 'throw') { this.act = this.left > HEX.throw - 0.2 ? 'throw' : 'thrown'; this.gather = 0; if (this.left <= 0) this.next('wait', HEX.rest); }
@@ -67,7 +71,7 @@ export class Witch extends Giant {
   // Her rest is over: she starts on her spell if you could see her do it, and goes elsewhere if you don't look her way for long.
   begins(p, hooked, dt) {
     const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
-    if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.leave(); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.starts(); } else this.left = 0.3;
+    if (this.unseen > HEX.lost && !hooked && !this.stays) { this.unseen = 0; this.leave(); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.starts(); } else this.left = 0.3;
   }
   starts() { this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); }
   works() {} // what her sisters do instead (coven.js)

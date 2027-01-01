@@ -4,6 +4,7 @@ import { HexArt } from './hex.js';
 import { WitchArt, Spell } from './witch.js';
 import { Ready } from './twinkle.js';
 import { Threads } from './threads.js';
+import { Auras, lying, pulls } from './aura.js';
 import { through, CLEAN } from './limb.js';
 import { Halos, BEAT, beatNow, poly } from './look.js';
 import { GRAND } from '../config.js';
@@ -43,11 +44,11 @@ export function fanned(art, t) { const { fan } = t.blast, on = t.shining, back =
 export const unlit = () => ({ uSpots: { value: V(1, 1, 1) }, uBeat: { value: 0.5 }, uFan: { value: 0 }, uFlash: { value: 0 } });
 
 export class BigHexArt extends HexArt {
-  constructor(scene, guise = 'glacier') { super(scene, GRAND.size, queen(guise)); this.names = this.body.parts.map((p) => p[0]); this.lit = unlit(); glows(this.material, this.lit); this.halos = new Halos(); this.halos.points.renderOrder = 3; /* after her, or she'd be drawn over them */ scene.add(this.halos.points); if (guise === 'sun') this.sharp = new Icicles(scene); if (guise === 'dead') this.threads = new Threads(scene, GRAND.most); this.slots = [this, ...Array.from({ length: guise === 'glacier' ? GRAND.ice.out : 0 }, () => ({ spell: new Spell(scene, this.storm), ready: new Ready(scene) }))]; /* one for every star she can have out, and one more for one on its way back */ }
+  constructor(scene, guise = 'glacier') { super(scene, GRAND.size, queen(guise)); this.names = this.body.parts.map((p) => p[0]); this.lit = unlit(); glows(this.material, this.lit); this.halos = new Halos(); this.halos.points.renderOrder = 3; /* after her, or she'd be drawn over them */ scene.add(this.halos.points); if (guise === 'sun') this.sharp = new Icicles(scene); if (guise === 'dead') { this.threads = new Threads(scene, GRAND.most); this.auras = new Auras(scene, GRAND.most); } this.slots = [this, ...Array.from({ length: guise === 'glacier' ? GRAND.ice.out : 0 }, () => ({ spell: new Spell(scene, this.storm), ready: new Ready(scene) }))]; /* one for every star she can have out, and one more for one on its way back */ }
   // All her stars in the air. Each keeps what it's drawn with till it's gone.
   flying1(t, alpha, dt, pos) { const all = t.dead ? [] : t.stars, free = this.slots.filter((o) => !all.includes(o.star3)), now = new Map(this.slots.filter((o) => !free.includes(o)).map((o) => [o, o.star3])); for (const s of all) if (!this.slots.some((o) => o.star3 === s) && free.length) now.set(free.shift(), s); for (const o of this.slots) this.star2(o, now.get(o) || null, alpha, dt, pos); }
   update(t, alpha, dt) {
-    if (this.death || this.broken) { this.threads?.update(dt, [], this.eye); for (const o of this.slots) if (o !== this) this.star2(o, null, alpha, dt, this.group.position); if (this.sharp) this.sharp.update(t, alpha, dt, this.eye); for (const n of ['neckSpot', 'handL', 'handR', 'fan']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
+    if (this.death || this.broken) { this.threads?.update(dt, [], this.eye); this.auras?.update(dt, [], []); for (const o of this.slots) if (o !== this) this.star2(o, null, alpha, dt, this.group.position); if (this.sharp) this.sharp.update(t, alpha, dt, this.eye); for (const n of ['neckSpot', 'handL', 'handR', 'fan']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
     this.star1 = t.held; this.from1 = t.hand1; const h = smooth(t.here), gone = 1 - h, k = t.raising, lit = Math.max(k, t.gather), pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5); this.off = SIDES.map((s) => t.injured[s] > 0);
     WitchArt.prototype.update.call(this, dt, { pos: pos.add(V(0, 0.5 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: t.hands, charge: smooth(t.gather), look: -0.3, spin: SPIN * gone ** 1.2, turn: -SPIN * GRAND.fade * gone ** 2.2 / 2.2, here: h }, this.eye);
     { const all = h > 0.999; this.first.visible = !all; this.material.depthWrite = all; } // once she's all there she's drawn as a solid thing, in one go
@@ -55,8 +56,8 @@ export class BigHexArt extends HexArt {
     if (this.sharp) { fanned(this, t); this.sharp.update(t, alpha, dt, this.eye); this.halos.set('fan', this.out(V(0, 1.75, 0.3)), null, 26, 0.75 * h * (t.stage === 'bare' ? 0 : this.lit.uFlash.value)); /* the flare behind her head that says now */ }
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
     this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); const near = (at) => at.addScaledVector(dir(this.eye.clone().sub(at)), Math.min(3.4, 0.3 * this.eye.distanceTo(at))); /* in front of her hair and the ice behind her head, so you find her neck from any side */ this.halos.set('neckSpot', near(this.out(this.j.neck)), null, 4.2, 0.6 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 4.4 + (s === t.busyHand ? 3 * smooth(lit * 3) : 0), this.off[i] ? 0 : (0.55 + (s === t.busyHand ? 0.35 * smooth(lit * 3) : 0)) * h));
-    // Strands wave from her raised hand down to the ones she's raising, and fainter ones to those who walk, so you see they're hers.
-    if (this.threads) { const own = (t.own || []).filter((o) => !o.dead), hand = this.tip(t.caster || 'L'), heart = this.out(V(0, 1.15, 0)); this.threads.update(dt, k > 0 && t.grave ? t.group.map((g) => ({ a: hand, b: g.at.clone().setY(g.at.y + 1 + 6 * k), on: Math.min(1, 0.4 + 2 * k) })) : h > 0.9 ? own.map((o) => ({ a: heart, b: o.joints.chest, on: 0.6 })) : [], this.eye); }
+    // Strands wave from her raised hand down to the ones she's raising, and to all of hers for as long as she lives. There's a dark aura round those.
+    if (this.threads) { this.threads.update(dt, h > 0.9 ? pulls(t, [this.tip(t.caster || 'L')], this.out(V(0, 1.15, 0))) : [], this.eye); this.auras.update(dt, t.own || [], lying(t)); }
     this.flying1(t, alpha, dt, pos);
   }
   // The star she gathers hangs over her palm, and not between her hands like the small witch's.
@@ -90,5 +91,5 @@ export class BigHexArt extends HexArt {
     return out;
   }
   clearDeath() { const d = this.death; if (!d) return; this.scene.remove(d.body); d.geometry.dispose(); d.faces.forEach((g) => g.dispose()); this.death = null; }
-  dispose() { super.dispose(); for (const o of this.slots) if (o !== this) { o.spell.dispose(); o.ready.dispose(); } this.sharp?.dispose(); this.threads?.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
+  dispose() { super.dispose(); for (const o of this.slots) if (o !== this) { o.spell.dispose(); o.ready.dispose(); } this.sharp?.dispose(); this.threads?.dispose(); this.auras?.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
 }

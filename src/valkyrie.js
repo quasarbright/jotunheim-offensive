@@ -5,7 +5,7 @@
 import { V, clamp, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
-import { BURST, GRAVITY, HEARTS, PARRY, RIDE, TICK } from './config.js';
+import { BURST, GRAVITY, HEARTS, PARRY, RIDE, TETHER, TICK } from './config.js';
 import { inTime, parries } from './parry.js';
 import { VALKYRIE, moveValkyrie, valkyrieShape } from './valkyrie-pose.js';
 
@@ -38,6 +38,7 @@ export class Valkyrie extends Giant {
   get whole() { return true; }
   get coming() { return false; } // she has no spell
   get threat() { return this.casting ? this.tip : null; } // where the danger is, from the cry on: marked at the edge of the picture when you can't see it
+  get circles() { return !!this.by && this.mounted && this.stage === 'ride' && this.left > RIDE.gathers; } // round the queen who raised her
   get waits() { return this.mounted ? RIDE.between : RIDE.tired; }
   get charging() { return !this.dead && (this.stage === 'charge' || this.stage === 'rush'); }
   get casting() { return !this.dead && (this.stage === 'cry' || this.charging); } // the others hold off
@@ -70,8 +71,8 @@ export class Valkyrie extends Giant {
     if (this.stage === 'reel') { this.reels(dt); if (this.left <= 0) { this.side = -this.side; this.seen = 0; this.next('ride', RIDE.rest); } return; }
     const to = p.pos.clone().sub(this.hand), far = to.length(), hooked = p.hooks.some((h) => h.state === 'attached' && h.giant === this);
     if (this.stage === 'ride') { // a hook in her makes her drag on the rope, and you catch her
-      const idle = this.left > RIDE.gathers; if (idle) this.turn += dt * RIDE.wheels * this.side; // between charges she wheels about in front of you, slow enough to go after
-      const gap = this.slot(p).add(idle ? V(Math.cos(this.turn) * RIDE.wide, Math.sin(this.turn * 2) * 3, Math.sin(this.turn) * RIDE.wide) : V()).sub(this.pos), off = gap.length(), want = p.vel.clone().setY(0).add(gap.multiplyScalar(1.7).clampLength(0, RIDE.speed)); if (idle) want.clampLength(0, off > RIDE.loses ? RIDE.speed + p.speed : RIDE.glides); this.soar(hooked ? want.setLength(RIDE.towed) : want, dt); this.face(far < 90 && !idle ? to : this.vel, dt, 5);
+      const q = this.by, home = q && !q.dead; if (home && Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) > TETHER.reach + 30) this.left = Math.max(this.left, RIDE.gathers + 0.3); const idle = this.left > RIDE.gathers; if (idle) this.turn += dt * RIDE.wheels * this.side; // between charges she wheels about in front of you, slow enough to go after
+      const gap = (home && idle ? V(q.pos.x + Math.cos(this.turn) * TETHER.ring, Math.max(RIDE.low, q.pos.y + 4 + Math.sin(this.turn * 2) * 3) - HAND.up, q.pos.z + Math.sin(this.turn) * TETHER.ring) /* one who was raised goes round the queen who did it, till it's time */ : this.slot(p).add(idle ? V(Math.cos(this.turn) * RIDE.wide, Math.sin(this.turn * 2) * 3, Math.sin(this.turn) * RIDE.wide) : V())).sub(this.pos), off = gap.length(), want = (home && idle ? q : p).vel.clone().setY(0).add(gap.multiplyScalar(1.7).clampLength(0, RIDE.speed)); if (idle) want.clampLength(0, off > RIDE.loses ? RIDE.speed + p.speed : RIDE.glides); this.soar(hooked ? want.setLength(RIDE.towed) : want, dt); this.face(far < 90 && !idle ? to : this.vel, dt, 5);
       const ready = far > RIDE.from[0] && far < RIDE.from[1] && dir(to).negate().dot(dir(p.input?.look || p.forward)) > RIDE.view && this.clear(p.pos) && !p.stun && !p.grabbed && !p.frozen; this.seen = ready ? this.seen + dt : 0;
       if (this.left > 0) return; this.due = ready ? this.due + dt : 0; if (ready && !this.heldOff && this.seen > RIDE.sees) { this.due = 0; this.next('cry', RIDE.cry); this.lead.copy(p.vel); this.emit('battlecry', { point: this.hand }); } else if (this.went > 9) { this.side = -this.side; this.went = 0; }
     } else if (this.stage === 'cry') { // she keeps her distance and lines up, spear down

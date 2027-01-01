@@ -1,6 +1,6 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, TURN } from './config.js';
+import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, TURN } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
@@ -122,10 +122,10 @@ export class Game {
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
     const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, meet = SMALL[this.meets], most = Math.max(meet ? 1 : 0, HEX.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = meet ? 5 : HEX.every; if (meet === 'dead' && !this.graves.length) this.layDead();
-    const who = meet || this.nextSister(), dead = who === 'dead' && wanted(this.graves, 9).find((g) => g.what !== 'grand'), p = this.player.pos; this.addWitch(dead ? COVEN.dead.beside(this.world, this.rand, dead.at, p) : Witch.spot(this.world, this.rand, p, this.look), who); // the one who raises the dead comes straight to them
+    const who = meet || this.nextSister(), dead = who === 'dead' && wanted(this.graves.filter((g) => g.what !== 'grand'), 1)[0], p = this.player.pos; this.addWitch(dead ? COVEN.dead.beside(this.world, this.rand, dead.at, p) : Witch.spot(this.world, this.rand, p, this.look), who); // the one who raises the dead comes straight to them
   }
   // The three of them take turns, the one with the ice tracker first. The one who raises the dead is passed over while there's nobody to raise.
-  nextSister() { for (;;) { const k = SISTERS[this.sisters = ((this.sisters ?? -1) + 1) % SISTERS.length]; if (k !== 'dead' || this.graves.some((g) => !g.up && g.what !== 'grand')) return k; }
+  nextSister() { for (;;) { const k = SISTERS[this.sisters = ((this.sisters ?? -1) + 1) % SISTERS.length]; if (k !== 'dead' || !this.giants.some((t) => t.magic?.raises && !t.dead) && this.graves.some((g) => !g.up && g.what !== 'grand')) return k; }
   }
   addWitch(at, guise = 'star') { const p = this.player.pos, t = new COVEN[guise](this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); if (t.magic?.raises) t.graves = this.graves; this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
   // Wolves come trotting in from a street you aren't looking at.
@@ -152,7 +152,7 @@ export class Game {
     this.addBigWitch(BigWitch.spot(this.world, this.rand, p, this.look));
   }
   // A few of the dead not far from you, for `?meet=`.
-  layDead() { const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
+  layDead() { const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; const at = []; for (let i = 0; i < 3 && near.length; i++) { const list = near.filter((n) => at.every((o) => Math.hypot(n.x - o.x, n.z - o.z) < TETHER.close - 4)); if (!list.length) break; const n = list[Math.floor(this.rand() * list.length)]; near.splice(near.indexOf(n), 1); at.push(n); const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
   // `guise`: which of her looks. Left out, it's the next one round, from a different one each run.
   // `?meet=glacier`, `?meet=sun` and `?meet=queen` always bring that one.
   get grandMeet() { return !!MEETS[this.meets]; }
