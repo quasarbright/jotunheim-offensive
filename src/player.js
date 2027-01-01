@@ -620,7 +620,7 @@ export class Player {
     for (const giant of this.world.giants) {
       if (giant.dead || giant.pos.distanceTo(eye) > range + 14 * (giant.size || 1)) continue;
       if (giant.perched && giant.eyeOpen) { const third = reach(giant, giant.point('eyes'), SNAP.neckMost, SNAP.neck, true); if (third && (!best || !best.neck || third.off < best.off)) { best = { ...third, neck: true }; continue; } } // the laser giant's open third eye
-      const neck = !(giant.beast && WOLF.oneHit || giant.rides || giant.king && giant.helmet) /* no spot on them is better than another, so the hook goes for all of them alike */ && (giant.stone ? giant.shows(eye) : giant.aloft || giant.beast || giant.grand || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
+      const neck = !(giant.beast && WOLF.oneHit || giant.rides ) /* no spot on them is better than another, so the hook goes for all of them alike */ && (giant.stone ? giant.shows(eye) : giant.aloft || giant.beast || giant.grand || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
       if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
       if (straight && straight.giant || best && best.neck) continue; // already on a giant
       for (const c of giant.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface

@@ -31,14 +31,20 @@ export function roomy(city) {
   const fits = city.nodes.filter((n) => clear(world, n.pos, n.pos, BELI.girth)), crosses = (a, b) => BEAMS.some((z) => (a.z - z) * (b.z - z) < 0 && under(a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z))), made = new Map(fits.map((n) => [n, { ...n, links: [] }]));
   for (const n of fits) for (const m of n.links) if (made.has(m) && !crosses(n, m) && clear(world, n.pos, m.pos, BELI.girth)) made.get(n).links.push(made.get(m));
   let best = []; const seen = new Set(); for (const n of made.values()) { if (seen.has(n)) continue; const all = [n]; seen.add(n); for (const o of all) for (const m of o.links) if (!seen.has(m)) { seen.add(m); all.push(m); } if (all.length > best.length) best = all; } // only the part of it he can get all over
-  const map = { ...city, world, nodes: best }; maps.set(city, map); return map;
+  const map = { ...city, plain: city, world, nodes: best }; maps.set(city, map); return map;
 }
 
+const TOWNS = new WeakMap(), WORLDS = new WeakMap();
 export class Beli extends Giant {
   constructor(city, pos, yaw = 0, rand = Math.random) {
-    super(roomy(city), pos, yaw, rand, false, 1); this.king = true; this.plates = BELI.hits; this.helmet = true; for (const n in this.armor) this.armor[n] = true; this.left = BELI.rest[0]; this.air = null;
-    this.worn = {}; this.off = { helmF: false, helmB: false }; this.alert = 100;
+    super(roomy(city), pos, yaw, rand, false, 1); this.king = true; this.plates = BELI.hits.limb; this.helmet = true; for (const n in this.armor) this.armor[n] = true; this.left = BELI.rest[0]; this.air = null;
+    this.t0 = 0; this.view = this.after = null; this.worn = {}; this.off = { helmF: false, helmB: false }; this.alert = 100;
   }
+  // His own map of the town, whoever hands him one.
+  get city() { return TOWNS.get(this); }
+  set city(c) { TOWNS.set(this, c.plain ? c : roomy(c)); }
+  get world() { return WORLDS.get(this); }
+  set world(w) { const own = this.city?.world; WORLDS.set(this, own && w === Object.getPrototypeOf(own) ? own : w); }
   get build() { return BUILD; }
   set build(v) { /* always his own */ }
   get size() { return BELI.size; }
@@ -56,9 +62,9 @@ export class Beli extends Giant {
   decks() { return []; }
 
   // --- what you can cut ------------------------------------------------------------------------------
-  // Every part a slash can take right now: his neck once the helmet is off, and his arms and legs always, through the armor first.
+  // Every part a slash can take right now: his neck, which the helmet takes for him while he has it, the top of the helmet, and his arms and legs, through the armor first.
   get spots() {
-    const out = this.helmet ? ['helmF', 'helmB'].filter((n) => !this.off[n]) : ['neckSpot'];
+    const out = this.helmet ? ['neckSpot', 'helmF', 'helmB'] : ['neckSpot'];
     for (const s of SIDES) { if (this.injured[s] <= 0) out.push('fore' + s); if (!this.footless[s] && (this.downAs ? this.downAs !== 'snow' && this.state !== 'rise' : !this.down && this.injured.knee <= 0 || this.down && !this.cutLegs[s])) out.push('calf' + s); }
     return out;
   }
@@ -76,7 +82,12 @@ export class Beli extends Giant {
   get casting() { return !!this.air; }
   ready(player) { return !this.air && this.left <= 0 && this.ableTo && this.reachable(player); }
   get ableTo() { return !this.dead && !this.downAs && ['idle', 'kneel'].includes(this.state); }
-  reachable(player) { return !player.dead && this.joints.mouth.distanceTo(player.pos) < BELI.breath.from; }
+  reachable(player) { return !player.dead && this.joints.mouth.distanceTo(player.pos) < BELI.breath.from && this.hiddenFor < 0.5; }
+  // Behind a house from him, she isn't left alone: he goes round to the nearest place he can see her from over the roofs. Picked again every second or so.
+  follow(goal) {
+    if (this.hiddenFor < 0.8) this.view = null; else if (!this.view || this.t0 < 0) { this.t0 = 1.2; const at = this.after || goal, near = this.city.nodes.filter((n) => Math.hypot(n.x - at.x, n.z - at.z) < BELI.breath.from * 0.8 && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) > 5 && !this.world.blocked(V(n.x, BELI.looks, n.z), at)); const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z); this.view = near.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); }
+    return super.follow(this.view ? this.view.pos : goal);
+  }
   tryAttack(player) { if (!this.heldOff && this.ready(player)) { this.breathe(player); return true; } return super.tryAttack(player); }
   breathe(player) { const m = this.joints.mouth; this.air = { stage: 'in', t: 0, way: dir(player.pos.clone().sub(m)), hit: false, front: 0 }; this.go('breathe'); this.emit('inhale', { point: m.clone() }); }
   // How far into the breath in he is, and how hard the wind blows toward his mouth here (m/s^2).
@@ -99,7 +110,7 @@ export class Beli extends Giant {
   stopBreath() { if (!this.air) return; this.air = null; this.left = BELI.rest[1]; this.emit('breathstop'); }
   go(state) { if (state !== 'breathe') this.stopBreath(); super.go(state); }
   roam(player, others, dt) { if (this.air) this.tickBreath(player, others, dt); else super.roam(player, others, dt); }
-  tick(player, others, dt = TICK) { if (!this.air) this.left = Math.max(0, this.left - dt); super.tick(player, others, dt); }
+  tick(player, others, dt = TICK) { this.t0 -= dt; this.after = player?.pos.clone() || null; if (!this.air) this.left = Math.max(0, this.left - dt); super.tick(player, others, dt); }
   kill() { this.stopBreath(); super.kill(); }
 
   // --- body ------------------------------------------------------------------------------------------
@@ -133,20 +144,20 @@ export function drawIn(game) {
 // His mouth is wide open while he breathes in, and whoever gets to it is gone. What he blows takes a heart and carries her off with it, once a breath, and there's no ice round her after. Mike never wants to be hit while she's stunned.
 export function breathed(game, t) {
   const p = game.player, a = t.air; if (!a || p.safe || !p.canStun || p.helpless) return false;
-  if (a.stage === 'in') { const m = t.joints.mouth; if (a.t > 0.5 && m.distanceTo(closestOnSegment(m, p.prevPos, p.pos)) < BELI.reach.mouth && !p.attacking) { game.die('eaten', t, 'bitten'); return true; } return false; }
+  if (a.stage === 'in') { const m = t.joints.mouth; if (a.t > BELI.breath.eats && m.distanceTo(closestOnSegment(m, p.prevPos, p.pos)) < BELI.reach.mouth && !p.attacking) { game.die('eaten', t, 'bitten'); return true; } return false; }
   if (a.hit || !t.inBreath(p.pos)) return false; a.hit = true; game.knock('breath', t, flat(a.way).lengthSq() > 0.01 ? flat(a.way) : t.forward); p.vel.copy(a.way).multiplyScalar(BELI.breath.throws).setY(Math.max(6, p.vel.y)); return true;
 }
-// One slash on a piece of his armor. The first cracks it all over, the next breaks it off. Either way it throws her back off him, so every slash is another way in. True if there was armor there.
+// One slash on his armor. His helmet hangs down over his neck and is one thing wherever it's hit, the neck included: the first slash cracks all of it, the next breaks it off. An arm's or a leg's goes at once. Every one throws her back off him, so it's another way in. True if there was armor there.
 export function hitPlate(game, t, part, point, more = false) {
-  const helm = /^helm/.test(part); if (helm ? t.off[part] || !t.helmet : !t.armor[part]) return false; const p = game.player, n = t.worn[part] = (t.worn[part] || 0) + 1, broken = n >= t.plates; t.alert = 100;
-  if (broken) { if (!helm) t.breakArmor(part); else { t.off[part] = true; t.shed(); if (t.off.helmF && t.off.helmB) t.helmet = false; } } t.contact = GIANT.chipGap; t.jolted = 0.5; p.earnRunes();
-  game.emit('plate', { more, part, broken, off: helm && !t.helmet, giant: t, point: point.clone(), dir: dir(p.slashVel || p.vel), points: broken && !game.swing?.sent ? game.payCut(point, t) : 0 });
+  const helm = /^(helm|neck)/.test(part); if (helm ? !t.helmet : !t.armor[part]) return false; const p = game.player, list = helm ? ['helmF', 'helmB'] : [part], n = (t.worn[list[0]] || 0) + 1, broken = n >= BELI.hits[helm ? 'helm' : 'limb']; for (const k of list) t.worn[k] = n; t.alert = 100;
+  if (broken) { if (!helm) t.breakArmor(part); else { t.off.helmF = t.off.helmB = true; t.helmet = false; t.shed(); } } t.contact = GIANT.chipGap; t.jolted = 0.5; p.earnRunes();
+  game.emit('plate', { more, part: helm ? 'helm' : part, broken, off: helm && broken, giant: t, point: point.clone(), dir: dir(p.slashVel || p.vel), points: broken && !game.swing?.sent ? game.payCut(point, t) : 0 });
   if (!more && !game.swing?.sent) { (game.swing.ended ||= new Set()).add(t); const T = BELI.throws, v = Math.min(p.speed, T.top), way = flat(p.pos.clone().sub(helm ? t.joints.headTop : t.joints.chest)), out = way.lengthSq() > 0.5 ? dir(way) : t.forward.clone().negate(); p.rebound(out.multiplyScalar(T.out[0] + T.out[1] * v).setY(T.up[0] + T.up[1] * v), T.slack); }
   return true;
 }
-// A slash on him anywhere but his neck.
+// A slash on him anywhere but his bare neck.
 export function cutBeli(game, t, part, more) {
-  const p = game.player, s = part.slice(-1), at = t.point(part, p.pos); if (/^helm/.test(part)) return hitPlate(game, t, part, at, more);
+  const p = game.player, s = part.slice(-1), at = t.point(part, p.pos); if (/^(helm|neck)/.test(part)) return hitPlate(game, t, part, at, more);
   if (/^fore/.test(part)) { if (hitPlate(game, t, 'arm' + s, at, more)) return true; t.hurtHand(s); p.earnRunes(); game.emit('evade', { more, points: game.payCut(at, t), giant: t, point: t.point('wrist' + s), dir: dir(p.slashVel || p.vel) }); return true; }
   if (hitPlate(game, t, 'leg' + s, at, more)) return true; if (!t.hurtKnee(s)) return false; p.earnRunes(); game.emit('knee', { more, side: s, both: false, again: false, points: game.payCut(at, t), giant: t, point: t.point('ankle' + s), dir: dir(p.slashVel || p.vel) }); return true;
 }

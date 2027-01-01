@@ -369,7 +369,7 @@ export class Game {
     const hit = /^wrist/.test(part) ? [part] : heels.filter((k) => this.take(t, k)); if (!hit.length) { if (t.rides) t.contact = 0; return; } t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
     if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(t.point(part)); // the axes go through whatever broke
     if (t.stone && crackChest(this, t, this.swing.sent ? 'sent' : null)) return; // the first hit on his chest breaks it open, and the next one is into his heart
-    if (t.king && part !== 'neckSpot') { for (const k of hit) cutBeli(this, t, k, more || k !== hit[0]); return; }
+    if (t.king && (part !== 'neckSpot' || t.helmet)) { for (const k of hit) cutBeli(this, t, k, more || k !== hit[0]); return; }
     if (part === 'drum') return this.breakDrum(t, more);
     if (/^wrist/.test(part)) return this.cutHand(t, part.slice(5), more);
     if (part === 'neckSpot' && this.settle(t) && t.coverSide) return this.cutHand(t, t.coverSide, more); // his hand is in the way
@@ -383,7 +383,7 @@ export class Game {
   }
   // Something she sent back gets to him: the same as a slash there, however far she is.
   sentCut(t, part, way, from = null, nth = 1) {
-    if (t.dead || t.stone && crackChest(this, t, 'sent')) return; if (t.warded) { const { swing } = this; this.swing = { sent: true, from: this.time }; this.clang(t, t.point(part, this.player.pos)); this.swing = swing; return; } if (part === 'neckSpot' || part === 'eyes') { t.returned = 'home'; t.sender = t === from; t.sentWay = way; t.nth = nth; return this.killGiant(t, 0, 0, false, nth > 1); }
+    if (t.dead || t.stone && crackChest(this, t, 'sent')) return; if (t.warded) { const { swing } = this; this.swing = { sent: true, from: this.time }; this.clang(t, t.point(part, this.player.pos)); this.swing = swing; return; } if ((part === 'neckSpot' || part === 'eyes') && !(t.king && t.helmet)) { t.returned = 'home'; t.sender = t === from; t.sentWay = way; t.nth = nth; return this.killGiant(t, 0, 0, false, nth > 1); }
     const { swing, passes } = this; this.swing = { sent: true, from: this.time }; this.passes = []; this.cut(t, part, 0, 0, true); this.swing = swing; this.passes = passes;
   }
   // The laser giant's own beam sweeping over another enemy (`dead`: that always kills), or her spell running into one, the same as a slash there, and whatever it does counts for her. Her blades keep to what they're doing.
@@ -552,7 +552,7 @@ export class Game {
   // A blow takes hearts. With none left she goes down where the blow throws her, see `tick`.
   hurt(n, t) { if (this.hearts <= 0) return; this.hearts = Math.max(0, this.hearts - n); this.emit('hurt', { left: this.hearts, giant: t }); if (!this.hearts) { this.beaten = t; if (this.player.stun) this.player.stun.last = true; } }
   heal(n = HEARTS.kill) { if (this.hearts >= HEARTS.full || this.beaten) return; this.hearts = Math.min(HEARTS.full, this.hearts + n); this.emit('healed', { left: this.hearts }); }
-  knock(kind, t, out) { this.player.knock(kind, out); this.hurt(HEARTS[kind], t); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
+  knock(kind, t, out) { this.player.knock(kind, out); this.hurt(t?.king && BELI.hearts[kind] || HEARTS[kind], t); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // The witch's spells: any swing sends one back at any moment of it, and one that gets to her costs a heart. Mike: "A regular supercharge should parry", "Parries should reward focus".
   checkSpells() {
     const p = this.player; checkBeams(this); for (const t of this.giants) if (t.shards?.length) flyShards(this, t, TICK); for (const t of [...this.giants]) {
