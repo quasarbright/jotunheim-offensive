@@ -9,7 +9,7 @@ import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
 import { flyShards, nextShard, shardDue } from './icicles.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
-import { bury, wake } from './graves.js';
+import { bury, wake, wanted } from './graves.js';
 import { Wolf } from './wolf.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
@@ -122,7 +122,7 @@ export class Game {
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
     const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, meet = SMALL[this.meets], most = Math.max(meet ? 1 : 0, HEX.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = meet ? 5 : HEX.every; if (meet === 'dead' && !this.graves.length) this.layDead();
-    this.addWitch(Witch.spot(this.world, this.rand, this.player.pos, this.look), meet || this.nextSister());
+    const who = meet || this.nextSister(), dead = who === 'dead' && wanted(this.graves, 9).find((g) => g.what !== 'grand'), p = this.player.pos; this.addWitch(dead ? COVEN.dead.beside(this.world, this.rand, dead.at, p) : Witch.spot(this.world, this.rand, p, this.look), who); // the one who raises the dead comes straight to them
   }
   // The three of them take turns, the one with the ice tracker first. The one who raises the dead is passed over while there's nobody to raise.
   nextSister() { for (;;) { const k = SISTERS[this.sisters = ((this.sisters ?? -1) + 1) % SISTERS.length]; if (k !== 'dead' || this.graves.some((g) => !g.up && g.what !== 'grand')) return k; }
