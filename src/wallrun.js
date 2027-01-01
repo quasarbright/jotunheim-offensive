@@ -150,21 +150,18 @@ export function tickWallRun(p) {
     if (goOn(p)) { p.grazing = true; return false; } stepOver(p); const t = touch(p); if (!t) { drawIn(p); return false; }
     p.grazing = graze(p, t); if (p.grazing) return false;
     const from = p.speedXZ > R.start ? dir(flat(p.vel)) : null, v = flat(p.vel), into = Math.max(0, -v.dot(t.n)), own = rising(p), want = wish(p), to = !towed(p) && !t.hit.giant && own < R.hop && v.length() >= R.start ? steering(p, t.n) : null, along = to && to.dot(v) > -R.stop ? to.multiplyScalar(v.length()) : v.clone().addScaledVector(t.n, -v.dot(t.n)), a = along.length();
-    // Up it if you hit it head-on, or if you're rising faster than you're moving along it, whatever sent you up. Along it otherwise.
-    const lifted = above(p) && !t.hit.giant, up = (!want ? own >= R.hop || lifted : want.dot(t.n) < -0.5) && (lifted || own > -Math.max(2, into * R.slide.tilt)) && (into > a * (towed(p) || t.hit.giant || a < R.start ? R.steep : R.straight) || own >= R.climbs && own > a * R.steep);
-    let again = false; const same = p.wallUsed && p.wallUsed.n.dot(t.n) > 0.9 ? p.wallUsed : null;
-    if (up) {
-      // The hit itself throws you up once, until you land, hook on or use another wall. After that you only climb with the speed you bring, and it fades faster than in the air, so climbing again is never a free way up.
-      again = !!(same && same.up); if (again && own < R.climbs) return false;
-      // Reeling in keeps more of your speed: the cable turns it up the wall instead of stopping you dead.
-      const hit = again ? 0 : towed(p) ? clamp(Math.max(own, 0) * 0.8 + into * R.towLift + 3, R.hop, R.towClimb) : clamp(Math.max(own, 0) * 0.6 + into * R.lift + R.hop, R.hop, R.climb);
-      const all = again || own < R.climbs ? 0 : Math.min(Math.hypot(v.length(), own) * R.carry, R.most); p.vel.set(0, Math.max(own, hit, all) + p.vel.y - own, 0);
-    } else {
-      if (a < (towed(p) ? R.start : R.along)) return false;
-      if (towed(p) && want && want.dot(along) < -0.5 * a) return false; // hauled back past where you're steering, your legs only run along (see skim)
-      const vy = p.vel.y; // you keep what you came up with, once per wall, and a level start gets a little hop
-      p.vel.copy(dir(along)).multiplyScalar(Math.min(Math.hypot(v.length(), Math.min(0, p.vel.y) * R.fall) * R.keep, LIMIT.horizontal)).setY(same ? Math.min(vy, 0) : vy > -2 ? Math.max(vy, R.pop) : vy);
-    }
+    // She sets off the way she was really going over the wall: what goes along it and what goes up. Hitting it head-on turns what went into it upward, more the squarer she hits it, so there's no point where a run becomes a climb.
+    const lifted = above(p) && !t.hit.giant, square = ratio(into / Math.max(a, 0.01), ...(towed(p) || t.hit.giant || a < R.start ? R.square.soon : R.square.late)), faces = want ? ratio(-want.dot(t.n), ...R.square.key) : own >= R.hop || lifted ? 1 : 0;
+    const turned = own > -Math.max(2, into * R.slide.tilt) ? faces * smooth(square) : 0, same = p.wallUsed && p.wallUsed.n.dot(t.n) > 0.9 ? p.wallUsed : null, rise = Math.max(own, 0) + turned * into, tilt = Math.atan2(rise, t.hit.giant ? a * (1 - turned) : a), up = Math.sin(tilt) > R.face.climb;
+    if (!(faces && (turned > 0.5 || own >= R.climbs && own > a)) && a < (towed(p) ? R.start : R.along)) return false;
+    if (towed(p) && want && tilt < 0.5 && want.dot(along) < -0.5 * a) return false; // hauled back past where you're steering, your legs only run along (see skim)
+    // The hit itself throws you up once, until you land, hook on or use another wall. After that you only climb with the speed you bring, so climbing again is never a free way up.
+    const again = !!(up && same && same.up); if (again && own < R.climbs) return false;
+    const all = Math.hypot(v.length(), own), level = Math.min(Math.hypot(v.length(), own > 0 ? own : own * R.fall) * R.keep, LIMIT.horizontal); // along it she keeps nearly all her speed
+    // Up it the hit gives some and takes some. Reeling in keeps more: the cable turns it up the wall instead of stopping you dead.
+    const hit = again ? 0 : towed(p) ? clamp(Math.max(own, 0) * 0.8 + into * R.towLift + 3, R.hop, R.towClimb) : clamp(Math.max(own, 0) * 0.6 + into * R.lift + R.hop, R.hop, R.climb), climb = Math.max(own, hit, again || own < R.climbs ? 0 : Math.min(all * R.carry, R.most));
+    const s0 = lerp(level, climb, turned || own >= R.climbs ? smooth(ratio(Math.sin(tilt), 0.5, 1)) : 0), vy = own <= 0 && !turned ? own : s0 * Math.sin(tilt), shove = p.vel.y - own;
+    p.vel.copy(a > 0.01 ? dir(along) : V()).multiplyScalar(s0 * Math.cos(tilt)).setY((vy > -2 ? Math.max(vy, R.pop) : vy) + shove); // a level start gets a little hop
     const heading = up ? t.n.clone().negate() : dir(along);
     const had = p.speedXZ, more = up ? 0 : Math.max(R.least, had + R.boost * (1 - ratio(had, ...R.fades)));
     w = p.wallRun = { gone: up && same && p.time - same.at < R.gone && !towed(p) ? same.gone : 0, from: towed(p) || t.hit.giant ? null : from, more, kind: up ? 'up' : 'side', again, loose: !want, n: t.n, into, t: 0, steps: 0.5, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; if (p.wallSlide && !up) w.steps = w.side > 0 ? 0 : 1; /* out of a slide the first step starts from the legs' place in it */ // side 1: the wall is on your right
@@ -188,28 +185,32 @@ export function tickWallRun(p) {
   }
   if (w.kind === 'side' && !w.on) meetCorner(p, w);
   // Going up, letting go of the key or pulling back doesn't drop you at once, so there's time to press Space for a backflip.
-  const n = dir(flat(hit.normal)), going = w.kind === 'up' && (want ? want.dot(n) > R.away : !w.loose); w.let = going ? (w.let || 0) + TICK : 0;
-  if (w.free > 0) w.free -= TICK; else if (going ? w.let > R.stick : want ? (w.kind === 'side' ? steersOff(want, n, body) : want.dot(n) > R.away) : !w.loose) { leave(p); return false; }
+  const n = dir(flat(hit.normal)), slip = lerp(R.hold, R.away, smooth(ratio(w.way ? w.way.y : +(w.kind === 'up'), 0.6, 0.95))), going = w.kind === 'up' && (want ? want.dot(n) > slip : !w.loose); w.let = going ? (w.let || 0) + TICK : 0; // the steeper she runs, the less she may steer off it
+  if (w.free > 0) w.free -= TICK; else if (going ? w.let > R.stick : want ? (w.kind === 'side' ? steersOff(want, n, body) : want.dot(n) > slip) : !w.loose) { leave(p); return false; }
   if (!want && passed(p, w).length) { used(p, w); p.wallRun = null; p.emit('wallend'); return false; } // no key held, you stop at your hook
   w.n = n; const go = runOn(p, w, want, tow, ahead, n); if (go !== null) return go;
   if (hit.normal.y < 0 && !w.on && p.vel.y > 0) p.vel.addScaledVector(n, -hit.normal.y / Math.sqrt(1 - hit.normal.y ** 2) * p.vel.y); // a wall that leans out over her doesn't wear her down
   const at = hit.point.clone().addScaledVector(n, R.gap), k = lerpPerFrame(0.25, TICK); p.pos.x = lerp(p.pos.x, at.x, k); p.pos.z = lerp(p.pos.z, at.z, k); ride(p, w, hit);
   const was = Math.floor(w.steps); if (!w.braking) w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
-  p.face(w.heading, 12); p.wallNormal = n;
+  { const e = Math.max(0, w.way ? w.way.y : 0), to = flat(w.way || w.heading).addScaledVector(n, -e * smooth(e / 0.5)); p.face(to.lengthSq() > 1e-4 ? dir(to) : w.heading, 12); } p.wallNormal = n; // from along the wall round to the wall itself, as smoothly as she bends
   return true;
 }
 // One run, any way over the wall. `turn` is her way as an angle on it: 0 along `r`, a quarter turn straight up. She steers by turning it, and keeps her speed all the way round.
 // `kind` only says which it is more like now: 'up' above about 60 degrees, or 'side'. `heading` is the way along it, or into it going up.
 const slope = (p) => { const a = Math.asin(clamp(p.input.look.y, -1, 1)), B = R.bend, k = Math.max(0, Math.abs(a) - B.none) * B.more; return Math.sign(a) * Math.min(B.most, k); };
 const between = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-// Facing the wall, the keys are ways over it: up, to either side, or between. Looking along it, forward goes along, and up or down as far as she looks up or down.
-function facing(p, w, n) { const at = -dir(flat(p.input.look)).dot(n), held = w.facing || w.kind === 'up', on = at > (held ? R.face.off : R.face.on); w.facing = on && (held || w.t > R.face.wait); return w.facing; }
+// Where the keys and her look send her over the wall, as an angle on it, or null when they say nothing. Forward goes along the wall when she looks along it and straight up when she faces it, and bends from one to the other as she turns. Looking up or down bends it too. The side keys add their own way, so facing the wall they run her along it, and with forward between.
+// Mike: "we should be more fluid and basically just allow 360-degree wall run".
+function steer(p, w, n, r) {
+  const { x, y } = p.input, l = dir(flat(p.input.look)), s = l.dot(r), into = clamp01(-l.dot(n)), pitch = w.on ? 0 : slope(p), sure = w.kind === 'up' ? 1 : ratio(w.t, ...R.bend.sure), high = y > 0 ? pitch + (Math.PI / 2 - pitch) * sure * into ** (w.on ? 2 : R.bend.into) : 0; // a giant's body is round, so there a little off still counts as facing it
+  const along = (y > 0 ? Math.sign(s) * Math.cos(high) : y * s) + x * rightOf(l).dot(r), up = y > 0 ? Math.sin(high) : 0; return Math.hypot(along, up) > R.bend.says ? Math.atan2(up, along) : null;
+}
 // Hooked and reeling, the rope does to her on a wall exactly what it does in the air (player.js: `roped`), and what's left of that along the wall is her way. Her legs only add to it: up to the speed of a run, the way she steers, and never against the rope.
 // Mike: "hook should have the same physics during wallrun. it's just that wallrun adds velocity". On a giant's body she still runs by `R.tow`.
 export const onRope = (p) => !!p.wallRun && !p.wallRun.on && towed(p);
 function runRoped(p, w, want, r, n, tow) {
-  p.vel.addScaledVector(n, -p.vel.dot(n)); const face = facing(p, w, n), v = Math.hypot(p.vel.dot(r), p.vel.y), turn = Math.atan2(p.vel.y, p.vel.dot(r)), side = want ? want.dot(r) : 0, before = w.turn ?? turn;
-  const to = !want ? null : face ? (want.dot(n) <= R.away || p.input.y >= 0 ? Math.atan2(Math.max(0, p.input.y), p.input.x) : null) : Math.abs(side) > R.face.along ? (side > 0 ? slope(p) : Math.PI - slope(p)) : w.kind === 'up' ? Math.PI / 2 : null;
+  p.vel.addScaledVector(n, -p.vel.dot(n)); const v = Math.hypot(p.vel.dot(r), p.vel.y), turn = Math.atan2(p.vel.y, p.vel.dot(r)), side = want ? want.dot(r) : 0, before = w.turn ?? turn;
+  const to = want && (want.dot(n) <= R.away || p.input.y >= 0) ? steer(p, w, n, r) : null;
   if (to !== null && !w.swung) { const d = r.clone().multiplyScalar(Math.cos(to)).setY(Math.sin(to)), most = Math.max(R.least, w.more), more = clamp((most - p.vel.dot(d)) / 4, 0, 1) * clamp01(1 + 4 * d.dot(tow)); p.vel.addScaledVector(d, R.gain * more * TICK); }
   // Turned round by the rope, not by her feet: the camera comes round with her, and she leans into it.
   const by = between(turn - before), quick = v > R.start && Math.abs(by) > R.round.turns * TICK; w.turn = turn; if (quick) { if (!w.swing) { w.swing = { side: Math.sign(by), done: 0 }; p.emit('wallswing'); } w.swing.done += Math.abs(by); w.swing.calm = 0; } else if (w.swing && (w.swing.calm += TICK) > 0.15) w.swing = null;
@@ -227,21 +228,22 @@ function runOn(p, w, want, tow, ahead, n) {
   else {
     w.swing = null; w.turned = false; w.swung = false; w.turn = w.first = undefined;
     // She never turns round on the spot: pressing back brakes her, and only from a near stop can she go the other way.
-    const side = want ? want.dot(r) : 0, way = Math.sign(along) || 1, face = facing(p, w, n), back = w.kind === 'side' && !!want && side * way < -0.5 && (!face || !tow && !w.on && p.input.y <= 0); if (Math.abs(along) > 0.3 * v) w.gone = way; if (!back) { w.keys = keys; w.back = 0; if (!(w.free > 0)) w.hauled = false; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
+    // `to`: the way she steers, `back`: how high that is when it's back the way she came.
+    const way = Math.sign(along) || 1, to = want && (want.dot(n) <= R.away || p.input.y >= 0) ? steer(p, w, n, r) : null; if (Math.abs(along) > 0.3 * v) w.gone = way;
+    const back = w.kind === 'side' && to !== null && Math.cos(to) * way < -0.5 && Math.abs(Math.sin(to)) < R.bend.back[0] && (!tow || w.on || Math.abs(want.dot(r)) > 0.5); if (!(w.free > 0) && !(to !== null && Math.cos(to) * way < -0.1)) w.hauled = false; if (!back) { w.keys = keys; w.back = 0; } else { w.back += TICK; if (w.keys !== keys) w.back = Math.max(w.back, R.brake.look); }
     w.braking = back && !w.hauled && w.back >= R.brake.look; if (w.braking) w.more = 0; if (v >= w.more) w.more = 0; if (back && tow && !w.hauled) { leave(p); return false; }
     // Where she steers: `aim` as an angle, or null when she just runs on in an arc.
-    let aim = null; const up = w.kind === 'up';
-    if (want && !w.braking && !w.hauled) {
-      if (face) { if (want.dot(n) <= R.away || p.input.y >= 0) aim = Math.atan2(Math.max(0, p.input.y), p.input.x); }
-      else if (p.input.y > 0 && Math.abs(side) > R.face.along) { const a = w.on ? 0 : slope(p); if (a || w.bent || up) aim = side > 0 ? a : Math.PI - a; }
-      else if (up) aim = Math.PI / 2;
-    } else if (up && want && !w.on && w.hauled) aim = turn;
-    // Up is as far round as the keys take her. Only a rope swings her on to the other way. Mike: "without using a grapple".
-    if (aim !== null && !w.on && Math.cos(aim) * (w.gone || 0) < -0.01) aim = up || Math.sin(aim) > 0.01 ? Math.PI / 2 : null;
-    if (aim !== null && !up && !w.facing && Math.abs(between(aim - turn)) > 2) aim = null; // not round on the spot
-    if (aim !== null && !w.bent && !up && !w.facing) { const now = Math.asin(clamp(p.vel.y / Math.max(1, v), -1, 1)), asks = Math.asin(Math.sin(aim)); if (asks > 0 ? now > asks : now < asks) aim = null; } // already steeper than she asks for
+    let aim = null; const up = w.kind === 'up', now = Math.asin(clamp(p.vel.y / Math.max(1, v), -1, 1));
+    if (to !== null && !w.braking && !w.hauled) aim = to; else if (up && want && !w.on && w.hauled) aim = turn;
+    // Without a rope the keys never take her back the way she came (Mike: "without using a grapple"). Steering back and steeply up turns her up, the steeper the more. Steering back and nearly level never does: she runs on as she was going, and then it brakes her.
+    if (aim !== null && !w.on && to !== null && Math.cos(aim) * (w.gone || 0) < -0.01) {
+      const high = Math.asin(Math.sin(aim)), [least, most] = R.bend.back.map(Math.asin), up_ = lerp(high, Math.PI / 2, smooth(ratio(high, least, most)));
+      if (high < least) aim = null; else { const e = Math.max(up_, now); aim = w.gone > 0 ? e : Math.PI - e; }
+    }
+    if (aim !== null && Math.abs(between(aim - turn)) > 2) aim = Math.sin(aim) > 0.5 && p.vel.y > 0 ? Math.PI / 2 : null; // not round on the spot
+    if (aim !== null && !w.bent && !up) { const asks = Math.asin(Math.sin(aim)); if (Math.abs(asks) < R.bend.still || (asks > 0 ? now > asks : now < asks)) aim = null; } // already steeper than she asks for, and the arc brings her down to it
     if (aim !== null && (!up || want || tow)) {
-      const off = between(aim - turn), a = turn + clamp(off, -1, 1) * Math.min(1, R.bend.turn * TICK / Math.max(Math.min(1, Math.abs(off)), 0.25)), level = Math.abs(Math.sin(aim)) < 0.02 && Math.abs(off) < 0.05; w.bent = !level || w.facing;
+      const off = between(aim - turn), a = turn + clamp(off, -1, 1) * Math.min(1, R.bend.turn * TICK / Math.max(Math.min(1, Math.abs(off)), 0.25)), level = Math.abs(Math.sin(aim)) < 0.02 && Math.abs(off) < 0.05; w.bent = !level;
       // Up is slower than along, by `slow`, and she has it all back when she levels out. A hook takes that away.
       const k0 = w.k ?? 1, k = k0 + clamp((tow ? 1 : 1 - R.face.slow * Math.max(0, Math.sin(a))) - k0, -R.face.ease * TICK, R.face.ease * TICK); let s = v / k0; w.k = k;
       s = s < Math.max(w.more, R.least) && !(tow && ahead < 0) ? Math.min(Math.max(w.more, R.least), s + R.gain * TICK) : s > R.least ? s * perFrame(R.drag, TICK) : s; if (s * k < R.towTop || pull < 0) s += pull * TICK / k; set(a, Math.max(0, s * k));
@@ -419,5 +421,7 @@ function carry(p, w) {
   const by = o.giant.toWorld(o.bone, o.spot).sub(o.from); if (by.length() > R.body.throw * TICK) { w.on = null; return; } // it moved too fast to hold on to
   p.pos.add(by); w.drift = by.divideScalar(TICK);
 }
+// How much of a climb a run is, for the camera: 0 along the wall, 1 nearly straight up it.
+export const steepRun = (w) => (w ? (w.way ? smooth(ratio(w.way.y, 0.4, 0.95)) : +(w.kind === 'up')) : 0);
 // How much the picture should tip: toward 1 with the wall on your right, -1 on your left.
-export const wallLean = (p) => (p.wallRun && p.wallRun.kind === 'side' ? p.wallRun.side * clamp01(p.wallRun.t / 0.15) : 0);
+export const wallLean = (p) => { const w = p.wallRun; return w ? w.side * clamp01(w.t / 0.15) * (1 - steepRun(w)) : 0; };
