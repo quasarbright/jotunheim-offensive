@@ -1,6 +1,6 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, CROWD, capOf, nextIn, wild } from './config.js';
+import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, CROWD, STONE, capOf, nextIn, wild } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
@@ -177,7 +177,12 @@ export class Game {
   // Hrungnir's kin. `look`: the Mountain or the Runestone, either one as it comes. Only the looks differ.
   addStone(pos, yaw = 0, look = LOOKED[this.meets] || (this.rand() < 0.5 ? 'crag' : 'slab')) { const t = new Stone(this.city, pos, yaw, this.rand, look); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Whether the next one up is made of stone: so far only with `?meet=stone` (either look) or `?meet=mountain` and `?meet=runestone`, and then every other one is.
-  stoneNext() { return (this.meets === 'stone' || !!LOOKED[this.meets]) && !((this.stones = (this.stones ?? -1) + 1) % 2); }
+  // Now and then one of those who come up is stone: the last of the new ones you meet, and never in the same moments as another you've never met. Dealt out evenly, like the warriors.
+  stoneNext() {
+    if (this.meets === 'stone' || LOOKED[this.meets]) return !((this.stones = (this.stones ?? -1) + 1) % 2); if (this.meets) return false;
+    const now = STONE.come.filter(([k]) => k <= this.kills).pop(), known = this.known ||= new Set(); for (const t of this.giants) { const kind = t.constructor.name + (t.warrior ? 'W' : ''); if (!known.has(kind)) { known.add(kind); this.newAt = this.time; } }
+    if (!now[1]) return false; this.stonesDue = Math.min(1, (this.stonesDue ?? 1) + now[1]); if (this.stonesDue < 1 - 1e-6 || this.time < (this.newAt || 0) + STONE.apart || this.giants.filter((t) => t.stone && !t.dead).length >= now[2]) return false; this.stonesDue = 0; return true;
+  }
   addGiant(pos, yaw = 0, warrior = false) { const t = new Giant(this.city, pos, yaw, this.rand, warrior, this.made = (this.made || 0) + 1); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
 
   // --- cuts ---------------------------------------------------------------------------------------
