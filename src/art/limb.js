@@ -37,38 +37,40 @@ function outline(cut, n) {
   const rim = [...half(flat), ...half(flat.reverse())]; if (rim.length < 3) return null; return { rim, center: rim.reduce((s, q) => s.add(q.at), V()).divideScalar(rim.length), middle: rim.reduce((s, q) => s.add(q.rest), V()).divideScalar(rim.length) };
 }
 // Where every corner of a body with bones is right now, in the world: how high each is over a plane (`high`), and the spot itself (`at`).
-function standing(mesh, n, w) {
+export function standing(mesh, n, w) {
   mesh.updateMatrixWorld(true); mesh.skeleton.update(); const g = mesh.geometry, P = g.attributes.position.array, I = g.attributes.skinIndex, W = g.attributes.skinWeight, count = g.attributes.position.count, bones = mesh.skeleton.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, mesh.skeleton.boneInverses[i])), M = new THREE.Matrix4(), high = new Float32Array(count);
   const world = mesh.matrixWorld, bind = mesh.bindMatrix, back = mesh.bindMatrixInverse, all = bones.map((b) => M.clone().multiplyMatrices(world, back).multiply(b).multiply(bind).elements), rows = all.map((e) => [e[0] * n.x + e[1] * n.y + e[2] * n.z, e[4] * n.x + e[5] * n.y + e[6] * n.z, e[8] * n.x + e[9] * n.y + e[10] * n.z, e[12] * n.x + e[13] * n.y + e[14] * n.z]); // how high over the plane a spot is, bone by bone
   const ia = I.array, wa = W.array, unit = W.normalized ? 1 / (wa instanceof Uint8Array ? 255 : 65535) : 1; for (let i = 0; i < count; i++) { let h = 0; for (let k = 0; k < 4; k++) { const q = wa[i * 4 + k] * unit; if (q) { const r = rows[ia[i * 4 + k]]; h += q * (r[0] * P[i * 3] + r[1] * P[i * 3 + 1] + r[2] * P[i * 3 + 2] + r[3]); } } high[i] = h - w; }
   const at = (i, o = V()) => { o.set(0, 0, 0); for (let k = 0; k < 4; k++) { const q = wa[i * 4 + k] * unit; if (q) { const e = all[ia[i * 4 + k]], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; o.x += q * (e[0] * x + e[4] * y + e[8] * z + e[12]); o.y += q * (e[1] * x + e[5] * y + e[9] * z + e[13]); o.z += q * (e[2] * x + e[6] * y + e[10] * z + e[14]); } } return o; };
-  return { P, count, high, at };
+  return { P, count, high, at, bone: (i) => ia[i * 4] };
 }
 // What the plane goes through, a list of spots for each part of it.
-function loops(mesh, n, w) {
-  const { count, high, at } = standing(mesh, n, w);
+function loops(mesh, n, w, now = standing(mesh, n, w)) {
+  const { count, high, at, bone } = now;
   const id = new Map(), up = [], find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, spots = [], name = (p) => { const k = `${Math.round(p.x * 200)},${Math.round(p.y * 200)},${Math.round(p.z * 200)}`; if (!id.has(k)) { id.set(k, up.length); up.push(up.length); } return id.get(k); };
-  for (let i = 0; i < count; i += 3) { const a = high[i] > 0, b = high[i + 1] > 0, c = high[i + 2] > 0; if (a === b && b === c) continue; const v = [at(i), at(i + 1), at(i + 2)], two = []; for (let j = 0; j < 3; j++) { const k = (j + 1) % 3, h = high[i + j], l = high[i + k]; if (h > 0 !== l > 0) two.push(v[j].clone().lerp(v[k], h / (h - l))); } const [x, y] = two.map(name); up[find(x)] = find(y); two.forEach((p, k) => spots.push({ at: p, rest: p, k: k ? y : x })); }
+  for (let i = 0; i < count; i += 3) { const a = high[i] > 0, b = high[i + 1] > 0, c = high[i + 2] > 0; if (a === b && b === c) continue; const v = [at(i), at(i + 1), at(i + 2)], two = []; for (let j = 0; j < 3; j++) { const k = (j + 1) % 3, h = high[i + j], l = high[i + k]; if (h > 0 !== l > 0) two.push(v[j].clone().lerp(v[k], h / (h - l))); } const [x, y] = two.map(name); up[find(x)] = find(y); two.forEach((p, k) => spots.push({ at: p, rest: p, k: k ? y : x, bone: mesh.skeleton.bones[bone(i)].name })); }
   const parts = new Map(); for (const q of spots) { const k = find(q.k); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(q); }
   return [...parts.values()];
 }
 // The faces of a cut right through a whole body as it stands now, in the world: one for each part the plane goes through (the middle of her, a sleeve, a braid), and not the parts inside another one.
 // Only the triangles the blade really meets are worked out, so it costs a millisecond or two whatever the body.
 // `meshes`: one, or all those that make up the body.
-export function through(meshes, n, w) {
-  const outs = [meshes].flat().flatMap((mesh) => loops(mesh, n, w)).map((q) => outline(q, n)).filter(Boolean).map((o) => ({ ...o, size: Math.max(...o.rim.map((q) => q.at.distanceTo(o.center))) })).filter((o) => o.size > 0.06).sort((a, b) => b.size - a.size), kept = [];
+export function through(meshes, n, w, now = []) {
+  const outs = [meshes].flat().flatMap((mesh, i) => loops(mesh, n, w, now[i])).map((q) => { const o = outline(q, n); return o && { ...o, bone: q[0].bone }; }).filter(Boolean).map((o) => ({ ...o, size: Math.max(...o.rim.map((q) => q.at.distanceTo(o.center))) })).filter((o) => o.size > 0.06).sort((a, b) => b.size - a.size), kept = [];
   const inside = (p, o) => o.rim.every((q, i) => o.rim[(i + 1) % o.rim.length].at.clone().sub(q.at).cross(p.clone().sub(q.at)).dot(n) >= -1e-4); for (const o of outs) if (!kept.some((k) => inside(o.center, k))) kept.push(o);
-  return kept.map((o) => ({ face: face(o.rim.map((q) => q.at), o.center), at: o.center, size: o.size }));
+  return kept.map((o) => ({ face: face(o.rim.map((q) => q.at), o.center), at: o.center, size: o.size, bone: o.bone }));
 }
 // Both sides of that cut as solid pieces with no bones left in them, just as the body stands now: the side the plane faces, then the other. Null where there's nothing.
-export function halves(mesh, n, w) {
-  const { count, high, at } = standing(mesh, n, w), K = mesh.geometry.attributes.color.array, sides = [0, 1].map(() => ({ pos: new Float32Array(count * 6), col: new Float32Array(count * 6), k: 0 })), o = V(), v = [V(), V(), V()];
+// `piece(bone, side)`: a name for what comes off by itself, like the end of a wing, or null for the half. Those come back in `ends`, by name.
+export function halves(mesh, n, w, piece = null, now = standing(mesh, n, w)) {
+  const { count, high, at, bone } = now, K = mesh.geometry.attributes.color.array, sides = [0, 1].map(() => ({ pos: new Float32Array(count * 6), col: new Float32Array(count * 6), k: 0 })), o = V(), v = [V(), V(), V()], ends = {}, known = {}, where = (i, k) => { if (!piece) return sides[k]; const b = bone(i), c = b * 2 + k; if (!(c in known)) known[c] = piece(mesh.skeleton.bones[b].name, k); const key = known[c]; return key ? ends[key] ||= { pos: [], col: [], k: 0 } : sides[k]; };
   const put = (s, i, q) => { s.pos[s.k] = q.x; s.pos[s.k + 1] = q.y; s.pos[s.k + 2] = q.z; s.col[s.k] = K[i * 3]; s.col[s.k + 1] = K[i * 3 + 1]; s.col[s.k + 2] = K[i * 3 + 2]; s.k += 3; };
   for (let i = 0; i < count; i += 3) {
-    const h = [high[i], high[i + 1], high[i + 2]], up = (h[0] > 0) + (h[1] > 0) + (h[2] > 0); if (up % 3 === 0) { const s = sides[up ? 0 : 1]; for (let j = i; j < i + 3; j++) put(s, i, at(j, o)); continue; }
-    for (let j = 0; j < 3; j++) at(i + j, v[j]); for (const [k, s] of sides.entries()) { const mine = (x) => (k ? x <= 0 : x > 0), out = []; for (let j = 0; j < 3; j++) { const l = (j + 1) % 3; if (mine(h[j])) out.push(v[j]); if (mine(h[j]) !== mine(h[l])) out.push(v[j].clone().lerp(v[l], h[j] / (h[j] - h[l]))); } for (let j = 1; j + 1 < out.length; j++) { put(s, i, out[0]); put(s, i, out[j]); put(s, i, out[j + 1]); } }
+    const h = [high[i], high[i + 1], high[i + 2]], up = (h[0] > 0) + (h[1] > 0) + (h[2] > 0); if (up % 3 === 0) { const s = where(i, up ? 0 : 1); for (let j = i; j < i + 3; j++) put(s, i, at(j, o)); continue; }
+    for (let j = 0; j < 3; j++) at(i + j, v[j]); for (const k of [0, 1]) { const s = where(i, k), mine = (x) => (k ? x <= 0 : x > 0), out = []; for (let j = 0; j < 3; j++) { const l = (j + 1) % 3; if (mine(h[j])) out.push(v[j]); if (mine(h[j]) !== mine(h[l])) out.push(v[j].clone().lerp(v[l], h[j] / (h[j] - h[l]))); } for (let j = 1; j + 1 < out.length; j++) { put(s, i, out[0]); put(s, i, out[j]); put(s, i, out[j + 1]); } }
   }
-  return sides.map(({ pos, col, k }) => { if (!k) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, k), 3)); g.setAttribute('color', new THREE.BufferAttribute(col.slice(0, k), 3)); if (!mesh.material.flatShading) g.computeVertexNormals(); return g; });
+  const fit = (a, k) => (Array.isArray(a) ? new Float32Array(a) : a.slice(0, k)), solid = ({ pos, col, k }) => { if (!k) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(fit(pos, k), 3)); g.setAttribute('color', new THREE.BufferAttribute(fit(col, k), 3)); if (!mesh.material.flatShading) g.computeVertexNormals(); return g; };
+  return Object.assign(sides.map(solid), { ends: Object.fromEntries(Object.entries(ends).map(([k, s]) => [k, solid(s)])) });
 }
 // Everything of `mesh` past the plane that hangs on the bones `mine(index)` says, as it stands right now in the world, with the face it was cut along; and the same face at rest, round `c`, for what's left.
 export function sever(mesh, mine, { c, n }, turn) { // `turn`: the arm's own bone, from rest to the world, so the face stays flat

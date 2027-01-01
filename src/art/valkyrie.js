@@ -1,16 +1,16 @@
 // The ice valkyrie, on her flying ice horse and on foot: her look and her bones. No rules, no moves.
 // The horse stands one unit tall at the withers and faces -z; she's to its scale, and on foot she stands on y = 0.
 // Mike, 12-31: "Dark winged horse looks good". "The horse doesn't need weak spots. The horse is just like a one-hit kill thing, like the small witch." "When she doesn't have her horse, she can just try to charge at you on the ground running."
-// So nothing on the horse glows but its eyes, and what glows on her is what you cut: her neck and her spear arm.
+// And of her: "don't give her any weak spots. Make her a one-shot slice in half kind of character." So nothing on either of them glows but their eyes.
 import { THREE, V, clamp01, dir, lerp, rng } from '../math.js';
 import { Skin } from './body.js';
-import { poly, ice, spotColor } from './look.js';
+import { poly, ice } from './look.js';
 import { GUARD } from './helmet.js';
 import { Rig } from './rig.js';
 import { pipe, table, curve, strand, shard } from './wolf.js';
 
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), mix = (a, b, t) => a.clone().lerp(b, clamp01(t)), TAU = Math.PI * 2, W = { a: 1 }, X = V(1, 0, 0), UP = V(0, 1, 0), SIDES = [-1, 1];
-const GLOW = spotColor('neckSpot', 1), LIT = spotColor('neckSpot', 0.75), EYE = new THREE.Color(1.7, 2.8, 2.9), DARK = C(0x0d1730), ICE = [C(0x5fb0d8), C(0x8fd2ec), C(0xc4eefb), C(0xeefcff)];
+const SKIN = C(0xd3e8f4), SHADE = C(0xa9c8de), EYE = new THREE.Color(1.7, 2.8, 2.9), DARK = C(0x0d1730), ICE = [C(0x5fb0d8), C(0x8fd2ec), C(0xc4eefb), C(0xeefcff)];
 const SPINE = [[0.99, 0.5], [0.98, 0.36], [0.95, 0.12], [0.94, -0.1], [0.96, -0.32], [0.95, -0.46]].map((q) => V(0, ...q)), NECK = [[0.98, -0.4], [1.13, -0.58], [1.25, -0.75]].map((q) => V(0, ...q)), POLL = V(0, 1.29, -0.79);
 const FORE = [[[0.08, 0.88, -0.34], [0.1, 0.7, -0.42], [0.1, 0.62, -0.7], [0.1, 0.44, -0.88], [0.1, 0.38, -0.95]], [[0.08, 0.88, -0.34], [0.1, 0.68, -0.32], [0.1, 0.52, -0.55], [0.1, 0.33, -0.4], [0.1, 0.27, -0.32]]];
 const HIND = [[[0.08, 0.92, 0.36], [0.115, 0.68, 0.4], [0.1, 0.56, 0.71], [0.1, 0.36, 0.92], [0.1, 0.3, 1.01]], [[0.08, 0.92, 0.36], [0.115, 0.66, 0.24], [0.1, 0.44, 0.44], [0.1, 0.24, 0.3], [0.1, 0.17, 0.24]]];
@@ -31,8 +31,8 @@ export function horseBones() {
 export function valkyrie({ flap = 0, only = '', foot = false } = {}) {
   const fur = new Skin(['a']), hard = new Skin(['a']), her = body(foot), rig = new Rig([fur, hard], { ...(foot ? {} : horseBones()), ...her.bones }), s = { fur, hard, rand: rng(11), flap, foot, her, part: (...a) => rig.part(...a) };
   if (!foot && only !== 'wings') horse(HORSE, s); if (only !== 'wings') rider(HER, s); if (!foot && only !== 'rest') for (const k of SIDES) wing(k, HORSE, s);
-  const coat = poly({ side: THREE.DoubleSide, rim: 0.5 }), was = coat.onBeforeCompile, key = coat.customProgramCacheKey(); coat.onBeforeCompile = (s, r) => { was.call(coat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += 0.22 * vColor.rgb;'); }; coat.customProgramCacheKey = () => key + 'wolf';
-  return rig.build([coat, ice()]);
+  const coat = poly({ side: THREE.DoubleSide, rim: 0.5, near: true }), glows = ice(), was = coat.onBeforeCompile, key = coat.customProgramCacheKey(); coat.onBeforeCompile = (s, r) => { was.call(coat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += 0.22 * vColor.rgb;'); }; coat.customProgramCacheKey = () => key + 'valkyrie';
+  coat.userData.near.value = glows.userData.near.value = 3.4; return rig.build([coat, glows]); // half of her flying at the camera melts away before it fills the picture
 }
 
 function horse([, LIGHT, MID, DEEP], { fur, hard, rand, part }) {
@@ -94,13 +94,13 @@ export function body(afoot) {
   return { P, R, grip, legs, arms, bones: B };
 }
 function rider([PALE, LIGHT, MID, DEEP], { fur, hard, rand, foot: afoot, her: { P, R, grip, legs, arms }, part }) {
-  const SKIN = C(0xd3e8f4); part('her', 'her_hips', 'her_chest');
+  part('her', 'her_hips', 'her_chest');
   const ring = (y, w, f, b, n = 14) => ({ w: W, pts: Array.from({ length: n }, (_, i) => { const a = i / n * TAU, c = Math.cos(a); return P(Math.sin(a) * w, y, -c * (c > 0 ? f : b)); }) });
   // Mail to the hips, cut like scales, with a belt.
   hard.loft([ring(-0.05, 0.19, 0.15, 0.16), ring(0.06, 0.165, 0.125, 0.13), ring(0.17, 0.13, 0.1, 0.1), ring(0.3, 0.155, 0.135, 0.11), ring(0.4, 0.17, 0.12, 0.115), ring(0.47, 0.15, 0.085, 0.095), ring(0.51, 0.075, 0.06, 0.065)], (i, k) => mix((i + k) % 2 ? MID : DEEP, LIGHT, i > 2 && k % 7 < 2 ? 0.35 : 0.08));
   hard.loft([ring(0.12, 0.158, 0.124, 0.125), ring(0.13, 0.166, 0.132, 0.132), ring(0.185, 0.152, 0.12, 0.12), ring(0.195, 0.14, 0.108, 0.108)], (i, k) => (k % 2 ? ICE[0] : ICE[2]), { capStart: false, capEnd: false });
   part('her', 'her_chest', 'her_neck');
-  pipe(hard, [P(0, 0.46, 0), P(0, 0.52, 0), P(0, 0.59, -0.01)], () => [S(0.074), S(0.074), S(0.068)], 9, 4, (i, k) => (k % 2 ? GLOW : LIT)); // where hers comes off
+  pipe(hard, [P(0, 0.46, 0), P(0, 0.52, 0), P(0, 0.59, -0.01)], () => [S(0.074), S(0.074), S(0.068)], 9, 4, (i, k) => (k % 2 ? SKIN : SHADE));
   part('her', 'her_chest'); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, o = V(Math.sin(a), 0, -Math.cos(a)); shard(hard, P(o.x * 0.075, 0.475, o.z * 0.065), P(o.x * 0.35, 1, o.z * 0.3).sub(P(0, 0, 0)), S(0.075 + (i % 2) * 0.025), S(0.03), S(0.012), MID, LIGHT, o.clone().cross(UP)); } // broken ice at her collar
   // Her skirt lies over the horse's back in long folds, blown back.
   part('her', 'her_hips'); for (const k of SIDES) for (let i = 0; i < 9; i++) { const a = 0.35 + i * 0.29, o = V(k * Math.sin(a), 0, -Math.cos(a)); strand(fur, R(o.x * 0.15, 0.02, o.z * 0.14), afoot ? V(k * 0.32 * Math.sin(a), -1, 0.25 - Math.cos(a) * 0.25) : V(k * (0.75 + 0.25 * Math.sin(a)), -0.35, 0.5 - Math.cos(a) * 0.5), afoot ? V(k * 0.1, -0.6, 0.8) : V(k * 0.12, -0.75, 0.75), S((afoot ? 0.46 : 0.62) + 0.1 * (i % 2)), S(0.075), S(0.028), afoot ? o : V(k, 0.7, 0), () => mix(MID, i % 2 ? LIGHT : DEEP, 0.35 + rand() * 0.2)); }
@@ -114,7 +114,7 @@ function rider([PALE, LIGHT, MID, DEEP], { fur, hard, rand, foot: afoot, her: { 
   const blade = (t, w, h) => ({ w: W, pts: [on(t).addScaledVector(over, S(w)), on(t).addScaledVector(side, S(h)), on(t).addScaledVector(over, -S(w)), on(t).addScaledVector(side, -S(h))] }); hard.loft([blade(1.7, 0.026, 0.026), blade(1.84, 0.058, 0.026), blade(2.1, 0.046, 0.022), blade(2.62, 0.002, 0.002)], (i, k) => (k % 2 ? ICE[3] : ICE[2])); for (const k of SIDES) shard(hard, on(1.66), over.clone().multiplyScalar(k).addScaledVector(aim, 0.3), S(0.17), S(0.028), S(0.016), ICE[1], ICE[3], side);
   for (let i = 0; i < 6; i++) strand(fur, on(1.58), V(Math.sin(i) * 0.3, Math.cos(i) * 0.3, 1), V(0, 0.05 * (i % 3) - 0.08, 1), S(0.42), S(0.026), S(0.006), V(0, 1, 0.1), () => mix(PALE, LIGHT, rand())); // streamers tied under it
   // Arms: the right one couches the spear and its forearm is bare. The left holds the mane.
-  const arm = (k, sh, el, wr, bare) => { const n = k < 0 ? 'L' : 'R', off = bare ? 'herSpear' : 'her'; part('her', `her_arm${n}`, `her_forearm${n}`); pipe(hard, [sh.clone().add(V(-k * S(0.05), 0, 0)), sh, el], table([[S(0.06), S(0.065), S(0.065)], [S(0.066), S(0.07), S(0.07)], [S(0.046), S(0.048), S(0.048)]]), 8, 6, (i, c) => (c % 2 ? MID : DEEP), { leg: true }); part(off, `her_forearm${n}`); pipe(hard, [el, el.clone().lerp(wr, 0.5), wr], table([[S(0.045), S(0.047), S(0.047)], [S(0.044), S(0.045), S(0.045)], [S(0.032), S(0.034), S(0.034)]]), 8, 5, bare ? (i, c) => (c % 2 ? GLOW : LIT) : (i, c) => (c % 2 ? LIGHT : MID), { leg: true }); part(off, `her_hand${n}`); const h = dir(wr.clone().sub(el)); fur.loft([[-0.01, 0.034], [0.04, 0.045], [0.09, 0.04], [0.12, 0.02]].map(([t, r]) => ({ w: W, pts: Array.from({ length: 6 }, (_, i) => { const x = dir(h.clone().cross(UP)), y = dir(x.clone().cross(h)); return wr.clone().addScaledVector(h, S(t)).addScaledVector(x, Math.sin(i / 6 * TAU) * S(r)).addScaledVector(y, Math.cos(i / 6 * TAU) * S(r)); }) })), () => SKIN);
+  const arm = (k, sh, el, wr, bare) => { const n = k < 0 ? 'L' : 'R', off = bare ? 'herSpear' : 'her'; part('her', `her_arm${n}`, `her_forearm${n}`); pipe(hard, [sh.clone().add(V(-k * S(0.05), 0, 0)), sh, el], table([[S(0.06), S(0.065), S(0.065)], [S(0.066), S(0.07), S(0.07)], [S(0.046), S(0.048), S(0.048)]]), 8, 6, (i, c) => (c % 2 ? MID : DEEP), { leg: true }); part(off, `her_forearm${n}`); pipe(hard, [el, el.clone().lerp(wr, 0.5), wr], table([[S(0.045), S(0.047), S(0.047)], [S(0.044), S(0.045), S(0.045)], [S(0.032), S(0.034), S(0.034)]]), 8, 5, bare ? (i, c) => (c % 2 ? SKIN : SHADE) : (i, c) => (c % 2 ? LIGHT : MID), { leg: true }); part(off, `her_hand${n}`); const h = dir(wr.clone().sub(el)); fur.loft([[-0.01, 0.034], [0.04, 0.045], [0.09, 0.04], [0.12, 0.02]].map(([t, r]) => ({ w: W, pts: Array.from({ length: 6 }, (_, i) => { const x = dir(h.clone().cross(UP)), y = dir(x.clone().cross(h)); return wr.clone().addScaledVector(h, S(t)).addScaledVector(x, Math.sin(i / 6 * TAU) * S(r)).addScaledVector(y, Math.cos(i / 6 * TAU) * S(r)); }) })), () => SKIN);
     part('her', `her_arm${n}`); fur.loft([0.13, 0.115, -0.02].map((r, i) => ({ w: W, pts: Array.from({ length: 6 }, (_, c) => { const a = c / 6 * TAU; return sh.clone().add(V(Math.sin(a) * S(Math.max(0.01, r * 0.8)), S([0.0, 0.05, 0.085][i]), Math.cos(a) * S(Math.max(0.01, r * 0.8)))); }) })), (i, c) => (c % 2 ? LIGHT : MID)); for (let i = 0; i < 3; i++) shard(hard, sh.clone().add(V(k * S(0.03), S(0.05), (i - 1) * S(0.05))), V(k * 0.8, 0.8, 0.5 + i * 0.2), S(0.2 - i * 0.03), S(0.03), S(0.018), ICE[1], ICE[3]); };
   arm(1, ...arms[1], true); arm(-1, ...arms[0], false);
   // Head: a spectacle helmet, like the ones in the old graves: with a crest over the top.
