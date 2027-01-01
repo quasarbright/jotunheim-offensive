@@ -4,6 +4,7 @@ import { Gust } from './art/gust.js';
 import { THREE, V, UP, clamp01, dir, flat, lerp, rng } from './math.js';
 const smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
 import { Hook, HUB, Sparks } from './art/hook.js';
+import { seat, seated } from './art/stick.js';
 import { buildTown } from './art/town.js';
 import { GiantArt } from './art/giant.js';
 import { StarerArt, Stare, Blast, Flare } from './art/starer.js';
@@ -262,7 +263,7 @@ export class View {
       const at = p.pos.clone().add(V(0, -1, 0)), k = Math.min(1.4, e.fall / 26); this.snow.stamp(p.pos, p.pos, 1.6 + k * 0.4, 1, p.pos.y > 2.2); this.wisps.round(at, 8, 1.1, 0.2); if (p.pos.y < 2.2) w.ring(at, 5 * k, 0.4); w.spray(at, k);
     } else if (e.type === 'land' && e.fall > 6) { this.wisps.round(p.pos.clone().add(V(0, -1, 0)), 5, 0.8, 0.16); this.snow.stamp(p.pos, p.pos, Math.min(2.6, 1.1 + e.fall * 0.04), 1, p.pos.y > 2.2); }
     else if (e.type === 'attach') { // the picks bite: ice out of a giant, splinters out of timber, and snow off anything flat
-      const n = e.normal || UP, tones = e.giant || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
+      { const h = p.hooks[e.side], on = h && seated(h); if (on && on !== h) e = { ...e, point: on.target }; } /* where you see it */ const n = e.normal || UP, tones = e.giant || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
       for (let i = 0; i < 11 * w.few; i++) w.chip(e.point.clone().addScaledVector(n, 0.1), n.clone().multiplyScalar(3 + Math.random() * 5).addScaledVector(rand(), 7).add(V(0, 2, 0)), 0.07 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.7 + Math.random() * 0.6 });
       for (let i = 0; i < (n.y > 0.4 ? 9 : 4); i++) this.puffs.add(e.point, n.clone().multiplyScalar(2 + Math.random() * 2).addScaledVector(rand(), 4), { size: 0.08, grow: 0.3, life: 0.45, color: n.y > 0.4 || e.giant ? 0xffffff : 0xe2d3c0, alpha: 0.8, puff: true });
     }
@@ -353,6 +354,7 @@ export class View {
       if (a.roaring > 0.4 && Math.random() < dt * (a.hush ? 7 : 40)) this.wounds.breath(t.point('mouth'), a.face.clone()); if (!t.downAs && a.kneeling === false && (t.state === 'kneel' || (t.state === 'fall' && t.t > 0.55))) { a.kneeling = true; this.wounds.snow(t.point('knee' + t.kneeSide), 16, 1.6); } else if (t.state !== 'kneel' && t.state !== 'fall') a.kneeling = false; if (t.dead && !a.broken && a.rank !== 'melted' && t.deadFor > 0.8 && Math.random() < dt * 10) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.2, grow: 1, life: 1.4, color: 0xf4faff, alpha: 0.6, drag: 0.3, puff: true }); }
       if (t.downAs === 'snow' && t.t > 1.8 && t.t < 3.8 && Math.random() < dt * 60 * this.wounds.few) { const n = ['shoulderL', 'shoulderR', 'headTop', 'chest', 'elbowL', 'elbowR'][Math.floor(Math.random() * 6)], at = t.point(n); if (at.y > 0.5) this.puffs.add(at.add(V(Math.random() - 0.5, 0.6, Math.random() - 0.5).multiplyScalar(1.8)), V((Math.random() - 0.5) * 2, -1 - Math.random() * 3, (Math.random() - 0.5) * 2), { size: 0.12, grow: 0.3, life: 0.8, color: 0xffffff, alpha: 0.75, puff: true, drag: 0.6 }); } // snow slides off it
       if (!t.dead) this.weep(t, a, dt); }
+    for (const h of p.hooks) seat(h, h.giant && this.giants.get(h.giant), p.pos, alpha, dt);
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     if (game.graves?.length || this.remains) (this.remains ||= new Remains(this.scene)).update(game, dt);
@@ -484,6 +486,7 @@ export class View {
   // A red rope with a slight sag that goes straight under load, with her axe at its end, open as a hook. Its own smooth length `c.long`
   // follows the hook's, which moves 5 m a step. It leaves once her arm is up, slowly at first so you see it open, then catches up. The blades open in 0.07 s on the way out, while you can still see them, and close in 0.16 s, the last bit on her arm.
   cable(c, h, from, p, dead, dt) {
+    h = seated(h);
     const { m, hook } = c, to = h.target.clone().sub(from), L = to.length() || 1, out = h.state === 'flying' || h.state === 'attached', step = HOOK.speed * dt;
     if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) { c.t = c.was === 'out' ? c.t + (this.player.ropes[HANDS.hook].on > 0.6 ? dt : 0) : 0; c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + (c.t ? step * (c.t < 0.045 ? 0.3 : 2) : 0)); } else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
     c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u ??= p.form === 'hook' ? 1 : 0; const to1 = p.form === 'hook' || h.size ? 1 : 0, busy = to1 !== hook.u; // it stays in the form she last used (`p.form`)

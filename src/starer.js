@@ -179,6 +179,8 @@ export class Starer extends Giant {
     else if (w.stage === 'turn') j = this.turning(clamp01(w.t / (w.seat.slope ? CLIMB.turn : CLIMB.turn + 1.6)));
     if (w.mix) j = blend(w.mix.from, j, smooth(w.mix.t / w.mix.time)); this.local = j; for (const n of ['gripL', 'gripR', 'flatL', 'flatR']) this.pose[n] = 0; this.refresh();
   }
+  // For a clip, which only keeps the pose: on a wall, or tipped over, his shape isn't in that alone.
+  reshape() { this.local = this.prevLocal = solvePose(this.pose); if (this.dead || !this.wall && !this.tip) return; this.refresh(); this.sit(0); }
   // At the foot of the wall, his head on you like when he sits up there.
   crouched(dt) {
     const w = this.wall, look = this.target && this.stage !== 'rest' ? this.target.clone().sub(this.joints.eyes) : null, at = look ? toFace(rotY(look, -this.yaw), 0.95) : { yaw: 0, up: 0, roll: 0 };

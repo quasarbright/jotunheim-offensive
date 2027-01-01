@@ -13,7 +13,7 @@ import { ChaseCamera } from '../src/camera.js';
 import { Clips, kindOf, newest, star } from '../src/clips.js';
 import { buildCity } from '../src/city.js';
 import { rng } from '../src/math.js';
-import { SEATS } from '../src/starer.js';
+import { SEATS, climbs } from '../src/starer.js';
 import { replayClip } from '../tools/replay.mjs';
 
 // A rough player: hooks and swings at whatever is nearest, giants or pines, never the same twice.
@@ -59,6 +59,13 @@ test('A kept clip shows every step as it was, to under a millimeter, and stays s
   const { g, film } = play(5, 1700), clip = film.cut(0, film.steps), bytes = await press(clip, { value: 7 }), back = await open(bytes); assert.ok(bytes.length < 1.3e6, `${bytes.length} bytes`); assert.equal(back.about.value, 7); assert.equal(back.length, clip.length); assert.deepEqual(back.marks, clip.marks);
   const a = new Projector(film.city, clip), b = new Projector(film.city, back); for (let i = 0; i < clip.length; i++) { a.show(i); b.show(i); if (i % 97) continue; const [p, q] = [a.game, b.game]; assert.ok(p.player.pos.distanceTo(q.player.pos) < 1e-3); p.giants.forEach((t, k) => { assert.equal(t.state, q.giants[k].state); assert.ok(t.local.headTop.distanceTo(q.giants[k].local.headTop) < 5e-3); }); }
   assert.ok(b.game.player.pos.distanceTo(g.player.pos) < 1e-3); assert.equal(b.game.score, g.score);
+});
+test('A laser giant on his way up a wall, or crippled under it, is where he was in a replay, so a run plays on the same from there', () => {
+  for (const hurt of [null, 'heelL', 'heels', 'wristR']) {
+    const town = buildCity(), g = new Game(town, { seed: 4, giants: false }), film = new Film(town), seats = climbs(town), t = g.addStarer(seats.filter((s) => !s.slope)[3], true).rise(), down = g.addStarer(seats.filter((s) => s.slope)[2], true).rise(), was = []; g.player.reset(t.pos.clone().add(V(0, 1.03, 30)));
+    for (let i = 0; i < 1300; i++) { if (i === 260 && hurt) for (const o of [t, down]) for (const k of hurt === 'heels' ? ['L', 'R'] : [hurt.at(-1)]) if (hurt.startsWith('heel')) { o.injured.knee = 99; o.footless[k] = true; } else { o.injured[k] = 99; o.severed[k] = true; } const { numbers, input: said } = steady(input(g.player, {})); g.tick(said); film.keep(g, { events: g.events.splice(0), yaw: 0, pitch: 0 }, numbers); was.push(g.giants.map((o) => o.joints.neckSpot.clone())); }
+    const p = new Projector(town, film.cut(0, film.steps)); for (let i = 0; i < was.length; i += 7) { p.show(i); p.game.giants.forEach((o, k) => assert.ok(o.joints.neckSpot.distanceTo(was[i][k]) < 0.02, `${hurt} ${o.wall?.stage} ${i}: ${o.joints.neckSpot.distanceTo(was[i][k])} m off`)); }
+  }
 });
 test('A clip from before a release that added something to the game still shows and plays on', async () => {
   const { film } = play(5, 700), clip = film.cut(0, film.steps), old = await open(await press(clip, {})), at = old.shapes.findIndex((s) => s.kind === 'Game'), k = old.shapes[at].keys.indexOf('streakLeft'); assert.ok(k >= 0); old.shapes[at].keys[k] = 'wasCalledThis';

@@ -7,6 +7,7 @@ const SIZES = [[12, 0.5, 0.8], [22, 0.28, 0.45], [26, 0.12, 0.22]], ICE = [0x7fb
 
 export class RiderArt {
   constructor(scene) { this.art = new ValkyrieArt(scene); this.ready = new Ready(scene); this.eye = V(); this.group = this.art.group; this.broken = false; this.death = null; this.rank = null; this.melt = 0; this.material = { userData: { near: { value: 0 } } }; this.flying = false; this.halos = { points: {}, tall() {} }; this.storm = { clear() {}, bolt() {} }; this.cuts = []; }
+  get held() { return [this.art.ride, this.art.foot].flatMap((m) => m.parts.herSpear); } // a hook whose horse is gone goes over to her, not to the spear she's holding
   // The glint on her spear, as on the witch's ice: a slash now would meet it.
   update(t, alpha, dt) { this.ready.update(dt, !!t.ready && t.charging && !t.dead, t.tip, this.eye); for (const h of this.cuts) h.update(dt); this.group.visible = !this.broken && !this.death; if (this.group.visible) this.art.update(t.body, alpha); }
   // Cut in two by a slash: 'all' of her with whatever she's riding, or only the 'horse'. Gives back where the blade went through.

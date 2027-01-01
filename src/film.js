@@ -99,7 +99,7 @@ export class Projector {
   show(i, exact = false) {
     const s = this.clip.steps[i], on = i === this.at + 1 && this.at >= 0; this.k = s.kinds; this.n = exact && s.exact || s.nums; this.ki = this.ni = 0; this.on = on; this.at = i; const g = this.game;
     this.root = g; this.read(); g.player = this.read(); g.giants = this.read(); g.trees = this.read(); this.more = this.read(); this.extra = this.read() || []; this.ki++; this.rand = this.n[this.ni++];
-    for (const o of this.things.values()) if (o instanceof Giant) { const was = on && o.shown === i - 1 && o.local; if (o.beast) o.reshape(); else o.local = solvePose(o.pose); o.prevLocal = was || o.local; o.shown = i; o.refresh(); } if (!on) g.player.prevPos = g.player.pos.clone();
+    for (const o of this.things.values()) if (o instanceof Giant) { const was = on && o.shown === i - 1 && o.local; if (o.reshape) o.reshape(); else o.local = solvePose(o.pose); o.prevLocal = was || o.local; o.shown = i; o.refresh(); } if (!on) g.player.prevPos = g.player.pos.clone();
     if (this.things.size > 4000) { const live = new Set(); for (const [id, o] of this.things) if (g.giants.includes(o) || o === g.player || o === g.trees) live.add(id); for (const id of this.things.keys()) if (!live.has(id)) this.things.delete(id); }
     return this.more;
   }
