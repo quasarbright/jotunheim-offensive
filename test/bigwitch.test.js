@@ -62,3 +62,18 @@ test('A laser takes her head off too, as it does a giant’s', () => { const m =
 test('She never appears right on top of the hero', () => {
   const { t } = met(false); for (let i = 0; i < 12; i++) { const r = rng(i + 1), at = V(-2 + i % 4, 0, 60 + 9 * i), from = at.clone().add(V(12, 9, 8)), q = BigWitch.beside(t.world, r, at, from); assert.ok(q.clone().setY(q.y + 0.8 * GRAND.size).distanceTo(from) >= GRAND.off - 0.01, String(i)); }
 });
+
+// A few more graves beside the one she's raising.
+const more = (m, n) => { for (let i = 0; i < n; i++) m.g.graves.push({ at: V(-6 + 5 * i, 0, 130 + 6 * i), yaw: 0, kind: 0, warrior: false, left: 60, up: false }); m.t.next('raise', GRAND.raise); return m; };
+test('One chant raises up to three at once, and no more than three of hers ever walk', () => {
+  const m = more(met(), 4), log = play(m, Math.ceil(GRAND.raise / TICK) + 5, FAR), up = log.filter((e) => e.type === 'raised'); assert.equal(up.length, 3); assert.equal(m.g.graves.length, 2); assert.equal(m.t.dead1(), null);
+  const few = more(met(), 1); assert.equal(play(few, Math.ceil(GRAND.raise / TICK) + 5, FAR).filter((e) => e.type === 'raised').length, 2);
+});
+test('Breaking the chant stops them all, and they can be raised later', () => { const m = more(met(), 2); play(m, 200, FAR); m.t.daze(V(0, 0, -1)); assert.ok(!has(play(m, 300, FAR), 'raised')); assert.equal(m.g.graves.filter((g) => !g.up).length, 3); });
+test('Her head comes off and all she raised fall, for one bonus each and no kills; other giants stay', () => {
+  const m = more(met(), 2), { g, t } = m; const other = g.addGiant(V(20, 0, 60), 0); play(m, Math.ceil(GRAND.raise / TICK) + 5, FAR); const mine = g.giants.filter((o) => o.by === t); assert.equal(mine.length, 3); g.killGiant(t, 30, 0); const k = g.events.find((e) => e.type === 'kill'); assert.equal(k.bonuses.risen, 3 * SCORE.risen); const score = g.score;
+  const log = play(m, 120, FAR); assert.equal(log.filter((e) => e.type === 'crumble').length, 3); assert.ok(mine.every((o) => o.dead)); assert.equal(other.dead, false); assert.equal(g.kills, 1); assert.equal(g.score, score); assert.equal(g.graves.length, 0);
+});
+test('One she raised that holds you lets go when she dies', () => {
+  const m = met(), { g, t, p } = m; play(m, Math.ceil(GRAND.raise / TICK) + 5, FAR); const o = g.giants.find((q) => q.by === t); o.holding = 'L'; p.grabbed = { giant: o, side: 'L' }; g.killGiant(t, 30, 0); for (let i = 0; i < 90; i++) g.tick(input(p)); assert.ok(o.dead); assert.equal(p.grabbed, null);
+});

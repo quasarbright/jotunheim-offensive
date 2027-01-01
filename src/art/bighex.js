@@ -30,8 +30,9 @@ export class BigHexArt extends HexArt {
     { const c = t.claw, up = c ? smooth(c.t / 0.25) * (1 - smooth((c.t - GRAND.claw.wind - GRAND.claw.sweep) / GRAND.claw.done)) : 0; if (up > 0) this.body.bones['hand' + c.side].matrix.multiply(new THREE.Matrix4().makeScale(1 + 0.5 * up, 1 + 0.9 * up, 1 + 0.9 * up)); } // her fingers grow into claws
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
     this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); this.halos.set('neckSpot', this.out(this.j.neck), null, 4, 0.85 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 3, this.off[i] ? 0 : 0.6 * h));
-    // Light runs from her raised hand down to the one she's raising.
-    if (k > 0 && t.grave && dt > 0 && (this.next -= dt) <= 0) { this.next = 0.12 - 0.07 * k; const at = t.grave.at.clone().add(V((Math.random() - 0.5) * 5, 1 + 10 * k * Math.random(), (Math.random() - 0.5) * 5)); this.storm.bolt(() => this.tip('L'), () => at, { life: 0.14, w: 0.02 + 0.03 * k, bow: 0.5, hot: 1.1, piece: 0.8 }); }
+    // Light runs from her raised hand down to the ones she's raising. Now and then it runs to the ones who walk, so you see they're hers.
+    if (k > 0 && t.grave && dt > 0 && (this.next -= dt) <= 0) { this.next = 0.12 - 0.07 * k; const at = t.group[this.turn = ((this.turn || 0) + 1) % t.group.length].at.clone().add(V((Math.random() - 0.5) * 5, 1 + 10 * k * Math.random(), (Math.random() - 0.5) * 5)); this.storm.bolt(() => this.tip('L'), () => at, { life: 0.14, w: 0.02 + 0.03 * k, bow: 0.5, hot: 1.1, piece: 0.8 }); }
+    if (!k && h > 0.9 && dt > 0 && (this.next -= dt) <= 0) { const own = (t.own || []).filter((o) => !o.dead); this.next = 0.5 / Math.max(1, own.length); if (own.length) { const o = own[this.turn = ((this.turn || 0) + 1) % own.length]; this.storm.bolt(() => this.out(V(0, 1.15, 0)), () => o.joints.chest.clone(), { life: 0.3, w: 0.05, bow: 0.3, hot: 1, piece: 1.4 }); } }
     this.spell.update(dt, pos, 0, 1); this.ready.update(dt, false, pos, this.eye);
   }
   // Where her arm ends once the hand is off, for the water out of it.
