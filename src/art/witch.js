@@ -124,13 +124,14 @@ export class WitchArt {
     this.body.pose(j); G.updateMatrixWorld(true); this.j = j;
     // The star of ice between her hands, and the light that crackles from them into it.
     const mid = this.held(); this.star.update(dt, mid, charge * here * Math.min(3, Math.max(1, mid.distanceTo(eye) / 22))); this.wait -= dt;
-    if (this.wait <= 0 && dt > 0 && charge > 0.05) { this.wait = 0.05; for (const [s] of SIDES) for (let i = 0; i < 2; i++) this.storm.bolt(() => this.tip(s), () => this.held().add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.25)), { life: 0.09, w: 0.0062, bow: 0.12, hot: 1.1, piece: 0.1 }); const out = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.7 * charge); this.storm.bolt(() => this.held(), () => this.held().add(out), { life: 0.08, w: 0.006, bow: 0.14, hot: 1.1, piece: 0.12 }); }
+    if (this.wait <= 0 && dt > 0 && charge > 0.05) { this.wait = 0.05; for (const s of this.sparks()) for (let i = 0; i < 2; i++) this.storm.bolt(() => this.tip(s), () => this.held().add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.25)), { life: 0.09, w: 0.0062, bow: 0.12, hot: 1.1, piece: 0.1 }); const out = V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.7 * charge); this.storm.bolt(() => this.held(), () => this.held().add(out), { life: 0.08, w: 0.006, bow: 0.14, hot: 1.1, piece: 0.12 }); }
     // Splinters of ice whirl round her while she comes or goes.
     const many = Math.sin(Math.PI * clamp01(here)) ** 0.6, m = new THREE.Matrix4(), q = new THREE.Quaternion(); this.flakes.visible = many > 0.02; if (this.flakes.visible) for (let i = 0; i < FLAKES; i++) { const u = i / FLAKES, a = i * 2.4 + T * (7 + 3 * (i % 3)), y = lerp(-0.7, 2.0, (u * 7.3 + T * 0.35) % 1), r = (0.24 + 0.3 * clamp01((y + 0.7) / 2) + 0.75 * (1 - here) ** 1.5 + 0.12 * (i % 4)) * this.size, z = (0.012 + 0.02 * ((i * 7) % 5) / 5) * this.size * many; q.setFromAxisAngle(V(0.6, 0.8, 0), T * 6 + i); m.compose(V(Math.sin(a) * r, y * this.size, Math.cos(a) * r).add(G.position), q, V(z, z * 2.4, z)); this.flakes.setMatrixAt(i, m); } this.flakes.instanceMatrix.needsUpdate = true;
     this.storm.update(dt, eye, pos);
   }
   out(v) { return v.clone().applyMatrix4(this.group.matrixWorld); }
   tip(s) { return this.out(this.j['fingers' + s]); }
+  sparks() { return ['L', 'R']; } // the hands the light crackles from
   held() { return this.tip('L').add(this.tip('R')).multiplyScalar(0.5); }
   dispose() { this.star.dispose(); this.scene.remove(this.group, this.flakes, this.storm.halo, this.storm.core, this.storm.pool); }
 }

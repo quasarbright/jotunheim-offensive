@@ -49,7 +49,9 @@ export function warning(star, px) {
   const chevron = make((q) => { const o = [[0, -100], [44, -67], [44, -43], [0, -72], [-44, -43], [-44, -67]], t = [[0, -91], [38, -62.5], [38, -53], [0, -79], [-38, -53], [-38, -62.5]], glint = [[-6, -92], [-21, -81], [-19, -78.5], [-5, -89]]; rims(q, o); cut(q, o, t); fill(q, [t[0], t[1], t[2], t[3]], '#ff2238'); fill(q, [t[0], t[3], t[4], t[5]], '#ff3f4e'); path(q, glint); q.fillStyle = '#fff6f2'; q.fill(); });
   // The point of the valkyrie's spear, on the slant: two long facets a side.
   const spear = make((q) => { q.rotate(Math.PI / 4); const o = [[0, -58], [17, -16], [8, 2], [5, 56], [-5, 56], [-8, 2], [-17, -16]]; rims(q, o); fill(q, [o[2], o[3], o[4], o[5]], '#4f86b4'); fill(q, [o[0], o[1], o[2], [0, 2]], '#7fc4ee'); fill(q, [o[0], [0, 2], o[5], o[6]], '#e2f6ff'); });
-  return { star: ice, chevron, spear };
+  // The winter sun's icicles: three in a fan, points out, since those can't be sent back.
+  const shards = make((q) => { for (const [turn, k] of [[-0.62, 0.84], [0.62, 0.84], [0, 1]]) { q.save(); q.translate(0, 46); q.rotate(turn); q.scale(k, k); const o = [[0, -104], [14, -30], [9, 0], [-9, 0], [-14, -30]]; rims(q, o); fill(q, [o[0], o[1], o[2], [0, 0]], '#5f9fd0'); fill(q, [o[0], [0, 0], o[3], o[4]], '#d3effc'); q.restore(); } });
+  return { star: ice, chevron, spear, shards };
 }
 
 // --- taking the pictures ---------------------------------------------------------------------------

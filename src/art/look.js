@@ -42,7 +42,7 @@ float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = 
 
 // Weak spots: thin clear ice with the light close behind it. All of them beat together, slowly, and nothing else
 // on a giant shines as bright. A face's blue says which spot it belongs to (8 and up), its green how strong it is.
-export const SPOTS = ['neckSpot', 'eyes', 'calfL', 'calfR', 'handL', 'handR'];
+export const SPOTS = ['neckSpot', 'eyes', 'calfL', 'calfR', 'handL', 'handR']; const SHINES = [...SPOTS, 'fan']; // and the winter sun's fan of icicles
 export const spotColor = (name, strength = 1) => new THREE.Color(0, strength, 8 + SPOTS.indexOf(name));
 export const BEAT = { every: 2.5, low: [0.1, 0.67, 0.92], high: [0.6, 0.97, 1] }; // seconds a beat, and the two colors it goes between
 export const HURT = { low: [0.52, 0.1, 0.14], high: [1.1, 0.33, 0.33] }; // the same for a chipped neck: hurt ice, lit red from inside
@@ -64,13 +64,13 @@ export function cutIce(body) {
 }
 export class Halos {
   constructor() {
-    const n = SPOTS.length, g = this.geometry = new THREE.BufferGeometry(); for (const k of ['position', 'side']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('how', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('hurt', new THREE.BufferAttribute(new Float32Array(n), 1));
+    const n = SHINES.length, g = this.geometry = new THREE.BufferGeometry(); for (const k of ['position', 'side']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('how', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('hurt', new THREE.BufferAttribute(new Float32Array(n), 1));
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uBeat: beat, uTall: { value: 720 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec3 side; attribute vec2 how; attribute float hurt; varying float vHurt; uniform float uBeat; uniform float uTall; varying float vA; void main() { vHurt = hurt; vec4 p = viewMatrix * vec4(position, 1.0); float facing = dot(side, side) < 0.01 ? 1.0 : smoothstep(0.05, 0.55, dot(normalize(side), normalize(cameraPosition - position))); float far = length(p.xyz); if (dot(side, side) < 0.01) p.xyz *= 1.0 - min(1.5 / far, 0.4); /* in front of the limb it goes round */ vA = how.y * facing * (0.3 + 0.7 * uBeat) * smoothstep(2.0, 9.0, far); gl_Position = projectionMatrix * p; gl_PointSize = vA > 0.004 ? min(400.0, max(how.x * projectionMatrix[1][1] * uTall / far, 7.0)) : 0.0; }`,
       fragmentShader: `varying float vA; varying float vHurt; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = max(0.0, 1.0 - d); gl_FragColor = vec4(mix(vec3(0.16, 0.8, 1.0), vec3(1.15, 0.2, 0.13), vHurt) * a * a * vA, 1.0); }` })); this.points.frustumCulled = false;
   }
   // r: how wide, in meters. on: 0 to 1. out: which way the spot faces, or none if it shows from everywhere. hurt: 0 to 1, how red.
-  set(name, at, out, r, on, hurt = 0) { const i = SPOTS.indexOf(name), g = this.geometry.attributes; g.position.setXYZ(i, at.x, at.y, at.z); g.side.setXYZ(i, out ? out.x : 0, out ? out.y : 0, out ? out.z : 0); g.how.setXY(i, r, on); g.hurt.setX(i, hurt); for (const k in g) g[k].needsUpdate = true; }
+  set(name, at, out, r, on, hurt = 0) { const i = SHINES.indexOf(name), g = this.geometry.attributes; g.position.setXYZ(i, at.x, at.y, at.z); g.side.setXYZ(i, out ? out.x : 0, out ? out.y : 0, out ? out.z : 0); g.how.setXY(i, r, on); g.hurt.setX(i, hurt); for (const k in g) g[k].needsUpdate = true; }
   tall(px) { this.points.material.uniforms.uTall.value = px; }
   dispose() { this.geometry.dispose(); this.points.material.dispose(); }
 }

@@ -171,7 +171,10 @@ export class View {
     if (e.type === 'charge') { w.ring(e.giant.hand, e.foot ? 4 : 8, 0.4); if (e.foot) w.snow(e.giant.pos.clone(), 10, 1.2); return true; }
     // One of the dead gets up: he was in pieces a moment ago, and the last of the light goes off him.
     if (e.type === 'raise') { w.ring(e.point, 12, 0.6); w.snow(e.point.clone(), 14, 2); return true; }
-    if (e.type === 'raisestop') return true;
+    if (e.type === 'raisestop' || e.type === 'shine') return true;
+    if (e.type === 'volley') { w.bloom(e.point, 9, 0.9); w.ring(e.point, 14, 0.35); return true; }
+    if (e.type === 'shinestop') { burst(e.point, 18, 9); return true; }
+    if (e.type === 'shardbreak') { burst(e.point, e.hit ? 26 : 9, e.hit ? 12 : 9, V(), 0.26); if (e.hit) w.ring(e.point, 4, 0.3); return true; }
     if (e.type === 'clawready') { burst(e.point, 14, 7); return true; }
     if (e.type === 'claw') return true;
     if (e.type === 'graze') { w.snow(p.pos.clone().addScaledVector(dir(e.point.clone().sub(p.pos)), 0.9), 5, 0.4); return true; }
