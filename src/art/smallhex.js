@@ -7,9 +7,9 @@ import { FEW } from '../icicles.js';
 import { Halos } from './look.js';
 
 export class SisterArt extends HexArt {
-  constructor(scene, guise) { super(scene, undefined, sister(guise)); this.next = 0; this.halos = this.flare = new Halos(); this.flare.points.renderOrder = 3; scene.add(this.flare.points); if (guise === 'sun') { this.lit = unlit(); glows(this.material, this.lit); this.flares = 0.7; /* in the last half second her fan swells, as plain as the other one's star */ this.sharp = new Icicles(scene, FEW); } }
+  constructor(scene, guise) { super(scene, undefined, sister(guise)); this.next = 0; this.halos = this.flare = new Halos(); this.flare.points.renderOrder = 3; scene.add(this.flare.points); if (guise === 'sun') { this.lit = unlit(); glows(this.material, this.lit); this.flares = 1.5; /* in the last half second her fan swells, as plain as the other one's star */ this.sharp = new Icicles(scene, FEW); } }
   update(t, alpha, dt) {
-    super.update(t, alpha, dt); if (this.sharp) this.sharp.update(t, alpha); if (this.flare) { const k = this.death || this.broken ? 0 : t.shining; if (this.sharp) this.flare.set('fan', this.out(V(0, 1.75, 0.2)), null, 5 + 9 * k * k, k > 0 ? 0.4 + 0.6 * k * k : 0); else this.lights(t); } /* it grows till they fly */ this.own = t.own; if (this.death || this.broken) return;
+    super.update(t, alpha, dt); if (this.sharp) this.sharp.update(t, alpha); if (this.flare) { const k = this.death || this.broken ? 0 : t.shining; if (this.sharp) this.flare.set('fan', this.out(V(0, 1.75, 0.2)), null, 6 + 15 * k ** 3, k > 0 ? 0.4 + 0.6 * k * k : 0); else this.lights(t); } /* it grows till they fly */ this.own = t.own; if (this.death || this.broken) return;
     if (this.sharp) { fanned(this, t); this.group.updateMatrixWorld(true); }
     // Light runs from her hands to the one she's raising, and now and then to the one who walks, so you see he's hers.
     if (dt > 0 && (this.next -= dt) <= 0) {

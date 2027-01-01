@@ -167,7 +167,7 @@ test('The glacier throws every 1.8 s from near and far, while others are still o
   const m = one('glacier'); m.t.next('gather', 0.5); m.t.hurl(Object.create(m.p, { iced: { value: true } })); assert.equal(m.t.stage, 'wait');
 });
 test('With three stars after you the farthest one breaks for the next, and every star rings and goes back on its own', () => {
-  const m = one('glacier'), { t, g, p } = m, star = (x, z) => ({ pos: V(x, 20, z), was: V(x, 20, z), vel: V(0, 0, 40), age: 1, back: false, far: m.at.distanceTo(V(x, 20, z)) }), S = [star(0, 153), star(30, 130), star(-60, 100)]; for (const s of S) t.spell = s; assert.equal(t.stars.length, 3); assert.equal(t.spell, S[0]);
+  const m = one('glacier'), { t, g, p } = m, star = (x, z) => ({ pos: V(x, 20, z), was: V(x, 20, z), vel: V(0, 0, 40), age: 1, back: false, far: m.at.distanceTo(V(x, 20, z)) }), S = [star(0, 145), star(30, 130), star(-60, 100)]; for (const s of S) t.spell = s; assert.equal(t.stars.length, 3); assert.equal(t.spell, S[0]);
   t.hand1 = 'L'; t.stage = 'gather'; t.left = 0; t.hurl(p); assert.equal(t.stars.length, 3); assert.ok(!t.stars.includes(S[2]) && t.stars.includes(S[0]));
   p.pos.copy(m.at); p.prevPos.copy(m.at); g.events.length = 0; g.checkSpells(); assert.equal(S[0].ready, true); assert.ok(!S[1].ready); assert.equal(g.events.filter((e) => e.type === 'parryready').length, 1);
   t.now = S[0]; t.parry(V(1, 0, 0)); t.now = null; assert.ok(S[0].back && !S[1].back && t.coming); t.kill(); assert.equal(t.stars.length, 0);
