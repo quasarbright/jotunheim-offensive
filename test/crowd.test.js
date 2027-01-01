@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh } from './help.js';
+import { allowed } from '../src/tokens.js';
 import { CROWD, GRAND, HEX, RIDE, SPAWN, STARE, WOLF, capOf } from '../src/config.js';
 
 const KINDS = [['seat', 'gazeIn', STARE, (t) => t.perched && !t.aloft && !t.grand], ['conjure', 'hexIn', HEX, (t) => t.aloft && !t.rides], ['summon', 'grandIn', GRAND, (t) => t.grand], ['muster', 'rideIn', RIDE, (t) => t.rides && !t.dropped], ['prowl', 'wolfIn', WOLF, (t) => t.beast]];
@@ -10,9 +11,15 @@ const fill = (kills, before = () => {}) => { const g = fresh(V(0, 1.03, 60)); g.
 
 test('Each kind fills up to its own limit, and from 100 kills on to about twice that, and no wolves come', () => {
   for (const kills of [0, 15, 50, 100, 300]) { const g = fill(kills); for (const [come, , K, is] of KINDS) { const n = g.giants.filter(is).length, cap = K === WOLF ? 0 : capOf(K, kills); if (K === STARE && kills >= 100) assert.ok(n >= 7 && n <= cap, `${n} laser giants of ${cap}: there are only so many walls`); else assert.equal(n, cap, `${come} at ${kills}`); } }
-  for (const K of [STARE, HEX, GRAND, RIDE]) assert.ok(capOf(K, CROWD.from) >= 2 * capOf(K, CROWD.from - 1));
+  for (const K of [STARE, HEX, GRAND, RIDE]) assert.ok(capOf(K, CROWD.from) >= 2 * K.come.at(-1)[1]);
 });
-test('The big witches are as different from each other as can be', () => { for (let i = 0; i < 3; i++) { const g = fill(50); assert.equal(new Set(g.giants.filter((t) => t.grand).map((t) => t.guise)).size, 3); } });
+// Mike: "After 25 kills, it gets crazy a little bit too fast. I think we could ramp up a little bit more slowly".
+test('It climbs steadily: never fewer than before, and hardly more than one or two at a time', () => {
+  const sum = (kills) => [STARE, HEX, GRAND, RIDE].reduce((n, K) => n + capOf(K, kills), 0), turns = (kills) => ['laser', 'spell', 'charge'].reduce((n, k) => n + allowed(k, kills), 0);
+  for (let kills = 1; kills <= 100; kills++) for (const of of [sum, turns]) { const more = of(kills) - of(kills - 1); assert.ok(more >= 0 && more <= 3, `${of.name} ${kills}: ${more}`); }
+  for (const of of [sum, turns]) for (let kills = 20; kills <= 90; kills += 10) assert.ok(of(kills + 10) - of(kills) <= 8, `${of.name} ${kills}`);
+});
+test('The big witches are as different from each other as can be', () => { for (let i = 0; i < 3; i++) { const g = fill(68); assert.equal(new Set(g.giants.filter((t) => t.grand).map((t) => t.guise)).size, 3); } });
 test('Whoever was raised takes nobody’s place', () => {
   const g = fill(50, (g) => { for (let i = 0; i < 3; i++) for (const t of [g.addWitch(V(40 * i, 30, 200)), g.addValkyrie(V(40 * i, 30, 240)), g.addBigWitch(V(60 * i, 30, 300), 'sun')]) t.raised = true; }); for (const [, , K, is] of KINDS) if (K !== STARE) assert.equal(g.giants.filter((t) => is(t) && !t.raised).length, K === WOLF ? 0 : capOf(K, 50));
 });

@@ -598,7 +598,7 @@ export class Player {
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
       const face = front && giant.perched && giant.eyeOpen;
-      for (const part of giant.grand ? ['neckSpot', ...giant.live.map((s) => 'wrist' + s)] : (giant.perched ? giant.legsOpen : giant.climbing) ? [giant.eyeOpen && front && beside('eyes') < beside('neckSpot') ? 'eyes' : 'neckSpot', ...['L', 'R'].flatMap((s) => [...(giant.injured[s] <= 0 ? ['wrist' + s] : []), ...(giant.footless[s] ? [] : ['calf' + s])])] : front ? [face ? 'eyes' : 'neckSpot'] : giant.stone || giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
+      for (const part of giant.grand ? ['neckSpot', ...giant.live.map((s) => 'wrist' + s)] : (giant.perched ? giant.legsOpen : giant.climbing) ? [giant.eyeOpen && front && beside('eyes') < beside('neckSpot') ? 'eyes' : 'neckSpot', ...['L', 'R'].flatMap((s) => [...(giant.injured[s] <= 0 ? ['wrist' + s] : []), ...(giant.footless[s] ? [] : ['calf' + s])])] : front ? [face ? 'eyes' : 'neckSpot', ...(giant.drum ? ['drum'] : [])] : giant.stone || giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
         const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
         if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c;
@@ -898,7 +898,7 @@ export class Player {
     this.thaw('blow');
     this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = this.wallSlide = this.vault = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
-    this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
+    this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 };
   }
   // Her axe met his armored arm, and the blow throws her off it. She's in control the whole time.
   rebound(v, slack) {
@@ -907,7 +907,7 @@ export class Player {
   }
   // One clock for all of it, in the air and on the ground, so a long fall can end with her in control again before she lands. Mike: "a concept of total stun time". Only the blow that ends the run (`last`) holds her till she's down.
   tickStun(input) {
-    const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); if (s.time - s.t > 0.3) this.emit('dazed', { time: s.time - s.t }); } }
+    const s = this.stun; this.landing = null; s.t += TICK; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest && s.last) { s.down = true; this.emit('land', { fall: 24, hard: true, stunned: true }); } }
     if (s.t >= s.time && !s.last) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
     if (s.down) this.runSpeed *= 0.85; this.heldHooks = [...input.hooks];
     return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };
@@ -923,6 +923,8 @@ export class Player {
   get iced() { return !!this.frozen && this.frozen.taps > 0 && !this.frozen.broke; }
   // Can't do a thing about whatever comes at her. Giants only pick her up then.
   get helpless() { return !!this.stun || !!this.frozen; }
+  // Stunned, or only just on her feet again: what was already on its way breaks on her.
+  get shaken() { return !!this.stun || this.time < this.stunSafe - STUN.safe + FREEZE.safe; }
   // The ice breaks off her: she broke it herself or it melted ('out'), she crashed ('crash'), or something hit it ('blow'). She keeps her speed.
   thaw(how) {
     if (!this.iced) return; this.frozen = null; this.grounded = false; if (how !== 'blow' && !this.grabbed) this.safeUntil = this.time + FREEZE.safe; this.base = this.rot.clone(); this.emit('icebreak', { how, point: this.pos.clone() });

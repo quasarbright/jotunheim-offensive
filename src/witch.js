@@ -14,6 +14,13 @@ export function hunt(pos, vel, goal, age, dt, back = false, clear = null) {
   const way = dir(vel), angle = way.angleTo(want); if (angle > 1e-4) way.lerp(want, Math.min(1, rate / angle)).normalize(); vel.copy(way.multiplyScalar(speed)); pos.addScaledVector(vel, dt); return pos;
 }
 
+// How wide her gown is at each height, in her own measure (she's 1.8 tall), from the hem up, as measured on what's drawn. test/friendly.test.js checks it.
+export const GOWNS = { small: [[-0.95, 0.95], [-0.6, 0.78], [-0.2, 0.5], [0.4, 0.28], [0.8, 0.18], [1.3, 0.2], [1.8, 0.14]], glacier: [[-1.4, 0.87], [-0.6, 0.78], [0.2, 0.62], [0.6, 0.47], [0.9, 0.28], [1.2, 0.4], [1.45, 0.2], [1.8, 0.14]], sun: [[-0.65, 0.82], [-0.4, 0.63], [0, 0.47], [0.4, 0.27], [0.8, 0.16], [1.2, 0.2], [1.8, 0.17]], dead: [[-0.9, 0.56], [-0.2, 0.47], [0.4, 0.42], [0.8, 0.16], [1.8, 0.16]] };
+export function inGown(t, rows, size, a, b, wide) {
+  if (t.dead || t.buried) return false; const mid = t.out(V(0, 0.2 * size, 0)), far = 1.9 * size; if (closestOnSegment(mid, a, b).distanceTo(mid) > far) return false; const way = b.clone().sub(a), long = way.length(), on = long > 1e-6 ? mid.clone().sub(a).dot(way) / long : 0, from = Math.max(0, on - far), to = Math.min(long, on + far), n = Math.max(1, Math.ceil((to - from) / 0.7));
+  for (let i = 0; i <= n; i++) { const q = t.in(a.clone().addScaledVector(way, long > 1e-6 ? (from + (to - from) * i / n) / long : 0)), y = q.y / size, k = rows.findIndex(([h]) => h >= y); if (k < 1) continue; const [[y0, r0], [y1, r1]] = [rows[k - 1], rows[k]]; if (Math.hypot(q.x, q.z) < (r0 + (r1 - r0) * (y - y0) / (y1 - y0)) * size + wide) return true; } return false;
+}
+
 export class Witch extends Giant {
   constructor(city, at, yaw = 0, rand = Math.random) {
     super(city, at, yaw, rand, false); this.perched = this.aloft = true; // up where no giant walks, so she never counts as one of those in the streets
@@ -27,6 +34,8 @@ export class Witch extends Giant {
   }
   // The spot on her nearest to you.
   point(part, from) { if (part !== 'neckSpot' && part !== 'body') return super.point(part); const { a, b } = this.shape[0]; if (!from) return a.clone().lerp(b, 0.5); const q = closestOnSegment(from, a, b), out = from.clone().sub(q), d = out.length(); return d > 0.4 ? q.addScaledVector(out, 0.4 / d) : from.clone(); }
+  // Whether a line from `a` to `b` goes through her gown as it's drawn, which is far wider than what's solid. Only what flies at her counts there.
+  skirted(a, b, wide = 0) { return inGown(this, GOWNS.small, S, a, b, wide); }
   capsules() { return this.buried || this.dead ? [] : this.shape; } // dead she's in pieces at once, so you fly on through them
   get buried() { return this.here < 0.2; } // not there yet, or gone: nothing to hit or hook
   get eyeOpen() { return false; }
@@ -114,6 +123,8 @@ export class Witch extends Giant {
 
   // --- being cut -------------------------------------------------------------------------------
   settle() {}
+  stop() {}
+  clang() { if (this.dead || ['come', 'go', 'wait'].includes(this.stage)) return false; this.stop(); this.gather = 0; this.next('wait', HEX.rest); return true; } // rung while the drum protects her: her spell is off
   hurtHand() {} hurtKnee() { return false; }
   kill() { this.dead = true; this.spell = null; this.gather = 0; this.go('dead'); this.emit('death'); }
 }

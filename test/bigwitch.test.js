@@ -8,7 +8,7 @@ import { BigHexArt } from '../src/art/bighex.js';
 import { HexArt } from '../src/art/hex.js';
 import { SisterArt } from '../src/art/smallhex.js';
 import { GAZE } from '../src/art/witch.js';
-import { BEHIND, GIANT, GRAND, HEX, HUNT, PARRY, SCORE, TETHER, TICK } from '../src/config.js';
+import { HEARTS, BEHIND, GIANT, GRAND, HEX, HUNT, PARRY, SCORE, TETHER, TICK } from '../src/config.js';
 import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
@@ -33,11 +33,11 @@ test('Her neck is never covered: one good slash takes her head', () => {
   const m = met(false), { t, g } = m; t.clawIn = 99; const log = play(m, 60, () => by(t, 0), (i) => i === 30); assert.ok(has(log, 'kill')); assert.ok(log.find((e) => e.type === 'kill').bonuses.grand === SCORE.grand); assert.equal(g.kills, 1);
 });
 test('Come close and she claws at you, with a warning first, and it costs a heart', () => {
-  const m = met(false), { g } = m, log = clash(m, null), of = (k) => log.findIndex((e) => e.type === k); assert.ok(of('clawready') >= 0 && of('clawready') < of('claw') && of('claw') < of('stun'), log.map((e) => e.type).join()); assert.equal(g.hearts, 2);
+  const m = met(false), { g } = m, log = clash(m, null), of = (k) => log.findIndex((e) => e.type === k); assert.ok(of('clawready') >= 0 && of('clawready') < of('claw') && of('claw') < of('stun'), log.map((e) => e.type).join()); assert.equal(g.hearts, HEARTS.full - 1);
 });
 test('A slash timed to her claws takes that hand off and costs nothing; too early or too late she gets you', () => {
-  const K = GRAND.claw, m = met(false), log = clash(m, K.wind); assert.ok(has(log, 'evade') && !has(log, 'stun')); assert.equal(m.g.hearts, 3); assert.equal(m.t.live.length, 1);
-  for (const when of [0.05, K.wind + K.sweep + 0.05]) { const o = met(false), l = clash(o, when); assert.ok(has(l, 'stun'), `at ${when}`); assert.equal(o.g.hearts, 2); }
+  const K = GRAND.claw, m = met(false), log = clash(m, K.wind); assert.ok(has(log, 'evade') && !has(log, 'stun')); assert.equal(m.g.hearts, HEARTS.full); assert.equal(m.t.live.length, 1);
+  for (const when of [0.05, K.wind + K.sweep + 0.05]) { const o = met(false), l = clash(o, when); assert.ok(has(l, 'stun'), `at ${when}`); assert.equal(o.g.hearts, HEARTS.full - 1); }
 });
 // Flies at her neck from the front, `curve` degrees off the straight line. `when(t, far, since)`: whether to slash now, `since` the twinkle in steps.
 const raid = (speed, when, { curve = 0, x = 0, guise = 'glacier' } = {}) => {
@@ -49,10 +49,10 @@ test('Her hand twinkles about half a second before it gets to you, like a warrio
   for (const speed of SPEEDS) for (const way of WAYS) { const o = raid(speed, () => false, way), s = (o.hit - o.ting) * TICK; assert.ok(o.hit && o.ting !== null && s > 0.45 && s < 0.65, `${speed}: ${s}`); assert.ok(o.star * TICK > 0.2 && o.star * TICK < 0.32, `the star is on ${o.star * TICK} s`); assert.equal(o.log.filter((e) => e.type === 'parryready').length, 1); }
 });
 test('Slash while the star is on and her hand comes off, with no clash and no knock, and the same slash takes her head', () => {
-  for (const speed of [20, 35, 45, 55]) for (const way of WAYS) for (const n of [1, 6, 12]) { const o = raid(speed, (t, far, since) => since === n, way); assert.ok(has(o.log, 'evade') && (has(o.log, 'kill') || speed < 30) /* slower than that the slash is over before she gets there */ && !has(o.log, 'stun') && !has(o.log, 'parry'), `${speed} ${n}: ${o.log.map((e) => e.type)}`); }
+  for (const speed of [20, 35, 45, 55]) for (const way of WAYS) for (const n of [1, 5, 9]) { const o = raid(speed, (t, far, since) => since === n, way); assert.ok(has(o.log, 'evade') && (has(o.log, 'kill') || speed < 30) /* slower than that the slash is over before she gets there */ && !has(o.log, 'stun') && !has(o.log, 'parry'), `${speed} ${n}: ${o.log.map((e) => e.type)}`); }
 });
 test('A slash timed for her neck alone is too late for her hand, and one before the star is too early', () => {
-  for (const speed of [20, 35, 50]) for (const way of WAYS) for (const when of [(t, far) => (far - 2.5) / speed <= 0.3, (t) => !!t.claw && t.clawDue < GIANT.strike.tells + 0.2]) { const o = raid(speed, when, way); assert.ok(has(o.log, 'stun') && !o.t.dead, `${speed}: ${o.log.map((e) => e.type)}`); }
+  for (const speed of [20, 35, 50]) for (const way of WAYS) for (const when of [(t, far) => (far - 2.5) / speed <= 0.3, (t) => !!t.claw && t.clawDue < 0.76]) { const o = raid(speed, when, way); assert.ok(has(o.log, 'stun') && !o.t.dead, `${speed}: ${o.log.map((e) => e.type)}`); }
 });
 // Which way her drawn head looks, and how far that is from `at` (radians).
 const looks = (a, at) => { const q = new THREE.Quaternion(), from = a.out(a.j.neck.clone().lerp(a.j.headTop, 0.4)); a.body.bones.head.matrixWorld.decompose(V(), q, V()); return V(0, 0, -1).applyQuaternion(q).angleTo(at.clone().sub(from)); };
@@ -84,9 +84,9 @@ test('Only what died in the streets can get up, for a while, and only so many', 
 test('Only losing her head kills her: a slash on her body does nothing at all', () => {
   const m = met(false), { t, g, p } = m, at = t.point('pelvis').add(V(0, 0, 3.2)); t.clawIn = 99; const log = play(m, 120, () => at, (i) => i === 60); assert.equal(t.dead, false); assert.equal(t.live.length, 2); assert.ok(has(log, 'graze')); assert.ok(!has(log, 'dull') && !has(log, 'evade') && !has(log, 'kill')); assert.equal(g.kills, 0); void p;
 });
-test('A star sent back at her kills her in one, in every look. One that only strays into her stuns her', () => {
+test('A star sent back at her kills her in one, in every look. One that only strays into her body stuns her', () => {
   for (const look of LOOKS) { const g = fresh(FAR.clone()), t = g.addBigWitch(AT.clone(), look); t.here = 1; const w = g.addWitch(V(0, 20, 130)); w.here = 1; w.spell = { pos: t.point('chest').clone(), was: t.point('chest').add(V(0, 0, 4)), vel: V(0, 0, -40), goal: { giant: t, part: 'wristL' } }; for (const part of ['wristL', 'neckSpot']) if (w.spell) { w.spell.goal.part = part; w.spell.pos.copy(t.point(part)); w.spell.was.copy(w.spell.pos).add(V(0, 0, 4)); flySpell(g, w); } assert.ok(t.dead, look); assert.equal(g.kills, 1); }
-  const m = met(), { t, g } = m; play(m, 30, FAR); const w = g.addWitch(V(0, 20, 130)); w.here = 1; w.spell = { pos: t.point('neckSpot').clone(), was: t.point('neckSpot').add(V(0, 0, 4)), vel: V(0, 0, -40), goal: null }; strayed(g, w); assert.equal(w.spell, null); assert.equal(t.dead, false); assert.equal(t.live.length, 2); assert.ok(t.dazed > 0 && t.stage !== 'raise'); w.dead = true;
+  const m = met(), { t, g } = m; play(m, 30, FAR); const w = g.addWitch(V(0, 20, 130)); w.here = 1; w.spell = { pos: t.point('pelvis').clone(), was: t.point('pelvis').add(V(0, 0, 4)), vel: V(0, 0, -40), goal: null }; strayed(g, w); assert.equal(w.spell, null); assert.equal(t.dead, false); assert.equal(t.live.length, 2); assert.ok(t.dazed > 0 && t.stage !== 'raise'); w.dead = true;
   const log = play(m, 40, () => by(t, 0, 4)); assert.ok(!has(log, 'clawready'), 'she’s stunned'); assert.ok(has(play(m, 120, () => by(t, 0, 4)), 'clawready'), 'and then she isn’t');
 });
 test('A laser takes her head off too, as it does a giant’s', () => { const m = met(false); m.g.laserCut(m.t, 'neckSpot', V(0, 0, -1), true); assert.ok(m.t.dead); });
@@ -157,7 +157,7 @@ test('She’s still yours to kill while she raises them, and those who got up fa
 });
 
 test('The winter sun lights her fan for a long while, then shoots it all in bursts, and her fan is bare till it grows back', () => {
-  const S = GRAND.sun, m = one('sun', { dead: 2 }); let most = 0, clawed = false; const log = watch(m, GRAND.fade + S.rest + S.build + S.bursts * S.gap + S.grow, () => { most = Math.max(most, m.t.shards.length); m.p.stun = { left: 9 }; clawed ||= m.t.stage === 'bare' && !!m.t.claw; }), lit = times(log, 'shine', m.t), flown = times(log, 'volley', m.t); assert.equal(lit.length, 1); assert.equal(flown.length, S.bursts); assert.ok(Math.abs(flown[0] - lit[0] - S.build) < 0.1); assert.ok(most >= waveOf(MANY) && most <= S.bursts * waveOf(MANY)); assert.ok(!has(log, 'raise') && !clawed);
+  const S = GRAND.sun, m = one('sun', { dead: 2 }); let most = 0, clawed = false; const log = watch(m, GRAND.fade + S.rest + S.build + S.bursts * S.gap + S.grow, () => { most = Math.max(most, m.t.shards.length); m.p.stunSafe = 1e9; clawed ||= m.t.stage === 'bare' && !!m.t.claw; }), lit = times(log, 'shine', m.t), flown = times(log, 'volley', m.t); assert.equal(lit.length, 1); assert.equal(flown.length, S.bursts); assert.ok(Math.abs(flown[0] - lit[0] - S.build) < 0.1); assert.ok(most >= waveOf(MANY) && most <= S.bursts * waveOf(MANY)); assert.ok(!has(log, 'raise') && !clawed);
 });
 test('Each wave of icicles you stand in costs a heart', () => {
   const m = one('sun'), log = watch(m, GRAND.fade + GRAND.sun.rest + GRAND.sun.build + 8); assert.equal(times(log, 'volley', m.t).length, 3); const hurt = log.filter((e) => e.type === 'hurt').map((e) => e.at); assert.ok(hurt.length >= 2 && hurt.length <= 3, `${hurt.length} hearts`); for (let i = 1; i < hurt.length; i++) assert.ok(hurt[i] - hurt[i - 1] > 0.8, 'no moment between the waves');

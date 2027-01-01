@@ -37,7 +37,7 @@ test('She never has more than three, or one, however many lie dead', () => {
   for (const [who, most] of [['big', GRAND.most], ['small', 1]]) { const m = met(who, [], V(0, 60, 165)); for (let i = 0; i < 5; i++) { const t = ADD.giant(m.g, V(-8 + 4 * i, 0, 86 + 5 * i)); m.g.giants.pop(); t.kill(); bury(m.g, t); } let all = 0; run(m, 40, () => { all = Math.max(all, m.q.own.length + m.q.down.length); }); assert.equal(all, most); }
 });
 test('There’s a thread and a dark aura for everybody who’d get up again, walking or lying there, and none once she’s dead', () => {
-  const m = met('big', ['ride', 'giant', 'hex'], V(0, 60, 165)), { g, q } = m; run(m, 0.1); g.killGiant(g.giants.find((t) => t.raised && !t.perched), 30, 0); run(m, 0.5); const scene = new THREE.Scene(), a = new Auras(scene, 3), h = new Threads(scene, 3); const all = pulls(q, [V()], V()); assert.equal(all.length, 3); assert.ok(all.every((o) => o.on > 0.5)); a.update(0.1, q.own, lying(q)); h.update(0.1, all, V(0, 0, 50)); assert.equal(a.mesh.geometry.instanceCount, 3); assert.ok(a.mesh.visible); a.update(0.1, [], []); assert.ok(!a.mesh.visible);
+  const m = met('big', ['ride', 'giant', 'hex'], V(0, 60, 165)), { g, q } = m; run(m, 0.1); g.killGiant(g.giants.find((t) => t.raised && !t.perched), 30, 0); run(m, 0.5); const scene = new THREE.Scene(), a = new Auras(scene, 3), h = new Threads(scene, 3); const all = pulls(q, [V()]); assert.equal(all.length, 3); assert.ok(all.every((o) => o.on > 0.5)); a.update(0.1, q.own, lying(q)); h.update(0.1, all, V(0, 0, 50)); assert.equal(a.mesh.geometry.instanceCount, 3); assert.ok(a.mesh.visible); a.update(0.1, [], []); assert.ok(!a.mesh.visible);
 });
 test('A giant who gets up under your feet gives you time to get away, and the heap warns you a second before', () => {
   for (const who of ['big', 'small']) {
@@ -47,9 +47,19 @@ test('A giant who gets up under your feet gives you time to get away, and the he
   }
 });
 test('With both hands off she gets nobody up again, and the auras and threads fade', () => {
-  const m = met('big', ['giant'], V(0, 60, 165)), art = {}; for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 1); m.q.hurtHand('L'); m.q.hurtHand('R'); for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 0); run(m, 0.1); assert.ok(pulls(m.q, [V()], V(), art.bond).every((o) => o.on === 0));
+  const m = met('big', ['giant'], V(0, 60, 165)), art = {}; for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 1); m.q.hurtHand('L'); m.q.hurtHand('R'); for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 0); run(m, 0.1); assert.ok(pulls(m.q, [V()], art.bond).every((o) => o.on === 0));
 });
 // Mike: "when there are many of them, they never really actually attack me", "I wonder if the raised Valkyrie's holding back is more of a range and tugging thing".
 test('Three raised valkyries go for you far more often than one, and they don’t hold back from 120 m off', () => {
   const charges = (n, z) => run(met('big', Array(n).fill('ride'), V(0, 40, z)), 60).filter((e) => e.type === 'charge').length, one = charges(1, 165); assert.ok(one >= 3, `${one}`); for (const z of [165, 210]) { const three = charges(3, z); assert.ok(three >= one * (z > 200 ? 1 : 1.5) /* one alone goes for you as often as she can rest */, `${three} at ${z}, ${one}`); }
+});
+test('There’s one thread to each of hers, and it never strays far from the straight way there', () => {
+  const scene = new THREE.Scene(), h = new Threads(scene, 3), from = V(0, 20, 0), all = [V(30, 1, 0), V(0, 1, 30), V(-30, 1, 0)].map((b) => ({ a: from, b, on: 1 })); for (let i = 0; i < 40; i++) {
+    h.update(0.1, all, V(0, 10, 60)); const { mesh, rows } = h.bands[1], at = mesh.geometry.attributes.position, each = at.count / 3; assert.equal(mesh.geometry.drawRange.count, 3 * (each / rows.length - 1) * 6);
+    for (let k = 0; k < at.count; k++) { const { b } = all[Math.floor(k / each)], p = V(at.getX(k), at.getY(k), at.getZ(k)), on = new THREE.Line3(from, b).closestPointToPoint(p, true, V()); assert.ok(on.distanceTo(p) < 2.6, `${on.distanceTo(p)} m off`); } }
+});
+test('The thread to somebody who gets up goes on from his heap to him, with no gap and no jump', () => {
+  const h = new Threads(new THREE.Scene(), 2), eye = V(0, 10, 60), a = V(0, 20, 0), heap = {}, giant = {}, end = () => h.last[0].b.clone(); for (let i = 0; i < 60; i++) h.update(TICK, [{ who: heap, a, b: V(20, 7, 0), on: 1 }], eye);
+  let was = end(); const then = (all) => { h.update(TICK, all, eye); assert.equal(h.last.length, 1); assert.ok(h.bands[0].mesh.visible && h.last[0].on > 0.6); assert.ok(end().distanceTo(was) < 0.6); was = end(); };
+  then([]); then([]); for (let i = 0; i < 60; i++) then([{ who: giant, a, b: V(21, 10, 0), on: 0.7 }]); assert.ok(was.distanceTo(V(21, 10, 0)) < 0.05); h.update(TICK, null, eye); assert.equal(h.bands[0].mesh.visible, false);
 });

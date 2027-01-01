@@ -30,7 +30,7 @@ class Kit {
   constructor(bones) { this.s = new Skin(bones.map((b) => b[0])); this.w = { chest: 1 }; this.weak = []; }
   // What everything after this hangs on: a set of weights, or a way to tell from where a spot is.
   on(w) { this.w = w; return this; }
-  // Everything `f` makes is weak spot n, and glows: 1 her neck, 2 and 3 her hands.
+  // Everything `f` makes is weak spot n, and glows: 1 her neck, 2 and 3 her hands. 4 is no weak spot: ribs that glow low and steady (bighex.js).
   glow(n, f) { this.fill(); f(); this.fill(n); }
   fill(n = 0) { while (this.weak.length < this.s.pos.length / 3) this.weak.push(n); }
   loft(rings, col, caps) { const w = this.w; this.s.loft(rings.map((r) => ({ pts: r.pts, w: typeof w === 'function' ? r.pts.map(w) : w })), typeof col === 'function' ? col : () => col, caps); }
@@ -140,8 +140,8 @@ function sun(P) {
 function dead(P) {
   const K = new Kit(P.bones), r = rng(3), V1 = [C(0x4d80b0), C(0x6b9fc8), C(0x8fbddb), C(0xb0d3e8)]; torso(K, [DARK, NIGHT[0]], DARK); K.neck(V(0, 1.435, 0.0), V(0, 1.58, -0.008), 0.047); const q = head(K, { big: 1.1, hollow: true, skin: [C(0x7a9abb), C(0xa3bfd6), C(0xc4d9e8)] });
   K.on({ chest: 1 }); // ribs of ice over the dark bodice
-  for (const k of [-1, 1]) for (let i = 0; i < 6; i++) { const y = 1.345 - i * 0.052, w = [0.166, 0.156, 0.146, 0.135, 0.124, 0.115][i], f = [0.118, 0.138, 0.132, 0.118, 0.105, 0.096][i], at = (t) => V(k * w * Math.sin(t), y - 0.045 * Math.sin(t) ** 2 + 0.02, -f * Math.cos(t)); K.tube([[at(0.12), 0.011], [at(0.5), 0.013], [at(0.9), 0.012], [at(1.3), 0.009], [at(1.7), 0.004]], (n, q) => V1[1 + (q % 2)], { n: 5 }); }
-  K.shard(V(0, 1.385, -0.108), V(0, -1, -0.06), 0.3, 0.02, 0.014, [V1[1], V1[2]], V(0, 0, 1)); // breastbone
+  K.glow(4, () => { for (const k of [-1, 1]) for (let i = 0; i < 6; i++) { const y = 1.345 - i * 0.052, w = [0.166, 0.156, 0.146, 0.135, 0.124, 0.115][i], f = [0.118, 0.138, 0.132, 0.118, 0.105, 0.096][i], at = (t) => V(k * w * Math.sin(t), y - 0.045 * Math.sin(t) ** 2 + 0.02, -f * Math.cos(t)); K.tube([[at(0.12), 0.011], [at(0.5), 0.013], [at(0.9), 0.012], [at(1.3), 0.009], [at(1.7), 0.004]], (n, q) => V1[1 + (q % 2)], { n: 5 }); }
+    K.shard(V(0, 1.385, -0.108), V(0, -1, -0.06), 0.3, 0.02, 0.014, [V1[1], V1[2]], V(0, 0, 1)); }); // and her breastbone. "you could do it on the big one too" (Mike)
   K.on({ head: 1 }); // antlers
   const stem = (rows, k) => K.tube(rows.map(([x, y, z, t]) => [q(k * x, y, z), t]), (i, n) => mix(V1[0], V1[3], i * 0.22 + (n % 2) * 0.25), { n: 6 }), tine = (x, y, z, a, b, c, l, k, w = 0.026) => K.shard(q(k * x, y, z), V(k * a, b, c), l, w, w * 0.8, [V1[1], V1[3]], V(0, 0, 1));
   for (const k of [-1, 1]) { stem([[0.06, 1.7, 0, 0.032], [0.16, 1.82, 0.03, 0.036], [0.34, 1.9, 0.06, 0.034], [0.52, 2.02, 0.05, 0.029], [0.62, 2.22, 0.02, 0.022], [0.62, 2.46, -0.02, 0.003]], k); tine(0.13, 1.79, 0.02, 0.05, 1, -0.5, 0.26, k); tine(0.26, 1.87, 0.045, 0.12, 1, -0.15, 0.42, k, 0.03); tine(0.42, 1.95, 0.055, 0.0, 1, 0.1, 0.46, k, 0.03); tine(0.54, 2.05, 0.045, 0.9, 0.6, 0, 0.34, k); tine(0.6, 2.2, 0.02, 0.9, 1, 0, 0.26, k, 0.022); }

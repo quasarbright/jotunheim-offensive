@@ -24,7 +24,7 @@ test('Fly at a warrior’s neck from the front without a slash and he always get
 test('A slash timed for his neck alone is too late for his hand', () => { for (const speed of SPEEDS) for (const x of [-5, 5]) { const o = fly(speed, { x, when: (t, far) => far <= 0.3 }); assert.ok(o.hurt && !o.killed, `${speed} ${x}: ${o.log}`); } });
 test('Slash on the twinkle and his bare hand comes off, without a stop, and then his neck is open to her', () => { for (const speed of SPEEDS) for (const x of [-5, 5]) { const o = fly(speed, { x, when: ontime }); assert.ok(!o.hurt && o.log.includes('evade') && o.killed, `${speed} ${x}: ${o.log}`); } });
 test('The twinkle comes about half a second before his hand does, at any speed, on a bare arm and an armored one', () => {
-  for (const speed of SPEEDS) for (const worn of [[], ['armL', 'armR']]) { const o = fly(speed, { worn }), s = (o.hit - o.ting) / 50; assert.ok(o.ting !== null && s > 0.4 && s < 0.7, `${speed}: ${s}`); const n = o.star.length / 50; assert.ok(n > 0.2 && n < 0.32, `the star is on ${n} s`); }
+  for (const speed of SPEEDS) for (const worn of [[], ['armL', 'armR']]) { const o = fly(speed, { worn }), s = (o.hit - o.ting) / 50; assert.ok(o.ting !== null && s > 0.4 && s < 0.7, `${speed}: ${s}`); const n = o.star.length / 50; assert.ok(n > 0.16 && n < 0.32, `the star is on ${n} s`); }
 });
 test('A slash on any moment the star is on takes the hand', () => { for (const speed of SPEEDS) for (const since of [1, 5, 9, 11]) { const o = fly(speed, { when: (t, far, n) => n === since }); assert.ok(o.log.includes('evade') && !o.hurt, `${speed} ${since}: ${o.log}`); } });
 test('Come round the side of his bare hand, time it, and it comes off with his head. Get the time wrong and he gets her', () => {

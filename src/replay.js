@@ -32,8 +32,9 @@ export class Replay {
     const { hud, view } = this; this.clip = clip; this.film = new Projector(this.city, clip); this.film.show(0); this.last = clip.length - 1; this.first = Math.max(0, clip.length - LONG); /* it can start up to a second early, on a whole reel */ this.done = done; this.live = live; this.text = null; this.said = ''; this.dragging = false; this.want = null; this.on = true;
     this.was = { hud: Object.fromEntries(['lesson'].map((k) => [k, hud[k]])), giants: this.city.world.giants, decks: this.city.world.decks }; Object.assign(hud, { lesson: null }); hud.reset(); $('hint').classList.remove('on'); $('taps').hidden = true;
     this.before = this.use(this.film.game, this.chase, this.clock); this.stand(this.film.game); this.chase.calm = view.still; this.sheds = [view.onShed, view.timber.onBrush, view.player.raven.onSound];
-    this.name = name; title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
+    /* what the buttons say, and the text to copy, come before the picture: if a step can't be drawn, the clip can still be copied and saved */
     $('clipCopy').hidden = !text; this.save = save; this.oldest = oldest; this.keeping(save ? '' : 'Saved'); this.note(note || (this.film.same ? '' : 'The town has changed since this was kept')); this.copied(''); if (text) text().then((t) => { if (this.clip === clip) this.text = t; }, (e) => { console.error(e); if (this.clip === clip) this.copied('Couldn’t Copy'); });
+    this.name = name; title($('clipName'), name); $('clipSeek').min = this.first; $('clipSeek').max = this.last; $('clipEnd').textContent = at(clip.length - this.first); this.marks(); this.speed = 1; this.seek(this.first); this.pause(false); $('clipPlay').focus({ preventScroll: true });
   }
   close() {
     if (!this.on) return; const { view, hud, city } = this, { live } = this; this.playing = false;

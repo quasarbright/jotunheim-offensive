@@ -36,4 +36,4 @@ test('Her spell hits a giant standing in its way, and breaks', () => {
   const log = go(g, 200, (l) => has(l, 'spellbreak') || has(l, 'spellhit')), k = log.find((e) => e.type === 'kill'); assert.ok(has(log, 'spellbreak') && k && o.dead, log.map((e) => e.type).join()); assert.equal(k.bonuses.friendly, SCORE.friendly); assert.equal(g.hearts, HEARTS.full);
 });
 // Mike: "mashing at 1hp is like impossible. maybe make it like 60% of its current requirement".
-test('With one heart left it takes 24 taps to get out of a hand, not 40', () => { assert.deepEqual([0, 1, 2].map(STRUGGLE.taps), [8, 16, 24]); });
+test('With one heart left it takes 24 taps to get out of a hand, not 40', () => { assert.deepEqual([0, 0.5, 1].map(STRUGGLE.taps), [8, 16, 24]); });

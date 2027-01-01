@@ -12,7 +12,12 @@ export const allowed = (kind, kills) => TOKENS[kind].filter(([k]) => k <= kills)
 const shot = (t, p) => { const to = t.pos.clone().sub(p.pos), d = to.length(); return (dir(to).dot(p.input?.look || p.forward) > HEX.view ? TOKENS.seen : 0) + 1 - clamp01(Math.abs(d - TOKENS.best) / TOKENS.wide) + t.waited * TOKENS.waits; };
 
 export function handOut(game) {
-  if (!TOKENS.on) return inTurn(game);
+  const q = game.player; game.ease = q.helpless || q.grabbed ? TOKENS.eases : Math.max(0, (game.ease || 0) - TICK);
+  if (TOKENS.on) give(game); else inTurn(game);
+  // She can't do a thing about it while she's stunned, in the ice or in a fist, so nobody begins, and not for a moment after either. They still come closer and line up, and waiting counts. Mike: "being stunned or frozen or whatever should reduce the number of tokens available to enemies, because it's kind of bullshit if you get hit by something when you're stunned".
+  if (game.ease > 0) { for (const t of game.giants) if (kindOf(t)) t.heldOff = true; if (game.tokens) game.tokens.given = null; }
+}
+function give(game) {
   const p = game.player, T = game.tokens ||= { calm: 0, mix: 0, laser: 0, spell: 0, charge: 0, given: null }, all = game.giants.filter((t) => !t.dead && kindOf(t)), out = { laser: 0, spell: 0, charge: 0 };
   for (const k in out) T[k] = Math.max(0, T[k] - TICK); T.calm = Math.max(0, T.calm - TICK);
   for (const t of all) {

@@ -67,6 +67,10 @@ This one was recorded by the US National Park Service, so it's in the public dom
 | File | Recording | By | Link |
 |---|---|---|---|
 | howl.wav | Wolf, Denali National Park (one howl, sped up) | National Park Service | https://www.nps.gov/subjects/sound/sounds-wolf.htm |
+| horn1.wav | Battle_horn_1 | kirmm | https://freesound.org/s/392180/ |
+| horn2.wav | war horn (a water pipe) | adharca | https://freesound.org/s/539956/ |
+| bigdrum.wav | Bass_Drum_Hit_single | jcdecha | https://freesound.org/s/235453/ |
+| clang.wav | heavy sword against sword or shield (its first hit) | marchelonia | https://freesound.org/s/588278/ |
 
 These two were generated for this game, not recorded:
 

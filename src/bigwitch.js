@@ -1,6 +1,6 @@
 // The big witch's rules, rough: as tall as a giant, slow, and she has a spell in each hand. Mike: "more and stronger spells. Left hand one spell right hand another".
 // Left hand: she raises the dead. The queen of the dead turns up by where they died and stays, holds that hand up for a long, loud while, and he puts himself back together. Mike: she "would have to teleport or fly over", "a long animation so you could kill her while she's doing it", "it needs to have a sound".
-// Only taking her head off kills her. Mike: "shouldn't be a one-hit kill, should be a decapitation kill". A slash on the rest of her does nothing, unless something sent back hits her: that kills her in one. Another witch's star that strays into her only stuns her.
+// Only taking her head off kills her. Mike: "shouldn't be a one-hit kill, should be a decapitation kill". A slash on the rest of her does nothing, unless something sent back hits her: that kills her in one. Another witch's star or blast that strays into her kills her too if it's her neck, takes a hand off, and anywhere else stuns her (`byFriend` in parry.js).
 // Come close and she claws at you with either hand she still has. Mike: "the witch blocking her neck is kind of boring. Instead, it should like claw at you or something", "it should just destroy her hand if you time it". It works like a warrior's bare hand (GIANT.strike in config.js): a star and a ting say when, and a slash then takes the hand off and goes on. Mike, 2027-01-01: "The witch hand attack should also have a twinkle for the parry thing, but it should be like a bare hand situation".
 // Each look has its own, and only the queen of the dead raises anybody now. They have magic of their own, out of whichever hand they have left, and the winter sun's is in the fan behind her head (icicles.js). Mike, 2027-01-01: "glacier shoots ice trackers", then "Not more at once. Just more often", and "Skeleton raises the dead and only appears while doing so".
 // The glacier throws the small witch's star, and each flies, breaks and is sent back by the same rules (witch.js). She doesn't wait for one to be gone before the next. Mike: "glacier should be able to shoot another while the first one is still out". The queen of the dead comes once somebody lies dead to raise, and then she's there till you kill her (tether.js).
@@ -9,10 +9,11 @@
 import { V, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
 import { BEHIND, GIANT, GRAND, HEX, HUNT, TETHER, TICK } from './config.js';
-import { Witch } from './witch.js';
+import { GOWNS, Witch, inGown } from './witch.js';
 import { wanted } from './graves.js';
 import { follows, mind, roomOf, steer } from './tether.js';
 import { MANY, loose, comes, warns, follows as tracks } from './icicles.js';
+import { meetsHand } from './parry.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.5, 0), K = GRAND.claw; // where her neck is, in her own measure (she's 1.8 tall)
 // She has three looks (art/queens.js), a different one each time she comes. Mike: "I actually kind of like all of these".
@@ -42,6 +43,7 @@ export class BigWitch extends Giant {
     this.shape = [{ bone: 'pelvis', a: at(0, -0.6, 0.06), b: at(0, 0.3), r: 0.4 * S }, { bone: 'hips', a: at(0, 0.3), b: at(0, 0.62), r: 0.26 * S }, { bone: 'chest', a: at(0, 0.94), b: at(0, 1.3), r: 0.13 * S }, { bone: 'head', a: at(0, 1.62), b: at(0, 1.76), r: 0.1 * S }, ...SIDES.map(([s]) => ({ bone: 'foreArm' + s, a: J['shoulder' + s].clone().lerp(J['wrist' + s], 0.55), b: J['wrist' + s].clone(), r: 0.045 * S }))];
   }
   capsules() { return this.dead || this.buried ? [] : this.shape; }
+  skirted(a, b, wide = 0) { return inGown(this, GOWNS[this.guise], S, a, b, wide); }
   decks() { return []; }
   covers() { return false; }
   get buried() { return this.here < 0.2; }
@@ -71,7 +73,7 @@ export class BigWitch extends Giant {
   get clawing() { const c = this.claw; return !this.dead && c && c.t >= K.wind && c.t < K.wind + K.sweep ? c.side : null; }
   // How long till her claws get to you (s), and whether a slash right now meets them, for the star on that hand. The same times as a warrior's.
   get clawDue() { const c = this.claw; return c && !c.hit && !this.dead && !(this.injured[c.side] > 0) ? K.wind + K.lands - c.t : Infinity; }
-  get chops() { return !!this.claw?.told && Number.isFinite(this.clawDue) && this.clawDue > GIANT.strike.late; }
+  get chops() { return !!this.claw?.ready && Number.isFinite(this.clawDue); }
   get reaching() { const c = this.claw; return !this.dead && c && c.t >= K.wind - 0.2 && c.t < K.wind + K.sweep ? c.side : null; }
   // How far along the ones she's raising are, 0 to 1.
   get raising() { return !this.dead && this.stage === 'raise' ? clamp01(1 - this.left / GRAND.raise) : 0; }
@@ -95,7 +97,7 @@ export class BigWitch extends Giant {
   // You're near, or will be by the time her hand comes round: she claws at you. With the hand on your side, but not the one she's raising somebody with if she has another. If it's all she has, he falls down again.
   scratch(p, dt) {
     this.dazed = Math.max(0, this.dazed - dt); this.clawIn -= dt; const d = p ? this.throat.distanceTo(p.pos) : Infinity, near = !!p && !this.buried && d < GRAND.near; this.fed = near ? this.fed + dt : 0;
-    if (this.claw) { const c = this.claw, was = c.t; c.t += dt; if (p && c.t < K.wind) c.at = this.in(this.predict(p, K.wind + K.lands - c.t, 0.5)).divideScalar(S); /* where you'll be as it gets there */ if (was < K.wind && c.t >= K.wind) this.emit('claw', { point: this.hand(c.side) }); if (!c.told && !this.dazed && this.clawDue <= GIANT.strike.tells) { c.told = true; this.emit('parryready', { point: this.hand(c.side) }); } if (this.injured[c.side] > 0 || this.dazed) this.claw = null; else if (c.t > K.wind + K.sweep + K.done) this.claw = null; if (!this.claw) this.clawIn = K.rest; return; }
+    if (this.claw) { const c = this.claw, was = c.t; c.t += dt; if (p && c.t < K.wind) c.at = this.in(this.predict(p, K.wind + K.lands - c.t, 0.5)).divideScalar(S); /* where you'll be as it gets there */ if (was < K.wind && c.t >= K.wind) this.emit('claw', { point: this.hand(c.side) }); c.ready = !!p && !this.dazed && meetsHand(p, this.clawDue); if (c.ready && !c.told) { c.told = true; this.emit('parryready', { point: this.hand(c.side) }); } if (this.injured[c.side] > 0 || this.dazed) this.claw = null; else if (c.t > K.wind + K.sweep + K.done) this.claw = null; if (!this.claw) this.clawIn = K.rest; return; }
     if (!p || this.here < 0.8 || this.dazed || this.clawIn > 0 || this.stage === 'bare' || !this.live.length || p.grabbed || p.stun) return; const all = K.wind + K.lands, soon = this.arrives(p); if (soon === null || soon > all) return;
     const at = this.in(p.pos), flat2 = at.clone().sub(NECK.clone().multiplyScalar(S)).setY(0); if (flat2.length() > 0.5 && -flat2.z / flat2.length() < K.front) return;
     const busy = this.busyHand, free = this.live.filter((s) => s !== busy), list = free.length ? free : this.live, side = list.length > 1 ? (at.x < 0 ? 'L' : 'R') : list[0]; if (side === busy) { this.stop(); this.next('wait', this.rests); }
@@ -177,6 +179,7 @@ export class BigWitch extends Giant {
   hurtHand(s) { this.injured[s] = Infinity; this.severed[s] = true; if (s === this.hand1 && ['raise', 'gather', 'throw'].includes(this.stage)) { this.stop(); this.next('wait', this.rests); } }
   // A star got to her, sent back or one that strayed: her arms fly open and whatever she was doing stops.
   daze(way) { this.dazed = GRAND.daze; this.claw = null; this.vel.addScaledVector(way, 5); if (this.stage === 'loose') { this.stop(); this.next('bare', GRAND.sun.grow); } else if (['raise', 'gather', 'throw', 'shine'].includes(this.stage)) { this.stop(); this.next('wait', this.rests); } this.emit('dazzled', { point: this.point('chest') }); }
+  clang(from) { if (this.dead || this.dazed > 0) return false; this.daze(from ? this.pos.clone().sub(from).setY(0).normalize() : this.forward.clone().negate()); return true; }
   hurtKnee() { return false; }
   kill() { this.stop(); this.dead = true; for (const s of this.stars) this.emit('spellbreak', { point: s.pos.clone() }); this.stars = []; this.now = null; this.shards = this.shards.filter((s) => s.back); /* what you sent back flies on */ this.go('dead'); this.emit('death'); }
 }

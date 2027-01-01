@@ -46,3 +46,31 @@ for (const [kind, add, G] of [['winter sun’s', (g) => g.addBigWitch(AT(), 'sun
   for (let i = 0; i < 200 && !p.stun; i++) { g.grandIn = g.hexIn = 1e9; p.vel.set(0, 0, 0); g.tick(input(p, { look: V(0, 0, -1) })); tings += g.events.splice(0).filter((e) => e.type === 'parryready').length; art.update(t, 1, TICK, eye); const [, white] = art.ready.parts, next = starred(t, t.prey); if (next) { assert.equal(white.visible, true); assert.equal(white.count, t.shards.filter((s) => s.n === next.n).length); seen.add('out'); } else if (glints(t, t.prey)) { assert.equal(white.count, G.fan.filter((_, k) => burstOf(k, G) === t.shot).length); seen.add('fan'); } else assert.equal(white.visible, false); if (t.shot) g.tinged = true; if (t.shot > 1) break; }
   assert.ok(seen.size, 'it did twinkle'); assert.ok(tings >= 1 && tings <= Math.max(1, t.shot + 1), `${tings} tings, ${t.shot} waves`);
 });
+
+// Mike, 2027-01-01: "You know how we have that thing with the shit only turns blue when your actual current charge state or whatever would end up hitting it? We should do the same thing for all the types of twinkles."
+const plain = (g, armor) => { const t = g.addGiant(V(0, 0, 60), 0, true); t.alert = 100; t.angry = true; t.helmet = false; for (const k in t.armor) t.armor[k] = false; if (armor) t.armor.armL = t.armor.armR = true; return t; };
+const HANDS = {
+  'warrior’s bare hand': [(g) => plain(g, false)], 'warrior’s armored arm': [(g) => plain(g, true)],
+  'big witch’s claws': [(g) => { const t = g.addBigWitch(V(0, 14, 80), 'dead'), p = g.player; t.here = 1; t.next('wait', 99); p.reset(V(p.pos.x, t.point('neckSpot').y, 168)); g.events.length = 0; return t; }], 'stone giant’s fist': [(g) => { const t = g.addStone(V(0, 0, 60), 0, 'crag'); t.alert = 100; t.angry = true; return t; }],
+};
+// Flies at his neck and slashes at step `press`, or never.
+function comeAt([add], speed, x, held, press) {
+  const g = fresh(V(x, 14, 10)), p = g.player, t = add(g), on = []; let ting = null, tings = 0;
+  for (let i = 0; i < 260; i++) {
+    g.grandIn = g.hexIn = g.gazeIn = g.rideIn = 1e9; const q = t.point('neckSpot', p.pos).clone().sub(p.pos), far = q.length(); q.normalize(); if (!p.stun && !p.grabbed && far > 2.2) p.vel.copy(q).multiplyScalar(speed); if (t.chops) on.push(i);
+    g.tick(input(p, { look: q, slash: held && !(i >= press), slashTap: !held && i === press })); const all = g.events.splice(0).map((e) => e.type); if (all.includes('parryready')) { tings++; ting ??= i + 1; }
+    if (all.some((e) => ['hurt', 'grabbed', 'stun'].includes(e))) return { on, ting, tings, end: 'hit' }; if (all.some((e) => ['parry', 'evade', 'chestcrack'].includes(e))) return { on, ting, tings, end: 'met' };
+  }
+  return { on, ting, tings, end: null };
+}
+for (const [name, kind] of Object.entries(HANDS)) for (const held of [false, true]) test(`The star on the ${name} is only there while a slash right now would meet it, ${held ? 'with her axes drawn back' : 'from scratch'}, and the ting comes with it`, () => {
+  let met = 0; for (const speed of [20, 30, 45]) for (const x of [-4, 4]) {
+    const all = comeAt(kind, speed, x, held), say = `${speed} m/s from ${x}`; if (all.end !== 'hit') continue; met++; const { on } = all; assert.ok(on.length * TICK >= 0.1 && on.length * TICK < 0.4, `${say}: ${on.length * TICK} s`); assert.equal(all.tings, 1, say); assert.ok(Math.abs(all.ting - on[0]) <= 1, `${say}: ting at ${all.ting}, star at ${on[0]}`);
+    for (const k of [0, on.length >> 1, on.length - 1]) assert.equal(comeAt(kind, speed, x, held, on[k]).end, 'met', `${say}, ${k} of ${on.length}`);
+  } assert.ok(met >= 4, String(met));
+});
+// Somebody new with a twinkle goes in KINDS or HANDS above, and here.
+test('Every place in the game that tings goes by the same rule', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs'), at = new URL('../src/', import.meta.url), where = {}; for (const f of readdirSync(at).filter((n) => n.endsWith('.js') && !['moves.js', 'sound.js', 'scenes.js', 'gym.js'].includes(n))) for (const line of readFileSync(new URL(f, at), 'utf8').split('\n')) if (/emit\('parryready'/.test(line)) { where[f] = (where[f] || 0) + 1; assert.match(line, /answers\(|meetsHand\(/, `${f}: a twinkle that goes by something else`); }
+  assert.deepEqual(where, { 'bigwitch.js': 1, 'game.js': 2, 'icicles.js': 2, 'stone.js': 1, 'valkyrie.js': 1 });
+});
