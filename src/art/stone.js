@@ -3,14 +3,15 @@
 import { THREE, V, clamp01, dir, rng, lerp } from '../math.js';
 import { GiantArt, BONES, bindPose } from './giant.js';
 import { BUILDS, solvePose } from '../giant.js';
-import { ice, spotColor } from './look.js';
+import { ice, spotColor, beatNow, beatHeld } from './look.js';
 import { Skin } from './body.js';
 import { shaper, wholeBody } from './whole.js';
 
 const C = (h) => new THREE.Color(h), SNOW = C(0xeef3f8), HOLLOW = C(0x0b0d11), GLOW = (k = 1) => spotColor('neckSpot', k);
 // Gray, so the ice's own shader leaves it alone; only its light from behind and its shine are taken out, since stone has neither.
 function stoneMaterial() {
-  const m = ice(false), was = m.onBeforeCompile; m.onBeforeCompile = (s) => { was(s); const a = 'outgoingLight += diffuseColor.rgb * (edge * 0.55 + through * 0.9) * vec3(0.7, 1.0, 1.1) + glint * 0.35;'; if (!s.fragmentShader.includes(a)) throw new Error('the ice shader changed'); s.fragmentShader = s.fragmentShader.replace(a, 'outgoingLight += diffuseColor.rgb * edge * 0.2;'); };
+  const m = ice(false), was = m.onBeforeCompile, heart = m.userData.heart = { value: 1 }; m.onBeforeCompile = (s) => { was(s); s.uniforms.uHeart = heart; const a = 'outgoingLight += diffuseColor.rgb * (edge * 0.55 + through * 0.9) * vec3(0.7, 1.0, 1.1) + glint * 0.35;'; if (!s.fragmentShader.includes(a)) throw new Error('the ice shader changed'); s.fragmentShader = s.fragmentShader.replace(a, 'outgoingLight += diffuseColor.rgb * edge * 0.2;');
+    const b = '* mix(1.0, vColor.g, 0.7) * (1.0 - red)'; if (!s.fragmentShader.includes(b)) throw new Error('the glow shader changed'); s.fragmentShader = 'uniform float uHeart;\n' + s.fragmentShader.replace(b, b + ' * (vColor.b < 8.5 ? uHeart : 1.0)'); }; // how bright his heart and the cracks over it are, past white so the light spills out
   m.userData.plain = m.onBeforeCompile; m.userData.kind = 'stone'; return m;
 }
 
@@ -122,6 +123,8 @@ function boulder(n, colors) {
   for (let i = 0; i < p.count; i += 3) { const c = colors[1].clone().lerp(rand() < 0.5 ? colors[2] : colors[3], 0.35 + 0.5 * rand()); for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.deleteAttribute('uv'); g.computeVertexNormals(); g.computeBoundingSphere(); boulders.set(key, g); return g;
 }
+// His heart's light: a slow, soft swell every so many seconds, never a flash, so it can't be taken for the star on his fist. Mike, 2027-01-01: "needs to glow more, and maybe do a little bit of pulsation on the glow". Each pair is dimmest and brightest, behind the cracks and laid open.
+const HEART = { every: 1.5, still: 0.6, light: { shut: [1.5, 4.5], open: [2, 7] }, halo: { shut: [0.4, 0.95], open: [0.5, 1.15] }, wide: { shut: 7, open: 8.5 }, out: 2.4 };
 export class StoneArt extends GiantArt {
   constructor(scene, id = 0, name = 'crag') {
     const m = build(name); super(scene, id, true, m); const c = m.chest, on = (g, bone, at) => { const q = this.body.attach(bone, new THREE.Mesh(g, this.material), at); q.castShadow = q.receiveShadow = true; return q; };
@@ -141,7 +144,7 @@ export class StoneArt extends GiantArt {
   goOut() { this.dark = true; }
   update(t, alpha, dt = 1 / 60) {
     super.update(t, alpha, dt); this.last = t; const open = !!t.opened; if (this.dark) { this.face3.visible = this.veins.visible = this.sheet.visible = this.heart.visible = false; this.lid.forEach((m) => { m.visible = false; }); this.halos.set('neckSpot', this.now.neckSpot, null, 0, 0); this.halos.set('eyes', this.now.eyes, null, 0, 0); return; } this.lid.forEach((m) => { m.visible = !open; }); this.sheet.visible = !open; this.heart.visible = open; this.beat += dt;
-    const k = 0.95 * (1 + 0.07 * Math.max(0, Math.sin(this.beat * 5)) ** 3); this.heart.scale.setScalar(k); for (const n of ['handL', 'handR', 'calfL', 'calfR']) this.halos.set(n, this.now[n], null, 0, 0);
-    const at = this.heart.getWorldPosition(V()); this.halos.set('neckSpot', at, this.world(V(0, 0, -1)), open ? 3.4 : 5.5, (open ? 0.16 : 0.85) * this.lit); this.now.neckSpot = at;
+    const how = open ? 'open' : 'shut', s = beatHeld() ? HEART.still : 0.5 - 0.5 * Math.cos(this.beat / HEART.every * 2 * Math.PI), from = ([a, b]) => lerp(a, b, s); this.material.userData.heart.value = from(HEART.light[how]); this.heart.scale.setScalar(0.95 + 0.07 * s); for (const n of ['handL', 'handR', 'calfL', 'calfR']) this.halos.set(n, this.now[n], null, 0, 0);
+    const at = this.heart.getWorldPosition(V()); const front = this.world(V(0, 0, -1)); this.halos.set('neckSpot', at.clone().addScaledVector(front, HEART.out) /* in front of his chest, or the rock round it cuts the glow off on one side */, front, HEART.wide[how], from(HEART.halo[how]) / (0.3 + 0.7 * beatNow()) * this.lit); this.now.neckSpot = at;
   }
 }

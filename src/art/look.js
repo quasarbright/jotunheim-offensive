@@ -48,7 +48,8 @@ export const BEAT = { every: 2.5, low: [0.1, 0.67, 0.92], high: [0.6, 0.97, 1] }
 export const HURT = { low: [0.52, 0.1, 0.14], high: [1.1, 0.33, 0.33] }; // the same for a chipped neck: hurt ice, lit red from inside
 const beat = { value: 0.5 };
 export const beatNow = () => beat.value;
-export function setBeat(time, calm) { const s = 0.5 - 0.5 * Math.cos(time / BEAT.every * 2 * Math.PI); beat.value = calm ? 0.6 : s * s * (3 - 2 * s); }
+let held = false; export const beatHeld = () => held; // Reduce Motion: nothing pulses
+export function setBeat(time, calm) { held = !!calm; const s = 0.5 - 0.5 * Math.cos(time / BEAT.every * 2 * Math.PI); beat.value = calm ? 0.6 : s * s * (3 - 2 * s); }
 
 const glsl = ({ low, high }) => `mix(vec3(${low.map((v) => v.toFixed(3)).join()}), vec3(${high.map((v) => v.toFixed(3)).join()}), uBeat)`;
 // The soft light round each weak spot, so you can find them from across the street. It only shows from the side the spot is on.
