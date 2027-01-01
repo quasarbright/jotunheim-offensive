@@ -9,11 +9,16 @@ function rod(p, o) { const { a, ab, l, r1, r2, front: f, side: s } = o, x = p.x 
 function egg(p, o) { const { c } = o, k = o.cut ||= Float64Array.from(o.n.flatMap((d) => [d.x * d.k, d.y * d.k, d.z * d.k, d.far ?? 0.95 * d.k])), x = p.x - c.x, y = p.y - c.y, z = p.z - c.z; let m = -Infinity; for (let i = 0; i < k.length; i += 4) { const e = x * k[i] + y * k[i + 1] + z * k[i + 2] - k[i + 3]; if (e > m) m = e; } return m; }
 
 // The shapes of one side and the middle. s: how softly it melts into what came before it.
-function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
+// What a body is put together from, all of it gathered in `list`. A shape with `hole` is taken out of the rest.
+export function shaper(j) {
   // A block: its middle, half its width, height and depth, which way its front turns out and up, and its roll (degrees), and how much is taken off its edges.
   const plate = (c, [w, h, d], out, up, w8, s, off = 0.16, roll = 0) => { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(up * Math.PI / 180, out * Math.PI / 180, roll * Math.PI / 180, 'YXZ')), n = [], put = (x, y, z, far) => { const v = V(x, y, z).normalize().applyQuaternion(q); v.k = 1; v.far = far; n.push(v); }; for (const a of [-1, 1]) { put(a, 0, 0, w); put(0, a, 0, h); put(0, 0, a, d); for (const b of [-1, 1]) { put(a, 0, b, (w + d) * 0.7071 - off); put(0, a, b, (h + d) * 0.7071 - off); put(a, b, 0, (w + h) * 0.7071 - off); } } add({ f: egg, c, r: V(1, 1, 1).multiplyScalar(Math.hypot(w, h, d)), n }, w8, s); };
   const list = [], P = (x, y, z) => V(x, y, z).add(j.pelvis), add = (o, w, s, sink = false) => list.push({ ...o, w, s: s * 0.5, sink }), chest = { chest: 1 }, hips = { pelvis: 1 }, mid = (a) => ({ pelvis: 1 - a, chest: a });
   const E = (c, r, w, s = 0.4) => add({ f: egg, c, r: V(...r), n: ROUND.map((d) => { const n = V(d.x / r[0], d.y / r[1], d.z / r[2]); n.k = 1 / n.length(); return n; }) }, w, s), R = (a, b, r1, r2, w, s = 0.3) => { const ab = b.clone().sub(a); const al = ab.clone().normalize(), f = V(0, 0, -1); f.addScaledVector(al, -f.dot(al)).normalize(); add({ f: rod, a, ab, l: ab.lengthSq(), r1, r2, front: f, side: al.cross(f) }, w, s); };
+  return { list, P, add, E, R, plate, chest, hips, mid };
+}
+function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
+  const { list, P, E, R, plate, chest, hips, mid } = shaper(j);
   E(P(0, -0.25, 0.02), [1.38, 0.85, 0.98], hips); E(P(0, 1.0, -0.02), [1.56, 1.5, 0.84], mid(0.45), 0.6); E(P(0, 2.55, 0.05), [1.85, 1.6, 0.86], chest, 0.5); E(P(0, 3.45, 0.12), [2.1, 0.95, 0.9], chest, 0.5);
   R(P(0, 3.8, 0.12), P(0, 4.8, 0.08), 1.2, 0.93, { chest: 0.4, neck: 0.6 }, 0.45); // the neck comes up out of the shoulders
   if (gut) E(P(0, 1.35, -0.22), [1.95, 1.5, 1.05 + gut], mid(0.45), 0.4); // a heavy belly
@@ -37,7 +42,7 @@ function shapes(j, { gut = 0, hump = 0, thick = 1 } = {}) {
   return list;
 }
 
-const CELL = 0.26, BLOCK = 4, SOFT = Math.cos(0.42); // the size of the net the skin is caught in
+const NET = 0.26, BLOCK = 4, SOFT = Math.cos(0.42); // the size of the net the skin is caught in
 // Carving a body takes a fifth of a second or so, too long for one frame. `ready` does a few milliseconds of it at a time while nothing needs it yet; whoever needs one that isn't finished waits for it.
 const works = new Map(), work = (name, j, tones, build) => { if (!works.has(name)) works.set(name, { steps: carve(j, tones, build), made: null }); return works.get(name); };
 const step = (w) => { const s = w.steps.next(); if (s.done) w.made = s.value; return !!w.made; };
@@ -47,10 +52,10 @@ export function wholeBody(skin, j, tones, build, name) {
   w.made.points.forEach(([p, bones, c, n], i) => { skin.point(p, bones, c); skin.smooth(start / 3 + i, n); }); return w.made;
 }
 function* carve(j, tones, build) {
-  const list = shapes(j, build), floor = j.ankleR.y - 0.53, p = V(), box = [V(-6, floor - 0.3, -2.7), V(6, 13.6, 2.4)], [nx, ny, nz] = ['x', 'y', 'z'].map((k) => Math.ceil((box[1][k] - box[0][k]) / CELL) + 1), D = new Float32Array(nx * ny * nz), id = (x, y, z) => x + nx * (y + ny * z);
-  for (const o of list) o.box = o.f === egg ? [o.c.clone().sub(o.r), o.c.clone().add(o.r)] : [o.a.clone().min(o.a.clone().add(o.ab)).subScalar(Math.max(o.r1, o.r2)), o.a.clone().max(o.a.clone().add(o.ab)).addScalar(Math.max(o.r1, o.r2))];
+  const { cell: CELL = NET, wide = 6, deep = [-2.7, 2.4], tall = 13.6, soft = SOFT } = build || {}, all_ = (build?.shapes || shapes)(j, build), list = all_.filter((o) => !o.hole), holes = all_.filter((o) => o.hole), floor = j.ankleR.y - 0.53, p = V(), box = [V(-wide, floor - 0.3, deep[0]), V(wide, tall, deep[1])], [nx, ny, nz] = ['x', 'y', 'z'].map((k) => Math.ceil((box[1][k] - box[0][k]) / CELL) + 1), D = new Float32Array(nx * ny * nz), id = (x, y, z) => x + nx * (y + ny * z);
+  for (const o of all_) o.box = o.f === egg ? [o.c.clone().sub(o.r), o.c.clone().add(o.r)] : [o.a.clone().min(o.a.clone().add(o.ab)).subScalar(Math.max(o.r1, o.r2)), o.a.clone().max(o.a.clone().add(o.ab)).addScalar(Math.max(o.r1, o.r2))];
   const off = (o, q) => Math.max(o.box[0].x - q.x, q.x - o.box[1].x, o.box[0].y - q.y, q.y - o.box[1].y, o.box[0].z - q.z, q.z - o.box[1].z);
-  const field = (q) => { let d = 9; for (const o of list) { const far = off(o, q); if (far > 1.1 || far >= d + o.s) continue; const e = o.f(q, o), h = Math.max(o.s - Math.abs(d - e), 0) / o.s; d = Math.min(d, e) - h * h * o.s * 0.25; } const g = floor - q.y, h = Math.max(0.08 - Math.abs(d - g), 0) / 0.08; return Math.max(d, g) + h * h * 0.02; }; // cut flat under the feet
+  const solid = (q) => { let d = 9; for (const o of list) { const far = off(o, q); if (far > 1.1 || far >= d + o.s) continue; const e = o.f(q, o), h = Math.max(o.s - Math.abs(d - e), 0) / o.s; d = Math.min(d, e) - h * h * o.s * 0.25; } const g = floor - q.y, h = Math.max(0.08 - Math.abs(d - g), 0) / 0.08; return Math.max(d, g) + h * h * 0.02; }, field = (q) => { let d = solid(q); for (const o of holes) d = Math.max(d, -o.f(q, o)); return d; }; // cut flat under the feet
   // Most of the net is nowhere near the skin, so it's looked at a block at a time first.
   let n_ = 0; const half = (BLOCK - 1) / 2, reach = half * CELL * 1.7321 + 0.15;
   for (let Z = 0; Z < nz; Z += BLOCK) for (let Y = 0; Y < ny; Y += BLOCK) for (let X = 0; X < nx; X += BLOCK) {
@@ -71,14 +76,14 @@ function* carve(j, tones, build) {
   for (let z = 1; z < nz - 1; z++, yield) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) { const d = D[id(x, y, z)] > 0; if (d !== D[id(x + 1, y, z)] > 0) quad(id(x, y - 1, z - 1), id(x, y, z - 1), id(x, y, z), id(x, y - 1, z)); if (d !== D[id(x, y + 1, z)] > 0) quad(id(x - 1, y, z - 1), id(x, y, z - 1), id(x, y, z), id(x - 1, y, z)); if (d !== D[id(x, y, z + 1)] > 0) quad(id(x - 1, y - 1, z), id(x, y - 1, z), id(x, y, z), id(x - 1, y, z)); }
   // Which bones a point follows: the shapes nearest to it.
   const weigh = (q) => { const w = {}; let near = 9; const d = list.map((o) => (off(o, q) > 1.6 ? 9 : o.f(q, o))); d.forEach((e) => { near = Math.min(near, e); }); list.forEach((o, i) => { const k = Math.exp(-(d[i] - near) / 0.16); if (k > 0.02) for (const b in o.w) w[b] = (w[b] || 0) + k * o.w[b]; }); const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, [, x]) => a + x, 0); return Object.fromEntries(top.map(([b, x]) => [b, x / sum])); }, weights = []; for (const v of pts) { weights.push(weigh(v)); if (++n_ % 200 === 0) yield; }
-  const throat = j.pelvis.clone().add(V(0, 4.7, 0.05)), q = V(), tone = (v, n, i) => { const high = smooth((v.y - 1) / 12), up = n.y * 0.5 + 0.5; return tones.deep.clone().lerp(tones.mid, smooth(high * 1.0 + up * 0.35 - 0.12)).lerp(tones.pale, 0.7 * smooth(high * 0.7 + up * 0.6 - 0.4)).lerp(tones.fold, dark[i]).lerp(tones.glow, 0.7 * Math.exp(-Math.max(0, v.distanceTo(throat) - 1.15) * 2.2)); };
+  const throat = j.pelvis.clone().add(V(0, 4.7, 0.05)), q = V(), tone = build?.tone ? (v, n, i) => build.tone(v, n, dark[i], j, solid) : (v, n, i) => { const high = smooth((v.y - 1) / 12), up = n.y * 0.5 + 0.5; return tones.deep.clone().lerp(tones.mid, smooth(high * 1.0 + up * 0.35 - 0.12)).lerp(tones.pale, 0.7 * smooth(high * 0.7 + up * 0.6 - 0.4)).lerp(tones.fold, dark[i]).lerp(tones.glow, 0.7 * Math.exp(-Math.max(0, v.distanceTo(throat) - 1.15) * 2.2)); };
   yield; const dark = pts.map((v, i) => 0.55 * smooth(1.6 - 1.6 * clamp01(field(q.copy(v).addScaledVector(nrm[i], 0.3)) / 0.3))), out_ = []; // the bottom of a groove is dark
   const top = j.pelvis.y + 0.3, low = j.pelvis.y - 1.3; 
-  for (const t of tris) { const [a, b, c] = t; if (t.every((v) => pts[v].y < top && pts[v].y > low && Math.abs(pts[v].x) < 2.6)) continue; /* under the hide */ q.copy(pts[b]).sub(pts[a]).cross(pts[c].clone().sub(pts[a])); const back = q.dot(nrm[a]) + q.dot(nrm[b]) + q.dot(nrm[c]) < 0; const out = q.clone().normalize(); if (back) out.negate(); for (const v of back ? [a, c, b] : t) { out_.push([pts[v], weights[v], tone(pts[v], out, v)]); } }
+  for (const t of tris) { const [a, b, c] = t; if (!build?.shapes && t.every((v) => pts[v].y < top && pts[v].y > low && Math.abs(pts[v].x) < 2.6)) continue; /* under the hide */ q.copy(pts[b]).sub(pts[a]).cross(pts[c].clone().sub(pts[a])); const back = q.dot(nrm[a]) + q.dot(nrm[b]) + q.dot(nrm[c]) < 0; const out = q.clone().normalize(); if (back) out.negate(); for (const v of back ? [a, c, b] : t) { out_.push([pts[v], weights[v], tone(pts[v], out, v)]); } }
   // Rounded off, except where it bends by more than SOFT.
   const flat = new Map(), sides = out_.length / 3, own = []; for (let i = 0; i < sides; i++) { const [A, B, G] = [0, 1, 2].map((k) => out_[i * 3 + k][0]), n = B.clone().sub(A).cross(G.clone().sub(A)), u = n.clone().normalize(); own.push(u); for (const v of [A, B, G]) { if (!flat.has(v)) flat.set(v, []); flat.get(v).push([n, u]); } if (++n_ % 200 === 0) yield; }
-  for (let i = 0; i < out_.length; i++) { const u = own[Math.floor(i / 3)], sum = V(); for (const [n, w] of flat.get(out_[i][0])) if (w.dot(u) > SOFT) sum.add(n); out_[i].push(sum.normalize()); if (++n_ % 300 === 0) yield; }
-  return { field, weigh, points: out_ };
+  for (let i = 0; i < out_.length; i++) { const u = own[Math.floor(i / 3)], sum = V(); for (const [n, w] of flat.get(out_[i][0])) if (w.dot(u) > soft) sum.add(n); out_[i].push(sum.normalize()); if (++n_ % 300 === 0) yield; }
+  return { field, solid, weigh, points: out_ };
 }
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 
