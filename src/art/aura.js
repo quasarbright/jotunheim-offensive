@@ -35,5 +35,5 @@ export class Auras {
 export const lying = (t) => (t.down || []).map((g) => ({ g, k: 1 - Math.max(0, g.again) / TETHER.again }));
 export function pulls(t, hands, heart) {
   const k = t.raising || 0, on = Math.min(1, 0.4 + 2 * k), low = (g, u) => g.at.clone().setY(g.at.y + 1 + (6 + 0.6 * (g.high || 0)) * u);
-  return [...(k > 0 ? t.group.map((g, i) => ({ a: hands[i % hands.length], b: low(g, k), on })) : []), ...lying(t).map(({ g, k }) => ({ a: heart, b: low(g, k), on: 0.75 + 0.25 * k })), ...(t.own || []).filter((o) => !o.dead).map((o) => ({ a: heart, b: o.point('chest').clone(), on: 0.7 * (o.here ?? 1) }))];
+  return [...(k > 0 ? t.group.map((g, i) => ({ a: hands[i % hands.length], b: low(g, k), on })) : []), ...lying(t).map(({ g, k }) => ({ a: heart, b: low(g, k), on: 0.75 + 0.25 * k })), ...(t.own || []).filter((o) => !o.dead).map((o) => { const b = o.point('chest').clone(), far = heart.distanceTo(b); return { a: heart.clone().lerp(b, Math.min(0.4, (t.grand ? 4 : 1.2) / Math.max(1, far))), b, on: 0.7 * (o.here ?? 1), thin: true }; })];
 }

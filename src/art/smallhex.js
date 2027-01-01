@@ -17,7 +17,7 @@ export class SisterArt extends HexArt {
     if (this.threads) { this.threads.update(dt, t.here > 0.9 ? pulls(t, [this.tip('L'), this.tip('R')], this.out(V(0, 1.15, 0))) : [], this.eye); this.auras.update(dt, t.own || [], lying(t)); }
   }
   // Her hands and face shine while she raises somebody, and a little all the time, or she's lost against the pines.
-  lights(t) { const gone = this.death || this.broken, k = gone ? 0 : clamp01((t.raising || 0) * 6), on = gone ? 0 : t.here; this.flare.set('eyes', this.out(V(0, 1.68, -0.1)), null, 2.4 + 2.2 * k, on * (0.35 + 0.5 * k)); for (const s of ['L', 'R']) this.flare.set('hand' + s, gone ? this.group.position : this.tip(s), null, 2 + 3.4 * k, on * (0.3 + 0.7 * k)); }
+  lights(t) { const gone = this.death || this.broken, k = gone ? 0 : clamp01((t.raising || 0) * 6), on = gone ? 0 : t.here; this.flare.set('eyes', this.out(V(0, 1.68, -0.1)), null, 2.4 + 2.2 * k, on * (0.35 + 0.5 * k)); this.flare.set('all', this.out(V(0, 1.1, 0.25)), null, 9, on * 0.3); /* a pale glow behind her, so she stands out from the snow and the roofs */ for (const s of ['L', 'R']) this.flare.set('hand' + s, gone ? this.group.position : this.tip(s), null, 2 + 3.4 * k, on * (0.3 + 0.7 * k)); }
   // What held him up snaps into him as she goes.
   end(...a) { const d = super.end(...a), at = this.group.position.clone().add(V(0, 2.4, 0)); for (const o of (this.own || []).filter((q) => !q.dead)) for (const w of [0.12, 0.06]) this.storm.bolt(() => at, () => o.point('chest'), { life: 0.5, w, bow: 0.25, hot: 1.3, piece: 1.2 }); return d; }
   dispose() { super.dispose(); this.sharp?.dispose(); this.threads?.dispose(); this.auras?.dispose(); if (this.flare) { this.scene.remove(this.flare.points); this.flare.dispose(); } }
