@@ -34,11 +34,11 @@ export class Auras {
   }
   dispose() { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
-// Everything a queen draws between her and hers, big or small: `hand`, where it comes from while she raises somebody, and `heart` the rest of the time.
+// Everything a queen draws between her and hers, big or small: always out of her `hands`, or it would hang in the air next to her, or cover her.
 export const lying = (t) => (t.down || []).map((g) => ({ g, k: 1 - Math.max(0, g.again) / TETHER.again }));
 // How much of it there still is. Once both the big one's hands are off nobody gets up again, so the auras and threads fade away.
 export const bond = (art, t, dt) => (art.bond = Math.max(0, Math.min(1, (art.bond ?? 1) + (able(t) ? dt : -dt) / 0.8)));
-export function pulls(t, hands, heart, bond = 1) {
-  const k = t.raising || 0, on = Math.min(1, 0.4 + 2 * k), low = (g, u) => g.at.clone().setY(g.at.y + 1 + (6 + 0.6 * (g.high || 0)) * u);
-  return [...(k > 0 ? t.group.map((g, i) => ({ a: hands[i % hands.length], b: low(g, k), on, loose: t.group.length > 1 })) : []), ...lying(t).map(({ g, k }) => ({ a: heart, b: low(g, k), on: (0.75 + 0.25 * k) * bond })), ...(t.own || []).filter((o) => !o.dead).map((o) => { const b = o.point('chest').clone(), far = heart.distanceTo(b); return { a: heart.clone().lerp(b, Math.min(0.4, (t.grand ? 4 : 1.2) / Math.max(1, far))), b, on: 0.7 * (o.here ?? 1) * bond, thin: true }; })];
+export function pulls(t, hands, bond = 1) {
+  const k = t.raising || 0, on = Math.min(1, 0.4 + 2 * k), low = (g, u) => g.at.clone().setY(g.at.y + 1 + (6 + 0.6 * (g.high || 0)) * u), one = (i) => hands[i % hands.length].clone();
+  return [...(k > 0 ? t.group.map((g, i) => ({ who: g, a: one(i), b: low(g, k), on, loose: t.group.length > 1 })) : []), ...lying(t).map(({ g, k }, i) => ({ who: g, a: one(i), b: low(g, k), on: (0.75 + 0.25 * k) * bond })), ...(t.own || []).filter((o) => !o.dead).map((o, i) => ({ who: o, a: one(i), b: o.point('chest').clone(), on: 0.7 * (o.here ?? 1) * bond }))];
 }
