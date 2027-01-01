@@ -12,6 +12,11 @@ export function meters(l) {
   for (const [s, k] of SIDES) { j['crackArm' + s] = j['elbow' + s].clone().lerp(j['wrist' + s], 0.5).addScaledVector(j['hinge' + s], 1.9 * k); j['crackLeg' + s] = j['knee' + s].clone().lerp(j['ankle' + s], 0.34).add(V(k * 1.9, 0, -0.3)); }
   return j;
 }
+// See-through things thin out close to the camera, so the breath never lies over the whole picture when it gets her.
+const near = (m) => { m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAway;').replace('#include <project_vertex>', '#include <project_vertex>\nvAway = length(mvPosition.xyz);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAway;').replace('#include <opaque_fragment>', 'diffuseColor.a *= 0.12 + 0.88 * smoothstep(5.0, 24.0, vAway);\n#include <opaque_fragment>'); }; };
+// The wind into his mouth: thin white streaks from all over that bend in and go faster the nearer they are. [how many, how far out they start (share of his reach), how wide (m)]
+const WIND = { n: 90, far: 0.62, wide: 0.075, every: 0.75 };
+const needle = () => new THREE.CylinderGeometry(0.15, 1, 1, 4, 1).rotateX(Math.PI / 2);
 export class BeliArt {
   constructor(scene, t) {
     this.scene = scene; this.of = t; this.art = new YmirArt(scene); this.group = this.art.group; this.halos = this.art.halos; this.material = this.art.skin; this.y = { pose: {} }; this.on = { handL: 1, handR: 1, footL: 1, footR: 1 }; this.curl = { L: 0.3, R: 0.3 }; this.roared = 9; this.stubs = {}; this.cracked = {}; this.rank = null; this.broken = false; this.melt = 0; this.headless = false;
@@ -25,20 +30,30 @@ export class BeliArt {
     const y = this.y, p = t.pose; this.roared += dt; if (this.seen !== t.local) { y.local = meters(t.local); this.seen = t.local; } if (this.was !== t.prevLocal) { y.prevLocal = meters(t.prevLocal); this.was = t.prevLocal; }
     const wide = smooth(this.roared / 0.25) * smooth((1.7 - this.roared) / 0.5); Object.assign(y, { pos: t.pos, prevPos: t.prevPos, yaw: t.yaw, prevYaw: t.prevYaw, blind: 0, dead: t.dead, t: t.dead ? t.deadFor : t.t }); Object.assign(y.pose, p, { jaw: Math.max(p.jaw || 0, 0.75 * wide * (t.dead ? 0 : 1)) });
     for (const [s] of SIDES) { const hurt = t.injured[s] > 0 || t.dead, to = hurt ? 0.95 : t.reaching === s ? -0.1 : p['flat' + s] ? 0.05 : t.air ? 0.8 : 0.35; this.curl[s] += (to - this.curl[s]) * (1 - Math.exp(-7 * dt)); y.pose['curl' + s] = this.curl[s]; y.pose['cover' + s] = 0; }
-    this.art.update(y, alpha, dt); const bones = this.art.body.bones, shrink = (names, at, k) => { const M = new THREE.Matrix4().makeTranslation(at).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(at.clone().negate())); for (const n of names) bones[n].matrix.premultiply(M); };
+    this.art.update(y, alpha, dt); for (const n in this.art.plates) { const q = this.art.plates[n]; if (q.helm) { if (q.helm.whole && !q.many && !q.breaking && q.ice.geometry !== q.helm.whole) q.ice.geometry = q.helm.whole; } else if (!q.many && !q.breaking) q.light.visible = false; } /* whole till it's hit, like a warrior's: cracks say that one more slash breaks it */ const bones = this.art.body.bones, shrink = (names, at, k) => { const M = new THREE.Matrix4().makeTranslation(at).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(at.clone().negate())); for (const n of names) bones[n].matrix.premultiply(M); };
     for (const [s] of SIDES) for (const n of ['hand' + s, 'foot' + s]) {
       const hand = n[0] === 'h', gone = hand ? t.severed[s] : t.footless[s], k = this.on[n] = gone ? (t.dead ? this.on[n] : bud(hand ? t.injured[s] : t.injured.knee - GIANT.footGrows, t.time || t.t)) : Math.min(1, this.on[n] + dt / 0.5); this.stubs[n].visible = k < 1; if (k >= 1) continue;
       shrink([n, ...(hand ? [0, 1, 2, 3, 4].flatMap((i) => [`digit${s}${i}a`, `digit${s}${i}b`]) : [])], V().setFromMatrixPosition(bones[n].matrix), Math.max(1e-4, smooth(k)));
     }
     if (this.headless) { shrink(['head', 'jaw', 'beardA', 'beardB'], V().setFromMatrixPosition(bones.head.matrix), 1e-4); this.art.horns.visible = this.art.eyes.visible = this.art.lids.visible = false; }
-    if (t.dead) this.air = this.gone(this.air); else this.breath(t, dt);
+    if (t.dead) { this.air = this.gone(this.air); this.wind = this.gone(this.wind); } else { this.breath(t, dt); this.draw(t); }
   }
   // The ice he blows: two long cones of cold light, one inside the other, out as far as it has got.
   breath(t, dt) {
     const a = t.air, B = BELI.breath; if (!a || a.stage !== 'out') { this.air = this.gone(this.air); return; }
-    if (!this.air) { const g = new THREE.Group(); for (const [k, o, c] of [[1, 0.16, 0xbfeaff], [0.5, 0.34, 0xf4fcff]]) { const cone = new THREE.CylinderGeometry(1, 1, 1, 14, 6, true).translate(0, 0.5, 0), m = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false })); m.userData = { k, o }; m.frustumCulled = false; g.add(m); } this.scene.add(g); this.air = g; }
+    if (!this.air) { const g = new THREE.Group(); for (const [k, o, c] of [[1, 0.16, 0xbfeaff], [0.5, 0.34, 0xf4fcff]]) { const cone = new THREE.CylinderGeometry(1, 1, 1, 14, 6, true).translate(0, 0.5, 0), m = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false })); near(m.material); m.userData = { k, o }; m.frustumCulled = false; g.add(m); } this.scene.add(g); this.air = g; }
     const m = t.joints.mouth, front = Math.max(2, a.front), fade = smooth((B.out - a.t) / 0.35) * smooth(a.t / 0.1), g = this.air; g.position.copy(m); g.quaternion.setFromUnitVectors(UP, a.way);
     for (const c of g.children) { const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const row = Math.floor(i / 15), u = 1 - row / 6, q = (i % 15) / 14 * 6.2832, far = u * front, r = c.userData.k * (B.wide[0] * 0.5 + B.wide[1] * far) * (0.86 + 0.14 * Math.sin(q * 3 + u * 9 - a.t * 46)); P.setXYZ(i, Math.cos(q) * r, far, Math.sin(q) * r); } P.needsUpdate = true; c.material.opacity = c.userData.o * fade; }
+  }
+  // The breath in, for as long as it lasts. Where each streak is follows from the time alone.
+  draw(t) {
+    const a = t.air, B = BELI.breath; if (!a || a.stage !== 'in') { this.wind = this.gone(this.wind); return; }
+    if (!this.wind) { const g = this.wind = new THREE.Group(), m = new THREE.InstancedMesh(needle(), new THREE.MeshBasicMaterial({ color: 0xe8f7ff, transparent: true, opacity: 0.75, depthWrite: false }), WIND.n); near(m.material); m.frustumCulled = false; g.add(m); this.scene.add(g); }
+    const m = this.wind.children[0], at = t.joints.mouth, M = new THREE.Matrix4(), q = new THREE.Quaternion(), Z = V(0, 0, 1), side = dir(V(a.way.z, 0, -a.way.x)), up = side.clone().cross(a.way), strong = smooth(a.t / 0.4) * smooth((B.in - a.t) / 0.15);
+    for (let i = 0; i < WIND.n; i++) {
+      const k = (n) => { const x = Math.sin(i * 12.9898 + n * 78.233 + Math.floor(a.t / WIND.every + i / WIND.n) * 3.7) * 43758.5; return x - Math.floor(x); }, u = (a.t / WIND.every + i / WIND.n) % 1, far = B.range * WIND.far * (0.45 + 0.55 * k(1)) * (1 - u) ** 1.6, angle = k(2) * 6.2832 + 0.9 * (1 - u), wide = Math.sqrt(k(3)) * 1.15 /* how far off the way he faces it comes from (rad) */, way = a.way.clone().multiplyScalar(Math.cos(wide)).addScaledVector(side, Math.sin(wide) * Math.cos(angle)).addScaledVector(up, Math.sin(wide) * Math.sin(angle));
+      const long = (1.2 + 5.5 * u) * strong, thin = WIND.wide * (0.6 + 0.8 * k(4)) * strong * smooth(u / 0.15); m.setMatrixAt(i, M.compose(at.clone().addScaledVector(way, far + 1), q.setFromUnitVectors(Z, way), V(Math.max(1e-4, thin), Math.max(1e-4, thin), Math.max(1e-4, long))));
+    } m.instanceMatrix.needsUpdate = true; m.material.opacity = 0.75 * strong;
   }
   gone(g) { if (g) { this.scene.remove(g); for (const c of g.children) { c.geometry.dispose(); c.material.dispose(); } } return null; }
   whole(part, s) { return this.on[part + s] > 0.5; }
@@ -55,5 +70,5 @@ export class BeliArt {
   // His mouth takes her in: nothing of its own to show for it.
   swallow() { this.roared = 9; } get throat() { return this.of.point('mouth'); } get face() { return this.of.forward; }
   letGo() {} crack() {}
-  dispose() { this.gone(this.air); for (const n in this.stubs) this.stubs[n].geometry.dispose(); this.art.dispose(); }
+  dispose() { this.gone(this.air); this.gone(this.wind); for (const n in this.stubs) this.stubs[n].geometry.dispose(); this.art.dispose(); }
 }
