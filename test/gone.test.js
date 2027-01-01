@@ -6,6 +6,7 @@ import { V, fresh } from './help.js';
 import { LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
 import { HexArt } from '../src/art/hex.js';
+import { inTurn } from '../src/art/witch.js';
 import { shown } from '../src/art/look.js';
 import { TICK } from '../src/config.js';
 import { THREE } from '../src/math.js';
@@ -45,4 +46,10 @@ test('With two witches, the one who stays doesn’t bring back the one who left'
 });
 test('The game asks the same question before it draws anybody', () => {
   const s = readFileSync(new URL('../src/render.js', import.meta.url), 'utf8'); assert.match(s, /a\.group\.visible = shown\(a\)/); assert.ok(!/a\.group\.visible = !a\.broken/.test(s));
+});
+test('A witch who fades in front of another doesn’t cut a hole in her', () => {
+  const far = new BigHexArt(new THREE.Scene(), 'dead'), near = new HexArt(new THREE.Scene()); far.group.position.set(0, 10, -60); near.group.position.set(0, 14, -30); for (const list of [[far, near], [near, far]]) { inTurn(list, V()); assert.ok(near.first.material.transparent, 'solid things are drawn first, whatever their turn'); assert.ok(far.body.mesh.renderOrder < near.first.renderOrder && near.first.renderOrder < near.body.mesh.renderOrder); }
+});
+test('A big witch who was raised comes apart like any other when the queen dies', () => {
+  for (const guise of LOOKS) { const g = fresh(FAR.clone()), { t, art } = add(g, guise); t.shift?.(); art.update(t, 1, TICK); let broke = 0; art.onBreak = () => broke++; const head = art.end('crumble', V(1, 0.2, 0), V(0, 20, 110), V(0, -1, 0)); assert.ok(head.geometry); t.dead = true; for (let i = 0; i < 300; i++) art.update(t, 1, TICK); assert.equal(broke, 1, guise); assert.ok(art.broken && !shown(art)); }
 });
