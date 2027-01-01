@@ -24,7 +24,7 @@ const RANKS = ['killed', 'melted', 'iced', 'shattered', 'tortured', 'unfocused',
 export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([name, v, k]) => name && v >= (k === 'front' ? SCORE.front.named : SCORE.show)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
 // What a kill is called instead of its rank, if anything.
-const calledFor = ({ friendly, oop, bonuses }) => (friendly || bonuses?.friendly ? 'friendly' : oop || bonuses?.oop ? 'oop' : null);
+const calledFor = ({ called, friendly, oop, bonuses }) => called || (friendly || bonuses?.friendly ? 'friendly' : oop || bonuses?.oop ? 'oop' : null);
 export const killName = ({ rank, times, ...e }) => [WORDS[calledFor(e) || rank], multi(times)].filter(Boolean).join(', ');
 // One of the stones over the bottom of the screen, the very ones on her belt.
 const STONE = '<i class="rune"><canvas></canvas><canvas class="part"></canvas><canvas class="lit"></canvas></i>';
@@ -61,7 +61,7 @@ export class Hud {
     const r = this.report = e.more && this.report || { gains: [], paid: 0, bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false, long: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.paid += e.points; r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; r.long ||= e.long; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank } = r.top, named = calledFor(r.top); // Mike: "By friendly fire, I meant the kill should be called friendly fire, like instead of sliced and iced."
     const paid = r.gains.length > (thumbs() ? 2 : 4) ? `+${r.paid.toLocaleString('en-US')}` : r.gains.join('\u2003');
-    this.effects.hit(named || rank, named ? 'shattered' : ['tortured', 'unfocused', 'returned'].includes(rank) ? 'shattered' : rank, paid, e.streak, r.great, [...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(named ? { ...r.bonuses, [named]: 0 } : r.bonuses, r.speed), ...(e.streak > 1 ? [[`Multikill ×${e.streak}`]] : [])]);
+    this.effects.hit(named || rank, named && !r.top.called ? 'shattered' : ['tortured', 'unfocused', 'returned'].includes(rank) ? 'shattered' : rank, paid, e.streak, r.great, [...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...(r.long ? [['New Longest Streak']] : []), ...bonusLines(named ? { ...r.bonuses, [named]: 0 } : r.bonuses, r.speed), ...(e.streak > 1 ? [[`Multikill ×${e.streak}`]] : [])]);
   }
   // The tutorial's line, and its two keys for a double tap. They play the rhythm by themselves until the player tries.
   teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on', 'passed'); $('taps').hidden = true; }

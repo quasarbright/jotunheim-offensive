@@ -434,10 +434,11 @@ export class Game {
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : t.stone && rankOf(own * times) !== 'pulverized' ? 'shattered' /* stone doesn't melt */ : rankOf(own * times);
-    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, times, friendly: t.returned === 'friend', oop }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
+    const called = t.stone ? own * times >= RANK.pulverized ? 'heartbroken' : 'rocked' : null; // his own names, over every other one. Mike: "we could do rocked and then heartbroken for like a higher score one"
+    if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, called, times, friendly: t.returned === 'friend', oop }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t);
     this.heal(); t.kill(); t.rank = rank; bury(this, t); if ((t.aloft || t.beast || t.grand) && this.player.hooks[0].giant === t) this.player.releaseHook(0); if (!more && !sent) this.shove(); // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, light, sent, more: more || !!from, hands: sent ? [true, true] : [...this.player.cutHands], streak: this.streak, times, point: t.point(unfocused ? 'eyes' : t.slain || 'neckSpot', this.player.pos), part: t.slain, dir: sent && t.sentWay ? t.sentWay.clone() : dir(this.player.vel), speed });
+    this.emit('kill', { giant: t, points, rank, called, great, bonuses, light, sent, more: more || !!from, hands: sent ? [true, true] : [...this.player.cutHands], streak: this.streak, times, point: t.point(unfocused ? 'eyes' : t.slain || 'neckSpot', this.player.pos), part: t.slain, dir: sent && t.sentWay ? t.sentWay.clone() : dir(this.player.vel), speed });
   }
 
   // --- being hit -------------------------------------------------------------------------------------

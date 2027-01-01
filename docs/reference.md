@@ -130,7 +130,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | | Reference | Ours | Why |
 |---|---|---|---|
 | Score for a kill | damage from speed | 100, up to 750 for speed, 400 out of a jump from a slide or off a wall with nothing else after it (Slide Jump, Wall Jump), 200 more when the slide jump left a slope or a roof (Stunt Jump), 300 straight out of a dash, 200 out of a Super Jump and nothing off the hook, 6 a meter up to 500 for how far away that dash or jump began (Long Shot, from 15 m), up to 300 for coming at his front (Head-On, `SCORE.front`). 300 for a warrior, 200 for one that never knew you were there (Stealth). Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 250 more for flying 2 to 5 seconds with no hook and no dash. A cut pays 30 and a quarter of the same bonuses | My ask |
-| Kill ranks | none | by what the kill paid, streak and all: Melted under 700, Sliced and Iced from 700, Shattered from 1,200 (`RANK`). A plain hook kill pays about 930, a dash kill 1,400 to 1,800 | Mike: "a score threshold thing", "let streak contribute" (2026-12-26) |
+| Kill ranks | none | by what the kill paid, streak and all: Melted under 700, Sliced and Iced from 700, Shattered from 1,200 (`RANK`), Pulverized from 5,000. A stone giant is Rocked, or Heartbroken from 5,000. A plain hook kill pays about 930, a dash kill 1,400 to 1,800 | Mike: "a score threshold thing", "let streak contribute" (2026-12-26) |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 

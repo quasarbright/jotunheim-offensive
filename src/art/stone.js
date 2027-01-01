@@ -60,8 +60,8 @@ export const STONES = {
       for (const s of ['L', 'R']) { const k = s === 'L' ? -1 : 1, sh = j['shoulder' + s]; rock(sh.clone().add(V(k * 0.35, k > 0 ? 0.55 : 0.2, 0)), [1.65, k > 0 ? 1.65 : 1.3, 1.55], { chest: 0.4, ['upperArm' + s]: 0.6 }, 0.1); }
       limbs(S, j, rock, { up: 1.25, fore: 1.65, thigh: 1.4, shin: 1.32, foot: 1.3 }); return S.list;
     } },
-  // Standing stones that walk. Tall slabs with rounded tops, as on Gotland, with the carvers' bands cut round them.
-  slab: { chest: [0, 2.75, 1.3, 1.35], fist: 1.4, bands: true, colors: [0x26221f, 0x4f4b47, 0x7c7770, 0xa8a196], eyes: [0.64, 6.25, 0.42, 0.1],
+  // Standing stones that walk. Tall slabs with rounded tops, as on Gotland. Mike: "The stone guy doesn't need red on his chest."
+  slab: { chest: [0, 2.75, 1.3, 1.35], fist: 1.4, colors: [0x26221f, 0x4f4b47, 0x7c7770, 0xa8a196], eyes: [0.64, 6.25, 0.42, 0.1],
     shapes(j) {
       const S = shaper(j), { P, E, R, plate, chest, hips, mid } = S, { rock } = rocks(S, 31), W = { head: 1 };
       E(P(0, -0.3, 0), [1.45, 0.9, 0.95], hips); E(P(0, 0.9, 0), [2.2, 1.7, 1.2], mid(0.35), 0.4); plate(P(-0.7, 0.75, -0.62), [1.25, 0.75, 0.55], -4, -3, mid(0.4), 0.12, 0.26, -7); plate(P(1.0, 0.6, -0.55), [1.0, 0.85, 0.55], -10, -3, mid(0.35), 0.12, 0.26, 9); plate(P(0.12, -0.75, -0.72), [1.55, 0.95, 0.62], 4, 6, hips, 0.15, 0.3, 3); plate(P(0.1, -1.75, -0.66), [0.95, 0.75, 0.5], 4, 4, hips, 0.15, 0.24, -4); plate(P(-0.1, -0.85, 0.75), [1.7, 1.15, 0.62], -3, 4, hips, 0.15, 0.3, -3); 
@@ -90,14 +90,11 @@ function chestOf(body, j, look) {
     // And on past the edge, thinner, over whole rock.
     const steps = [0.96, 1.12, 1.28, 1.44, 1.6, 1.76].filter((u) => u <= l.far + 0.05); for (let n = 1; n < steps.length; n++) { const [a, b] = [l.p(steps[n - 1]), l.p(steps[n])], t = (u) => 0.1 * (1 - (u - 0.96) / (l.far - 0.9)), side = dir(V(a[1] - b[1], b[0] - a[0], 0)), e = (p, k) => on(p[0] + side.x * k, p[1] + side.y * k, -0.08); veins.patch([e(a, t(steps[n - 1])), e(b, t(steps[n])), e(b, -t(steps[n])), e(a, -t(steps[n - 1]))], a1, GLOW(0.9), V(0, 0, 2)); }
   });
-  const bands = new Skin(['a']); if (look.bands) { // the carvers' red band, up one side of the stone, over and down the other
-    const arch = Array.from({ length: 41 }, (_, i) => { const u = i / 20 - 1, a = Math.abs(u), x = Math.min(1, a * 1.9), side = Math.sign(u) * 2.0 * Math.sin(x * Math.PI / 2) ** 0.75; return [side, a < 0.5 ? 1.95 - 0.95 * (a / 0.5) ** 3 : 1.0 - (a - 0.5) * 4.6]; }), red = C(0xa8432e), put = ([x, y], n) => on(x * (1 - n), y - (y > 0.6 ? n * 1.9 : 0), -0.09);
-    for (let n = 1; n < arch.length; n++) bands.patch([put(arch[n - 1], 0), put(arch[n], 0), put(arch[n], 0.11), put(arch[n - 1], 0.11)], a1, red, V(0, 0, 2)); }
   const rim = line.map((l) => on(...l.p(0.99), 0.2)); rim.forEach((p, i) => sheet.tri(on(hit.x, hit.y, 0.2), p, rim[(i + 1) % rim.length], a1, a1, a1, GLOW(1), V(0, 0, 3)));
   // The heart: a stone with three horns, as the old tale has it.
   const heart = new Skin(['a']), ring = (z, r, n) => Array.from({ length: 9 }, (_, i) => { const a = (i * 40 + 90) * Math.PI / 180, q = r * [1.12, 0.74, 0.7][i % 3] * (1 + 0.06 * (((i * 5 + n) % 4) - 1.5)); return V(Math.cos(a) * q, Math.sin(a) * q, z + 0.05 * ((i * 7 + n) % 3 - 1)); });
   heart.loft([[-0.62, 0.3, 0], [-0.42, 0.72, 1], [0.02, 1, 2], [0.45, 0.7, 3]].map(([z, q, n]) => ({ w: a1, pts: ring(z, q, n) })), (i, m) => (i && (m * 4 + i * 3) % 7 < 2 ? colors[1] : GLOW([0.9, 0.4, 0.15][i] * [1, 0.35, 0.65][(m * 2 + i) % 3]))); // stone over it here and there, with the light coming through
-  return { lid, veins: veins.geometry(), bands: look.bands && bands.geometry(), sheet: sheet.geometry(), heart: heart.geometry(), at, deep: front(0, 0) };
+  return { lid, veins: veins.geometry(), sheet: sheet.geometry(), heart: heart.geometry(), at, deep: front(0, 0) };
 }
 
 const clampTo = (x, m) => Math.max(-m, Math.min(m, x));
@@ -128,7 +125,7 @@ function boulder(n, colors) {
 export class StoneArt extends GiantArt {
   constructor(scene, id = 0, name = 'crag') {
     const m = build(name); super(scene, id, true, m); const c = m.chest, on = (g, bone, at) => { const q = this.body.attach(bone, new THREE.Mesh(g, this.material), at); q.castShadow = q.receiveShadow = true; return q; };
-    this.face3 = on(m.face, 'head', V()); this.lid = c.lid.map((p) => on(p.geometry, 'chest', p.at)); this.ways = c.lid.map((p) => p.way); this.veins = on(c.veins, 'chest', c.at); this.sheet = on(c.sheet, 'chest', c.at); this.heart = on(c.heart, 'chest', c.at.clone().add(V(0, 0, c.deep + 0.6))); this.heart.scale.setScalar(Math.min(...m.chest.size || [1.15])); if (c.bands) on(c.bands, 'chest', c.at); this.beat = 0;
+    this.face3 = on(m.face, 'head', V()); this.lid = c.lid.map((p) => on(p.geometry, 'chest', p.at)); this.ways = c.lid.map((p) => p.way); this.veins = on(c.veins, 'chest', c.at); this.sheet = on(c.sheet, 'chest', c.at); this.heart = on(c.heart, 'chest', c.at.clone().add(V(0, 0, c.deep + 0.6))); this.heart.scale.setScalar(Math.min(...m.chest.size || [1.15])); this.beat = 0;
   }
   // What he falls apart into: whole rocks, where each part of him was.
   slabs() {
