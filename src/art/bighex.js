@@ -7,6 +7,7 @@ import { Threads } from './threads.js';
 import { through, CLEAN } from './limb.js';
 import { Halos, BEAT, beatNow, poly } from './look.js';
 import { GRAND } from '../config.js';
+import { closestOnSegment } from '../world.js';
 import { queen } from './queens.js';
 import { MANY, burstOf, waveOf } from '../icicles.js';
 
@@ -29,8 +30,9 @@ export class Icicles {
     [pick, butt, ...P].forEach((g) => g.dispose());
     this.G = G; this.scene = scene; this.parts = [new THREE.InstancedMesh(all, new THREE.MeshLambertMaterial({ color: 0x8fd0f4, emissive: 0x1f86f0, flatShading: true }), most), new THREE.InstancedMesh(tail, glow, most), new THREE.InstancedMesh(tip, lit, most)]; for (const m of this.parts) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NONE); scene.add(m); } this.parts[0].castShadow = true;
   }
-  update(t, alpha) {
-    const q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1), m = new THREE.Matrix4(); t.shards.forEach((s, i) => { q.setFromUnitVectors(up, s.way); const at = s.was.clone().lerp(s.pos, alpha), f = this.G.fan[s.i], k = s.back || !s.from ? 1 : smooth(s.age / 0.25), size = one.clone(); /* it leaves as the one in her fan, and turns and grows on its way */ if (k < 1) { const long = f.long * this.G.size; at.addScaledVector(s.from, 0.4 * long * (1 - k)); q.slerpQuaternions(new THREE.Quaternion().setFromUnitVectors(up, s.from), q.clone(), k); size.set(0.55 + 0.45 * k, long / this.G.long + (1 - long / this.G.long) * k, 0.55 + 0.45 * k); } this.parts[0].setMatrixAt(i, m.compose(at, q, size)); this.parts[1].setMatrixAt(i, m.compose(at, q, V(1, clamp01(s.age / 0.4), 1))); this.parts[2].setMatrixAt(i, m.compose(at, q, size.clone().multiplyScalar(smooth(s.age / 0.25)))); });
+  // `eye`: one that's right at the camera isn't drawn, or all you'd see is its side.
+  update(t, alpha, dt, eye) {
+    const q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1), m = new THREE.Matrix4(); t.shards.forEach((s, i) => { q.setFromUnitVectors(up, s.way); const at = s.was.clone().lerp(s.pos, alpha), f = this.G.fan[s.i], k = s.back || !s.from ? 1 : smooth(s.age / 0.25), size = one.clone(); /* it leaves as the one in her fan, and turns and grows on its way */ if (eye && closestOnSegment(eye, at, at.clone().addScaledVector(s.way, -(s.back ? 6 : 2.2 * this.G.long))).distanceTo(eye) < 3.2) { for (const p of this.parts) p.setMatrixAt(i, NONE); return; } if (k < 1) { const long = f.long * this.G.size; at.addScaledVector(s.from, 0.4 * long * (1 - k)); q.slerpQuaternions(new THREE.Quaternion().setFromUnitVectors(up, s.from), q.clone(), k); size.set(0.55 + 0.45 * k, long / this.G.long + (1 - long / this.G.long) * k, 0.55 + 0.45 * k); } this.parts[0].setMatrixAt(i, m.compose(at, q, size)); this.parts[1].setMatrixAt(i, m.compose(at, q, V(1, clamp01(s.age / 0.4), 1))); this.parts[2].setMatrixAt(i, m.compose(at, q, size.clone().multiplyScalar(smooth(s.age / 0.25)))); });
     for (const p of this.parts) { p.count = Math.max(1, t.shards.length); if (!t.shards.length) p.setMatrixAt(0, NONE); p.instanceMatrix.needsUpdate = true; }
   }
   dispose() { for (const p of this.parts) { this.scene.remove(p); p.geometry.dispose(); p.material.dispose(); p.dispose(); } }
@@ -54,7 +56,7 @@ export class BigHexArt extends HexArt {
     SIDES.forEach((s, i) => { if (this.off[i]) this.body.bones['hand' + s].matrix.multiply(NONE); }); this.group.updateMatrixWorld(true);
     this.lit.uBeat.value = beatNow(); this.lit.uSpots.value.set(1, this.off[0] ? 0 : 1, this.off[1] ? 0 : 1); const near = (at) => at.addScaledVector(dir(this.eye.clone().sub(at)), Math.min(3.4, 0.3 * this.eye.distanceTo(at))); /* in front of her hair and the ice behind her head, so you find her neck from any side */ this.halos.set('neckSpot', near(this.out(this.j.neck)), null, 4.2, 0.6 * h); SIDES.forEach((s, i) => this.halos.set('hand' + s, this.tip(s).lerp(this.out(this.j['wrist' + s]), 0.5), null, 4.4 + (s === t.busyHand ? 3 * smooth(lit * 3) : 0), this.off[i] ? 0 : (0.55 + (s === t.busyHand ? 0.35 * smooth(lit * 3) : 0)) * h));
     // Strands wave from her raised hand down to the ones she's raising, and fainter ones to those who walk, so you see they're hers.
-    if (this.threads) { const own = (t.own || []).filter((o) => !o.dead), hand = this.tip(t.caster || 'L'), heart = this.out(V(0, 1.15, 0)); this.threads.update(dt, k > 0 && t.grave ? t.group.map((g) => ({ a: hand, b: g.at.clone().setY(g.at.y + 1 + 6 * k), on: Math.min(1, 0.4 + 2 * k) })) : h > 0.9 ? own.map((o) => ({ a: heart, b: o.joints.chest, on: 0.45 })) : [], this.eye); }
+    if (this.threads) { const own = (t.own || []).filter((o) => !o.dead), hand = this.tip(t.caster || 'L'), heart = this.out(V(0, 1.15, 0)); this.threads.update(dt, k > 0 && t.grave ? t.group.map((g) => ({ a: hand, b: g.at.clone().setY(g.at.y + 1 + 6 * k), on: Math.min(1, 0.4 + 2 * k) })) : h > 0.9 ? own.map((o) => ({ a: heart, b: o.joints.chest, on: 0.6 })) : [], this.eye); }
     this.flying1(t, alpha, dt, pos);
   }
   // The star she gathers hangs over her palm, and not between her hands like the small witch's.
