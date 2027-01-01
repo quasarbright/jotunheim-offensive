@@ -178,6 +178,7 @@ export class BigWitch extends Giant {
   hurtHand(s) { this.injured[s] = Infinity; this.severed[s] = true; if (s === this.hand1 && ['raise', 'gather', 'throw'].includes(this.stage)) { this.stop(); this.next('wait', this.rests); } }
   // A star got to her, sent back or one that strayed: her arms fly open and whatever she was doing stops.
   daze(way) { this.dazed = GRAND.daze; this.claw = null; this.vel.addScaledVector(way, 5); if (this.stage === 'loose') { this.stop(); this.next('bare', GRAND.sun.grow); } else if (['raise', 'gather', 'throw', 'shine'].includes(this.stage)) { this.stop(); this.next('wait', this.rests); } this.emit('dazzled', { point: this.point('chest') }); }
+  clang(from) { if (this.dead || this.dazed > 0) return false; this.daze(from ? this.pos.clone().sub(from).setY(0).normalize() : this.forward.clone().negate()); return true; }
   hurtKnee() { return false; }
   kill() { this.stop(); this.dead = true; for (const s of this.stars) this.emit('spellbreak', { point: s.pos.clone() }); this.stars = []; this.now = null; this.shards = this.shards.filter((s) => s.back); /* what you sent back flies on */ this.go('dead'); this.emit('death'); }
 }

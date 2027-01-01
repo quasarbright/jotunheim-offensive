@@ -89,6 +89,7 @@ export class Valkyrie extends Giant {
 
   // Her spear met your axe: she reels back from you, open, and goes along with you for a while so you can get to her.
   reel(p) { const back = this.way.clone().negate(); if (!this.mounted) back.setY(0).normalize(); this.vel.copy(p.vel).multiplyScalar(RIDE.along); if (!this.mounted) this.vel.setY(0); this.push = back.multiplyScalar(RIDE.back); this.pitch = 0; this.thrown = false; this.contact = 0; this.next('reel', RIDE.reel); }
+  clang(from, p) { if (this.dead || ['reel', 'fall', 'down'].includes(this.stage)) return false; this.reel(p); return true; } // rung while the drum protects her
   reels(dt) { this.vel.multiplyScalar(Math.exp(-dt * RIDE.settles)); this.push.multiplyScalar(Math.exp(-dt * 3)); const v = this.vel.clone().add(this.push), l = v.length(); if (l > 1) { const hit = this.world.raycast(this.hand, v.clone().divideScalar(l), 2.5 + l * dt, OBSTACLE); if (hit) { for (const w of [this.vel, this.push, v]) w.addScaledVector(hit.normal, -Math.min(0, w.dot(hit.normal))); } } this.pos.addScaledVector(v, dt); if (this.pos.y < 0) this.pos.y = 0; }
   get falls() { return this.thrown && this.stage === 'fall'; } // off her horse and not down yet: a kill now is an Alley-Oop
   // Off the horse: it breaks, and she's thrown clear.

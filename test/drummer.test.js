@@ -1,0 +1,57 @@
+// The war drummer (src/drummer.js): what he does, who his drum protects, and what stops him.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { V, fresh, input, has } from './help.js';
+import { DRUM } from '../src/drummer.js';
+import { SEATS } from '../src/starer.js';
+
+const AT = V(0, 0, 100), still = (t) => { t.roam = () => {}; t.tryBite = t.tryAttack = () => false; t.feel = t.notice = () => {}; return t; };
+// He's beating already, with nobody near him yet.
+const beats = (g, at = AT) => { const t = g.addDrummer(at.clone(), 0); t.act = 'drum'; t.front = 1; t.acted = 0.1; t.fists = { L: 1, R: 1 }; return t; };
+const away = V(0, 60, 160), hold = (g, n, at = away) => { const log = []; for (let i = 0; i < n; i++) { g.player.pos.copy(at); g.player.vel.set(0, 0, 0); g.player.prevPos.copy(at); g.tick(input(g.player)); log.push(...g.events.map((e) => ({ ...e }))); g.events.length = 0; } return log; };
+// One slash at this part of him, from right beside it.
+const slash = (g, t, part, n = 45) => { const log = [], p = g.player; for (let i = 0; i < n; i++) { const mid = t.point(part), out = mid.clone().sub(t.pos).setY(0); if (out.length() < 0.5) out.copy(t.forward).negate(); out.normalize(); const at = t.point(part, mid.clone().addScaledVector(out, 4)).addScaledVector(out, part === 'drum' ? 2.6 : 1); p.pos.copy(at); p.prevPos.copy(at); p.vel.set(0, 0, 0); p.grounded = false; const look = mid.clone().sub(at).normalize(); g.tick(input(p, { slash: i < 4, look, eye: at.clone().addScaledVector(look, -3) })); log.push(...g.events.map((e) => ({ ...e }))); g.events.length = 0; } return log; };
+
+test('He comes, blows his horn, walks on, swings the drum round and beats it, standing still', () => {
+  const g = fresh(V(0, 1.03, 130)), t = g.addDrummer(AT.clone(), 0), acts = [], log = []; for (let i = 0; i < 900; i++) { log.push(...hold(g, 1, V(0, 1.03, 130))); if (acts.at(-1) !== t.act) acts.push(t.act); }
+  assert.deepEqual(acts, ['come', 'horn', 'walk', 'draw', 'drum']); for (const [e, n] of [['horn', 1], ['drumup', 1]]) assert.equal(log.filter((x) => x.type === e).length, n, e);
+  const b = log.filter((e) => e.type === 'beat'); assert.ok(b.length > 3); assert.ok(b.every((e, i) => !i || e.side !== b[i - 1].side)); assert.equal(t.speed, 0); assert.ok(!has(log, 'attack'), 'he never goes for you while he has his drum');
+});
+test('Everybody near him is protected, flyers too, but not him and not those far off', () => {
+  const g = fresh(away), d = beats(g), near = [g.addGiant(V(14, 0, 100), 0), g.addGiant(V(-14, 0, 100), 0, true), g.addWitch(V(0, 20, 118)), g.addValkyrie(V(10, 20, 90)), g.addBigWitch(V(-8, 22, 84), 'glacier')].map((t) => t), far = still(g.addGiant(V(0, 0, 100 + DRUM.far + 12), 0)); hold(g, 60);
+  for (const t of near) assert.ok(t.warded, t.constructor.name); assert.ok(!d.warded && !far.warded);
+});
+for (const warrior of [false, true]) for (const part of ['neckSpot', 'calfL', 'chest']) test(`A slash on a protected ${warrior ? 'warrior' : 'giant'} (${part}) rings off, stuns him and takes nothing`, () => {
+  const g = fresh(away); beats(g); const t = still(g.addGiant(V(14, 0, 100), 0, warrior)); t.helmet = false; hold(g, 30); const log = slash(g, t, part), w = log.filter((e) => e.type === 'ward'); assert.equal(w.length, 1, log.map((e) => e.type).join()); assert.ok(w[0].stuns); assert.equal(t.state, 'stunned');
+  assert.ok(!t.dead && t.whole && !t.footless.L && !t.footless.R && !t.severed.L && !t.severed.R); for (const e of ['kill', 'knee', 'evade', 'dull', 'armor', 'armorhit', 'helmet']) assert.ok(!has(log, e), e); assert.equal(g.kills, 0); assert.equal(g.score, 0);
+});
+test('The same for a witch, a valkyrie and her horse, a big witch and a laser giant, and for what comes back at them', () => {
+  for (const make of [(g) => g.addWitch(V(0, 20, 118)), (g) => g.addValkyrie(V(10, 20, 90)), (g) => g.addBigWitch(V(-8, 22, 84), 'glacier'), (g) => g.addStarer(SEATS[0])]) {
+    const g = fresh(away), t = make(g); beats(g, V(t.pos.x + 12, 0, t.pos.z)); hold(g, 60); assert.ok(t.warded); const log = slash(g, t, 'neckSpot'); assert.ok(has(log, 'ward') && !t.dead, t.constructor.name); g.sentCut(t, 'neckSpot', V(0, 0, 1)); g.laserCut(t, 'neckSpot', V(0, 0, 1), true); g.killGiant(t, 40, 0); assert.ok(!t.dead && !t.returned); assert.equal(g.kills, 0);
+  }
+});
+test('His neck kills him, and it’s off everybody in the same moment', () => {
+  const g = fresh(away), d = beats(g), a = still(g.addGiant(V(14, 0, 100), 0)), b = still(g.addGiant(V(-14, 0, 104), 0, true)); hold(g, 20); const log = slash(g, d, 'neckSpot'); assert.ok(d.dead && !a.warded && !b.warded); const off = log.filter((e) => e.type === 'wardbreak'); assert.equal(off.length, 1); assert.equal(off[0].giants.length, 2); assert.ok(off[0].all);
+  assert.ok(has(slash(g, a, 'neckSpot'), 'kill'), 'now he can be cut');
+});
+test('A slash on the drum breaks it: he lives, the black is off everybody, and he’s a warrior like any other', () => {
+  const g = fresh(away), d = beats(g), a = still(g.addGiant(V(14, 0, 100), 0)); hold(g, 20); const log = slash(g, d, 'drum'); assert.ok(has(log, 'drumbreak'), log.map((e) => e.type).join()); assert.ok(!d.dead && !d.drum && !a.warded && has(log, 'wardbreak')); assert.equal(g.kills, 0);
+  let went = false; for (let i = 0; i < 400 && !went; i++) went = has(hold(g, 1, d.pos.clone().addScaledVector(d.forward, 5).setY(1.03)), 'attack'); assert.ok(went, 'he goes for you now');
+});
+test('A leg off and he falls on his drum; with one hand he beats on, and with none he stops', () => {
+  { const g = fresh(away), d = beats(g); hold(g, 5); d.hurtKnee('L'); assert.ok(has(hold(g, 3), 'drumbreak')); assert.ok(!d.drum); }
+  const g = fresh(away), d = beats(g), a = still(g.addGiant(V(14, 0, 100), 0)); d.hurtHand('L'); const b = hold(g, 300).filter((e) => e.type === 'beat'); assert.ok(b.length > 1 && b.every((e) => e.side === 'R')); assert.ok(a.warded); d.hurtHand('R'); hold(g, 3); assert.ok(!a.warded && d.drum);
+});
+test('A stone giant too: his chest never opens while the drum beats, and it does after', () => {
+  const g = fresh(away), d = beats(g), t = still(g.addStone(V(14, 0, 100), 0, 'crag')), at = () => t.point('neckSpot').addScaledVector(t.forward, 1.5), hit = () => { const log = [], p = g.player; for (let i = 0; i < 45; i++) { p.pos.copy(at()); p.prevPos.copy(p.pos); p.vel.copy(t.forward).multiplyScalar(-8); g.tick(input(p, { look: t.forward.clone().negate(), slash: i < 3 })); log.push(...g.events.map((e) => e.type)); g.events.length = 0; } return log; };
+  hold(g, 20); assert.ok(t.warded); const log = hit(); assert.ok(log.includes('ward') && !log.includes('chestcrack'), log.join()); assert.ok(!t.opened && !t.dead); g.sentCut(t, 'neckSpot', V(0, 0, 1)); assert.ok(!t.opened);
+  d.breakDrum(); hold(g, 120); assert.ok(!t.warded); assert.ok(hit().includes('chestcrack'));
+});
+test('In the hand of a giant he protects, she still gets free', () => {
+  const g = fresh(away), p = g.player; beats(g); const t = still(g.addGiant(V(14, 0, 100), 0)); hold(g, 10); p.grab({ giant: t, side: 'R', taps: 2 }); g.grabTime = g.struggle = 0; t.hold(p, 'R'); let log = []; for (let i = 0; i < 150 && !log.includes('freed'); i++) { g.tick(input(p, { slashTap: i % 6 === 0 })); log.push(...g.events.map((e) => e.type)); g.events.length = 0; } assert.ok(log.includes('escape') && log.includes('ward') && !log.includes('sever')); assert.ok(log.includes('freed') && !p.grabbed && !t.severed.R); assert.equal(t.state, 'stunned');
+});
+test('Stay too far off and he slings the drum and comes after you', () => { const g = fresh(away), d = beats(g), x = V(0, 30, 100 + DRUM.loses + 10); d.lure = x; hold(g, 300, x); assert.equal(d.act, 'walk'); });
+test('With ?meet=drummer there’s one at a time, and some company', () => {
+  const g = fresh(V(0, 1.03, 130)); g.spawning = true; g.meets = 'drummer'; for (let i = 0; i < 2000; i++) { g.player.safeUntil = Infinity; hold(g, 1, V(0, 60, 130)); assert.ok(g.giants.filter((t) => t.drummer).length <= 1); } const d = g.giants.find((t) => t.drummer); assert.ok(d && d.beats > 0, d?.act); assert.ok(g.giants.some((t) => t.warded));
+});
+test('Without it nobody ever drums', () => { const g = fresh(V(0, 1.03, 130)); g.spawning = true; for (let i = 0; i < 500; i++) hold(g, 1); assert.ok(!g.giants.some((t) => t.drummer)); });

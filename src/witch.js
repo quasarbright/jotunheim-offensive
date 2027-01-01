@@ -114,6 +114,8 @@ export class Witch extends Giant {
 
   // --- being cut -------------------------------------------------------------------------------
   settle() {}
+  stop() {}
+  clang() { if (this.dead || ['come', 'go', 'wait'].includes(this.stage)) return false; this.stop(); this.gather = 0; this.next('wait', HEX.rest); return true; } // rung while the drum protects her: her spell is off
   hurtHand() {} hurtKnee() { return false; }
   kill() { this.dead = true; this.spell = null; this.gather = 0; this.go('dead'); this.emit('death'); }
 }

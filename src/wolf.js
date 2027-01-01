@@ -153,6 +153,7 @@ export class Wolf extends Giant {
   }
   // Head on into a wall you've just turned away from. If you went up it, he runs up it after you.
   rams(into) { if (this.act === 'skid') return this.speed > WOLF.ram * 0.7 && into > 0.4; return false; if (!this.hunting || this.act !== 'run' || this.speed < WOLF.ram || into < 0.6 || !this.look) return false; const to = along(this.look.clone().sub(this.at), this.up); if (to.length() < 2 || to.length() > WOLF.juked) return false; return this.h.angleTo(to) > WOLF.fooled || !this.world.blocked(this.joints.head, this.look) && this.h.angleTo(to) > WOLF.fooled * 0.7; }
+  clang(from) { if (this.dead || this.act === 'stun') return false; this.ram(from ? this.pos.clone().sub(from) : this.h.clone().negate()); return true; }
   ram(n) { this.shoved = dir(flat(n)); this.speed = 0; this.go('stun'); this.emit('ram', { point: this.joints.head.clone(), dir: this.shoved.clone() }); if (this.up.y < 0.7) { this.vel.copy(this.shoved).multiplyScalar(WOLF.back * 0.6); const h = this.h.clone(); this.off(); this.h = dir(flat(h).lengthSq() > 0.1 ? flat(h) : this.shoved.clone().negate()); } }
   fly(dt) {
     if (this.act === 'run') { this.go('leap'); this.left = -0.1; this.bitten = true; }
