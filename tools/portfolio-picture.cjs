@@ -3,7 +3,7 @@
 // It shoots the live game, or this checkout with PORT set (python3 -m http.server 8123, PORT=8123). Look at the picture, then put it in quasarbright/portfolio as screenshots/jotunheim-offensive.png and push that.
 // It also writes down which menu it shows (portfolio-picture.json). When the menu looks different, test/portfolio.test.js fails until this has run again.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { createHash } = require('crypto');
-const root = path.join(__dirname, '..'), out = process.argv[2], K = 0.96, W = 1200, H = 900, S = W / K, url = process.env.PORT ? `http://localhost:${process.env.PORT}/index.html` : 'https://quasarbright.github.io/jotunheim-offensive/';
+const root = path.join(__dirname, '..'), out = process.argv[2], K = 0.96, W = 1200, H = 900, S = W / K, url = process.env.PORT ? `http://localhost:${process.env.PORT}/index.html` : 'https://quasarbright.github.io/midgard-offensive/';
 const swap = async (page, file, change) => page.route(`**/${file}*`, async (r) => { const was = await (await r.fetch()).text(), now = change(was); if (now === was) { console.log(`${file} has changed, so fix how this script patches it`); process.exit(1); } r.fulfill({ body: now, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
 (async () => {
   if (!out) { console.log('where to?'); process.exit(2); }
