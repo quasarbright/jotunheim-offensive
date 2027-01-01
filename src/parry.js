@@ -4,6 +4,7 @@ import { V, dir } from './math.js';
 import { TICK, PARRY, SLASH } from './config.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
 import { Witch } from './witch.js';
+import { shardDue } from './icicles.js';
 
 const RAD = Math.PI / 180, SIDES = ['L', 'R'];
 // Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries." Only while the blades sweep, never in the follow-through. Mike: "you can parry like at the end of the swipe. Like after the swipe is really done".
@@ -35,9 +36,9 @@ const meets = (t, p) => t.stage === 'fire' && t.lit < PARRY.window && !t.burned 
 // How long (s) till something can be sent back, below 0 while it can, or Infinity.
 export const spellDue = (t, p) => Witch.reaches(t.spell, p) - PARRY.window;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
-export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
+export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.shards?.length) soon = Math.min(soon, Math.max(0, shardDue(t, p))); else if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
-function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); game.emit('parry', { giant: t, point, way, ...more }); }
+export function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); game.emit('parry', { giant: t, point, way, ...more }); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.
 export function checkBeams(game) {
   const p = game.player;
@@ -76,7 +77,7 @@ export function sendSpell(game, t) { delete t.spell.met; const p = game.player, 
 // On its way out: it lands on who it's after, or on anybody it passes through. With nobody left to chase it flies straight on.
 export function flySpell(game, t) {
   const s = t.spell, g = s.goal; if (g && g.giant.dead) s.goal = null; const near = (o, part) => { const at = o.point(part, s.pos); return closestOnSegment(at, s.was, s.pos).distanceTo(at); };
-  const land = (o, part) => { const way = dir(s.vel); t.spell = null; if (o !== t) game.emit('spellbreak', { giant: t, point: s.pos.clone(), sent: true }); if (o.grand) o.daze(way); /* only her neck kills her */ else if (o === t && s.close) game.killGiant(t, game.player.speed, 0); else game.sentCut(o, part, way, t); };
+  const land = (o, part) => { const way = dir(s.vel); t.spell = null; if (o !== t) game.emit('spellbreak', { giant: t, point: s.pos.clone(), sent: true }); if (o.grand) part = 'neckSpot'; /* wherever it lands on her, that's her head. Mike: "the giant witch should die in one hit if you deflect a projectile at her" */ if (o === t && s.close) game.killGiant(t, game.player.speed, 0); else game.sentCut(o, part, way, t); };
   if (s.goal) { if (near(g.giant, g.part) < PARRY.hits) land(g.giant, g.part); return; }
   let best = null; for (const o of game.giants) for (const part of partsOf(o)) { const d = near(o, part); if (d < PARRY.hits && (!best || d < best.d)) best = { o, part, d }; } if (best) land(best.o, best.part);
 }
