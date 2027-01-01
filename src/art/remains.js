@@ -5,7 +5,7 @@ import { GRAND } from '../config.js';
 
 const EACH = 46, LIMBS = [['pelvis', 'waist', 8, 1.15], ['waist', 'chest', 8, 1.2], ['neck', 'headTop', 6, 0.9], ...['L', 'R'].flatMap((s) => [['shoulder' + s, 'elbow' + s, 3, 0.65], ['elbow' + s, 'wrist' + s, 3, 0.6], ['hip' + s, 'knee' + s, 3, 0.85], ['knee' + s, 'ankle' + s, 3, 0.75]])];
 // What the pieces of each kind come together as: how big, and how high up. A giant builds himself on the spot, and the rest gather into a whirl where they'll turn up.
-const AS = { hex: [0.3, 1], ride: [0.5, 1], grand: [0.8, 1], wolf: [0.4, 0], starer: [0.5, 0] }, GOES = { hex: 1.3, ride: 0.45, grand: 1.6, wolf: 0.4, starer: 1.1 }; // and how long it takes to melt away as they turn up (s)
+const AS = { hex: [0.3, 1], ride: [0.5, 1], grand: [0.8, 1], wolf: [0.4, 0], starer: [0.5, 0] }, GOES = { hex: 1.3, ride: 0.45, grand: 1.6, wolf: 0.4, starer: 1.1, giant: 0.4, warrior: 0.4 }; // and how long it takes to melt away as they turn up (s)
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 export class Remains {
   constructor(scene) {

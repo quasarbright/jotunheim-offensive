@@ -42,7 +42,7 @@ export const along = (name, n, t, k = 1) => { const i = Math.max(0, Math.min(n -
 // Her sisters (../coven.js) are carved on her body, in the colors of their big sisters (queens.js), each with one big thing you know her by from far off: a fan of five icicles, or antlers.
 const INKS = {
   star: { BODICE, GOWN, HAIR, SHEEN, CHEEK, FACE, BROW, LIP, SKIN },
-  sun: { BODICE: C(0x15365f), GOWN: [C(0x2f6fae), C(0x4b98d0), C(0x1f4d82)], HAIR: C(0xdfeaf8), SHEEN: C(0xb3c8e4), CHEEK: C(0x6f9cc4), FACE: C(0xadcfe6), BROW: C(0x8fb8d8), LIP: C(0x5f86b4), SKIN: C(0xadcfe6) },
+  sun: { BODICE: C(0x15365f), GOWN: [C(0x3d84c6), C(0x7cc0e8), C(0x2a62a0)], HAIR: C(0xdfeaf8), SHEEN: C(0xb3c8e4), CHEEK: C(0x6f9cc4), FACE: C(0xadcfe6), BROW: C(0x8fb8d8), LIP: C(0x5f86b4), SKIN: C(0xadcfe6) },
   dead: { BODICE: C(0x0d1730), GOWN: [C(0x1f4d82), C(0x2f6fae), C(0x15365f)], HAIR: C(0x6b9fc8), SHEEN: C(0x4d80b0), CHEEK: C(0x7a9abb), FACE: C(0xc4d9e8), BROW: C(0xa3bfd6), LIP: C(0x38485f), SKIN: C(0x8fbddb) },
 };
 function sculpt(j, look = 'star', bones = BONES, fan = []) {
@@ -123,7 +123,7 @@ const SMALL = { chains: CHAINS, bones: BONES, arm: ARM, bind, light: 0.3, get bo
 // Her sisters' bones and bodies. Each icicle of the fan has a bone of its own, because they fly off and grow back.
 const KIN = {}; export const sister = (look) => KIN[look] ||= (() => {
   const fans = look === 'sun' ? FEW.fan.map(({ at, way, long }, i) => ({ name: 'fan' + i, on: 'chest', from: 'waist', top: at, n: 1, link: long, way: () => dir(way), air: 0, sway: 0, fling: 0, ease: 20, phase: 0, out: V() })) : [], chains = [...CHAINS, ...fans], bones = [...BONES, ...fans.map((c) => [c.name + '_0', c.name + '_0', c.name + '_1'])];
-  const all = () => { const j = bind(); for (const c of fans) { j[c.name + '_0'] = c.top.clone(); j[c.name + '_1'] = c.top.clone().addScaledVector(c.way(0), c.link); } return j; }; return { chains, bones, arm: ARM, bind: all, light: 0.2, body: sculpt(all(), look, bones, FEW.fan) };
+  const all = () => { const j = bind(); for (const c of fans) { j[c.name + '_0'] = c.top.clone(); j[c.name + '_1'] = c.top.clone().addScaledVector(c.way(0), c.link); } return j; }; return { chains, bones, arm: ARM, bind: all, light: look === 'sun' ? 0.3 : 0.2, body: sculpt(all(), look, bones, FEW.fan) };
 })();
 // what the small witch is built on. The big witch's looks (queens.js) have plans of their own
 const POSES = { // where each hand is, for her right side, from the middle of her shoulders, and which way the fingers go
