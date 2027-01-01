@@ -114,22 +114,36 @@ function build(name) {
   const body = wholeBody(skin, j, null, { shapes, tone, cell: 0.28, wide: 8, deep: [-3.4, 3.4], tall: 18.5, soft: Math.cos(0.3) }, 'stone-' + name);
   fingers(skin, j, look.fist, [colors[2], colors[1].clone().lerp(colors[2], 0.5), colors[2].clone().lerp(colors[3], 0.4)], rand);
   const eyes = new Skin(['a']); { const [x, y, ew, eh] = look.eyes, z = (px) => { let d = -3; const q = V(); for (; d < 0 && body.field(q.set(j.pelvis.x + px, j.pelvis.y + y, j.pelvis.z + d)) > 0; d += 0.03); return d - 0.05; }; for (const k of [-1, 1]) eyes.patch([[-1, -0.9], [-0.9, 0.3], [0.2, 0.9], [1, 1.25], [0.75, -0.3], [0, -0.95]].map(([a, b]) => P(k * (x + a * ew * 0.8), y + b * eh, z(k * x))), { a: 1 }, spotColor('eyes'), P(k * x, y, 1)); }
-  const empty = nothing(); return (made[name] = { look: { name, neck: 1.1, head: [1, 1, 1.5], arm: 1, fist: 1, leg: 1 }, geometry: skin.geometry(), bind: j, plain: true, material: stoneMaterial, at: { neckSpot: P(0, 4.62, 0.11), calfL: j.kneeL.clone(), calfR: j.kneeR.clone() }, jaw: { low: empty, up: empty, hole: empty }, eyes: empty, face: eyes.geometry(), chest: chestOf(body, j, look) });
+  const empty = nothing(); return (made[name] = { look: { name, neck: 1.1, head: [1, 1, 1.5], arm: 1, fist: 1, leg: 1 }, geometry: skin.geometry(), bind: j, plain: true, material: stoneMaterial, at: { neckSpot: P(0, 4.62, 0.11), calfL: j.kneeL.clone(), calfR: j.kneeR.clone() }, jaw: { low: empty, up: empty, hole: empty }, eyes: empty, face: eyes.geometry(), chest: chestOf(body, j, look), colors });
 }
 
 export const ROCK = [0x7b7f84, 0x565a60, 0xa6a7a5]; // what flies off him
+const boulders = new Map();
+function boulder(n, colors) {
+  const key = n + colors.map((c) => c.getHex()).join(); if (boulders.has(key)) return boulders.get(key); const rand = rng(40 + n), g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, far = new Map(), col = [], v = V();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = [v.x, v.y, v.z].map((x) => Math.round(x * 100)).join(); if (!far.has(k)) far.set(k, 0.78 + 0.34 * rand()); v.multiplyScalar(far.get(k)); p.setXYZ(i, v.x, v.y, v.z); }
+  for (let i = 0; i < p.count; i += 3) { const c = colors[1].clone().lerp(rand() < 0.5 ? colors[2] : colors[3], 0.35 + 0.5 * rand()); for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.deleteAttribute('uv'); g.computeVertexNormals(); g.computeBoundingSphere(); boulders.set(key, g); return g;
+}
 export class StoneArt extends GiantArt {
   constructor(scene, id = 0, name = 'crag') {
     const m = build(name); super(scene, id, true, m); const c = m.chest, on = (g, bone, at) => { const q = this.body.attach(bone, new THREE.Mesh(g, this.material), at); q.castShadow = q.receiveShadow = true; return q; };
     this.face3 = on(m.face, 'head', V()); this.lid = c.lid.map((p) => on(p.geometry, 'chest', p.at)); this.ways = c.lid.map((p) => p.way); this.veins = on(c.veins, 'chest', c.at); this.sheet = on(c.sheet, 'chest', c.at); this.heart = on(c.heart, 'chest', c.at.clone().add(V(0, 0, c.deep + 0.6))); this.heart.scale.setScalar(Math.min(...m.chest.size || [1.15])); if (c.bands) on(c.bands, 'chest', c.at); this.beat = 0;
   }
-  slabs() { return super.slabs().map((s) => ({ ...s, tones: ROCK })); }
+  // What he falls apart into: whole rocks, where each part of him was.
+  slabs() {
+    if (!this.last) return super.slabs(); const out = [], colors = this.model.colors, rand = rng(5 + (this.last.id || 0));
+    for (const c of this.last.capsules()) { const l = c.a.distanceTo(c.b), n = Math.max(1, Math.round(l / (c.r * 1.3))) * (c.r > 1.9 ? 2 : 1), r = Math.min(1.9, c.r * 0.95); for (let i = 0; i < n; i++) {
+      const at = c.a.clone().lerp(c.b, (i + 0.5) / n).add(V(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(c.r > 1.9 ? 1.8 : 0.4)), s = r * (0.75 + 0.35 * rand()), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
+      out.push({ bone: c.bone, geometry: boulder(Math.floor(rand() * 4), colors), material: this.material, matrix: new THREE.Matrix4().compose(at, q, V(s, s * (0.75 + 0.3 * rand()), s)), center: at, r: s, tones: ROCK, drop: 34 }); } }
+    return out;
+  }
   // The slabs over his heart, each with the way it flies.
   breakOpen() { this.group.updateMatrixWorld(true); return this.lid.map((m, i) => { const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); return { geometry: g, material: this.material, matrix: m.matrixWorld.clone(), center: g.boundingSphere.center.clone().applyMatrix4(m.matrixWorld), r: g.boundingSphere.radius * 0.6, way: this.ways[i].clone().transformDirection(m.matrixWorld) }; }); }
   // His light goes out.
   goOut() { this.dark = true; }
   update(t, alpha, dt = 1 / 60) {
-    super.update(t, alpha, dt); const open = !!t.opened; if (this.dark) { this.face3.visible = this.veins.visible = this.sheet.visible = this.heart.visible = false; this.lid.forEach((m) => { m.visible = false; }); this.halos.set('neckSpot', this.now.neckSpot, null, 0, 0); this.halos.set('eyes', this.now.eyes, null, 0, 0); return; } this.lid.forEach((m) => { m.visible = !open; }); this.sheet.visible = !open; this.heart.visible = open; this.beat += dt;
+    super.update(t, alpha, dt); this.last = t; const open = !!t.opened; if (this.dark) { this.face3.visible = this.veins.visible = this.sheet.visible = this.heart.visible = false; this.lid.forEach((m) => { m.visible = false; }); this.halos.set('neckSpot', this.now.neckSpot, null, 0, 0); this.halos.set('eyes', this.now.eyes, null, 0, 0); return; } this.lid.forEach((m) => { m.visible = !open; }); this.sheet.visible = !open; this.heart.visible = open; this.beat += dt;
     const k = 0.95 * (1 + 0.07 * Math.max(0, Math.sin(this.beat * 5)) ** 3); this.heart.scale.setScalar(k); for (const n of ['handL', 'handR', 'calfL', 'calfR']) this.halos.set(n, this.now[n], null, 0, 0);
     const at = this.heart.getWorldPosition(V()); this.halos.set('neckSpot', at, this.world(V(0, 0, -1)), open ? 3.4 : 5.5, (open ? 0.16 : 0.85) * this.lit); this.now.neckSpot = at;
   }

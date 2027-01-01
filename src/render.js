@@ -227,7 +227,7 @@ export class View {
   // Rock: gray chips and dust, and sparks off the steel. No ice and no water anywhere in him.
   grit(at, way, { k = 1, chips = 12, dust = 5, sparks = 0, speed = 10 } = {}) {
     const w = this.wounds, few = w.few ?? 1, r = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), any = (l) => l[Math.floor(Math.random() * l.length)];
-    for (let i = 0; i < chips * few; i++) w.chip(at.clone().addScaledVector(r(), 0.6 * k), way.clone().multiplyScalar(speed * Math.random()).addScaledVector(r(), 11 * k).add(V(0, 3 * Math.random(), 0)), (0.1 + 0.3 * Math.random() ** 2) * k, { color: any(ROCK) });
+    for (let i = 0; i < chips * few; i++) w.chip(at.clone().addScaledVector(r(), 0.6 * k), way.clone().multiplyScalar(speed * Math.random()).addScaledVector(r(), 11 * k).add(V(0, 3 * Math.random(), 0)), (0.1 + 0.3 * Math.random() ** 2) * k, { color: any(ROCK), chunky: true, drop: 30 });
     for (let i = 0; i < sparks * few; i++) w.chip(at, way.clone().multiplyScalar(5 + 12 * Math.random()).addScaledVector(r(), 16), 0.1 + 0.12 * Math.random(), { color: any([0xffe2a0, 0xffb45a, 0xfff4d8]), life: 0.3 + 0.3 * Math.random(), drop: 14 });
     for (let i = 0; i < dust * few; i++) this.puffs.add(at.clone().addScaledVector(r(), k), way.clone().multiplyScalar(2).addScaledVector(r(), 5 * k), { size: 0.14 * k, grow: 0.5 * k, life: 0.5 + 0.4 * Math.random(), color: any([0xb9bab8, 0x93969a]), alpha: 0.6, puff: true, drag: 3 });
   }
@@ -236,11 +236,11 @@ export class View {
     if (e.type === 'clank') { const at = p.pos.clone().addScaledVector(dir(e.point.clone().sub(p.pos)), Math.min(1.1, e.point.distanceTo(p.pos))); this.grit(at, dir(p.pos.clone().sub(e.point).add(V(0, 0.4, 0))), { k: 0.5, chips: 8, dust: 4, sparks: 26 }); return true; } // back at her, off the rock
     if (e.type === 'stun' && e.kind === 'swat') { this.grit(p.pos.clone(), dir(p.vel.clone().add(V(0, 2, 0))), { k: 0.8, chips: 18, dust: 6 }); return true; }
     if (e.type === 'chestcrack') { if (art) { const bits = art.breakOpen(); for (const b of bits) w.slabs.add(b, b.way.clone().multiplyScalar(9 + 6 * Math.random()).add(V(0, 5, 0)), 3 + 3 * Math.random(), 3.2, { tones: ROCK }); art.roar(); } this.grit(e.point, t.forward, { k: 1.3, chips: 26, dust: 12 }); if (!e.parried) w.slice(e.point, sweep, 2.4, cross, pair); w.bloom(e.point, 3, 0.9); return true; }
-    if (e.type === 'kill') { if (art) { art.rank = e.rank === 'pulverized' ? 'pulverized' : 'shattered'; art.goOut(); } w.slice(e.point, sweep, 7, cross, pair); w.bloom(e.point, 9, 1.6); this.grit(e.point, way, { k: 1.6, chips: 34, dust: 10, speed: 20 }); return true; }
+    if (e.type === 'kill') { if (art) { art.rank = e.rank === 'pulverized' ? 'pulverized' : 'shattered'; art.goOut(); } w.slice(e.point, sweep, 7, cross, pair); w.bloom(e.point, 6, 1.1); this.grit(e.point, way, { k: 1.6, chips: 34, dust: 10, speed: 20 }); return true; }
     return false;
   }
   // He goes to pieces where he stands, like a wall coming down.
-  tumble(t, a, p) { a.broken = true; const mid = t.point('chest'); this.wounds.shatter(a.slabs(), mid, { out: 9, lift: 5, push: p.vel.clone().multiplyScalar(0.6), spin: 4 }); this.wounds.snow(t.pos, 34, 3.4); this.wounds.ring(t.pos, 24, 0.6); for (const c of t.capsules()) this.grit(c.a, UP, { k: 1.5, chips: 5, dust: 2, speed: 5 }); }
+  tumble(t, a, p) { a.broken = true; const mid = t.point('chest'); this.wounds.shatter(a.slabs(), mid, { out: 7, lift: 2, push: p.vel.clone().multiplyScalar(0.35), spin: 2 }); this.wounds.snow(t.pos, 34, 3.4); this.wounds.ring(t.pos, 24, 0.6); for (const c of t.capsules()) this.grit(c.a, UP, { k: 1.5, chips: 3, dust: 3, speed: 5 }); }
 
   // What just happened, as things to see.
   react(e, game) {

@@ -41,7 +41,7 @@ export class Pieces {
       if (o.age < o.grow) { const g = 1 - (1 - clamp01(o.age / 0.09)) ** 3; this.q.setFromUnitVectors(UP, o.aim); const far = clamp01((o.root.distanceTo(eye) - 3) / 9), l = o.size.y * far * g; this.m.compose(o.p.copy(o.root).addScaledVector(o.aim, l * 0.45), this.q, V(o.size.x * far, Math.max(0.01, l), o.size.z * far)); /* small near the lens, so the star never hides what is ahead */ this.mesh.setMatrixAt(live, this.m); this.mesh.setColorAt(live, this.c.set(o.color)); live++; continue; }
       const rest = SNOWTOP + (this.wet ? 0.03 : Math.min(o.size.x, o.size.y, o.size.z) * 0.42);
       const from = this.bump && !o.down && !o.bit ? this.from.copy(o.p) : null;
-      if (!o.down) { o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.carry) o.p.addScaledVector(o.carry.multiplyScalar(Math.exp(-0.9 * dt)), dt); o.angle += o.spin * dt; if (from) { const met = o.p.y < rest && o.v.y < -BREAKS ? { point: o.p.clone().setY(rest), normal: UP } : this.bump.hit(from, o.p); if (met) { o.life = 0; this.broke(met.point, met.normal, o.v, Math.cbrt(o.size.x * o.size.y * o.size.z)); continue; } } if (o.p.y < rest) { o.p.y = rest; if (this.wet || Math.abs(o.v.y) < 2.2) { o.down = true; if (this.wet) o.life = Math.min(o.life, 1.1); } else { o.v.y *= -o.bounce; o.v.x *= 0.6; o.v.z *= 0.6; o.spin *= 0.5; } } }
+      if (!o.down) { o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.carry) o.p.addScaledVector(o.carry.multiplyScalar(Math.exp(-0.9 * dt)), dt); o.angle += o.spin * dt; if (from) { const met = o.p.y < rest && o.v.y < -BREAKS ? { point: o.p.clone().setY(rest), normal: UP } : this.bump.hit(from, o.p); if (met) { o.life = 0; this.broke(met.point, met.normal, o.v, Math.cbrt(o.size.x * o.size.y * o.size.z), o.chunky ? [o.color] : null); continue; } } if (o.p.y < rest) { o.p.y = rest; if (this.wet || Math.abs(o.v.y) < 2.2) { o.down = true; if (this.wet) o.life = Math.min(o.life, 1.1); } else { o.v.y *= -o.bounce; o.v.x *= 0.6; o.v.z *= 0.6; o.spin *= 0.5; } } }
       const end = clamp01(o.life / (this.wet ? 0.7 : 1)), s = o.size.clone().multiplyScalar(o.down ? 1 : 0.02 + 0.98 * clamp01((o.p.distanceTo(eye) - 1.5) / 4.5)); // never a block in your face
       if (this.wet && o.down) { this.q.setFromAxisAngle(UP, o.angle); this.m.compose(o.p, this.q, V(s.x * 2.6 * end, 0.04, s.x * 2.2 * end)); }
       else if (this.wet) { const l = o.v.length(); this.q.setFromUnitVectors(UP, o.v.clone().divideScalar(l || 1)); this.m.compose(o.p, this.q, V(s.x * end, s.y * (1 + l * 0.05), s.x * end)); }
@@ -74,7 +74,7 @@ export class Slabs {
     flicker(dt, eye); if (this.first.parent && (this.age += dt) > 0.5) this.scene.remove(this.first); for (const o of this.list) {
       o.life -= dt; o.age += dt; if (o.lit) { o.lit.material.opacity = 1 - clamp01((o.age - FLASH.full) / FLASH.fade); if (o.lit.material.opacity <= 0) { o.g.remove(o.lit); o.lit.material.dispose(); o.lit = null; } } if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
       if (o.slides && o.slides.left > 0) { o.slides.left -= dt; p.addScaledVector(o.slides.v, dt); o.g.visible = p.distanceTo(eye) > o.r + 0.7; continue; }
-      if (o.jolt) { const k = Math.min(o.jolt.left, dt); o.jolt.left -= k; p.addScaledVector(o.jolt.v, k); if (o.jolt.left <= 0) o.jolt = null; } if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.pool) { o.pool(p); o.pool = null; } if (o.breaks) { o.life = 0; this.scene.remove(o.g); o.then(p.clone(), o.v); continue; } if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
+      if (o.jolt) { const k = Math.min(o.jolt.left, dt); o.jolt.left -= k; p.addScaledVector(o.jolt.v, k); if (o.jolt.left <= 0) o.jolt = null; } if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.pool) { o.pool(p); o.pool = null; } if (o.breaks) { o.life = 0; this.scene.remove(o.g); o.then(p.clone(), o.v); continue; } if (o.v.y < -6) this.landed(p, o.r, o.tones); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
       if (o.life < 1.3) p.y -= o.r * 1.5 * dt; if (o.hot) halo(o, eye); o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
     }
     this.list = this.list.filter((o) => o.life > 0);
@@ -84,7 +84,7 @@ export class Slabs {
     for (const o of this.list) {
       if (o.down || o.life <= 0) continue; const p = o.g.position, v = o.jolt ? o.jolt.v : o.v, met = bump.hit(p, this.to.copy(p).addScaledVector(v, dt).addScaledVector(v, o.r * 0.6 / Math.max(v.length(), 1))); if (!met) continue;
       if (o.pop) { o.pop = Math.min(o.pop, 1e-3); continue; } if (o.whole) { if (met.normal && v.dot(met.normal) < 0) { o.jolt = null; o.v.addScaledVector(met.normal, -1.3 * o.v.dot(met.normal)).multiplyScalar(0.6); } continue; }
-      o.life = 0; this.scene.remove(o.g); broke(met.point, met.normal, o.v, o.r);
+      o.life = 0; this.scene.remove(o.g); broke(met.point, met.normal, o.v, o.r, o.tones);
     }
     this.list = this.list.filter((o) => o.life > 0);
   }
@@ -100,18 +100,18 @@ const PALE = [new THREE.Color(1.35, 1.7, 1.8), new THREE.Color(1.15, 1.6, 1.8)];
 export class Wounds {
   constructor(scene, puffs, wisps) {
     this.scene = scene; this.puffs = puffs; this.wisps = wisps; this.few = 1; this.jets = []; this.flats = [];
-    this.ice = new Pieces(scene, 140, false); this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 900, true, DROP); this.streams = new Map(); this.slabs = new Slabs(scene, (p, r) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35); });
+    this.ice = new Pieces(scene, 140, false); this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 900, true, DROP); this.streams = new Map(); this.slabs = new Slabs(scene, (p, r, tones) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35, tones ? { color: any(tones), chunky: true } : {}); });
     this.bump = new Bump(); for (const l of [this.ice, this.shards]) l.breaks(this.bump, (...hit) => this.broke(...hit));
     this.pool = new THREE.MeshLambertMaterial({ color: 0x2d83ad, emissive: 0x06304a }); this.rim = new THREE.MeshLambertMaterial({ color: 0xd6eef6 }); this.flash = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xf4feff })); this.flash.visible = false; this.flash2 = this.flash.clone(); scene.add(this.flash, this.flash2);
   }
   // A flying chunk hits a wall, a roof or the ground: a few tiny bits hop off it and a small puff of ice mist hangs there, and all of it is gone in a third of a second.
   // Mike: "They should just like turn into smoke or something", "or some kind of shattering thing that makes them disappear."
-  broke(at, n, v, s) {
+  broke(at, n, v, s, tones = null) {
     if (this.dust-- <= 0) return; const off = n || UP, back = v.clone(); if (n) back.addScaledVector(n, -1.25 * v.dot(n)); else back.multiplyScalar(-0.2); back.multiplyScalar(0.3); const p = at.clone().addScaledVector(off, 0.12 + s * 0.2), big = Math.min(1.6, 0.35 + s);
-    for (let i = 0; i < 5 * this.few; i++) { const z = Math.max(0.07, s * (0.2 + Math.random() * 0.2)); this.shards.add(p, back.clone().addScaledVector(off, 2 + Math.random() * 3).addScaledVector(jit(), 7), { size: V(z * 0.7, z * 1.5, z * 0.6), life: 0.28 + Math.random() * 0.2, color: any(ICE), spin: 16, bit: true }); }
+    for (let i = 0; i < 5 * this.few; i++) { const z = Math.max(0.07, s * (0.2 + Math.random() * 0.2)); this.shards.add(p, back.clone().addScaledVector(off, 2 + Math.random() * 3).addScaledVector(jit(), 7), { size: V(z * 0.7, z * 1.5, z * 0.6), life: 0.28 + Math.random() * 0.2, color: any(tones || ICE), spin: 16, bit: true }); }
     for (let i = 0; i < 2 * this.few; i++) this.puffs.add(p.clone().addScaledVector(jit(), big * 0.5), back.clone().multiplyScalar(0.4).addScaledVector(off, 1 + Math.random()).addScaledVector(jit(), 2), { size: 0.1 * big, grow: 0.55 * big, life: 0.2 + Math.random() * 0.14, color: i % 2 ? 0xe4f1f8 : 0xbfdcec, alpha: 0.34, puff: true, drag: 5 });
   }
-  chip(p, v, s, more = {}) { const thin = Math.random() < 0.72; (thin ? this.shards : this.ice).add(p, v, { size: thin ? V(s * 0.6, s * (1.6 + Math.random() * 1.6), s * 0.5) : V(s, s * (0.6 + Math.random() * 0.7), s * (0.5 + Math.random() * 0.8)), life: 1.6 + Math.random() * 1.6, color: any(ICE), spin: 14, ...more }); }
+  chip(p, v, s, more = {}) { const thin = !more.chunky && Math.random() < 0.72; (thin ? this.shards : this.ice).add(p, v, { size: thin ? V(s * 0.6, s * (1.6 + Math.random() * 1.6), s * 0.5) : V(s, s * (0.6 + Math.random() * 0.7), s * (0.5 + Math.random() * 0.8)), life: 1.6 + Math.random() * 1.6, color: any(ICE), spin: 14, ...more }); }
   // A cut: chips and water thrown the way the blade went. `k` is how big a deal it is.
   cut(at, way, { k = 1, chips = 14, drops = 34, up = 5, speed = 13, chunks = 0, with: push = null } = {}) {
     const carry = () => push && push.clone().multiplyScalar(0.55 + Math.random() * 0.75);
@@ -154,7 +154,7 @@ export class Wounds {
         const side = o.addScaledVector(go, -o.dot(go)); if (side.length() < 0.5) side.add(V(go.z, 0.2, -go.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1)); side.y *= 0.4; side.normalize();
         v = side.multiplyScalar(out * (0.75 + Math.random() * 0.6)).addScaledVector(go, fast * (0.95 + Math.random() * 0.65) + (hot ? 14 + 16 * Math.random() : 0)).add(V(0, lift * (0.5 + Math.random() * 0.8) - push.y * 0.6, 0));
       } else { if (out < 6) o.y = 0; v = o.normalize().multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)); }
-      this.slabs.add(p, v, (0.5 + Math.random()) * spin, 4.6, hot ? { hot: true, pop: fuse * (0.85 + 0.45 * turn), then: (at, v) => smoke(this, at, v, p.r) } : { tones: p.tones }); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5, p.tones ? { color: any(p.tones) } : {});
+      this.slabs.add(p, v, (0.5 + Math.random()) * spin, 4.6, hot ? { hot: true, pop: fuse * (0.85 + 0.45 * turn), then: (at, v) => smoke(this, at, v, p.r) } : { tones: p.tones, drop: p.drop }); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5, p.tones ? { color: any(p.tones), chunky: true } : {});
     }
   }
   // One of those pieces, or a part of the body, that she goes through: it bursts into small bits that fly on ahead and out to all sides, so she's never lost among them, and a little ice dust.
@@ -210,7 +210,7 @@ export class Wounds {
   snow(at, n, r) { this.wisps?.round(V(at.x, Math.min(at.y, 0.6), at.z), Math.round(n * 0.4 * this.few), r * 1.2, 0.2); }
   breath(at, way, big = 1) { this.puffs.add(at.clone().addScaledVector(jit(), 0.7), way.clone().multiplyScalar(7 + Math.random() * 5).addScaledVector(jit(), 2.5), { size: 0.18 * big, grow: 0.95 * big, life: 0.9 / Math.sqrt(big), color: 0xf4faff, alpha: 0.6, puff: true, drag: 1.6 }); }
   update(dt, eye, world = null) {
-    this.eye = eye.clone(); this.dust = 14; if (world) { this.bump.use(world); this.slabs.wall(this.bump, dt, (at, n, v, r) => { this.dust = Math.max(this.dust, 1); this.broke(at, n, v, r * 1.6); this.burstOn(at, n, v, r); }); }
+    this.eye = eye.clone(); this.dust = 14; if (world) { this.bump.use(world); this.slabs.wall(this.bump, dt, (at, n, v, r, tones) => { this.dust = Math.max(this.dust, 1); this.broke(at, n, v, r * 1.6, tones); this.burstOn(at, n, v, r); }); }
     for (const j of this.jets) { j.left -= dt; j.due += dt * 90 * this.few * (0.35 + 0.65 * Math.abs(Math.sin(j.left * 11))) * clamp01(j.left / j.time + 0.15); const w = j.where(); while (w && j.due > 1) { j.due--; const s = 0.09 + Math.random() * 0.16; this.water.add(w.at.clone().addScaledVector(jit(), 0.35), w.way.clone().multiplyScalar(5 + Math.random() * 6).addScaledVector(jit(), 3.5), { size: V(s, s, s), life: 2, color: any(MELT), drop: 18 }); } }
     for (const [key, s] of this.streams) if (!s.fed) { s.dispose(); this.streams.delete(key); } else s.fed = false;
     this.jets = this.jets.filter((j) => j.left > 0); for (const l of [this.ice, this.shards, this.water, this.slabs]) l.update(dt, eye);

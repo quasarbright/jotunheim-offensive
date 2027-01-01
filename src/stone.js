@@ -68,7 +68,7 @@ export function punched(game, t) {
   const p = game.player, a = t.attack, s = a.side, S = GIANT.strike; if (a.hit || a.spent) return false; a.ready = meetsFist(p, t.strikeDue); if (a.ready && !a.told) { a.told = true; game.emit('parryready', { giant: t, point: t.hand(s) }); }
   const line = [t.joints['elbow' + s].clone(), t.joints['wrist' + s].clone(), t.hand(s)], was = a.arm || line; a.arm = line; if (!t.activeHand || game.armGap(line, was) >= STONE.fist || game.axesDue) return false;
   if (p.attacking && p.slash <= S.chop && game.take(t, 'hand' + s)) return meet(game, t, s);
-  if (p.safe || !p.canStun || p.iced) return false; a.hit = true; game.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true;
+  if (p.safe || !p.canStun || p.iced) return false; a.hit = true; game.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); p.vel.multiplyScalar(STONE.hard); return true;
 }
 function meet(game, t, s) {
   const p = game.player, S = GIANT.strike, at = t.hand(s); if (game.swing) { game.swing.hit = true; (game.swing.ended ||= new Set()).add(t); } for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); const shut = !t.opened; crackChest(game, t, 'parry'); t.clash(s); t.contact = 0;
