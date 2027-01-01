@@ -40,8 +40,8 @@ export class HexArt extends WitchArt {
   update(t, alpha, dt) {
     if (this.death || this.broken) { this.storm.update(dt, this.eye); this.spell.update(dt, this.group.position, 0, 1); this.ready.update(dt, false, this.eye, this.eye); this.fall(dt); return; }
     this.cut.value = t.chipped ? 1 : 0;
-    const h = smooth(t.here), gone = 1 - h, [L, R] = POSE[t.act] || POSE.drift, pos = t.prevPos.clone().lerp(t.pos, alpha), s = t.spell, look = s ? Math.atan2(s.pos.y - pos.y - 1.6 * WITCH.size, Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)) : -0.35; this.hurt = Math.max(0, this.hurt - dt * 2.5);
-    super.update(dt, { pos: pos.add(V(0, 0.25 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: { L, R }, charge: smooth(t.gather), look: Math.max(-0.5, Math.min(0.4, look)), spin: SPIN * gone ** 1.2, turn: -SPIN * HEX.fade * gone ** 2.2 / 2.2, here: this.broken ? 0 : h }, this.eye);
+    const h = smooth(t.here), gone = 1 - h, [L, R] = POSE[t.act] || POSE.drift, pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5);
+    super.update(dt, { pos: pos.add(V(0, 0.25 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: { L, R }, charge: smooth(t.gather), look: -0.3, watch: t.prey?.pos, spin: SPIN * gone ** 1.2, turn: -SPIN * HEX.fade * gone ** 2.2 / 2.2, here: this.broken ? 0 : h }, this.eye);
     if (this.broken) this.flakes.visible = false; this.flying1(t, alpha, dt, pos);
   }
   // Her star in the air. The big glacier has one of these for each of hers (bighex.js).

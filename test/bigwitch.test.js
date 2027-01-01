@@ -5,7 +5,10 @@ import { V, city, fresh, input, has } from './help.js';
 import { loose, flyShards, MANY, starred, waveOf } from '../src/icicles.js';
 import { BigWitch, LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
-import { BEHIND, GRAND, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
+import { HexArt } from '../src/art/hex.js';
+import { SisterArt } from '../src/art/smallhex.js';
+import { GAZE } from '../src/art/witch.js';
+import { BEHIND, GIANT, GRAND, HEX, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
 import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
@@ -35,6 +38,32 @@ test('Come close and she claws at you, with a warning first, and it costs a hear
 test('A slash timed to her claws takes that hand off and costs nothing; too early or too late she gets you', () => {
   const K = GRAND.claw, m = met(false), log = clash(m, K.wind); assert.ok(has(log, 'evade') && !has(log, 'stun')); assert.equal(m.g.hearts, 3); assert.equal(m.t.live.length, 1);
   for (const when of [0.05, K.wind + K.sweep + 0.05]) { const o = met(false), l = clash(o, when); assert.ok(has(l, 'stun'), `at ${when}`); assert.equal(o.g.hearts, 2); }
+});
+// Flies at her neck from the front, `curve` degrees off the straight line. `when(t, far, since)`: whether to slash now, `since` the twinkle in steps.
+const raid = (speed, when, { curve = 0, x = 0, guise = 'glacier' } = {}) => {
+  const g = fresh(V(0, 20, 170)), t = g.addBigWitch(V(0, 14, 80), guise), p = g.player, o = { log: [], ting: null, hit: null, star: 0, t }; t.here = 1; t.next('wait', 99); p.reset(V(x, t.point('neckSpot').y, 80 + Math.min(100, speed * 2.2))); let tapped = false;
+  for (let i = 0; i < 260; i++) { const to = t.point('neckSpot', p.pos).sub(p.pos), far = to.length(), q = to.normalize(); if (far < 1.5) break; const a = curve * Math.PI / 180 * Math.min(1, far / 20); p.vel.set(q.x * Math.cos(a) + q.z * Math.sin(a), q.y, q.z * Math.cos(a) - q.x * Math.sin(a)).multiplyScalar(speed); const tap = !tapped && when(t, far, o.ting === null ? null : i - o.ting); tapped ||= tap; g.grandIn = g.hexIn = g.gazeIn = 1e9; g.tick(input(p, { look: q, slashTap: tap })); if (t.chops) o.star++; for (const e of g.events) { o.log.push(e); if (e.type === 'parryready') o.ting ??= i; if (e.type === 'stun') o.hit = i; } g.events.length = 0; if (o.hit || t.dead) break; } return o;
+};
+const SPEEDS = [20, 35, 55, 75], WAYS = [{}, { curve: 12 }, { guise: 'sun' }, { curve: -12, x: 8, guise: 'dead' }];
+test('Her hand twinkles about half a second before it gets to you, like a warrior’s bare hand, and without a slash it always gets you', () => {
+  for (const speed of SPEEDS) for (const way of WAYS) { const o = raid(speed, () => false, way), s = (o.hit - o.ting) * TICK; assert.ok(o.hit && o.ting !== null && s > 0.45 && s < 0.65, `${speed}: ${s}`); assert.ok(o.star * TICK > 0.2 && o.star * TICK < 0.32, `the star is on ${o.star * TICK} s`); assert.equal(o.log.filter((e) => e.type === 'parryready').length, 1); }
+});
+test('Slash while the star is on and her hand comes off, with no clash and no knock, and the same slash takes her head', () => {
+  for (const speed of [20, 35, 45, 55]) for (const way of WAYS) for (const n of [1, 6, 12]) { const o = raid(speed, (t, far, since) => since === n, way); assert.ok(has(o.log, 'evade') && (has(o.log, 'kill') || speed < 30) /* slower than that the slash is over before she gets there */ && !has(o.log, 'stun') && !has(o.log, 'parry'), `${speed} ${n}: ${o.log.map((e) => e.type)}`); }
+});
+test('A slash timed for her neck alone is too late for her hand, and one before the star is too early', () => {
+  for (const speed of [20, 35, 50]) for (const way of WAYS) for (const when of [(t, far) => (far - 2.5) / speed <= 0.3, (t) => !!t.claw && t.clawDue < GIANT.strike.tells + 0.2]) { const o = raid(speed, when, way); assert.ok(has(o.log, 'stun') && !o.t.dead, `${speed}: ${o.log.map((e) => e.type)}`); }
+});
+// Which way her drawn head looks, and how far that is from `at` (radians).
+const looks = (a, at) => { const q = new THREE.Quaternion(), from = a.out(a.j.neck.clone().lerp(a.j.headTop, 0.4)); a.body.bones.head.matrixWorld.decompose(V(), q, V()); return V(0, 0, -1).applyQuaternion(q).angleTo(at.clone().sub(from)); };
+test('Every witch, big and small, turns her head to look at you, and never farther than a neck goes', () => {
+  for (const k of [...LOOKS, 'star', 'small sun', 'small dead']) {
+    const big = LOOKS.includes(k), S = big ? GRAND.size : HEX.size, g = fresh(FAR.clone()), t = big ? g.addBigWitch(AT.clone(), k) : g.addWitch(AT.clone(), k.replace('small ', '')), a = big ? art(t) : Object.assign(k === 'star' ? new HexArt(new THREE.Scene()) : new SisterArt(new THREE.Scene(), t.guise), { eye: V(0, 20, 140) }); t.here = 1; t.yaw = t.prevYaw = Math.PI;
+    const at = (turn, up, far = 4 * S) => t.pos.clone().add(V(Math.sin(turn) * far, 1.6 * S + up * far, Math.cos(turn) * far)), see = (turn, up, n = 60) => { let jump = 0; t.prey = { pos: at(turn, up) }; for (let i = 0; i < n; i++) { const was = a.head.turn; a.update(t, 1, TICK); jump = Math.max(jump, Math.abs(a.head.turn - was)); assert.ok(Math.abs(a.head.turn) <= GAZE.turn + 0.02); } return jump; };
+    for (const [turn, up] of [[0, 0], [0.9, 0], [-0.9, 0.2], [0.5, -0.3], [-0.4, 0.3]]) { const jump = see(turn, up); assert.ok(looks(a, t.prey.pos) < 0.12, `${k} ${turn} ${up}: ${looks(a, t.prey.pos)} off`); assert.ok(jump < 0.2, `${k}: ${jump} in one step`); }
+    for (let i = 0; i < 120; i++) { const was = a.head.turn; t.prey = { pos: t.pos.clone().add(V(Math.sin(i * 0.16) * 0.09 * S, 3.5 * S, Math.cos(i * 0.16) * 0.09 * S)) }; a.update(t, 1, TICK); if (i > 40) assert.ok(Math.abs(a.head.turn - was) < 0.05, `${k}: her head whips as you turn right over her`); }
+    see(1.2, 0); see(2.9, 0); const side = Math.sign(a.head.turn); see(-2.9, 0); assert.equal(Math.sign(a.head.turn), side, `${k} whips round as you cross behind her`); see(-1.5, 0); assert.equal(Math.sign(a.head.turn), -side); t.prey = null; for (let i = 0; i < 90; i++) a.update(t, 1, TICK); assert.ok(Math.abs(a.head.turn) < 0.02, `${k}: nobody to look at`);
+  }
 });
 test('She claws with the hand she isn’t raising with, and with only that one left the raising stops', () => {
   const m = met(); clash(m, null, Math.PI * 0); assert.equal(m.t.stage, 'raise'); const o = met(); o.t.hurtHand('R'); const log = clash(o, null); assert.ok(has(log, 'raisestop')); assert.notEqual(o.t.stage, 'raise');
