@@ -1,12 +1,13 @@
 // The big witch: one of her three looks (queens.js), moved like the small witch, with her hands where the rules (../bigwitch.js) have them.
 import { THREE, V, clamp01, dir } from '../math.js';
 import { HexArt } from './hex.js';
-import { WitchArt } from './witch.js';
+import { WitchArt, Spell } from './witch.js';
+import { Ready } from './twinkle.js';
 import { through, CLEAN } from './limb.js';
 import { Halos, BEAT, beatNow, poly } from './look.js';
 import { GRAND } from '../config.js';
 import { queen } from './queens.js';
-import { MANY, burstOf } from '../icicles.js';
+import { MANY, burstOf, waveOf } from '../icicles.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 9, SIDES = ['L', 'R'], NONE = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 
@@ -21,25 +22,29 @@ export const glows = (m, lit) => { const was = m.onBeforeCompile, key = m.custom
 // The icicles in the air: as big as the ones in her fan, each with a streak of blue behind it so you see where it's going.
 export class Icicles {
   constructor(scene, G = MANY) {
-    const FAN = G.fan, pick = new THREE.CylinderGeometry(0, 0.124 * G.long, G.long * 0.72, 6).translate(0, -G.long * 0.36, 0), butt = new THREE.CylinderGeometry(0.124 * G.long, 0.024 * G.long, G.long * 0.28, 6).translate(0, -G.long * 0.86, 0), all = new THREE.BufferGeometry(), P = [pick, butt].map((g) => g.toNonIndexed()), at = P.flatMap((g) => [...g.attributes.position.array]); all.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); all.computeVertexNormals();
-    const tail = new THREE.ConeGeometry(0.2 * G.long, 9, 6, 1, true).rotateX(Math.PI).translate(0, -G.long * 0.6 - 4.5, 0), glow = new THREE.MeshBasicMaterial({ color: 0x3fb4ff, transparent: true, opacity: 0.42, depthWrite: false, fog: false, side: THREE.DoubleSide }); glow.userData.shine = true; [pick, butt, ...P].forEach((g) => g.dispose());
-    this.G = G; this.scene = scene; this.parts = [new THREE.InstancedMesh(all, new THREE.MeshLambertMaterial({ color: 0xb9e6fb, emissive: 0x2c9cff, flatShading: true }), FAN.length), new THREE.InstancedMesh(tail, glow, FAN.length)]; for (const m of this.parts) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NONE); scene.add(m); } this.parts[0].castShadow = true;
+    const most = waveOf(G) * G.bursts, pick = new THREE.CylinderGeometry(0, 0.124 * G.long, G.long * 0.72, 6).translate(0, -G.long * 0.36, 0), butt = new THREE.CylinderGeometry(0.124 * G.long, 0.024 * G.long, G.long * 0.28, 6).translate(0, -G.long * 0.86, 0), all = new THREE.BufferGeometry(), P = [pick, butt].map((g) => g.toNonIndexed()), at = P.flatMap((g) => [...g.attributes.position.array]); all.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); all.computeVertexNormals();
+    const tail = new THREE.ConeGeometry(0.2 * G.long, 9, 6, 1, true).rotateX(Math.PI).translate(0, -G.long * 0.6 - 4.5, 0), glow = new THREE.MeshBasicMaterial({ color: 0x3fb4ff, transparent: true, opacity: 0.42, depthWrite: false, fog: false, side: THREE.DoubleSide }); glow.userData.shine = true;
+    const tip = new THREE.CylinderGeometry(0, 0.05 * G.long, G.long * 0.29, 6).translate(0, -G.long * 0.13, 0), lit = new THREE.MeshBasicMaterial({ color: 0xe6fbff, fog: false }); lit.userData.shine = true; // a bright point, so the one that's coming straight at you, seen end on, is the easiest to see and not the hardest
+    [pick, butt, ...P].forEach((g) => g.dispose());
+    this.G = G; this.scene = scene; this.parts = [new THREE.InstancedMesh(all, new THREE.MeshLambertMaterial({ color: 0x8fd0f4, emissive: 0x1f86f0, flatShading: true }), most), new THREE.InstancedMesh(tail, glow, most), new THREE.InstancedMesh(tip, lit, most)]; for (const m of this.parts) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NONE); scene.add(m); } this.parts[0].castShadow = true;
   }
   update(t, alpha) {
-    const q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1), m = new THREE.Matrix4(); t.shards.forEach((s, i) => { q.setFromUnitVectors(up, s.way); const at = s.was.clone().lerp(s.pos, alpha), f = this.G.fan[s.i], k = s.back || !s.from ? 1 : smooth(s.age / 0.35), size = one.clone(); /* it leaves as the one in her fan, and turns and grows on its way */ if (k < 1) { const long = f.long * this.G.size; at.addScaledVector(s.from, 0.4 * long * (1 - k)); q.slerpQuaternions(new THREE.Quaternion().setFromUnitVectors(up, s.from), q.clone(), k); size.set(0.35 + 0.65 * k, long / this.G.long + (1 - long / this.G.long) * k, 0.35 + 0.65 * k); } this.parts[0].setMatrixAt(i, m.compose(at, q, size)); this.parts[1].setMatrixAt(i, m.compose(at, q, V(1, clamp01(s.age / 0.4), 1))); });
+    const q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1), m = new THREE.Matrix4(); t.shards.forEach((s, i) => { q.setFromUnitVectors(up, s.way); const at = s.was.clone().lerp(s.pos, alpha), f = this.G.fan[s.i], k = s.back || !s.from ? 1 : smooth(s.age / 0.35), size = one.clone(); /* it leaves as the one in her fan, and turns and grows on its way */ if (k < 1) { const long = f.long * this.G.size; at.addScaledVector(s.from, 0.4 * long * (1 - k)); q.slerpQuaternions(new THREE.Quaternion().setFromUnitVectors(up, s.from), q.clone(), k); size.set(0.35 + 0.65 * k, long / this.G.long + (1 - long / this.G.long) * k, 0.35 + 0.65 * k); } this.parts[0].setMatrixAt(i, m.compose(at, q, size)); this.parts[1].setMatrixAt(i, m.compose(at, q, V(1, clamp01(s.age / 0.4), 1))); this.parts[2].setMatrixAt(i, m.compose(at, q, size.clone().multiplyScalar(smooth(s.age / 0.25)))); });
     for (const p of this.parts) { p.count = Math.max(1, t.shards.length); if (!t.shards.length) p.setMatrixAt(0, NONE); p.instanceMatrix.needsUpdate = true; }
   }
   dispose() { for (const p of this.parts) { this.scene.remove(p); p.geometry.dispose(); p.material.dispose(); p.dispose(); } }
 }
 
 // Her fan lights up from one side to the other, and the icicles that have gone grow back.
-export function fanned(art, t) { const { fan } = t.blast, on = t.shining, back = t.grown, { lit } = art; lit.uFan.value = on * fan.length * 1.12; lit.uFlash.value = smooth((on - 0.9) / 0.07); fan.forEach((_, i) => { const now = clamp01(on * fan.length * 1.12 - i), q = burstOf(i, t.blast) < t.shot ? smooth(back * 1.6 - 0.6 * (i * 7 % fan.length) / fan.length) : 1, k = q * (1 + 0.2 * now + 0.14 * lit.uFlash.value), m = art.body.bones[`fan${i}_0`].matrix; m.multiply(k < 0.01 ? NONE : new THREE.Matrix4().makeScale(k, k, k)); }); }
+export function fanned(art, t) { const { fan } = t.blast, on = t.shining, back = t.grown, { lit } = art; lit.uFan.value = on * fan.length * 1.12; lit.uFlash.value = smooth((on - (art.flares ? 0.8 : 0.9)) / (art.flares ? 0.12 : 0.07)); fan.forEach((_, i) => { const now = clamp01(on * fan.length * 1.12 - i), q = burstOf(i, t.blast) < t.shot ? smooth(back * 1.6 - 0.6 * (i * 7 % fan.length) / fan.length) : 1, k = q * (1 + 0.2 * now + (art.flares ?? 0.14) * lit.uFlash.value), m = art.body.bones[`fan${i}_0`].matrix; m.multiply(k < 0.01 ? NONE : new THREE.Matrix4().makeScale(k, k, k)); }); }
 export const unlit = () => ({ uSpots: { value: V(1, 1, 1) }, uBeat: { value: 0.5 }, uFan: { value: 0 }, uFlash: { value: 0 } });
 
 export class BigHexArt extends HexArt {
-  constructor(scene, guise = 'glacier') { super(scene, GRAND.size, queen(guise)); this.next = 0; this.names = this.body.parts.map((p) => p[0]); this.lit = unlit(); glows(this.material, this.lit); this.halos = new Halos(); this.halos.points.renderOrder = 3; /* after her, or she'd be drawn over them */ scene.add(this.halos.points); if (guise === 'sun') this.sharp = new Icicles(scene); }
+  constructor(scene, guise = 'glacier') { super(scene, GRAND.size, queen(guise)); this.next = 0; this.names = this.body.parts.map((p) => p[0]); this.lit = unlit(); glows(this.material, this.lit); this.halos = new Halos(); this.halos.points.renderOrder = 3; /* after her, or she'd be drawn over them */ scene.add(this.halos.points); if (guise === 'sun') this.sharp = new Icicles(scene); this.slots = [this, ...Array.from({ length: guise === 'glacier' ? GRAND.ice.out : 0 }, () => ({ spell: new Spell(scene, this.storm), ready: new Ready(scene) }))]; /* one for every star she can have out, and one more for one on its way back */ }
+  // All her stars in the air. Each keeps what it's drawn with till it's gone.
+  flying1(t, alpha, dt, pos) { const all = t.dead ? [] : t.stars, free = this.slots.filter((o) => !all.includes(o.star3)), now = new Map(this.slots.filter((o) => !free.includes(o)).map((o) => [o, o.star3])); for (const s of all) if (!this.slots.some((o) => o.star3 === s) && free.length) now.set(free.shift(), s); for (const o of this.slots) this.star2(o, now.get(o) || null, alpha, dt, pos); }
   update(t, alpha, dt) {
-    if (this.death || this.broken) { if (this.sharp) this.sharp.update(t, alpha, dt, this.eye); for (const n of ['neckSpot', 'handL', 'handR', 'fan']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
+    if (this.death || this.broken) { for (const o of this.slots) if (o !== this) this.star2(o, null, alpha, dt, this.group.position); if (this.sharp) this.sharp.update(t, alpha, dt, this.eye); for (const n of ['neckSpot', 'handL', 'handR', 'fan']) this.halos.set(n, this.group.position, null, 0, 0); return super.update(t, alpha, dt); }
     this.star1 = t.held; this.from1 = t.hand1; const h = smooth(t.here), gone = 1 - h, k = t.raising, lit = Math.max(k, t.gather), pos = t.prevPos.clone().lerp(t.pos, alpha); this.hurt = Math.max(0, this.hurt - dt * 2.5); this.off = SIDES.map((s) => t.injured[s] > 0);
     WitchArt.prototype.update.call(this, dt, { pos: pos.add(V(0, 0.5 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: t.hands, charge: smooth(t.gather), look: -0.3, spin: SPIN * gone ** 1.2, turn: -SPIN * GRAND.fade * gone ** 2.2 / 2.2, here: h }, this.eye);
     { const all = h > 0.999; this.first.visible = !all; this.material.depthWrite = all; } // once she's all there she's drawn as a solid thing, in one go
@@ -83,5 +88,5 @@ export class BigHexArt extends HexArt {
     return out;
   }
   clearDeath() { const d = this.death; if (!d) return; this.scene.remove(d.body); d.geometry.dispose(); d.faces.forEach((g) => g.dispose()); this.death = null; }
-  dispose() { super.dispose(); this.sharp?.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
+  dispose() { super.dispose(); for (const o of this.slots) if (o !== this) { o.spell.dispose(); o.ready.dispose(); } this.sharp?.dispose(); this.scene.remove(this.halos.points); this.halos.dispose(); }
 }

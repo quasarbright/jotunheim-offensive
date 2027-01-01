@@ -43,7 +43,7 @@ export const along = (name, n, t, k = 1) => { const i = Math.max(0, Math.min(n -
 const INKS = {
   star: { BODICE, GOWN, HAIR, SHEEN, CHEEK, FACE, BROW, LIP, SKIN },
   sun: { BODICE: C(0x15365f), GOWN: [C(0x3d84c6), C(0x7cc0e8), C(0x2a62a0)], HAIR: C(0xdfeaf8), SHEEN: C(0xb3c8e4), CHEEK: C(0x6f9cc4), FACE: C(0xadcfe6), BROW: C(0x8fb8d8), LIP: C(0x5f86b4), SKIN: C(0xadcfe6) },
-  dead: { BODICE: C(0x0d1730), GOWN: [C(0x1f4d82), C(0x2f6fae), C(0x15365f)], HAIR: C(0x6b9fc8), SHEEN: C(0x4d80b0), CHEEK: C(0x7a9abb), FACE: C(0xc4d9e8), BROW: C(0xa3bfd6), LIP: C(0x38485f), SKIN: C(0x8fbddb) },
+  dead: { BODICE: C(0x12254a), GOWN: [C(0x2c66a4), C(0x4a92cf), C(0x1f4d82)], HAIR: C(0xa9d3ee), SHEEN: C(0x86b6da), CHEEK: C(0x9dbcd6), FACE: C(0xdcedf8), BROW: C(0xbcd6e8), LIP: C(0x38485f), SKIN: C(0xb4dcf0) },
 };
 function sculpt(j, look = 'star', bones = BONES, fan = []) {
   const { BODICE, GOWN, HAIR, SHEEN, CHEEK, FACE, BROW, LIP, SKIN } = INKS[look], plain = look === 'star';
@@ -99,7 +99,7 @@ function sculpt(j, look = 'star', bones = BONES, fan = []) {
     while (weak.length < s.pos.length / 3) weak.push(0); fan.forEach(({ way, at: o, long }, i) => { shard(o, way, long, 0.062, 0.022, W(`fan${i}_0`), [GOWN[0], ICE[3]], V(0, 0, 1)); while (weak.length < s.pos.length / 3) weak.push(10 + i); });
   }
   if (look === 'dead') {
-    const H = W('head'), BONE = [C(0x6b9fc8), C(0xb0d3e8)], stem = (rows, k) => rows.slice(1).forEach(([x, y, z, t], i) => { const [a, b, c, u] = rows[i], d = V(k * (x - a), y - b, z - c); tube([[V(k * a, b, c), d, u, u, H], [V(k * x, y, z), d, t, t, H]], () => BONE[i % 2], 6); });
+    const H = W('head'), BONE = [C(0xa4d6f2), C(0xe2f6fd)], stem = (rows, k) => rows.slice(1).forEach(([x, y, z, t], i) => { const [a, b, c, u] = rows[i], d = V(k * (x - a), y - b, z - c); tube([[V(k * a, b, c), d, u, u, H], [V(k * x, y, z), d, t, t, H]], () => BONE[i % 2], 6); });
     for (const k of [-1, 1]) { stem([[0.05, 1.73, 0, 0.026], [0.2, 1.87, 0.04, 0.03], [0.4, 1.98, 0.05, 0.026], [0.52, 2.2, 0.02, 0.018], [0.52, 2.42, -0.02, 0.002]], k); for (const [x, y, a, l] of [[0.19, 1.86, 0.1, 0.34], [0.38, 1.97, 0, 0.36], [0.5, 2.12, 0.9, 0.24]]) shard(V(k * x, y, 0.04), V(k * a, 1, 0), l, 0.026, 0.02, H, BONE, V(0, 0, 1)); } // antlers
     for (const k of [-1, 1]) { s.patch([[0.01, 1.632, -0.1115], [0.012, 1.578, -0.1095], [0.04, 1.556, -0.1075], [0.074, 1.58, -0.092], [0.08, 1.63, -0.079], [0.045, 1.645, -0.109]].map(([x, y, z]) => V(k * x, y, z)), H, KOHL, V(0, 1.6, 0)); s.patch([[0.024, 1.6, -0.1155], [0.042, 1.595, -0.1145], [0.06, 1.611, -0.1065], [0.042, 1.609, -0.1145]].map(([x, y, z]) => V(k * x, y, z)), H, new THREE.Color(0.9, 1.45, 1.9), V(0, 1.6, 0)); } // holes for eyes, like a skull
     for (const k of [-1, 1]) for (let i = 0; i < 4; i++) { const y = 1.34 - i * 0.062, w = 0.155 - i * 0.012, f = [0.128, 0.142, 0.122, 0.104][i], at = (t) => V(k * w * Math.sin(t), y - 0.04 * Math.sin(t) ** 2, -f * Math.cos(t)), T = [0.15, 0.6, 1.1, 1.6]; s.loft(T.map((t, q) => { const p = at(t), h = [0.014, 0.016, 0.014, 0.004][q], o = V(k * Math.sin(t), 0, -Math.cos(t)); return { w: W('chest'), pts: [p.clone().add(V(0, h, 0)), p.clone().addScaledVector(o, 0.014), p.clone().add(V(0, -h, 0)), p.clone().addScaledVector(o, -0.01)] }; }), () => BONE[1]); } // ribs over the dark bodice

@@ -458,14 +458,18 @@ export class Game {
   checkSpells() {
     const p = this.player; checkBeams(this); for (const t of this.giants) if (t.shards?.length) flyShards(this, t, TICK); for (const t of [...this.giants]) {
       if ((t.aloft || t.grand) && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
-      if (!t.aloft && !(t.grand && t.spell)) continue; if (t.aloft) this.hang(t); if (t.spell && t.spell.back && !t.dead) { flySpell(this, t); continue; } if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; continue; }
-      const s = t.spell; if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); continue; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); continue; }
-      if (strayed(this, t)) continue;
-      const due = spellDue(t, p); if (s.ready && due > SLASH.windup + PARRY.sweep + 0.3) s.ready = false; /* you got away from it, so it says so again when it's back */ if (!s.ready && inTime({ primed: false }, due)) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
-      if (!t.touches(p) || p.frozen && !p.iced || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); continue; } // ice on ice
-      this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
-      p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
+      if (t.aloft) this.hang(t); for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (!t.stars.includes(s)) continue; if (t.grand) t.now = s; this.checkStar(t, s); if (t.grand) t.now = null; }
     }
+  }
+  // One star in the air.
+  checkStar(t, s) {
+    const p = this.player; if (t.spell && t.spell.back && !t.dead) return flySpell(this, t); if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; return; }
+    if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); return; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); return; }
+    if (strayed(this, t)) return;
+    const due = spellDue(t, p); if (s.ready && due > SLASH.windup + PARRY.sweep + 0.3) s.ready = false; /* you got away from it, so it says so again when it's back */ if (!s.ready && inTime({ primed: false }, due)) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
+    if (!t.touches(p) || p.frozen && !p.iced || p.safe) return; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); return; } // ice on ice
+    this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
+    p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
   }
   // The laser giant's beam. With hearts to spare it throws her out of the air. Otherwise she goes to pieces. Mike: "your body can just turn into pieces or something with no blood".
   burn(t) {

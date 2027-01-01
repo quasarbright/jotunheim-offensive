@@ -32,6 +32,7 @@ export class Witch extends Giant {
   get whole() { return true; }
   get casting() { return !this.dead && (this.stage === 'gather' || this.stage === 'throw' || this.coming); }
   get coming() { return !this.dead && !!this.spell && !this.spell.back; }
+  get stars() { return this.spell ? [this.spell] : []; } // the big glacier has several out at once (bigwitch.js)
   // The arrow on screen goes to the spell that's closest to her.
   // Where the star leaves her for `to`: from between her hands, or from her side when that's behind, under or over her, so it never flies out through her.
   leaves(to) { const from = this.held, { a, b, r } = this.shape[0], c = closestOnSegment(to, a, b), way = dir(to.clone().sub(c)), d = to.distanceTo(from), clear = [0.3, 0.6, 1, 1.6, 2.4, 3.5].filter((k) => k < d).every((k) => { const q = from.clone().lerp(to, k / d); return q.distanceTo(closestOnSegment(q, a, b)) > r; }); return clear ? from : c.addScaledVector(way, r + 0.5); }
@@ -90,7 +91,7 @@ export class Witch extends Giant {
     if (s.back && !s.goal) return this.straight(s, dt); const goal = s.back ? s.goal.giant.point(s.goal.part, s.pos) : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); if (s.met !== undefined) s.pos.lerp(p.pos.clone().addScaledVector(dir(s.was.clone().sub(p.pos)), PARRY.blade), Math.min(1, dt / Math.max(dt, s.met))); else hunt(s.pos, s.vel, goal, s.age, dt, s.back, s.back ? solid : null);
     const step = s.pos.clone().sub(s.was), long = step.length(), hit = !s.back && s.met === undefined && long > 1e-6 && this.world.raycast(s.was, step.divideScalar(long), long + 0.2); if (hit) { s.pos.copy(hit.point); return this.fizzle(); } // it goes round nothing, so any wall or house between you is cover. Mike: "if ice tracker collides with a wall, it should break", "or any geo really". Sent back, it stops for nothing
     s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > PARRY.tires) s.pos.copy(goal); return; }
-    if (s.ready) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
+    if (this.stars.some((o) => o.ready && !o.back)) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
   }
   // Sent back at nobody: it flies on till it meets something.
   straight(s, dt) { const way = dir(s.vel), hit = this.world.raycast(s.pos, way, HUNT.back.speed * dt); s.pos.addScaledVector(way, HUNT.back.speed * dt); if (hit || s.age > PARRY.gone) { if (hit) s.pos.copy(hit.point); this.fizzle(); } }
