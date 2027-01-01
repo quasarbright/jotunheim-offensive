@@ -27,7 +27,7 @@ const CUTS = ['kill', 'knee', 'evade', 'sever', 'maim', 'armor', 'armorhit', 'he
 // How many sounds play at once. Past 200 kills there were over 200 parts going at a time, five times the work of a crowd of 30, and the sound could drop out until you paused.
 // Once `some` parts sound, a crowd's small noises (QUIETER) wait their turn, and far ones already at half of it; past `most`, so does anything further off than `near` m. Your own sounds and the ones in VITAL always play.
 const QUIETER = ['appear', 'fade', 'step', 'burrow', 'grip', 'seated', 'shed', 'raised', 'regrow', 'drop', 'gape', 'icetap', 'pop', 'hexbreak', 'roar', 'flap', 'shardbreak', 'spellbreak', 'getup', 'propup', 'croak', 'treeshakes', 'treelands', 'treebreaks', 'treeslides', 'crumble', 'wardup'];
-const VITAL = ['parryready', 'parry', 'hurt', 'kill', 'death', 'dead', 'beam', 'stare', 'lock', 'grabbed', 'stun', 'armor', 'horn', 'drumbreak'];
+const VITAL = ['parryready', 'parry', 'hurt', 'kill', 'death', 'dead', 'beam', 'stare', 'lock', 'brew', 'grabbed', 'stun', 'armor', 'horn', 'drumbreak'];
 export const ROOM = { some: 70, most: 130, far: 45, near: 110, rings: 3, ring: 1.5 }; // and only `rings` of the witches' comings and goings in `ring` s
 // Is the sound still alive? Looked at every `every` s of play. `slow`: its clock has fallen behind by this much; `tries`: how often in a row before it's started again, and then made anew.
 export const ALIVE = { every: 1, slow: 0.7, nudge: 2, anew: 4, quiet: 3, most: 5 };
