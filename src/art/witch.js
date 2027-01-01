@@ -8,6 +8,7 @@ import { Skin, Body, mirror } from './body.js';
 import { poly } from './look.js';
 import { Storm } from './storm.js';
 import { HEX } from '../config.js';
+import { FEW } from '../icicles.js';
 
 export const WITCH = { size: HEX.size };
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), mix = (a, b, t) => a.clone().lerp(b, clamp01(t)), TAU = Math.PI * 2;
@@ -38,8 +39,15 @@ function bind() {
 // Which links carry a point `t` links down a chain. A little of the next one near a joint, so cloth bends round.
 export const along = (name, n, t, k = 1) => { const i = Math.max(0, Math.min(n - 1, Math.floor(t))), f = t - i, o = {}; if (f < 0.35 && i > 0) { o[`${name}_${i - 1}`] = k * (0.5 - f / 0.7); o[`${name}_${i}`] = k * (0.5 + f / 0.7); } else if (f > 0.65 && i < n - 1) { o[`${name}_${i}`] = k * (1.5 - (f - 0.65) / 0.7 - 0.5); o[`${name}_${i + 1}`] = k * ((f - 0.65) / 0.7); } else o[`${name}_${i}`] = k; return o; };
 
-function sculpt(j) {
-  const s = new Skin(BONES.map((b) => b[0])), rand = rng(8), W = (n) => ({ [n]: 1 }), tube = (rows, col, n = 7, more) => s.loft(rows.map(([p, d, a, b, w]) => { const u = dir(d), x = dir(Math.abs(u.y) > 0.9 ? V(1, 0, 0).addScaledVector(u, -u.x) : V(0, 1, 0).cross(u)), y = u.clone().cross(x); return { w, pts: Array.from({ length: n }, (_, i) => p.clone().addScaledVector(x, Math.cos(i / n * TAU) * a).addScaledVector(y, Math.sin(i / n * TAU) * b)) }; }), typeof col === 'function' ? col : () => col, more);
+// Her sisters (../coven.js) are carved on her body, in the colors of their big sisters (queens.js), each with one big thing you know her by from far off: a fan of five icicles, or antlers.
+const INKS = {
+  star: { BODICE, GOWN, HAIR, SHEEN, CHEEK, FACE, BROW, LIP, SKIN },
+  sun: { BODICE: C(0x15365f), GOWN: [C(0x3d84c6), C(0x7cc0e8), C(0x2a62a0)], HAIR: C(0xdfeaf8), SHEEN: C(0xb3c8e4), CHEEK: C(0x6f9cc4), FACE: C(0xadcfe6), BROW: C(0x8fb8d8), LIP: C(0x5f86b4), SKIN: C(0xadcfe6) },
+  dead: { BODICE: C(0x12254a), GOWN: [C(0x2c66a4), C(0x4a92cf), C(0x1f4d82)], HAIR: C(0xa9d3ee), SHEEN: C(0x86b6da), CHEEK: C(0x9dbcd6), FACE: C(0xdcedf8), BROW: C(0xbcd6e8), LIP: C(0x38485f), SKIN: C(0xb4dcf0) },
+};
+function sculpt(j, look = 'star', bones = BONES, fan = []) {
+  const { BODICE, GOWN, HAIR, SHEEN, CHEEK, FACE, BROW, LIP, SKIN } = INKS[look], plain = look === 'star';
+  const s = new Skin(bones.map((b) => b[0])), rand = rng(8), W = (n) => ({ [n]: 1 }), tube = (rows, col, n = 7, more) => s.loft(rows.map(([p, d, a, b, w]) => { const u = dir(d), x = dir(Math.abs(u.y) > 0.9 ? V(1, 0, 0).addScaledVector(u, -u.x) : V(0, 1, 0).cross(u)), y = u.clone().cross(x); return { w, pts: Array.from({ length: n }, (_, i) => p.clone().addScaledVector(x, Math.cos(i / n * TAU) * a).addScaledVector(y, Math.sin(i / n * TAU) * b)) }; }), typeof col === 'function' ? col : () => col, more);
   const shard = (o, aim, len, wide, thick, w, [low, high] = [ICE[1], ICE[3]], flat = V(0, 1, 0)) => { // a long six-sided splinter of ice, widest a third of the way out
     const d = dir(aim), x = dir(d.clone().cross(flat)), y = x.clone().cross(d), ring = (t, r) => ({ w, pts: Array.from({ length: 6 }, (_, i) => o.clone().addScaledVector(d, len * t).addScaledVector(x, Math.cos(i / 6 * TAU) * wide * r).addScaledVector(y, Math.sin(i / 6 * TAU) * thick * r)) });
     s.loft([ring(0, 0.55), ring(0.34, 1), ring(1, 0.02)], (i, q) => (i ? mix(high, low, (q % 3) * 0.28) : mix(low, high, (q % 2) * 0.35))); };
@@ -74,12 +82,28 @@ function sculpt(j) {
     { const o = V(Math.sin(a), 0, -Math.cos(a)), arc = [[0.012, 1.8, 0.018], [0.05, 1.79, 0.034], [0.086, 1.75, 0.05], [0.106, 1.7, wide * 0.95], [0.108, 1.62, wide]].slice(0, Math.cos(a) > -0.45 ? 4 : 5); s.loft(arc.map(([r, y, half], q) => { const p = V(0, y, 0.006).addScaledVector(o, r), x = V(Math.cos(a), 0, Math.sin(a)), n = q < 2 ? V(0, 1, 0) : o; return { w: H, pts: [p.clone().addScaledVector(x, -half), p.clone().addScaledVector(n, 0.016), p.clone().addScaledVector(x, half), p.clone().addScaledVector(n, -0.012)] }; }), (r, q) => ((q + i) % 3 ? HAIR : SHEEN)); } // over the crown from the parting, so each strand starts at the top of her head
     for (const e of [0, 1]) { const x = V((rand() - 0.5) * 0.09, 0, (rand() - 0.5) * 0.05); s.loft([ring(0.8 + e, 0.009, x), ring(2 + e * 0.6, 0.009, x.clone().multiplyScalar(2)), ring(3.4 + e * 0.8, 0.002, x.clone().multiplyScalar(3.4))], () => HAIR); } // loose wisps
   }
+  if (plain) {
   // A tiara of icicles: a thin band of ice round her brow, and points that rise from it, tallest in the middle.
   s.loft([1.688, 1.689, 1.707, 1.708].map((y, i) => mirror([[0, -0.112], [0.045, -0.107], [0.1, -0.072], [0.125, 0.01], [0.108, 0.086], [0.056, 0.121], [0, 0.128]].map(([x, z]) => [x * (i % 3 ? 1.03 : 0.95), z * (i % 3 ? 1.06 : 0.96)]), y, H)), (i, k) => (k % 2 ? DEEP : COLD), { capStart: false, capEnd: false });
   for (let i = -3; i <= 3; i++) { const a = i * 0.25, o = around(a), n = Math.abs(i), tall = [0.128, 0.06, 0.09, 0.045, 0.055][n]; shard(V(o.x * 0.128, 1.693, o.z * 0.116 + 0.004), V(o.x * 0.34, 1, o.z * 0.2), tall, n % 2 ? 0.0105 : 0.014, 0.009, H, [n % 2 ? COLD : DEEP, ICE[2]], o); }
 
   // The collar: two rings of ice shards round her shoulders, longest at the sides, open in front for the brooch.
   for (const [n, y, up, long, r, turn] of [[15, 1.395, -0.35, 0.17, 0.14, 0], [13, 1.43, 0.35, 0.16, 0.1, 0.5]]) for (let i = 0; i < n; i++) { const a = (i + turn) / n * TAU, o = around(a), side = Math.abs(Math.sin(a)); if (Math.cos(a) > 0.8) continue; shard(V(o.x * r * 1.2, y, o.z * r * 0.8), V(o.x, up + (rand() - 0.5) * 0.2, o.z), long * (0.62 + 0.75 * side) * (0.8 + rand() * 0.4), 0.034 + rand() * 0.012, 0.016, W('chest'), [ICE[i % 2], ICE[2 + (i + n) % 2]]); }
+
+  }
+  const weak = []; // which spot is which icicle of her fan, 10 and up, for the light in it (bighex.js)
+  if (look === 'sun') {
+    const c = V(0, 1.56, 0.12), at = (a, far, z = 0) => c.clone().add(V(Math.sin(a) * far, Math.cos(a) * far, z)); for (let i = 0; i < 6; i++) s.patch([at(0, 0), at(-1.5 + i * 0.5, 0.24), at(-1 + i * 0.5, 0.24)], W('chest'), i % 2 ? GOWN[2] : BODICE, V(0, 1.5, 9)); // dark behind her head, so her face stands out
+    for (let i = -2; i <= 2; i++) { const o = around(i * 0.3); shard(V(o.x * 0.112, 1.72, o.z * 0.1), V(o.x * 0.3, 1, o.z * 0.15), [0.12, 0.06, 0.08][Math.abs(i)], 0.014, 0.009, W('head'), [COLD, ICE[3]], o); }
+    for (const k of [-1, 1]) for (let i = 0; i < 2; i++) shard(V(k * 0.11, 1.41 - i * 0.03, 0.02), V(k, -0.1 - i * 0.35, 0.1), 0.3 - i * 0.05, 0.055, 0.02, W('chest'), [GOWN[2], ICE[1 + i]]); // plates on her shoulders
+    while (weak.length < s.pos.length / 3) weak.push(0); fan.forEach(({ way, at: o, long }, i) => { shard(o, way, long, 0.062, 0.022, W(`fan${i}_0`), [GOWN[0], ICE[3]], V(0, 0, 1)); while (weak.length < s.pos.length / 3) weak.push(10 + i); });
+  }
+  if (look === 'dead') {
+    const H = W('head'), BONE = [C(0xa4d6f2), C(0xe2f6fd)], stem = (rows, k) => rows.slice(1).forEach(([x, y, z, t], i) => { const [a, b, c, u] = rows[i], d = V(k * (x - a), y - b, z - c); tube([[V(k * a, b, c), d, u, u, H], [V(k * x, y, z), d, t, t, H]], () => BONE[i % 2], 6); });
+    for (const k of [-1, 1]) { stem([[0.05, 1.73, 0, 0.026], [0.2, 1.87, 0.04, 0.03], [0.4, 1.98, 0.05, 0.026], [0.52, 2.2, 0.02, 0.018], [0.52, 2.42, -0.02, 0.002]], k); for (const [x, y, a, l] of [[0.19, 1.86, 0.1, 0.34], [0.38, 1.97, 0, 0.36], [0.5, 2.12, 0.9, 0.24]]) shard(V(k * x, y, 0.04), V(k * a, 1, 0), l, 0.026, 0.02, H, BONE, V(0, 0, 1)); } // antlers
+    for (const k of [-1, 1]) { s.patch([[0.01, 1.632, -0.1115], [0.012, 1.578, -0.1095], [0.04, 1.556, -0.1075], [0.074, 1.58, -0.092], [0.08, 1.63, -0.079], [0.045, 1.645, -0.109]].map(([x, y, z]) => V(k * x, y, z)), H, KOHL, V(0, 1.6, 0)); s.patch([[0.024, 1.6, -0.1155], [0.042, 1.595, -0.1145], [0.06, 1.611, -0.1065], [0.042, 1.609, -0.1145]].map(([x, y, z]) => V(k * x, y, z)), H, new THREE.Color(0.9, 1.45, 1.9), V(0, 1.6, 0)); } // holes for eyes, like a skull
+    for (const k of [-1, 1]) for (let i = 0; i < 4; i++) { const y = 1.34 - i * 0.062, w = 0.155 - i * 0.012, f = [0.128, 0.142, 0.122, 0.104][i], at = (t) => V(k * w * Math.sin(t), y - 0.04 * Math.sin(t) ** 2, -f * Math.cos(t)), T = [0.15, 0.6, 1.1, 1.6]; s.loft(T.map((t, q) => { const p = at(t), h = [0.014, 0.016, 0.014, 0.004][q], o = V(k * Math.sin(t), 0, -Math.cos(t)); return { w: W('chest'), pts: [p.clone().add(V(0, h, 0)), p.clone().addScaledVector(o, 0.014), p.clone().add(V(0, -h, 0)), p.clone().addScaledVector(o, -0.01)] }; }), () => BONE[1]); } // ribs over the dark bodice
+  }
 
   for (const [sd, k] of SIDES) {
     const U = 'upperArm' + sd, F = 'foreArm' + sd, D = 'hand' + sd, sh = j['shoulder' + sd], el = j['elbow' + sd], wr = j['wrist' + sd], up = el.clone().sub(sh), fo = wr.clone().sub(el), P = (t) => sh.clone().addScaledVector(up, t), Q = (t) => el.clone().addScaledVector(fo, t);
@@ -92,13 +116,20 @@ function sculpt(j) {
     const digit = (a, b, turn, len, curl) => { let p = h(a, b, 0), d = u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn)); const r = [0.0088, 0.0078, 0.0062, 0.002], L = [0.42, 0.33, 0.25], rows = [[p, d, r[0]]]; for (let i = 0; i < 3; i++) { d = dir(d.clone().addScaledVector(palm, curl * (i + 0.6))); p = p.clone().addScaledVector(d, len * L[i]); rows.push([p, d, r[i + 1]]); } tube(rows.map(([q, e, z]) => [q, e, z, z, HW]), (i) => (i === 2 ? NAIL : SKIN), 5); };
     digit(0.078, 0.026, 0.2, 0.098, 0.2); digit(0.082, 0.009, 0.05, 0.108, 0.15); digit(0.08, -0.009, -0.12, 0.1, 0.2); digit(0.074, -0.026, -0.32, 0.08, 0.28); digit(0.012, 0.022, 0.55, 0.085, 0.25);
   }
-  return s.geometry();
+  const g = s.geometry(); if (look === 'sun') { while (weak.length < s.pos.length / 3) weak.push(0); g.setAttribute('weak', new THREE.Float32BufferAttribute(weak, 1)); } return g;
 }
 
-const SMALL = { chains: CHAINS, bones: BONES, arm: ARM, bind, light: 0.3, get body() { return made ||= sculpt(bind()); } }; let made = null; // what she's built on. The big witch's looks (queens.js) have plans of their own
+const SMALL = { chains: CHAINS, bones: BONES, arm: ARM, bind, light: 0.3, get body() { return made ||= sculpt(bind()); } }; let made = null;
+// Her sisters' bones and bodies. Each icicle of the fan has a bone of its own, because they fly off and grow back.
+const KIN = {}; export const sister = (look) => KIN[look] ||= (() => {
+  const fans = look === 'sun' ? FEW.fan.map(({ at, way, long }, i) => ({ name: 'fan' + i, on: 'chest', from: 'waist', top: at, n: 1, link: long, way: () => dir(way), air: 0, sway: 0, fling: 0, ease: 20, phase: 0, out: V() })) : [], chains = [...CHAINS, ...fans], bones = [...BONES, ...fans.map((c) => [c.name + '_0', c.name + '_0', c.name + '_1'])];
+  const all = () => { const j = bind(); for (const c of fans) { j[c.name + '_0'] = c.top.clone(); j[c.name + '_1'] = c.top.clone().addScaledVector(c.way(0), c.link); } return j; }; return { chains, bones, arm: ARM, bind: all, light: look === 'sun' ? 0.3 : 0.2, body: sculpt(all(), look, bones, FEW.fan) };
+})();
+// what the small witch is built on. The big witch's looks (queens.js) have plans of their own
 const POSES = { // where each hand is, for her right side, from the middle of her shoulders, and which way the fingers go
   drift: { hand: V(0.4, -0.3, -0.16), pole: V(0.7, -0.5, 0.6), way: V(0.7, -0.5, -0.5) }, cross: { hand: V(-0.1, -0.08, -0.25), pole: V(1, -0.8, 0), way: V(-0.7, 0.7, -0.1) }, over: { hand: V(0.17, -0.09, -0.4), pole: V(1, 0.05, 0.3), way: V(-0.9, 0.05, -0.4) }, under: { hand: V(0.15, -0.4, -0.34), pole: V(1, -0.9, 0.3), way: V(-0.8, 0.1, -0.6) },
   ward: { hand: V(0.12, 0.0, -0.42), pole: V(1, -0.6, 0.2), way: V(-0.2, 1, -0.3) }, draw: { hand: V(0.55, 0.02, 0.14), pole: V(0.6, -0.9, 0.6), way: V(0.9, 0.35, 0.1) }, aim: { hand: V(0.32, -0.2, -0.42), pole: V(0.8, -1, 0.1), way: V(0, 0.1, -1) }, throw: { hand: V(0.24, -0.12, -0.5), pole: V(0.6, -1, 0.1), way: V(-0.3, 0, -1) }, thrown: { hand: V(0.0, -0.34, -0.42), pole: V(0.8, -0.8, 0), way: V(-0.8, -0.3, -0.6) },
+  spread: { hand: V(0.5, 0.16, -0.04), pole: V(0.5, -1, 0.4), way: V(0.8, 0.6, -0.2) }, call: { hand: V(0.3, 0.44, -0.16), pole: V(1, -0.2, 0.2), way: V(0.2, 1, -0.2) },
 };
 const FLAKES = 54;
 export class WitchArt {

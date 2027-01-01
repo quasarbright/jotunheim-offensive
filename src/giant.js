@@ -117,7 +117,7 @@ export class Giant {
   constructor(city, pos, yaw = 0, rand = Math.random, warrior = false, kind = nextId) {
     this.id = nextId++; this.kind = kind % 3; /* which of the three he is: from the game's own count, so a replayed clip gets the same ones */ this.city = city; this.world = city.world; this.rand = rand;
     this.pos = pos.clone(); this.yaw = yaw; this.prevPos = pos.clone(); this.prevYaw = yaw;
-    this.warrior = warrior; this.helmet = warrior; this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(kind, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
+    this.warrior = warrior; this.helmet = false; /* nobody wears one now. Mike, 2027-01-01: "getting rid of helmet entirely". Beli's kind still can */ this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(kind, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
     this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.felt = 0; this.heals = false; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
@@ -423,19 +423,42 @@ export class Giant {
 
   // --- reaching for you --------------------------------------------------------------------------
   // Where you'll be when the hand gets there.
-  predict(player, soon = GIANT.lead) {
+  predict(player, soon = GIANT.lead, curve = 1) {
     if (player.grounded) return player.pos.clone();
-    const at = player.pos.clone().addScaledVector(player.vel, soon); if (this.bend) at.addScaledVector(this.bend, soon * soon / 2); return at;
+    const at = player.pos.clone().addScaledVector(player.vel, soon); if (this.bend) at.addScaledVector(this.bend, curve * soon * soon / 2); return at;
   }
   // How she's curving, on her rope or falling, so a warrior reaches for where she really goes.
   lookAhead(player, dt) {
     if (!player || !this.aggro) { this.bend = this.wasVel = null; return; } const v = player.vel, was = this.wasVel; this.wasVel = v.clone(); if (!was) return; const now = v.clone().sub(was).divideScalar(dt); if (now.length() > 90) return; (this.bend ||= V()).lerp(now, 0.3);
   }
+  // Mike, 2027-01-01: "make their arms more of a threat, especially in the front. That way you can't just go in and chop their head off", "we have to be careful how we do this".
+  // Whether she's on her way to where a warrior's hand can meet her, high enough and not behind him. How long till then, from now.
+  meets(player) {
+    const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5); if (!this.warrior || this.state === 'kneel' || this.down || this.downAs || player.grounded || this.only && this.only !== 'grab') return null;
+const s = this.arrives(player); if (s === null || s > S.time) return null; const at = Math.max(S.least, s), p = this.in(this.predict(player, at, 0.5)); return p.y >= S.over && p.z < S.side + 6 && this.in(player.pos).z < S.side ? { s: at, p } : null;
+  }
+  // How long till she's as near his chest as his hand can go. Nobody keeps the same curve for a second, so if neither straight on nor curving gets her there but she's on her way to him all the same, he goes by how fast she's closing in.
+  arrives(player) {
+    const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5), to = this.out(chest).sub(player.pos), d = to.length(); if (d <= S.reach) return 0;
+    for (let s = 0.05; s <= S.time + 1e-6; s += 0.05) for (const curve of [1, 0.5, 0]) if (this.in(this.predict(player, s, curve)).distanceTo(chest) <= S.reach) return s;
+    const closing = player.vel.dot(to) / d; return closing > player.speed * S.toward ? (d - S.reach) / closing : null;
+  }
+  strike(player) {
+    const m = this.meets(player); if (!m) return false; const A = this.armor, side = Math.abs(m.p.x) < GIANT.strike.middle && A.armL !== A.armR ? (A.armL ? 'L' : 'R') : m.p.x < 0 ? 'L' : 'R', hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < 3 && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
+    if (this.cover) { this.lowering = this.cover.side; this.cover = null; } this.uncovered = Math.max(this.uncovered || 0, m.s + GIANT.strike.after);
+    this.attack = { kind: 'grab', side: hand, aim: m.p, hit: false, strike: m.s }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true }); return true;
+  }
+  // Whether a slash right now takes his hand off, for the star on it: a bare one, from the ting till a slash would come too late.
+  get chops() { const a = this.attack; return !!a?.bare && Number.isFinite(this.strikeDue) && this.strikeDue > GIANT.strike.late; }
+  // How long till his hand gets to her, while it's on its way.
+  get strikeDue() { const a = this.attack; return this.state === 'attack' && a.strike && !a.hit && !a.spent && this.injured[a.side] <= 0 ? a.strike - this.t : Infinity; }
   tryAttack(player, soon) {
     if (this.clock.attack > 0 || this.ouch || this.saving || player.grabbed || player.evade) return false;
+    if (this.warrior && soon === undefined && this.strike(player)) return true;
     const R = GIANT.reach, kneeling = this.state === 'kneel';
     if (this.warrior && soon === undefined) return GIANT.sooner.some((s) => this.tryAttack(player, s));
     const world = this.predict(player, soon), p = this.in(world), now = this.in(player.pos);
+    if (this.warrior && !kneeling && !this.down && !player.grounded && (p.y >= GIANT.strike.over && p.z < GIANT.strike.side || now.y >= GIANT.strike.over && now.z < 0) && !this.only) return false; // up there he strikes, or waits till he can
     const hips = V(0, this.local.pelvis.y, 0), chest = V(0, this.local.shoulderL.y / 2 + this.local.shoulderR.y / 2, 0), neckSpot = this.local.neckSpot;
     const front = p.z < 0, both = this.injured.L > 0 && this.injured.R > 0;
     let kind = null;
@@ -476,19 +499,20 @@ export class Giant {
   get activeHand() {
     const a = this.attack; if (!this.handOut || a.spent) return null; /* `spent`: it has knocked her away, and doesn't also catch her */
     if (a.kind === 'back') return this.backAt >= GIANT.backGrab[0] && this.backAt <= GIANT.backGrab[1] ? a.side : null;
+    if (a.strike) { const [from, to] = GIANT.strike.live; return this.t >= a.strike - from && this.t <= a.strike + to ? a.side : null; }
     return this.swingTime > 0.3 && this.swingTime <= 0.67 ? a.side : null;
   }
   // Every hand that would hit you now: one at most.
   get liveHands() { const h = this.activeHand; return h ? [h] : []; }
   // The hand coming for you, from the moment it starts forward.
-  get reaching() { const a = this.attack; if (a && a.kind === 'rope' && this.state === 'attack') return a.side; return this.activeHand || (this.handOut && (a.kind === 'back' ? this.backAt > 0.48 && this.backAt <= GIANT.backGrab[1] : this.t > GIANT.windup && this.swingTime <= 0.67) ? a.side : null); }
+  get reaching() { const a = this.attack; if (a && a.kind === 'rope' && this.state === 'attack') return a.side; return this.activeHand || (this.handOut && (a.strike ? this.t > a.strike - GIANT.strike.swing && this.t < a.strike : a.kind === 'back' ? this.backAt > 0.48 && this.backAt <= GIANT.backGrab[1] : this.t > GIANT.windup && this.swingTime <= 0.67) ? a.side : null); }
   get kicking() { return this.state === 'attack' && this.attack.kind === 'kick' && this.t >= GIANT.kickWindup && this.t <= GIANT.kickEnd ? this.attack.side : null; }
   get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > GIANT.biteWindup + (this.attack.low ? 0 : 0.04) && this.t <= GIANT.biteWindup + 0.3; }
   // Snapping down at someone in front, its chin covers the front of its neck.
   covers(pos) { const a = this.attack; return this.state === 'attack' && !!a.low && this.t > GIANT.biteWindup - 0.1 && this.t <= GIANT.biteWindup + 0.3 && this.in(pos).z < this.local.neckSpot.z; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
-    const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208; if (a.kind === 'rope') return this.tickRope(player, dt);
+    const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208; if (a.kind === 'rope') return this.tickRope(player, dt); if (a.strike) return this.tickStrike(player);
     if (a.kind === 'back' || a.kind === 'kick') {
       const gone = !player || player.dead || player.grabbed, late = a.kind === 'back' ? this.backAt > 0.52 : this.t > GIANT.kickWindup - 0.12;
       if (!gone && !late) { a.aim.lerp(this.in(player.pos), 0.35); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));
@@ -507,6 +531,12 @@ export class Giant {
     if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
     if (a.killed) { this.t = Math.min(this.t, 2.6); return; } // it stays standing on you
     if (this.swingTime >= end) { if (a.kind === 'grab' && !a.hit) this.roar(); this.clock.attack = GIANT.attackCooldown; this.settle(); }
+  }
+  tickStrike(player) {
+    const a = this.attack, S = GIANT.strike, soon = a.strike - this.t > S.swing + 0.1 && player && !player.dead ? this.arrives(player) : null; if (soon !== null) a.strike = clamp(this.t + soon, Math.max(S.least, this.t + S.swing + 0.08), S.longest); const left = a.strike - this.t; // he waits for her with his arm back, or goes sooner
+    if (player && !player.dead && !player.grabbed && left > S.lock) { const to = this.in(this.predict(player, left, left > 0.35 ? 0.5 : 1)), chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5), d = to.clone().sub(chest); if (d.length() > S.reach) to.copy(chest).addScaledVector(dir(d), S.reach); a.aim.copy(to); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));
+    if (!a.swung && left <= S.swing + S.ahead) { a.swung = true; this.emit('swipe', { side: a.side, point: this.hand(a.side) }); }
+    if (this.t >= a.strike + S.after) { if (!a.hit) this.roar(); this.clock.attack = S.rest; this.settle(); }
   }
   hold(player, side) { this.eatAt = GIANT.eatTime; this.holding = { player, side }; this.ate = side; this.attack = null; this.go('eat'); }
   letGo() { this.holding = null; }
@@ -754,6 +784,17 @@ export class Giant {
       if (behind && !a.over) { q['hand' + o].lerp(V(-x * 2.8, 9, -2.6), on); q['foot' + s].z += 0.9 * on; } // the other arm comes forward as it twists
       if (u < GIANT.backGrab[1] + 0.02) { const spot = aim.clone(), back = this.local.neckSpot; if (behind) { spot.z = a.over ? clamp(spot.z, back.z + 0.4, back.z + 1.7) : Math.max(spot.z, 1.5); if (a.over) spot.x = clamp(spot.x * x, -0.7, 1.6) * x; spot.y = a.over ? Math.max(spot.y + 0.2, back.y - 1.2) : Math.min(spot.y, back.y - 3); } q['hand' + s] = spot; handRate[s] = lerp(0.045, 0.3, soft((u - 0.02) / 0.6)); this.zone = { side: s, up: behind ? (a.over ? 1 : -1) : 0 }; q.curl = lerp(-0.2, 0.9, soft((u - 0.58) / 0.14)); } else handRate[s] = 0.06;
       return;
+    }
+    if (a.strike) { // his arm goes straight out to the side and back, his chest with it, then he steps in and sweeps it round, stretched all the way, through where she is and on past his other shoulder
+      const S = GIANT.strike, w = this.t, go = a.strike - S.swing, o = s === 'L' ? 'R' : 'L', soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); }, sh = this.local['shoulder' + s], lead = w + S.ahead; // the arm is a little behind what it's told
+      if (a.spent) { const v = this.t - a.at, f = 1 - soft((v - 0.4) / 0.35); q.curl = -0.2 * f; q.twist = x * 0.55 * f; q.headYaw = -x * 0.4 * f; q.pelvisZ = -0.8 * f; if (v < 0.4) { q['hand' + s] = sh.clone().add(V(-x * 4.4, -0.8, -3.6)); handRate[s] = 0.3; } else handRate[s] = 0.1; return; }
+      const to = aim.clone().sub(sh), long = Math.min(5.5, Math.hypot(to.x, to.z, to.y)), at = Math.atan2(to.x * x, -to.z), tall = clamp(to.y / Math.max(1, to.length()), -0.75, 0.75), high = clamp((aim.y - 11) * 0.06, -0.25, 0.2); // at: how far round to his own side she is
+      const back = soft(w / 0.34), u = (lead - go) / S.swing, home = soft((w - a.strike - 0.2) / 0.4), out = 1 - home, far = S.from, past = at - S.past, turn = u <= 0 ? far : u < 1 ? lerp(far, at, u * u * (1.6 - 0.6 * u)) : Math.max(past, at - (far - at) * 1.4 * (u - 1)); // it's fastest as it gets to her
+      const swung = clamp01((far - turn) / Math.max(0.5, far - past)), up = u <= 0 ? lerp(0.1, 0.16, back) : lerp(0.16, tall, clamp01(u)); setRate(u < 0 ? 0.13 : 0.32); q.curl = -0.35;
+      q.twist = -x * lerp(0.62 * back, -0.62, swung) * out; q.pitch = lerp(-0.1 * back, 0.3 - high, swung) * out + 0.06; q.pelvisZ = lerp(0.6 * back, -1.5, soft(u)) * out; q.pelvisY -= (0.25 * back + 0.35 * soft(u)) * out; q.roll += x * lerp(0.1 * back, -0.08, swung) * out; q.headPitch = -q.pitch * 0.5;
+      q['foot' + s].z += 1.5 * back * out - 2.9 * soft(u * 1.2) * out; q['foot' + s].y += 1 * Math.sin(Math.PI * clamp01(u * 1.2)) * (u < 1 ? 1 : 0); q['foot' + o].z += 0.9 * soft(u) * out;
+      if (this.injured[o] <= 0) { q['hand' + o] = V(-x * lerp(2.6, 4.2, swung), lerp(8.6, 8, swung), lerp(-3.4, 1.6, swung)); handRate[o] = 0.16; }
+      if (home < 1) { const r = Math.cos(up) * long; q['hand' + s] = sh.clone().add(V(x * Math.sin(turn) * r, Math.sin(up) * long, -Math.cos(turn) * r)); handRate[s] = u <= 0 ? lerp(0.05, 0.2, soft(w / 0.14)) : home ? 0.2 : 0.8; if (home) { q['hand' + s].lerp(V(x * 2.9, 6.6, -1.4), home); handRate[s] = lerp(0.2, 0.09, soft(home * 3)); } } else { q['hand' + s] = V(x * 2.9, 6.6, -1.4); handRate[s] = 0.09; } return;
     }
     // Hands: draw back where you can see it, sweep through where you'll be, then return.
     const shoulder = this.local['shoulder' + s], low = clamp01((9.5 - aim.y) / 8), far = clamp01((Math.hypot(aim.x, aim.z) - 3.5) / 3);

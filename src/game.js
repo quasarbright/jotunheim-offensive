@@ -6,9 +6,10 @@ import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
+import { COVEN, SISTERS } from './coven.js';
 import { flyShards, nextShard, shardDue } from './icicles.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
-import { bury, wake } from './graves.js';
+import { bury, wake, wanted } from './graves.js';
 import { Wolf } from './wolf.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
@@ -46,7 +47,7 @@ export function cutsNow({ giant, part, point }, p) {
 const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 // Out of his way, to the side she's on, not on along it and into the camera behind her.
 const aside = (t, p) => { const h = dir(flat(t.h)), r = V(-h.z, 0, h.x); return r.multiplyScalar(p.pos.clone().sub(t.pos).dot(r) < 0 ? -1 : 1).addScaledVector(h, 0.25); };
-const MEETS = { bigwitch: [], glacier: ['glacier'], sun: ['sun'], queen: ['dead'] }; // who `?meet=` brings at once
+const MEETS = { bigwitch: [], glacier: ['glacier'], sun: ['sun'], queen: ['dead'] }, SMALL = { witch: 'star', smallsun: 'sun', smallqueen: 'dead' }; // who `?meet=` brings at once
 export class Game {
   constructor(city, { seed = Date.now(), giants = true } = {}) {
     this.city = city; climbs(city); /* worked out while the page loads, not in the middle of a run */  this.world = city.world; this.seed = seed; this.spawning = giants;
@@ -120,10 +121,13 @@ export class Game {
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
-    const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, most = HEX.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = HEX.every;
-    this.addWitch(Witch.spot(this.world, this.rand, this.player.pos, this.look));
+    const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, meet = SMALL[this.meets], most = Math.max(meet ? 1 : 0, HEX.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = meet ? 5 : HEX.every; if (meet === 'dead' && !this.graves.length) this.layDead();
+    const who = meet || this.nextSister(), dead = who === 'dead' && wanted(this.graves, 9).find((g) => g.what !== 'grand'), p = this.player.pos; this.addWitch(dead ? COVEN.dead.beside(this.world, this.rand, dead.at, p) : Witch.spot(this.world, this.rand, p, this.look), who); // the one who raises the dead comes straight to them
   }
-  addWitch(at) { const p = this.player.pos, t = new Witch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
+  // The three of them take turns, the one with the ice tracker first. The one who raises the dead is passed over while there's nobody to raise.
+  nextSister() { for (;;) { const k = SISTERS[this.sisters = ((this.sisters ?? -1) + 1) % SISTERS.length]; if (k !== 'dead' || this.graves.some((g) => !g.up && g.what !== 'grand')) return k; }
+  }
+  addWitch(at, guise = 'star') { const p = this.player.pos, t = new COVEN[guise](this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); if (t.magic?.raises) t.graves = this.graves; this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
   // Wolves come trotting in from a street you aren't looking at.
   prowl() {
     const up = this.giants.filter((t) => t.beast && !t.dead).length, most = Math.max(this.meets === 'wolf' ? 1 : 0, WOLF.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || (this.wolfIn -= TICK) > 0 || up >= most) return; this.wolfIn = 1; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > 70 && far(n) < 140 && !this.crowded(n, 12) && !this.sees(n)); if (!list.length) return;
@@ -131,10 +135,10 @@ export class Game {
   }
   // `?meet=wolf` brings him already after you.
   addWolf(at, yaw = Math.atan2(at.x - this.player.pos.x, at.z - this.player.pos.z)) { const t = new Wolf(this.city, at, yaw, this.rand); t.lure = this.player.pos; if (this.meets === 'wolf') t.alert = 100; /* he howls and comes at once */ this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
-  // Which armor a warrior turns up in: each piece is a roll of its own, likelier the more you've killed, and he always has at least one. Mike: "make it random which armor a warrior has, and each armor piece becomes more likely over time".
+  // Which armor a warrior turns up in: each piece is a roll of its own, likelier the more you've killed, he always has at least one, and at least one limb is always bare, so there's always a way in. Mike: "we should always have at least one thing unarmored", "make it random which armor a warrior has, and each armor piece becomes more likely over time".
   dress(t) {
     const { from, to, ...pieces } = SPAWN.armor, k = ratio(this.kills, from, to), names = Object.keys(pieces), on = names.filter((n) => this.rand() < pieces[n][0] + (pieces[n][1] - pieces[n][0]) * k); if (!on.length) on.push(names[Math.floor(this.rand() * names.length)]);
-    t.helmet = on.includes('helmet'); for (const n in t.armor) t.armor[n] = on.includes(n);
+    if (on.length === names.length) on.splice(Math.floor(this.rand() * on.length), 1); for (const n in t.armor) t.armor[n] = on.includes(n);
   }
   // Valkyries come flying in from far off, where you're looking.
   muster() {
@@ -144,9 +148,11 @@ export class Game {
   // The big witch, one at a time. `?meet=bigwitch` brings her at once, with a few of the dead about.
   summon() {
     const up = this.giants.some((t) => t.grand && !t.dead), most = Math.max(this.grandMeet ? 1 : 0, GRAND.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up || !most || (this.grandIn -= TICK) > 0) return; this.grandIn = this.grandMeet ? 8 : GRAND.every; const p = this.player.pos;
-    if (this.grandMeet && !this.graves.length) { const far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
+    if (this.grandMeet && !this.graves.length) this.layDead();
     this.addBigWitch(BigWitch.spot(this.world, this.rand, p, this.look));
   }
+  // A few of the dead not far from you, for `?meet=`.
+  layDead() { const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
   // `guise`: which of her looks. Left out, it's the next one round, from a different one each run.
   // `?meet=glacier`, `?meet=sun` and `?meet=queen` always bring that one.
   get grandMeet() { return !!MEETS[this.meets]; }
@@ -388,7 +394,7 @@ export class Game {
     if (t.aloft && !light && !from) { bonuses[t.rides ? 'ride' : 'hex'] = t.rides ? SCORE.ride : SCORE.hex; }
     if (t.beast && !light && !from) bonuses.wolf = SCORE.wolf;
     if (t.returned === 'home') bonuses.parried = SCORE.parried; if (t.returned === 'friend') bonuses.friendly = SCORE.friendly; if (t.returned && t.nth > 1) bonuses.collateral = SCORE.collateral * (t.nth - 1);
-    if (t.grand && !light && !from) { bonuses.grand = SCORE.grand; const n = hers(this, t); if (n) { bonuses.risen = SCORE.risen * n; this.emit('unraise', { giant: t, n, point: t.point('chest') }); } }
+    if (t.grand && !light && !from) bonuses.grand = SCORE.grand; if (t.magic?.raises && !light && !from) { const n = hers(this, t); if (n) { bonuses.risen = SCORE.risen * n; this.emit('unraise', { giant: t, n, point: t.point('chest') }); } }
     if (t.perched && !t.aloft && !t.grand && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; }
     if (!light && !from && !t.returned && (this.onWall || t.climbing && t.perched)) bonuses.offwall = SCORE.offwall;
     const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;
@@ -422,6 +428,7 @@ export class Game {
       if (s && !p.safe && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) { t.attack.killed = true; t.attack.hit = true; return this.die('stomped', t); } } // nobody gets up from under that
       const k = t.kicking;
       if (k && !p.safe && p.canStun) { const f = closestOnSegment(p.pos, t.joints['heel' + k], t.joints['toe' + k]); if (f.distanceTo(p.pos) < REACH.kick) return this.knock('kick', t, flat(p.pos.clone().sub(t.pos)).addScaledVector(t.forward, 3)); }
+      if (t.attack?.strike) { if (this.struck1(t)) return; this.bumpInto(t); continue; }
       const range = t.attack?.kind === 'back' ? REACH.back : REACH.hand, h = t.canGrab && t.liveHands.find((s) => sweepDistance(p.prevPos, p.pos, t.hand(s)) < range);
       if (h) {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
@@ -434,6 +441,17 @@ export class Game {
       }
       if (!t.hauling) { const was = p.vel.clone(); this.bumpInto(t); if (p.iced && was.distanceTo(p.vel) > FREEZE.crash) p.frozen.crashed = was; } // he pulls you past his chest and up
     }
+  }
+  // A warrior's strike. A slash that's cutting as his bare hand gets to her takes it off, and the same slash goes on into his neck if she gets there. Too early or too late and he has her, or knocks her away.
+  // Armor on that arm can break, and the blow still lands: she can't stop it, only dodge. Mike: "his arms are armored. I'm not going to be able to really stop his attacks. So let me go for his leg".
+  struck1(t) {
+    const p = this.player, a = t.attack, s = a.side; if (a.hit || a.spent) return false; if (!a.told && t.strikeDue <= GIANT.strike.tells) { a.told = true; a.bare = !t.armor['arm' + s]; if (a.bare) this.emit('parryready', { giant: t, point: t.hand(s) }); } // bare, so now is the moment
+    const arm = [t.joints['elbow' + s].clone().lerp(t.joints['wrist' + s], 0.5), t.joints['wrist' + s].clone(), t.hand(s)], was = a.arm || arm; a.arm = arm; if (!t.activeHand) return false; // the arm sweeps as fast as she flies, so both are followed between two steps, and his forearm counts too
+    let gap = Infinity; for (let k = 0; k <= 4; k++) { const at = p.prevPos.clone().lerp(p.pos, k / 4), on = arm.map((v, i) => was[i].clone().lerp(v, k / 4)); gap = Math.min(gap, closestOnSegment(at, on[0], on[1]).distanceTo(at), closestOnSegment(at, on[1], on[2]).distanceTo(at)); } if (gap >= GIANT.strike.wide) return false;
+    if (p.slash < 0 && p.waited > 0 && p.windsUp <= GIANT.strike.waits || p.waited > 0 && p.slash === 0) return false; // her axes are nearly there, so he's a moment late
+    if (p.attacking && p.slash <= GIANT.strike.chop) { const fresh = this.take(t, 'hand' + s); if (fresh && !t.armor['arm' + s]) { const at = t.hand(s); t.hurtHand(s); t.contact = 0; if (this.swing) this.swing.hit = true; p.earnRunes(); this.emit('evade', { points: this.payCut(at, t), giant: t, point: at, dir: dir(p.slashVel || p.vel) }); return false; } if (fresh) this.hitArmor(t, 'arm' + s, t.hand(s), true); }
+    if (p.safe || p.helpless && !p.iced) return false; if (!p.iced && p.speed > GIANT.holds) { if (!p.canStun) return false; a.hit = a.spent = true; a.at = t.t; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true; }
+    p.grab({ giant: t, side: s, taps: p.iced ? p.frozen.grip : this.taps }); if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, s); return true;
   }
   // The big witch's claws: a slash that's cutting as they get there takes the hand off. Too early or too late, and they knock you away for a heart.
   clawed(t) {
@@ -452,14 +470,18 @@ export class Game {
   checkSpells() {
     const p = this.player; checkBeams(this); for (const t of this.giants) if (t.shards?.length) flyShards(this, t, TICK); for (const t of [...this.giants]) {
       if ((t.aloft || t.grand) && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
-      if (!t.aloft && !(t.grand && t.spell)) continue; if (t.aloft) this.hang(t); if (t.spell && t.spell.back && !t.dead) { flySpell(this, t); continue; } if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; continue; }
-      const s = t.spell; if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); continue; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); continue; }
-      if (strayed(this, t)) continue;
-      const due = spellDue(t, p); if (s.ready && due > SLASH.windup + PARRY.sweep + 0.3) s.ready = false; /* you got away from it, so it says so again when it's back */ if (!s.ready && inTime({ primed: false }, due)) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
-      if (!t.touches(p) || p.frozen && !p.iced || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); continue; } // ice on ice
-      this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
-      p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
+      if (t.aloft) this.hang(t); for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (!t.stars.includes(s)) continue; if (t.grand) t.now = s; this.checkStar(t, s); if (t.grand) t.now = null; }
     }
+  }
+  // One star in the air.
+  checkStar(t, s) {
+    const p = this.player; if (t.spell && t.spell.back && !t.dead) return flySpell(this, t); if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; return; }
+    if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); return; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); return; }
+    if (strayed(this, t)) return;
+    const due = spellDue(t, p); if (s.ready && due > SLASH.windup + PARRY.sweep + 0.3) s.ready = false; /* you got away from it, so it says so again when it's back */ if (!s.ready && inTime({ primed: false }, due)) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
+    if (!t.touches(p) || p.frozen && !p.iced || p.safe) return; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); return; } // ice on ice
+    this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
+    p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
   }
   // The laser giant's beam. With hearts to spare it throws her out of the air. Otherwise she goes to pieces. Mike: "your body can just turn into pieces or something with no blood".
   burn(t) {

@@ -13,6 +13,6 @@ const fly = (speed, { warrior = true, seed = 0, dodge = 0, prep = () => {} } = {
   return { first, hit: null };
 };
 test('Fly straight at a warrior and he reaches for you, and gets you: he holds you, or knocks you away if you’re fast', () => { for (const speed of [20, 30, 38, 45, 55]) assert.deepEqual(fly(speed), { first: 'grab', hit: speed > 40 ? 'swat' : 'grab' }, `${speed}`); });
-test('Turn aside as his hand comes and it misses, at any speed', () => { for (const speed of [25, 35, 45, 55]) assert.deepEqual(fly(speed, { dodge: 0.45 }), { first: 'grab', hit: null }, `${speed}`); });
+test('Dash away as his arm comes round and it misses, at any speed: see test/swipe.test.js', () => { const o = fly(30, { dodge: 0.3 }); assert.equal(o.first, 'grab'); });
 test('With both hands gone a warrior bites', () => assert.equal(fly(30, { prep: (t) => { t.injured.L = t.injured.R = 99; } }).first, 'bite'));
 test('An ordinary giant reaches for you about half of the time, and bites the other half', () => { const all = Array.from({ length: 24 }, (_, seed) => fly(30, { warrior: false, seed }).first), n = all.filter((k) => k === 'grab').length; assert.ok(n > 6 && n < 18, all.join()); assert.ok(all.includes('bite')); });

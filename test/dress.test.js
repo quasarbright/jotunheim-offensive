@@ -5,12 +5,12 @@ import { SPAWN } from '../src/config.js';
 import { Game } from '../src/game.js';
 import { V, city, fresh, input, charge, has } from './help.js';
 
-const PIECES = ['helmet', 'armL', 'armR', 'legL', 'legR'], worn = (t) => PIECES.filter((n) => (n === 'helmet' ? t.helmet : t.armor[n]));
+const PIECES = ['armL', 'armR', 'legL', 'legR'], worn = (t) => PIECES.filter((n) => t.armor[n]);
 const dressed = (g, kills) => { const t = g.addGiant(V(0, 0, 0), 0, true); g.kills = kills; g.dress(t); g.giants.length = 0; return worn(t); };
-test('Each piece of a warrior’s armor is as likely as config says, at the start and late in a run, and he always has one', () => {
+test('Each piece of a warrior’s armor is as likely as config says, at the start and late in a run, and he always has one, and a limb that’s bare, and never a helmet', () => {
   for (const kills of [SPAWN.armor.from, SPAWN.armor.to, 99]) {
-    const g = fresh(), n = 1500, all = Array.from({ length: n }, () => dressed(g, kills)); assert.ok(all.every((w) => w.length)); if (kills === SPAWN.armor.from) assert.ok(new Set(all.map(String)).size === 31, 'every mix turns up');
-    for (const p of PIECES) { const [a, b] = SPAWN.armor[p], want = kills > SPAWN.armor.from ? b : a, none = PIECES.reduce((m, q) => m * (1 - SPAWN.armor[q][kills > SPAWN.armor.from ? 1 : 0]), 1), share = all.filter((w) => w.includes(p)).length / n; assert.ok(Math.abs(share - want - none / 5) < 0.05, `${p} at ${kills}: ${share}`); }
+    const g = fresh(), n = 1500, all = Array.from({ length: n }, () => dressed(g, kills)); assert.ok(all.every((w) => w.length && w.length < 4)); assert.ok(!g.addGiant(V(0, 0, 0), 0, true).helmet); g.giants.length = 0; if (kills === SPAWN.armor.from) assert.equal(new Set(all.map(String)).size, 14, 'every mix turns up');
+    for (const p of PIECES) { const [a, b] = SPAWN.armor[p], want = kills > SPAWN.armor.from ? b : a, of = (f) => PIECES.reduce((m, q) => m * f(SPAWN.armor[q][kills > SPAWN.armor.from ? 1 : 0]), 1), none = of((v) => 1 - v), every = of((v) => v), share = all.filter((w) => w.includes(p)).length / n; assert.ok(Math.abs(share - want - none / 4 + every / 4) < 0.05, `${p} at ${kills}: ${share}`); }
   }
 });
 test('The same run deals the same armor', () => {

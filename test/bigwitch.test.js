@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input, has } from './help.js';
-import { loose, flyShards } from '../src/icicles.js';
+import { loose, flyShards, MANY, waveOf } from '../src/icicles.js';
 import { BigWitch, LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
 import { GRAND, HUNT, SCORE, TICK } from '../src/config.js';
@@ -102,15 +102,15 @@ const one = (guise, { pos = V(0, 20, 165), dead = 0 } = {}) => { const g = fresh
 const watch = (m, secs, each = () => {}) => { const log = [], { g, t, p } = m; for (let i = 0; i < secs / TICK; i++) { p.pos.copy(m.at); p.prevPos.copy(m.at); p.vel.set(0, 0, 0); p.frozen = p.stun = null; g.hearts = 3; g.grandIn = g.hexIn = g.gazeIn = 1e9; each(i * TICK, log); g.tick(input(p, { look: dir(t.point('neckSpot').sub(m.at)) })); log.push(...g.events.map((e) => ({ ...e, at: i * TICK }))); g.events.length = 0; } return log; };
 const times = (log, type, t) => log.filter((e) => e.type === type && e.giant === t).map((e) => e.at);
 
-test('The glacier throws ice trackers one at a time, far more often than the small witch, and raises nobody', () => {
-  const m = one('glacier', { dead: 3 }); let most = 0; const log = watch(m, 40, () => { most = Math.max(most, m.t.spell ? 1 : 0); }), thrown = times(log, 'throw', m.t); assert.ok(thrown.length >= 11, `${thrown.length} in 40 s`); assert.equal(most, 1); assert.ok(!has(log, 'raise') && !has(log, 'raised'));
+test('The glacier throws ice trackers, far more often than the small witch, and raises nobody', () => {
+  const m = one('glacier', { dead: 3 }); const log = watch(m, 40), thrown = times(log, 'throw', m.t); assert.ok(thrown.length >= 11, `${thrown.length} in 40 s`); assert.ok(!has(log, 'raise') && !has(log, 'raised'));
   const s = fresh(V(0, 20, 165)), w = s.addWitch(V(0, 26, 104)), small = watch({ g: s, t: w, p: s.player, at: V(0, 20, 165) }, 40); assert.ok(thrown.length >= 2 * times(small, 'throw', w).length, `${thrown.length} and ${times(small, 'throw', w).length}`);
 });
 test('Her tracker sent back at the glacier kills her', () => {
   const m = one('glacier'); let sent = false; const log = watch(m, 12, () => { const s = m.t.spell; if (s && !s.back && !sent && s.age > 0.4) { sent = true; m.t.parry(dir(m.t.point('neckSpot').sub(s.pos)), { giant: m.t, part: 'neckSpot' }); } }); assert.ok(has(log, 'kill') && m.t.dead); assert.equal(m.t.rank, 'returned');
 });
 test('A cut hand leaves the glacier the other one to throw with, and without hands she throws nothing', () => {
-  const m = one('glacier'); watch(m, 3); m.t.hurtHand('L'); const log = watch(m, 20); assert.ok(times(log, 'throw', m.t).length >= 2); assert.equal(m.t.hand1, 'R'); m.t.hurtHand('R'); m.t.spell = null; assert.equal(times(watch(m, 15), 'throw', m.t).length, 0);
+  const m = one('glacier'); watch(m, 3); m.t.hurtHand('L'); const log = watch(m, 20); assert.ok(times(log, 'throw', m.t).length >= 2); assert.equal(m.t.hand1, 'R'); m.t.hurtHand('R'); m.t.stars = []; assert.equal(times(watch(m, 15), 'throw', m.t).length, 0);
 });
 test('The glacier throws only when you could see it coming', () => {
   const m = one('glacier'); m.t.here = 1; m.t.next('wait', 0); m.t.yaw = Math.PI; const see = (look) => m.t.aims(Object.assign(m.p, { input: { look } }), false, TICK), to = dir(m.t.throat.clone().sub(m.p.pos)); assert.equal(see(to.clone().negate()), false); assert.equal(see(to), true);
@@ -128,7 +128,7 @@ test('She’s still yours to kill while she raises them, and those who got up fa
 });
 
 test('The winter sun lights her fan for a long while, then shoots it all in bursts, and her fan is bare till it grows back', () => {
-  const S = GRAND.sun, m = one('sun', { dead: 2 }); let most = 0, clawed = false; const log = watch(m, GRAND.fade + S.rest + S.build + S.bursts * S.gap + S.grow, () => { most = Math.max(most, m.t.shards.length); m.p.stun = { left: 9 }; clawed ||= m.t.stage === 'bare' && !!m.t.claw; }), lit = times(log, 'shine', m.t), flown = times(log, 'volley', m.t); assert.equal(lit.length, 1); assert.equal(flown.length, S.bursts); assert.ok(Math.abs(flown[0] - lit[0] - S.build) < 0.1); assert.ok(most >= 6 && most <= 19); assert.ok(!has(log, 'raise') && !clawed);
+  const S = GRAND.sun, m = one('sun', { dead: 2 }); let most = 0, clawed = false; const log = watch(m, GRAND.fade + S.rest + S.build + S.bursts * S.gap + S.grow, () => { most = Math.max(most, m.t.shards.length); m.p.stun = { left: 9 }; clawed ||= m.t.stage === 'bare' && !!m.t.claw; }), lit = times(log, 'shine', m.t), flown = times(log, 'volley', m.t); assert.equal(lit.length, 1); assert.equal(flown.length, S.bursts); assert.ok(Math.abs(flown[0] - lit[0] - S.build) < 0.1); assert.ok(most >= waveOf(MANY) && most <= S.bursts * waveOf(MANY)); assert.ok(!has(log, 'raise') && !clawed);
 });
 test('Each wave of icicles you stand in costs a heart', () => {
   const m = one('sun'), log = watch(m, GRAND.fade + GRAND.sun.rest + GRAND.sun.build + 8); assert.equal(times(log, 'volley', m.t).length, 3); const hurt = log.filter((e) => e.type === 'hurt').map((e) => e.at); assert.ok(hurt.length >= 2 && hurt.length <= 3, `${hurt.length} hearts`); for (let i = 1; i < hurt.length; i++) assert.ok(hurt[i] - hurt[i - 1] > 0.8, 'no moment between the waves');
@@ -142,7 +142,8 @@ test('A wave goes back where you look, and each one takes its own slash', () => 
   const up = (t, m) => (t.stage === 'wait' || t.stage === 'come' ? dir(t.point('neckSpot').sub(m.at)) : dir(V(0, 1, 0.4))), all = slasher(up), two = slasher(up, 1); assert.equal(all.log.filter((e) => e.type === 'parry').length, 3); assert.ok(!has(all.log, 'hurt') && !all.t.dead); assert.equal(two.log.filter((e) => e.type === 'parry').length, 1); assert.ok(has(two.log, 'hurt'), 'the next wave still gets her');
 });
 test('There’s room between her icicles: wherever you are in a burst, a few steps to the side are safe', () => {
-  const S = GRAND.sun; assert.ok(2 * S.ring * Math.sin(Math.PI / 6) > 2 * S.hit + 2, 'no gap to slip through'); assert.ok(S.speed < HUNT.speed, 'faster than the small witch’s spell');
+  const S = GRAND.sun, at = [[0, 0], ...S.rings.flatMap(([many, wide]) => Array.from({ length: many }, (_, k) => [Math.cos(k / many * 6.283) * wide, Math.sin(k / many * 6.283) * wide]))], free = (x, y) => at.every(([u, v]) => Math.hypot(u - x, v - y) > S.hit + 0.5);
+  for (let x = -15; x <= 15; x += 1.5) for (let y = -15; y <= 15; y += 1.5) assert.ok(Array.from({ length: 24 }, (_, i) => i).some((i) => [0, 1, 2, 3, 4].some((d) => free(x + Math.cos(i / 3.82) * d, y + Math.sin(i / 3.82) * d))), `no gap near ${x}, ${y}`); assert.ok(S.speed < HUNT.speed, 'faster than the small witch’s spell');
 });
 test('A star that hits her while her fan is lit puts it out, and nothing flies', () => {
   const m = one('sun'); watch(m, GRAND.fade + GRAND.sun.rest + 1.5); assert.equal(m.t.stage, 'shine'); m.t.daze(V(0, 0, -1)); const log = watch(m, 2.5); assert.ok(has(log, 'dazzled') && !has(log, 'volley'));
@@ -151,16 +152,23 @@ test('the glacier leaves you alone for a moment once you are out of the ice', ()
   const g = fresh(V(0, 20, 144)), t = g.addBigWitch(V(0, 11, 104), 'glacier'), p = g.player; t.here = 1; t.next('wait', 0); p.freeze?.(5); p.frozen ||= { t: 0, sky: true, still: true, broke: false, taps: 5, k: 0, tapped: -9 };
   assert.ok(p.iced); t.aims(p, null, 0.02); assert.ok(t.left >= GRAND.ice.thaw); assert.equal(t.stage, 'wait');
 });
-test('one icicle of the second burst comes right through where you will be if you just keep going', () => {
-  for (const [far, speed] of [[35, 9], [60, 9], [60, 18]]) {
-    const g = fresh(V(0, 20, 104 + far)), t = g.addBigWitch(V(0, 11, 104), 'sun'), p = g.player; t.here = 1; t.world = { raycast: () => null }; p.pos.set(0, 20, 104 + far); p.vel.set(speed, 0, 0); loose(t, p, 1);
+test('one icicle of the first burst comes right through where you will be if you just keep going, as fast as you swing', () => {
+  for (const [far, speed] of [[35, 9], [25, 25], [60, 25], [60, 40], [90, 40]]) {
+    const g = fresh(V(0, 20, 104 + far)), t = g.addBigWitch(V(0, 11, 104), 'sun'), p = g.player; t.here = 1; t.world = { raycast: () => null }; p.pos.set(0, 20, 104 + far); p.vel.set(speed, 0, 0); loose(t, p, 0);
     const at = p.pos.clone(), game = { player: { dead: true, pos: at }, giants: [], emit() {} }; let near = 99; for (let i = 0; i < 5 / TICK; i++) { at.addScaledVector(p.vel, TICK); flyShards(game, t, TICK); for (const s of t.shards) near = Math.min(near, s.pos.distanceTo(at)); }
     assert.ok(near < GRAND.sun.hit, `${far} m, ${speed} m/s: ${near.toFixed(1)} m`);
   }
 });
-test('The glacier throws about every 1.8 s, never lets go of a star while the last one is flying, and stops while you are in the ice', () => {
-  const m = one('glacier'), at = [], over = []; let had = null, iced = 0; m.t.here = 1; m.t.next('wait', 0); m.t.busy = 99;
-  const log = watch(m, 12, () => { const s = m.t.spell; if (s && s !== had) { at.push(m.t.t); if (had && !had.gone) over.push(m.t.t); had = s; } else if (!s && had) had.gone = true; m.p.frozen = null; }); const gaps = at.slice(1).map((t, i) => t - at[i]).sort((a, b) => a - b);
-  assert.ok(gaps.length >= 4 && gaps[gaps.length >> 1] < 2.3 && gaps[0] > 1.7, gaps.map((g) => g.toFixed(2)).join(' ')); assert.deepEqual(over, []);
-  m.t.spell = null; m.t.next('gather', 0.5); m.t.hurl(Object.create(m.p, { iced: { value: true } })); assert.equal(m.t.stage, 'wait');
+test('The glacier throws every 1.8 s from near and far, while others are still out, never more than three, and stops while you are in the ice', () => {
+  for (const far of [35, 61, 100]) { // nobody in the way, and every one of them gets where it's going
+    const m = one('glacier', { pos: V(0, 20, 104 + far) }), at = []; let most = 0; m.t.here = 1; m.t.next('wait', 0); m.t.busy = 99; m.g.world.raycast = () => null; const log = watch(m, 14, () => { most = Math.max(most, m.t.stars.length); }); delete m.g.world.raycast; at.push(...times(log, 'throw', m.t)); const gaps = at.slice(1).map((t, i) => t - at[i]);
+    assert.ok(gaps.length >= 5 && gaps.every((g) => g > 1.7 && g < 1.95), `${far} m: ${gaps.map((g) => g.toFixed(2)).join(' ')}`); assert.ok(most <= GRAND.ice.out && (far < 75 || most > 1), `${most} at ${far} m`);
+  }
+  const m = one('glacier'); m.t.next('gather', 0.5); m.t.hurl(Object.create(m.p, { iced: { value: true } })); assert.equal(m.t.stage, 'wait');
+});
+test('With three stars after you the farthest one breaks for the next, and every star rings and goes back on its own', () => {
+  const m = one('glacier'), { t, g, p } = m, star = (x, z) => ({ pos: V(x, 20, z), was: V(x, 20, z), vel: V(0, 0, 40), age: 1, back: false, far: m.at.distanceTo(V(x, 20, z)) }), S = [star(0, 145), star(30, 130), star(-60, 100)]; for (const s of S) t.spell = s; assert.equal(t.stars.length, 3); assert.equal(t.spell, S[0]);
+  t.hand1 = 'L'; t.stage = 'gather'; t.left = 0; t.hurl(p); assert.equal(t.stars.length, 3); assert.ok(!t.stars.includes(S[2]) && t.stars.includes(S[0]));
+  p.pos.copy(m.at); p.prevPos.copy(m.at); g.events.length = 0; g.checkSpells(); assert.equal(S[0].ready, true); assert.ok(!S[1].ready); assert.equal(g.events.filter((e) => e.type === 'parryready').length, 1);
+  t.now = S[0]; t.parry(V(1, 0, 0)); t.now = null; assert.ok(S[0].back && !S[1].back && t.coming); t.kill(); assert.equal(t.stars.length, 0);
 });

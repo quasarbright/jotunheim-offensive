@@ -6,6 +6,7 @@ import { GIANT, TICK, RANK } from '../config.js';
 import { PARTS, EAT, BUILDS, buildOf, gapes, restPose, solvePose } from '../giant.js';
 import { norseLook, bodyReady, norseGiant, norseJaw, norseEyes, bareEyes, norseHair } from './norse.js';
 import { helmet } from './helmet.js';
+import { Ready } from './twinkle.js';
 import { whole } from './cracks.js';
 import { Skin, Body } from './body.js';
 import { armor } from './armor.js';
@@ -403,5 +404,10 @@ export class GiantArt {
     this.lump.visible = u > 0 && u < 1; if (!this.lump.visible) return; this.group.updateWorldMatrix(false, false);
     const top = this.on('neck', this.bind.neck.clone().add(V(0, 0.1, 0.05))), low = this.on('chest', this.bind.neck.clone().add(V(0, -1.5, 0))), size = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 || 0; this.lump.position.lerpVectors(top, low, u * u * (3 - 2 * u)); this.lump.scale.setScalar(Math.max(0.01, size)); this.lump.rotation.y = this.group.rotation.y;
   }
-  dispose() { if (this.lump) { this.scene.remove(this.lump); this.lump.geometry.dispose(); } this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
+  // The star on a bare hand that's coming for her: a slash now takes it off (`struck1` in game.js). An armored one never has it.
+  twinkle(t, alpha, dt, eye) {
+    const a = t.attack, on = t.chops && !t.dead; if (!on && !this.ready) return;
+    const at = on ? t.out(t.prevLocal['wrist' + a.side].clone().lerp(t.prevLocal['fingers' + a.side], 0.6).lerp(t.local['wrist' + a.side].clone().lerp(t.local['fingers' + a.side], 0.6), alpha)) : this.group.position; (this.ready ||= new Ready(this.scene, 1.5)).update(dt, on, at, eye);
+  }
+  dispose() { if (this.ready) this.ready.dispose(); if (this.lump) { this.scene.remove(this.lump); this.lump.geometry.dispose(); } this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
 }

@@ -5,7 +5,7 @@ import { WitchArt, Spell, WITCH } from './witch.js';
 import { HEX } from '../config.js';
 import { through, across, CLEAN } from './limb.js';
 
-const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 17, POSE = { drift: ['drift', 'drift'], cross: ['cross', 'cross'], hold: ['over', 'under'], draw: ['aim', 'draw'], throw: ['throw', 'throw'], thrown: ['thrown', 'thrown'], ward: ['ward', 'ward'] };
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, SPIN = 17, POSE = { drift: ['drift', 'drift'], cross: ['cross', 'cross'], hold: ['over', 'under'], draw: ['aim', 'draw'], throw: ['throw', 'throw'], thrown: ['thrown', 'thrown'], ward: ['ward', 'ward'], spread: ['spread', 'spread'], call: ['call', 'call'] };
 // After one light cut she's a cut away from shattering, and it shows till the end: the collar is gone from one shoulder, and a red crack runs from there over her chest and down the sleeve.
 // Drawn by where a spot is on her as she was modeled (x to her right, y up, before she moves), so it stays put on her whatever she does.
 const CRACK = [[0.24, 1.42, 0.14, 1.365], [0.14, 1.365, 0.115, 1.28], [0.115, 1.28, 0.03, 1.235], [0.03, 1.235, 0.055, 1.15], [0.055, 1.15, -0.02, 1.07], [-0.02, 1.07, 0.005, 1.0], [0.115, 1.28, 0.15, 1.2], [0.03, 1.235, -0.075, 1.265], [-0.075, 1.265, -0.11, 1.22], [0.055, 1.15, 0.105, 1.1], [0.2, 1.4, 0.27, 1.33], [0.27, 1.33, 0.34, 1.365], [0.34, 1.365, 0.43, 1.28], [0.27, 1.33, 0.28, 1.26]];
@@ -36,7 +36,7 @@ class Thorns {
   grow(pos, rot, age) { this.group.position.copy(pos); this.group.quaternion.copy(rot); this.group.scale.setScalar(0.25 + 1.05 * smooth(age / 0.035) + 0.15 * age / DEATH.sent); }
 }
 export class HexArt extends WitchArt {
-  constructor(scene, size, plan) { super(scene, size, plan); this.spell = new Spell(scene, this.storm); this.ready = new Ready(scene); this.flying = false; this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.slim = 0.62; this.behind = true; /* the bolt comes down behind her, so what you see is her in two halves in front of it */ this.hurt = 0; this.cut = { value: 0 }; this.dying = { uHalf: { value: 0 }, uIce: { value: 0 }, uLit: { value: 0 }, uSlash: { value: new THREE.Vector4() } }; this.death = null; crackable(this.material, this.cut, true, this.dying); crackable(this.first.material, this.cut, false, this.dying); }
+  constructor(scene, size, plan) { super(scene, size, plan); this.spell = new Spell(scene, this.storm); this.ready = new Ready(scene); this.broken = false; this.rank = null; this.melt = 0; this.halos = { points: {}, tall() {} }; this.material.userData.near ||= { value: 0 }; this.eye = V(); this.slim = 0.62; this.behind = true; /* the bolt comes down behind her, so what you see is her in two halves in front of it */ this.hurt = 0; this.cut = { value: 0 }; this.dying = { uHalf: { value: 0 }, uIce: { value: 0 }, uLit: { value: 0 }, uSlash: { value: new THREE.Vector4() } }; this.death = null; crackable(this.material, this.cut, true, this.dying); crackable(this.first.material, this.cut, false, this.dying); }
   update(t, alpha, dt) {
     if (this.death || this.broken) { this.storm.update(dt, this.eye); this.spell.update(dt, this.group.position, 0, 1); this.ready.update(dt, false, this.eye, this.eye); this.fall(dt); return; }
     this.cut.value = t.chipped ? 1 : 0;
@@ -44,10 +44,10 @@ export class HexArt extends WitchArt {
     super.update(dt, { pos: pos.add(V(0, 0.25 * this.hurt * Math.sin(this.hurt * 20), 0)), yaw: t.yaw, vel: t.vel, pose: { L, R }, charge: smooth(t.gather), look: Math.max(-0.5, Math.min(0.4, look)), spin: SPIN * gone ** 1.2, turn: -SPIN * HEX.fade * gone ** 2.2 / 2.2, here: this.broken ? 0 : h }, this.eye);
     if (this.broken) this.flakes.visible = false; this.flying1(t, alpha, dt, pos);
   }
-  // Her star in the air.
-  flying1(t, alpha, dt, pos) {
-    const s = t.spell, on = !!s && !t.dead; if (on && !this.flying) this.spell.path = []; this.flying = on; this.spell.update(dt, on ? s.was.clone().lerp(s.pos, alpha) : pos, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1, on && !!s.ready && !s.back); this.ready.update(dt, on && !!s.ready && !s.back, on ? s.was.clone().lerp(s.pos, alpha) : pos, this.eye);
-  }
+  // Her star in the air. The big glacier has one of these for each of hers (bighex.js).
+  flying1(t, alpha, dt, pos) { this.star2(this, t.dead ? null : t.spell, alpha, dt, pos); }
+  // `slot`: what one star is drawn with, { spell, ready }.
+  star2(slot, s, alpha, dt, pos) { const on = !!s, at = on ? s.was.clone().lerp(s.pos, alpha) : pos; if (on && slot.star3 !== s) slot.spell.path = []; slot.star3 = s; slot.spell.update(dt, at, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1, on && !!s.ready && !s.back); slot.ready.update(dt, on && !!s.ready && !s.back, at, this.eye); }
   // She's dead, in the pose she had. `normal`: which way the cut faces. `along`: how fast what's left of her goes on.
   // `eye`: where the axe came from. It goes through her just there, level with it, and each half gets a flat face of ice.
   end(how, sweep, eye, along) {

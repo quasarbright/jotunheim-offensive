@@ -32,6 +32,7 @@ export class Witch extends Giant {
   get whole() { return true; }
   get casting() { return !this.dead && (this.stage === 'gather' || this.stage === 'throw' || this.coming); }
   get coming() { return !this.dead && !!this.spell && !this.spell.back; }
+  get stars() { return this.spell ? [this.spell] : []; } // the big glacier has several out at once (bigwitch.js)
   // The arrow on screen goes to the spell that's closest to her.
   // Where the star leaves her for `to`: from between her hands, or from her side when that's behind, under or over her, so it never flies out through her.
   leaves(to) { const from = this.held, { a, b, r } = this.shape[0], c = closestOnSegment(to, a, b), way = dir(to.clone().sub(c)), d = to.distanceTo(from), clear = [0.3, 0.6, 1, 1.6, 2.4, 3.5].filter((k) => k < d).every((k) => { const q = from.clone().lerp(to, k / d); return q.distanceTo(closestOnSegment(q, a, b)) > r; }); return clear ? from : c.addScaledVector(way, r + 0.5); }
@@ -57,12 +58,20 @@ export class Witch extends Giant {
     if (this.stage === 'come') { this.here = clamp01(this.here + dt / HEX.fade); this.act = 'cross'; if (this.here >= 1) this.next('wait', HEX.first); }
     else if (this.stage === 'go') { this.here = clamp01(this.here - dt / HEX.fade); this.act = 'cross'; if (hooked) this.next('come', HEX.fade); /* held on to, she can't get away */ else if (this.here <= 0) this.hop(p); }
     else if (this.stage === 'wait') { this.act = this.spell?.back ? 'ward' : 'drift';
-      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) { this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); }
-      else if (this.left <= 0) { const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
-        if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); } else this.left = 0.3; }
+      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) this.leave();
+      else if (this.left <= 0) this.begins(p, hooked, dt);
     } else if (this.stage === 'gather') { this.act = this.left < HEX.throw ? 'draw' : 'hold'; if (!p) this.next('wait', HEX.rest); else if (this.left <= 0) { this.next('throw', HEX.throw); const at = this.leaves(p.pos); this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.speed), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() }); } }
     else if (this.stage === 'throw') { this.act = this.left > HEX.throw - 0.2 ? 'throw' : 'thrown'; this.gather = 0; if (this.left <= 0) this.next('wait', HEX.rest); }
+    else this.works(p);
   }
+  // Her rest is over: she starts on her spell if you could see her do it, and goes elsewhere if you don't look her way for long.
+  begins(p, hooked, dt) {
+    const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
+    if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.leave(); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.starts(); } else this.left = 0.3;
+  }
+  starts() { this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); }
+  works() {} // what her sisters do instead (coven.js)
+  leave() { this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); }
   clear(at) { return !this.world.blocked(this.held, at); }
   // Somewhere else in the sky: near enough to see, in the open, off the roofs, and with you in plain sight. `look`: rather where you're looking.
   static spot(world, rand, from, look = null) {
@@ -73,7 +82,8 @@ export class Witch extends Giant {
   }
   // Whether all of her, arms and gown too, fits there with room to spare. `touch` hears about everything too close: which way is out, and how far. Mike: "It's possible for the witch to teleport into the wall."
   static fits(world, at, touch = null) { let ok = true; for (const y of HEX.middles) world.collideSphere(at.clone().setY(at.y + y), HEX.room, (n, deep) => { ok = false; if (touch) touch(n, deep); }); return ok; }
-  hop(p) { if (p) this.pos.copy(Witch.spot(this.world, this.rand, p.pos, p.input?.look)); this.prevPos.copy(this.pos); this.goal = null; this.vel.set(0, 0, 0); this.away = HEX.hop * (0.8 + 0.4 * this.rand()); this.next('come', HEX.fade); this.emit('appear', { point: this.point('chest') }); }
+  place(p) { return p ? Witch.spot(this.world, this.rand, p.pos, p.input?.look) : this.pos; }
+  hop(p) { this.pos.copy(this.place(p)); this.prevPos.copy(this.pos); this.goal = null; this.vel.set(0, 0, 0); this.away = HEX.hop * (0.8 + 0.4 * this.rand()); this.next('come', HEX.fade); this.emit('appear', { point: this.point('chest') }); }
 
   // --- the spell -------------------------------------------------------------------------------
   fly(p, dt) {
@@ -81,7 +91,7 @@ export class Witch extends Giant {
     if (s.back && !s.goal) return this.straight(s, dt); const goal = s.back ? s.goal.giant.point(s.goal.part, s.pos) : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); if (s.met !== undefined) s.pos.lerp(p.pos.clone().addScaledVector(dir(s.was.clone().sub(p.pos)), PARRY.blade), Math.min(1, dt / Math.max(dt, s.met))); else hunt(s.pos, s.vel, goal, s.age, dt, s.back, s.back ? solid : null);
     const step = s.pos.clone().sub(s.was), long = step.length(), hit = !s.back && s.met === undefined && long > 1e-6 && this.world.raycast(s.was, step.divideScalar(long), long + 0.2); if (hit) { s.pos.copy(hit.point); return this.fizzle(); } // it goes round nothing, so any wall or house between you is cover. Mike: "if ice tracker collides with a wall, it should break", "or any geo really". Sent back, it stops for nothing
     s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > PARRY.tires) s.pos.copy(goal); return; }
-    if (s.ready) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
+    if (this.stars.some((o) => o.ready && !o.back)) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
   }
   // Sent back at nobody: it flies on till it meets something.
   straight(s, dt) { const way = dir(s.vel), hit = this.world.raycast(s.pos, way, HUNT.back.speed * dt); s.pos.addScaledVector(way, HUNT.back.speed * dt); if (hit || s.age > PARRY.gone) { if (hit) s.pos.copy(hit.point); this.fizzle(); } }

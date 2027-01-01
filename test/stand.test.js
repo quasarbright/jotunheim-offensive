@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
 
 const calm = (t) => { t.tryBite = t.tryAttack = () => false; t.notice = () => { t.alert = 0; }; return t; };
-const over = (at, { warrior = false, vel = V(0, -4, 0), roam = null } = {}) => { const g = fresh(V(0, 40, 0)), t = calm(g.addGiant(V(0, 0, 0), 0, warrior)), p = g.player; t.roam = roam || (() => { t.speed = 0; }); run(g, 3, () => ({})); const c = at(t); p.pos.copy(c); p.prevPos.copy(c); p.next.copy(c); p.vel.copy(vel); p.grounded = false; return { g, t, p }; };
-const crown = (t) => t.toWorld('head', V(0, 6, 0)), shoulder = (t) => t.toWorld('chest', V(1.7, 7, 0)), stay = () => ({ look: V(0, 0, -1) });
+const over = (at, { warrior = false, helmet = false, vel = V(0, -4, 0), roam = null } = {}) => { const g = fresh(V(0, 40, 0)), t = calm(g.addGiant(V(0, 0, 0), 0, warrior)), p = g.player; t.helmet = helmet; t.roam = roam || (() => { t.speed = 0; }); run(g, 3, () => ({})); const c = at(t); p.pos.copy(c); p.prevPos.copy(c); p.next.copy(c); p.vel.copy(vel); p.grounded = false; return { g, t, p }; };
+const crown = (t) => t.toWorld('head', V(0, 6, 0)), shoulder = (t) => t.toWorld('chest', V(1.9, 7, 0)), stay = () => ({ look: V(0, 0, -1) });
 
 test('She lands on the top of a head, helmet or not, and on a shoulder, and stays there', () => {
-  for (const [at, warrior, up, bone] of [[crown, false, 2.75, 'head'], [crown, true, 3.1, 'head'], [shoulder, false, 3.45, 'chest'], [shoulder, true, 3.45, 'chest']]) { const { g, t, p } = over(at, { warrior }); run(g, 100, stay); assert.ok(p.grounded && p.stand && p.stand.bone === bone, `${bone} ${warrior}: ${p.pos.toArray().map((x) => x.toFixed(1))}`); const y = t.toLocal(bone, p.pos).y - up; assert.ok(Math.abs(y - 1.03) < 0.25, `${bone}: ${y}`); }
+  for (const [at, warrior, up, bone] of [[crown, false, 2.75, 'head'], [crown, true, 2.75, 'head'], [crown, true, 3.1, 'head'], [shoulder, false, 3.45, 'chest'], [shoulder, true, 3.45, 'chest']]) { const { g, t, p } = over(at, { warrior, helmet: up === 3.1 }); run(g, 100, stay); assert.ok(p.grounded && p.stand && p.stand.bone === bone, `${bone} ${warrior}: ${p.pos.toArray().map((x) => x.toFixed(1))}`); const y = t.toLocal(bone, p.pos).y - up; assert.ok(Math.abs(y - 1.03) < 0.25, `${bone}: ${y}`); }
 });
 test('She goes along when he walks, and a helmet that breaks under her puts her on the head', () => {
-  const walk = function () { this.speed = 4; this.pos.z -= 4 * 0.02; }, { g, t, p } = over(crown, { warrior: true, roam: null }); run(g, 60, stay); assert.ok(p.stand); t.roam = walk.bind(t); const was = t.pos.z; run(g, 100, stay); assert.ok(was - t.pos.z > 5 && p.stand && Math.hypot(p.pos.x - t.joints.headTop.x, p.pos.z - t.joints.headTop.z) < 1.7, `he left her behind ${was - t.pos.z} ${!!p.stand} ${p.pos.toArray()} ${t.joints.headTop.toArray()}`);
+  const walk = function () { this.speed = 4; this.pos.z -= 4 * 0.02; }, { g, t, p } = over(crown, { warrior: true, helmet: true, roam: null }); run(g, 60, stay); assert.ok(p.stand); t.roam = walk.bind(t); const was = t.pos.z; run(g, 100, stay); assert.ok(was - t.pos.z > 5 && p.stand && Math.hypot(p.pos.x - t.joints.headTop.x, p.pos.z - t.joints.headTop.z) < 1.7, `he left her behind ${was - t.pos.z} ${!!p.stand} ${p.pos.toArray()} ${t.joints.headTop.toArray()}`);
   t.roam = () => { t.speed = 0; }; t.breakHelmet(); run(g, 60, stay); assert.ok(p.stand && p.stand.bone === 'head' && Math.abs(t.toLocal('head', p.pos).y - 2.75 - 1.03) < 0.3, `${p.stand && p.stand.bone} ${t.toLocal('head', p.pos).toArray()} ${p.grounded}`);
 });
 test('From there she jumps, slashes and walks off like anywhere', () => {

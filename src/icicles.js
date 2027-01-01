@@ -1,41 +1,53 @@
 // The winter sun's magic: a fan of icicles behind her head lights up, one after another and for a long while, and then all of it flies at you. Mike, 2027-01-01: "a bullet hell type thing where she shoots out a wave of big icicle things that can't be parried. Needs its own sound. Maybe bell strums or something. Long buildup. They can't move too fast".
 // Then, after playing it: "feeling more like a kind of shotgun blast type thing ... 10 or 20% faster, and we could have them be parryable. But send out like a few waves, maybe like 3 waves of them." So a slash sends back the whole wave that's on you, and each wave takes its own.
-// It comes in waves: one at where you are, one at where you're going, and one between. Each is a ring with room between its icicles, and none of them turns after you. Then her fan is bare, and till it has grown back she does nothing at all.
+// Then: "shotgun giant needs a bigger wider blast. it's currenly a joke". Flying past at 25 m/s, nothing ever hit. So now every icicle in her fan bursts into a handful, and a wave is a wall of them, wide enough that going sideways doesn't get you round it.
+// It comes in waves, aimed at where you'll be. Each is rings within rings with room between its icicles, and none of them turns after you. Then her fan is bare, and till it has grown back she does nothing at all.
 import { V, clamp01, dir } from './math.js';
 import { closestOnSegment } from './world.js';
-import { GRAND, PARRY } from './config.js';
+import { GRAND, HEX, PARRY } from './config.js';
 import { struck, parries, inTime, chased, paid } from './parry.js';
 
 // Her fan, in her own measure: where each icicle grows, which way, how long, and whether it's one of the big ones. Left to right.
 const MID = V(0, 1.5, 0.13), ROOT = 0.16;
 export const FAN = Array.from({ length: 19 }, (_, i) => { const u = (i / 18 - 0.5) * 2, a = u * 1.95, way = V(Math.sin(a), Math.cos(a), 0.12), big = i % 2 === 0; return { way, at: MID.clone().addScaledVector(way, ROOT), big, long: (big ? 0.78 : 0.47) * (1 - 0.32 * u * u) }; });
+// The small one's has five (coven.js).
+const SMALL = Array.from({ length: 5 }, (_, i) => { const u = (i - 2) / 2, a = u * 1.25, way = V(Math.sin(a), Math.cos(a), 0.15); return { way, at: V(0, 1.56, 0.12).addScaledVector(way, 0.12), big: true, long: 0.62 - 0.12 * Math.abs(u) }; });
+// What a witch's icicles go by: `t.blast`.
+export const MANY = { ...GRAND.sun, fan: FAN, size: GRAND.size }, FEW = { ...HEX.sun, fan: SMALL, size: HEX.size };
+// How many are in a wave, and in the air at most.
+export const waveOf = (G) => 1 + G.rings.reduce((n, [many]) => n + many, 0);
 // Which wave an icicle goes with.
-export const burstOf = (i) => i % GRAND.sun.bursts;
+export const burstOf = (i, { bursts } = MANY) => i % bursts;
 
+// They take as long to get to you however fast you go: on top of `speed` they have your own, up to `fastest` of it. At one speed for everybody they never caught up with anyone who was swinging.
+const SLOW = 0.094; // what they lose while they get going (s)
 export function loose(t, p, n) {
-  const G = GRAND.sun, root = (f) => t.out(f.at.clone().addScaledVector(f.way, f.long * 0.6).multiplyScalar(GRAND.size)), mine = FAN.map((f, i) => [f, i]).filter(([, i]) => burstOf(i) === n), from = root(mine.at(-1)[0]), run = p.vel.clone().clampLength(0, G.fastest).multiplyScalar(G.lead[n]), at = p.pos.clone(); for (let k = 0; k < 5; k++) { const time = from.distanceTo(at) / G.speed + 0.07; at.copy(p.pos).addScaledVector(run, time); } at.y = Math.max(at.y, 1.5);
+  const G = t.blast, root = (f) => t.out(f.at.clone().addScaledVector(f.way, f.long * 0.6).multiplyScalar(G.size)), mine = G.fan.map((f, i) => [f, i]).filter(([, i]) => burstOf(i, G) === n), from = root(mine.at(-1)[0]), run = p.vel.clone().clampLength(0, G.fastest).multiplyScalar(G.lead[n]), at = p.pos.clone(), time = from.distanceTo(at) / G.speed + SLOW; at.addScaledVector(run, time); at.y = Math.max(at.y, 1.5); const speed = Math.min(G.quickest, from.distanceTo(at) / (time - SLOW));
   const way = dir(at.clone().sub(from)), x = dir(V(-way.z, 0, way.x).lengthSq() > 1e-4 ? V(-way.z, 0, way.x) : V(1, 0, 0)), y = x.clone().cross(way);
-  // one in the middle of each, so neither standing still nor going straight on is any good: you have to turn
-  const ring = mine.length - 1; mine.forEach(([f, i], k) => { const a = (k + (n % 2) * 0.5) / ring * Math.PI * 2, goal = k < ring ? at.clone().addScaledVector(x, Math.cos(a) * G.ring).addScaledVector(y, Math.sin(a) * G.ring) : at.clone(), pos = root(f), go = dir(goal.sub(pos)), wall = t.world.raycast(pos, go, G.range); t.shards.push({ i, n, pos, was: pos.clone(), way: go, left: wall ? wall.dist : G.range, wall: !!wall, age: 0 }); });
+  // one in the middle of each, so neither standing still nor going straight on is any good: you have to turn, and then find a gap
+  const goals = [at.clone()]; G.rings.forEach(([many, wide], r) => { for (let k = 0; k < many; k++) { const a = (k + ((n + r) % 2) * 0.5) / many * Math.PI * 2; goals.push(at.clone().addScaledVector(x, Math.cos(a) * wide).addScaledVector(y, Math.sin(a) * wide)); } });
+  goals.forEach((goal, k) => { const [f, i] = mine.at(k - 1 - mine.length * Math.floor((k - 1) / mine.length)), pos = root(f), go = dir(goal.sub(pos)), wall = t.world.raycast(pos, go, G.range); t.shards.push({ i, n, from: dir(t.out(f.way.clone()).sub(t.out(V()))), pos, was: pos.clone(), way: go, left: wall ? wall.dist : G.range, wall: !!wall, age: 0, speed }); });
 }
 // When an icicle is nearest to her if both go on as they are (s), and how far off it is then.
-function pass(s, p) { const to = p.pos.clone().sub(s.pos), v = s.way.clone().multiplyScalar(GRAND.sun.speed).sub(p.vel), time = to.dot(v) / Math.max(v.lengthSq(), 1e-3); return { time, off: to.addScaledVector(v, -time).length() }; }
+function pass(s, p) { const to = p.pos.clone().sub(s.pos), v = s.way.clone().multiplyScalar(s.speed).sub(p.vel), time = to.dot(v) / Math.max(v.lengthSq(), 1e-3); return { time, off: to.addScaledVector(v, -time).length() }; }
+// The one to warn of: the nearest that will pass close to her and hasn't yet.
+export function comes(t, p) { let best = null; for (const s of t.shards) { if (s.back) continue; const { time, off } = pass(s, p); if (time > 0 && off < t.blast.hit + 4 && (!best || time < best.time)) best = { time, s }; } return best && best.s; }
 // The next one that's going to hit her, and how long till it can be sent back: below 0 while it can, or Infinity.
-export function nextShard(t, p) { let next = null; for (const s of t.shards || []) { if (s.back || t.dead) continue; const { time, off } = pass(s, p); if (off < GRAND.sun.hit + 0.5 && time > -0.05 && (!next || time < next.time)) next = { s, time }; } return next; }
+export function nextShard(t, p) { let next = null; for (const s of t.shards || []) { if (s.back || t.dead) continue; const { time, off } = pass(s, p); if (off < t.blast.hit + 0.5 && time > -0.05 && (!next || time < next.time)) next = { s, time }; } return next; }
 export const shardDue = (t, p) => { const next = nextShard(t, p); return next ? next.time - PARRY.window : Infinity; };
 // One slash sends back the whole wave: at whoever is nearest to her aim, or else just where she looks.
 function sendWave(game, t, n) {
-  const G = GRAND.sun, p = game.player, to = chased(game), look = (p.input?.look || p.forward).clone(), mine = t.shards.filter((s) => s.n === n && !s.back && s.pos.distanceTo(p.pos) < G.reach), point = nextShard(t, p).s.pos.clone();
+  const G = t.blast, p = game.player, to = chased(game), look = (p.input?.look || p.forward).clone(), mine = t.shards.filter((s) => s.n === n && !s.back && s.pos.distanceTo(p.pos) < G.reach), point = nextShard(t, p).s.pos.clone();
   // They turn round at her blades, in a bunch in front of her, so none of them hangs over the picture while it stops.
   const aim = to ? dir(to.point.clone().sub(p.pos)) : look; for (const s of mine) { const side = s.pos.clone().sub(p.pos); side.addScaledVector(aim, -side.dot(aim)).clampLength(0, 2.4); const at = p.pos.clone().add(side), wall = t.world.raycast(at, aim, G.range * 2); s.back = true; s.age = 0; s.pos = at.addScaledVector(aim, Math.min(6, wall ? wall.dist : 6)); s.was = s.pos.clone(); s.way = to ? dir(to.point.clone().sub(s.pos)) : look.clone(); s.left = wall ? Math.max(0, wall.dist - 6) : G.range * 2; s.wall = !!wall; }
   paid(game, t, point, to ? dir(to.point.clone().sub(point)) : look);
 }
 // Every step: they fly straight, break on what's solid, and hurt whoever is in the way, her own side too. Sent back they kill her in one. Mike: "the giant witch should die in one hit if you deflect a projectile at her. Just like anything else."
 export function flyShards(game, t, dt) {
-  const G = GRAND.sun, p = game.player, due = p.grabbed || p.dead ? Infinity : shardDue(t, p), met = due <= 0 && parries(p);
+  const G = t.blast, p = game.player, due = p.grabbed || p.dead ? Infinity : shardDue(t, p), met = due <= 0 && parries(p);
   if (met && p.slash >= PARRY.strike - 1e-6) sendWave(game, t, nextShard(t, p).s.n); else if (!met && due < Infinity && inTime({ primed: false }, due)) { const { s } = nextShard(t, p); if (!s.told) { for (const o of t.shards) if (o.n === s.n) o.told = true; game.emit('parryready', { giant: t, point: s.pos.clone() }); } }
   for (const s of t.shards) {
-    if (t.dead) return; s.was.copy(s.pos); s.age += dt; const step = (s.back ? G.back : G.speed * clamp01(0.25 + s.age / 0.25)) * dt; s.pos.addScaledVector(s.way, step); s.left -= step; const tail = s.pos.clone().addScaledVector(s.way, -G.long);
+    if (t.dead) return; s.was.copy(s.pos); s.age += dt; const step = (s.back ? G.back : s.speed * clamp01(0.25 + s.age / 0.25)) * dt; s.pos.addScaledVector(s.way, step); s.left -= step; const tail = s.pos.clone().addScaledVector(s.way, -G.long);
     if (s.left <= 0) { s.over = true; if (s.wall) game.emit('shardbreak', { giant: t, point: s.pos.clone() }); continue; }
     for (const o of game.giants) { if (s.over || !s.back && (o === t || o.grand)) continue; const hit = o.pos.distanceTo(s.pos) < 30 && struck(o, s.was, s.pos, p.pos, 0.5); if (hit) { s.over = true; game.emit('shardbreak', { giant: t, point: s.pos.clone() }); if (s.back) game.sentCut(o, o.grand ? 'neckSpot' : hit.part, s.way.clone(), t); else game.laserCut(o, hit.part, s.way.clone()); } }
     if (s.over || s.back || met || p.dead || p.grabbed || p.safe || p.iced || !p.canStun) continue; const near = Math.min(closestOnSegment(p.pos, s.pos, tail).distanceTo(p.pos), closestOnSegment(p.prevPos, s.was, tail).distanceTo(p.prevPos)); if (near > G.hit) continue;

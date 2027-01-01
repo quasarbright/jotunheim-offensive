@@ -10,11 +10,11 @@ function star() {
 // It snaps out at its largest, turns once, and stays as a smaller star till the ice gets there. Its size is by the distance to your eye, so it's as big on the screen from any distance.
 const READY = { flash: 0.17, stays: 0.09, time: 0.22, turn: 0.9 };
 export class Ready {
-  constructor(scene) {
-    this.scene = scene; this.t = -1; const g = star(); this.parts = [[0x0b4fc4, 1.4, 0.75], [0xffffff, 1, 1]].map(([color, k, opacity], i) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.renderOrder = 8 + i; m.frustumCulled = m.visible = false; m.material.userData.shine = !!i; m.userData.k = k; scene.add(m); return m; });
+  constructor(scene, big = 1) { // big: on a warrior's hand, which is bright itself
+    this.scene = scene; this.big = big; this.t = -1; const g = star(); this.parts = [[0x0b4fc4, 1.4, 0.75], [0xffffff, 1, 1]].map(([color, k, opacity], i) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.renderOrder = 8 + i; m.frustumCulled = m.visible = false; m.material.userData.shine = !!i; m.userData.k = k; scene.add(m); return m; });
   }
   update(dt, on, at, eye) {
-    this.t = on ? (this.t < 0 ? 0 : this.t + dt) : -1; const u = Math.min(1, Math.max(0, this.t) / READY.time), ease = 1 - (1 - u) ** 3, size = lerp(READY.flash, READY.stays, ease) * Math.max(2.5, at.distanceTo(eye));
+    this.t = on ? (this.t < 0 ? 0 : this.t + dt) : -1; const u = Math.min(1, Math.max(0, this.t) / READY.time), ease = 1 - (1 - u) ** 3, size = lerp(READY.flash, READY.stays, ease) * this.big * Math.max(2.5, at.distanceTo(eye));
     for (const m of this.parts) { m.visible = on; if (!on) continue; m.position.copy(at); m.lookAt(eye); m.rotateZ(READY.turn * (1 - ease)); m.scale.setScalar(size * m.userData.k); }
   }
   dispose() { for (const m of this.parts) { this.scene.remove(m); m.material.dispose(); } this.parts[0].geometry.dispose(); }
