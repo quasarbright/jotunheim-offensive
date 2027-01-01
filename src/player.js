@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { followRunes } from './runes.js';
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { STAND, SUPER, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE, WOLF } from './config.js';
+import { STAND, STRAY, SUPER, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE, WOLF } from './config.js';
 import { SOLID, OBSTACLE, GIANT, DECK, HOOKABLE, nearestToRay, closestOnSegment } from './world.js';
 import { givenBack, hanging, onRope, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -53,7 +53,7 @@ export class Player {
   }
 
   reset(pos, yaw = 0) {
-    this.pos = pos.clone(); this.prevPos = pos.clone(); this.next = pos.clone();
+    this.pos = pos.clone(); this.prevPos = pos.clone(); this.next = pos.clone(); this.strays = 0;
     this.vel = V(); this.lastVel = V(); this.accel = V();
     this.rot = new THREE.Quaternion().setFromAxisAngle(UP, yaw); this.prevRot = this.rot.clone();
     this.hooks = [makeHook()]; // just one, on her right wrist (HANDS.hook). Still a list, so nothing else has to care how many there are
@@ -109,10 +109,10 @@ export class Player {
     if (this.dead) return; followRunes(this);
     if (this.grabbed) { this.prevPos.copy(this.pos); if (this.grabbed.chop) this.reshape('axe'); return; }
     if (this.turned && this.rot.equals(this.turned)) this.rot.copy(this.base); // see faceCut
-    if (this.frozen) return this.tickFrozen(input);
+    this.fast = this.speed; if (this.frozen) { this.tickFrozen(input); this.keepClose(); return; }
     if (this.stun) input = this.tickStun(input);
     this.input = input; this.dt = dt; this.jumpUsed = false; if (this.hooked) this.hookedAt = this.time;
-    if (this.evade) { this.tickEvade(); return; }
+    if (this.evade) { this.tickEvade(); this.keepClose(); return; }
 
     const target = input.x;
     this.axisX = target === 0 ? Math.sign(this.axisX) * Math.max(0, Math.abs(this.axisX) - 3 * dt)
@@ -127,11 +127,16 @@ export class Player {
     this.moveHooks();
     this.integrate();
     this.afterStep();
-    this.capSpeed();
+    this.capSpeed(); this.keepClose();
     if (this.stand) { this.stand.spot = this.stand.giant.toLocal(this.stand.bone, this.pos); this.stand.from = this.pos.clone(); }
     this.next.copy(this.pos).addScaledVector(this.vel, dt);
     this.lastVel.copy(this.vel);
     this.faceCut(); this.foldArm();
+  }
+  // Nothing she does herself can throw her across the town in one step. Whatever tried to, she goes on by her own speed instead. `strays` counts them: in the tests it has to stay 0, since each one is a bug somewhere else.
+  keepClose() {
+    const most = Math.max(this.fast, this.speed) * TICK + STRAY; if (this.pos.distanceTo(this.prevPos) <= most) return;
+    this.strays++; this.pos.copy(this.prevPos).addScaledVector(this.vel, TICK); if (this.wallRun) this.wallRun.next = null; this.lip = null; this.collide();
   }
   // Her right arm stays whatever she last used it as: a throw makes it a hook, and winding up a swing with it makes it an axe.
   // Only the look and the sound follow this. No cut or throw ever waits for it.

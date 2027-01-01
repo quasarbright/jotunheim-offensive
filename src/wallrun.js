@@ -178,7 +178,7 @@ export function tickWallRun(p) {
   if (pull <= 0 || w.kind === 'up') w.t += TICK;
   // Still there, still wanted?
   const chest = V(p.pos.x, p.pos.y - 0.4, p.pos.z), reach = R.reach + (w.t < 0.2 ? 2 : 0.5), body = w.on && nearest(w.on.giant, chest, reach), hit = body || p.world.raycast(chest, w.n.clone().negate(), reach, OBSTACLE), want = wish(p);
-  if (w.kind === 'side' && !w.on && !(w.corner > 0) && !(want && (want.dot(w.n) > R.hold || !steep(hit) && want.dot(w.n) < -R.corner.lean))) { if (!w.next) w.next = nextWall(p, w); if (w.next && carryOver(p, w, hit)) return true; }
+  if (w.kind === 'side' && !w.on && !(w.corner > 0) && !(want && (want.dot(w.n) > R.hold || !steep(hit) && want.dot(w.n) < -R.corner.lean))) { if (!w.next || w.next.n.dot(w.n) < 0.999) w.next = nextWall(p, w); if (w.next && carryOver(p, w, hit)) return true; } else w.next = null; // once round a corner, the wall she was lined up with is behind her: it once threw her 90 m, out of the town
   if (!steep(hit) && w.corner > 0) { w.corner -= TICK; p.vel.copy(w.heading).multiplyScalar(w.speed).addScaledVector(w.n, -2).setY(p.vel.y); w.t += TICK; p.face(w.heading, 14); return true; } // on the way round it
   if (!steep(hit)) {
     if (w.kind === 'side' && !w.on && !brief(p, w) && turnCorner(p, w, want)) return true;
@@ -285,9 +285,9 @@ function nextWall(p, w) {
   return null;
 }
 function carryOver(p, w, hit) {
-  const x = w.next, off = x.out - across(p, w.n); x.left -= p.speedXZ * TICK; x.time = Math.max(TICK, x.time - TICK);
+  const x = w.next, off = x.out - across(p, x.n); x.left -= p.speedXZ * TICK; x.time = Math.max(TICK, x.time - TICK);
   if (x.left <= 0 || steep(hit) && Math.abs(off) < 0.12 && Math.abs(hit.dist - R.gap) < 0.2 || p.speedXZ < R.stop) { w.next = null; return false; }
-  const go = Math.sign(off) * Math.min(Math.abs(off), Math.abs(off) * TICK / x.time); p.pos.addScaledVector(w.n, go);
+  const go = Math.sign(off) * Math.min(Math.abs(off), Math.abs(off) * TICK / x.time); p.pos.addScaledVector(x.n, go);
   p.vel.set(w.heading.x * p.speedXZ, w.bent ? p.vel.y : p.vel.y > 0 ? p.vel.y - GRAVITY * R.rise * TICK : p.vel.y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK, w.heading.z * p.speedXZ);
   w.steps += pace(w, p.speed) * TICK; w.t += TICK; p.face(w.heading, 12); p.wallNormal = w.n; return true;
 }

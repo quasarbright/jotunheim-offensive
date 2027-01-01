@@ -122,6 +122,8 @@ export const HANDS = {
 
 // How near she must come to a part for a plain slash to cut it, and other reaches (m).
 // Standing on giants. `fast`: how fast along (m/s) she can come down on one and still land. `shakes`: a part that moves faster than this throws her off. Boxes on his bones, in meters from the middle of each: how far to the sides `x`, front and back `z`, and up to `top`.
+// The farthest one step can take her past where her own speed does: room for stepping up, or being pushed out of a wall. The most ever seen in 100 scripted runs was 0.9 m.
+export const STRAY = 1.5;
 export const STAND = { fast: 14, shakes: 14 };
 export const DECKS = { head: { x: 1.15, z: 1.2, from: 0.6, top: 2.75, helmet: [3.6, 3.2, 3.1] }, stare: { x: 1.25, z: 1.35, from: 0.6, top: 3.4 }, shoulder: { in: 1.15, out: 2.4, z: 0.9, top: 3.45 }, trunk: { x: 2, z: 1.15, top: 2.4 }, limbs: [['thigh', 0.72], ['shin', 0.5], ['upperArm', 0.5]] };
 export const REACH = { neckSpot: 2.5, body: 1.6, calf: 1.6, eyes: 1.9, /* the laser giant's third eye, the only one that can be cut */ sure: 4.2, hand: 1.35, back: 2, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
