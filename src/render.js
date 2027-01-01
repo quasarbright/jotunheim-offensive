@@ -25,7 +25,7 @@ import { CHOP, GIANT, TICK, HANDS, HOOK, RANK, STARE, SWINGS, WOLF } from './con
 import { ARMOR } from './art/armor.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, Clods, stoodIn, DEEP, ROOF_DEEP } from './art/snow.js';
-import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
+import { setBeat, SUN, LIGHT, addLights, NEW, shown } from './art/look.js';
 import { follow, WIDE } from './art/sunlit.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
@@ -369,7 +369,7 @@ export class View {
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt));
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.under(game, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     this.camera.updateMatrixWorld();
-    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.still ? 0.3 : t.dead && !chase.free && !['shattered', 'tortured', 'pulverized'].includes(a.rank) ? 8.7 * clamp01((t.deadFor - (a.rank !== 'killed' ? 0.2 : 0)) / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
+    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = shown(a); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.still ? 0.3 : t.dead && !chase.free && !['shattered', 'tortured', 'pulverized'].includes(a.rank) ? 8.7 * clamp01((t.deadFor - (a.rank !== 'killed' ? 0.2 : 0)) / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
     this.heap.update(dt, this.camera.position); if (this.nudge) { chase.punch(this.nudge.punch); chase.jolt(this.nudge.jolt); this.nudge = null; } this.rubble.update(dt, this.camera.position); if (dead && p.frozen) p.frozen.bits = this.rubble.middle(); this.wounds.update(dt, this.camera.position, game.world); this.storm.update(dt, this.camera.position); if (this.look) { const light = this.still ? 0 : glareNow(); this.look.strike(light); }; this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); const windy = p.outside > 0 && !dead && this.gale || null; this.gust.update(dt, windy, this.player.group.position, this.camera.position); this.snowfall.update(this.camera.position, dt, p.outside > 0 && !dead && this.gale ? this.gale.clone().multiplyScalar(55) : null);
     const f = this.camera.position; follow(this.sun, SUN, f.x + chase.look.x * 32, f.z + chase.look.z * 32);
   }

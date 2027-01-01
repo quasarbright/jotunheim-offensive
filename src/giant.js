@@ -181,7 +181,7 @@ export class Giant {
     if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
   }
   emit(type, data = {}) { this.events.push({ type, giant: this, ...data }); }
-  go(state) { this.state = state; this.t = 0; this.kneed = false; }
+  go(state) { if (state === 'attack') this.mood = null; this.state = state; this.t = 0; this.kneed = false; }
 
   // --- brain --------------------------------------------------------------------------------
   tick(player, others, dt = TICK) {
@@ -320,15 +320,18 @@ export class Giant {
   canFace(p) { return !this.chipped || Math.abs(this.facing(p)) < GIANT.stiff; }
   // Whether its face is toward you, not only its chest: how far it has turned its head counts. Flat on its back it has a rule of its own. Mike: one ate them with its head facing forward, "it would be better if he was facing me".
   faces(p) { if (this.downAs === 'back') return true; const to = V(p.x - this.joints.headTop.x, 0, p.z - this.joints.headTop.z); return to.length() < GIANT.gaze.near || to.angleTo(this.faceWay) < GIANT.gaze.wide; }
+  // Whether it goes for you with a hand this time and keeps its mouth for someone right in front of it: a warrior always, an ordinary giant some of the time (`GIANT.handed`). It makes up its mind again after every attack.
+  // Mike, 2027-01-01: "giants should attack with hands more often. most of the time they go for the bite and it's not much of a threat", "moreso warriors".
+  get handed() { if (!this.aggro || this.downAs === 'back' || !this.freeHand('L')) return false; this.mood ??= this.rand(); return this.mood < (this.warrior ? GIANT.handed.warrior : GIANT.handed.plain); }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
     this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos) || !this.faces(player.pos)) return false;
-    const low = this.aggro || this.point('neckSpot', player.pos).distanceTo(player.pos) < GIANT.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
+    const handed = this.handed, low = handed ? null : this.aggro || this.point('neckSpot', player.pos).distanceTo(player.pos) < GIANT.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
     if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
       if (low > GIANT.biteWindup) { this.saving = true; return false; }
       this.attack = { kind: 'bite', low: true, side: 'L', aim: this.in(player.pos), hit: false }; this.go('attack'); this.emit('attack', { kind: 'bite', low: true }); return true;
     }
-    const when = this.aggro ? this.mouthPass(player) : null;
+    const when = this.aggro && !handed ? this.mouthPass(player) : null;
     if (when !== null) { // coming right at its mouth: it keeps its hands down and times the bite
       if (when > GIANT.biteWindup + 0.14) { this.saving = true; return false; }
       this.attack = { kind: 'bite', side: 'L', aim: this.in(player.pos), hit: false }; this.go('attack'); this.emit('attack', { kind: 'bite' }); return true;
@@ -338,7 +341,7 @@ export class Giant {
       const see = V(-Math.sin(this.pose.headTurn || 0), Math.cos(this.pose.headTurn || 0), 0), to = rotY(now.clone().sub(this.local.neck), -this.pose.twist); if (this.state !== 'kneel' || Math.min(now.distanceTo(m), p.distanceTo(m)) > GIANT.backBite || to.dot(see) < 0.5 * Math.hypot(to.x, to.y)) return false;
       this.attack = { kind: 'bite', side: now.x < m.x ? 'L' : 'R', aim: now, hit: false }; this.alert = Math.max(this.alert, GIANT.alertLimit); this.go('attack'); this.emit('attack', { kind: 'bite' }); return true;
     }
-    if (now.z > m.z || p.z > m.z || (now.distanceTo(m) > 3.4 && (!this.aggro || p.distanceTo(m) > GIANT.reach * 0.55 || now.distanceTo(m) > 9))) return false;
+    if (now.z > m.z || p.z > m.z || (now.distanceTo(m) > 3.4 && (!this.aggro || handed || p.distanceTo(m) > GIANT.reach * 0.55 || now.distanceTo(m) > 9))) return false;
     this.attack = { kind: 'bite', side: now.x < 0 ? 'L' : 'R', aim: p, hit: false }; this.alert = Math.max(this.alert, GIANT.alertLimit);
     this.go('attack'); this.emit('attack', { kind: 'bite' }); return true;
   }

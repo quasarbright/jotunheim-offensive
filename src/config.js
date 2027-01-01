@@ -209,6 +209,7 @@ export const GIANT = {
  
   eatTime: 5.417 * 0.85,
   gaze: { wide: 0.87, near: 0.6 }, // it only bites who its face is turned to: within `wide` (50 degrees) of straight ahead of it, or right at its face, `near` m from the middle of its head
+  handed: { warrior: 1, plain: 0.5 }, // how often it reaches for you as you come at its face or neck, instead of waiting to bite
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
   holds: 40, // faster than this (m/s) and a warrior's hand can't close on her: it knocks her off her line for one heart instead (GAME's number)

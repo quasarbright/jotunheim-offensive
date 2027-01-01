@@ -62,6 +62,8 @@ export function cutIce(body) {
   m.onBeforeCompile = (s) => { s.uniforms.uNear = near; s.uniforms.uMelt = melt; s.vertexShader = 'uniform vec4 uMelt;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n    ${MELTS}`); s.fragmentShader = 'uniform float uNear;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `${NEARS}\n#include <opaque_fragment>`); };
   return m;
 }
+// Whether there's anything of an enemy to draw. `faded`: a witch who has gone out of sight. She has to be left out, not drawn at 0: three.js never passes a fade of exactly 0 on to the card, so she'd come out as solid as the witch drawn before her.
+export const shown = (a) => !a.broken && !a.faded && !(a.melt > 0.995);
 export class Halos {
   constructor() {
     const n = SHINES.length, g = this.geometry = new THREE.BufferGeometry(); for (const k of ['position', 'side']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('how', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('hurt', new THREE.BufferAttribute(new Float32Array(n), 1));

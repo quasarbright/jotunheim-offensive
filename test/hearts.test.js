@@ -56,3 +56,5 @@ test('The word is up the moment the last heart goes, whatever took it, and stays
     { const g = fresh(V(0, 14, 60)); g.hearts = 1; const w = g.addWitch(V(0, 20, 20)); const r = see(g, () => { w.spell = { pos: g.player.pos.clone(), was: g.player.pos.clone(), vel: V(0, 0, 10), far: 0 }; w.touches = () => true; Object.defineProperty(w, 'coming', { value: true, configurable: true }); g.checkSpells(); Object.defineProperty(w, 'coming', { value: false, configurable: true }); }); assert.equal(r.up, 'Frozen'); assert.ok(!r.gone); assert.equal(r.how, 'frozen'); }
   } finally { globalThis.document = was; }
 });
+// Mike, 2027-01-01: "no 'frozen' or 'stunned' other than on death".
+test('The screen only says Frozen when she dies of it, and never Stunned', async () => { const { readFileSync } = await import('node:fs'); for (const f of ['hud', 'main', 'tutorial', 'effects', 'replay']) { const said = readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').match(/['"`](Frozen|Stunned)\b/g) || []; assert.equal(said.length, f === 'effects' ? 1 : 0, f); } });
