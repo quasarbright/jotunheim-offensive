@@ -22,8 +22,8 @@ test('Slashing just as the hand arrives cuts it, but mashing slash doesn’t', (
   let done = false; const timed = stand((i, near) => near && !done), mashed = stand((i) => i % 5 === 0); assert.ok(timed.cuts >= 5, JSON.stringify(timed)); assert.ok(mashed.cuts <= 3, JSON.stringify(mashed));
 });
 
-test('A giant bites you when you fly straight at its face, and waits to do it', () => {
-  for (const speed of [15, 25, 35]) for (const x of [-0.8, 0, 0.8]) { const g = fresh(), t = g.addGiant(V(0, 0, 85), Math.PI), p = g.player; t.alert = 100; t.roam = ((was) => function (pl, o, dt) { if (!this.tryBite(pl)) { this.notice(pl, dt); this.tryAttack(pl); } })(); const m = t.point('mouth').clone(); p.reset(V(m.x + x, m.y, m.z + speed * 1.5)); const kinds = []; for (let i = 0; i < 100 && !g.over; i++) { p.vel.set(0, 0.26, -speed); for (const e of run(g, 1)) if (e.type === 'attack') kinds.push(e.kind); } assert.equal(g.over?.how, 'eaten', `${speed} m/s, ${x}`); assert.deepEqual(kinds, ['bite']); }
+test('An ordinary giant that means to bite does you when you fly straight at its face, and waits to do it', () => {
+  for (const speed of [15, 25, 35]) for (const x of [-0.8, 0, 0.8]) { const g = fresh(), t = g.addGiant(V(0, 0, 85), Math.PI), p = g.player; t.alert = 100; t.mood = 1; t.roam = ((was) => function (pl, o, dt) { if (!this.tryBite(pl)) { this.notice(pl, dt); this.tryAttack(pl); } })(); const m = t.point('mouth').clone(); p.reset(V(m.x + x, m.y, m.z + speed * 1.5)); const kinds = []; for (let i = 0; i < 100 && !g.over; i++) { p.vel.set(0, 0.26, -speed); for (const e of run(g, 1)) if (e.type === 'attack') kinds.push(e.kind); } assert.equal(g.over?.how, 'eaten', `${speed} m/s, ${x}`); assert.deepEqual(kinds, ['bite']); }
 });
 // Flies at 34 m/s past a giant's `part`, `turn` degrees round from straight behind (180 is into its face), at several offsets and moments of letting go.
 const passes = (part, turn, ups = [-0.8, 0, 1.2], sides = [-1.8, -0.9, 0, 0.9, 1.8], light = false) => { const got = []; for (const dx of sides) for (const dy of ups) for (const lead of [0.18, 0.08, 0, -0.1]) {
@@ -33,7 +33,7 @@ const share = (got, type) => got.filter((x) => x === type).length / got.length;
 test('Aimed at the neck, a slice kills from any side', () => { for (const turn of [0, 30, 60, 90, 120, 150, 180]) { const got = passes('neckSpot', turn, [-0.8, 0], [-0.4, 0, 0.4]); assert.ok(share(got, 'kill') > 0.95, `from ${turn}: ${got}`); } });
 // Flies at the front of the neck at a steady speed, and lets go when the ring is red. `dodge` bursts sideways once it opens its mouth.
 const throat = (speed, { h = 0, alert = 100, prep = () => {}, aim = 'neckSpot', dodge = false, model = 0, light = false, full = false } = {}) => {
-  const g = fresh(V(0, 60, -150)), t = g.addGiant(V(0, 0, 85), 0), p = g.player, at = () => t.point(aim, p.pos); for (let i = 0; i < model; i++) t.rand(); t.alert = alert; if (!alert) t.roam = () => {}; prep(t); p.reset(at().add(V(0, h, -30))); if (full) charge(p); g.events.length = 0; let go = false, ring = null, bit = -1;
+  const g = fresh(V(0, 60, -150)), t = g.addGiant(V(0, 0, 85), 0), p = g.player, at = () => t.point(aim, p.pos); for (let i = 0; i < model; i++) t.rand(); t.alert = alert; t.mood = 1; if (!alert) t.roam = () => {}; prep(t); p.reset(at().add(V(0, h, -30))); if (full) charge(p); g.events.length = 0; let go = false, ring = null, bit = -1;
   for (let i = 0; i < 200; i++) { const away = dodge && bit >= 0 && i > bit + 8, look = at().sub(p.pos).normalize(); if (!away) p.vel.copy(look).multiplyScalar(speed); if (!away && !go && i > 5 && p.slashTarget && cutsNow(p.slashTarget, p)) { go = true; ring = p.slashTarget.part; }
     const log = run(g, 1, () => ({ look, slash: !go && !away && (!light || at().distanceTo(p.pos) < speed * 0.42 + 1.5), taps: away && i === bit + 9 ? ['d'] : away && i === bit + 10 ? ['D'] : away && i === bit + 11 ? ['d'] : [] })); if (bit < 0 && log.some((e) => e.kind === 'bite')) bit = i; const e = log.find((x) => ['kill', 'eyes', 'dead'].includes(x.type)); if (e) return { end: e.type, how: g.over?.how, ring }; }
   return { end: 'none' };
@@ -48,7 +48,7 @@ test('A full charge from the front takes the neck wherever the crosshair is, and
   }
   assert.ok(none > 3, `${none}`);
 });
-test('A giant that has noticed you bites when you go for the front of its neck, unless you’re very fast', () => { for (const speed of [12, 20, 28, 36]) assert.equal(throat(speed).how, 'eaten', `${speed}`); assert.equal(throat(48).end, 'kill'); });
+test('An ordinary giant that has noticed you and means to bite does when you go for the front of its neck, unless you’re very fast', () => { for (const speed of [12, 20, 28, 36]) assert.equal(throat(speed).how, 'eaten', `${speed}`); assert.equal(throat(48).end, 'kill'); });
 test('A giant that hasn’t noticed you feels you right in front of its throat too, if you’re slow', () => { for (const speed of [12, 16]) assert.equal(throat(speed, { prep: (t) => { t.notice = () => {}; t.alert = 0; } }).how, 'eaten', `${speed}`); assert.equal(throat(36, { prep: (t) => { t.notice = () => {}; t.alert = 0; } }).end, 'kill'); });
 test('A burst to the side gets you out of that bite', () => { for (const speed of [16, 24, 32]) assert.notEqual(throat(speed, { dodge: true }).how, 'eaten', `${speed}`); });
 
