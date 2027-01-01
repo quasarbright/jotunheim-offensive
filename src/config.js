@@ -172,6 +172,7 @@ export const SCORE = { tortured: 860, /* all four limbs and then the neck: at le
   risen: 200, // for each one the big witch raised that falls with her. They aren't kills, so letting her raise them doesn't farm points
   wolf: 400, grand: 800, beli: 1000, hex: 400, ride: 400, parried: 600, // for a witch, and on top of that for killing her with her own spell
   gaze: 500, unfocused: 600, // for a laser giant, and on top of that for cutting his third eye while it's open. Mike: "worth more than a decapitation"
+  tempo: 400, // for breaking the war drummer's drum, on top of what a cut pays. Mike: "could we legally say 'not quite my tempo' as a bonus for destroying the drum?"
   warrior: 300, stealth: 200, camped: 200, // `camped`: still climbing out of the ground, in place of stealth. Mike: "spawn camped". The others are for a warrior, and for a giant that never knew you were there. Mike: "worth more points", "stealth bonus for enemy that didn't see you"
   front: { most: 300, below: 0.5, named: 200 }, // Head-On: the more she flies against the way his body faces, up and down too. Nothing from straight behind, half from the side or from above, all of it straight at his front. Coming up at him from below she gets as little as `below` of that. Named on screen from `named` points. Mike: "it's more dangerous and difficult"
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing

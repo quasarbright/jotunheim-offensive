@@ -13,8 +13,8 @@ for f in run('ls-files').split('\n'):
     s=s.replace("titan: 'giant', titans: 'giant', ","")
     s=s.replace('HookLowPass: ','')
     s=s.replace('TITAN','GIANT').replace('Titan','Giant').replace('titan','giant')
-    s=s.replace('quasarbright.github.io/aot/','quasarbright.github.io/jotunheim-offensive/')
-    s=re.sub(r"(['\"`])aot\.(?=['\"`a-z])",r'\1jotunheim.',s); s=s.replace('"name": "aot"','"name": "jotunheim-offensive"'); s=re.sub(r'\baot\b(?=[^/-]|$)','jotun',s)
+    s=s.replace('quasarbright.github.io/aot/','quasarbright.github.io/midgard-offensive/')
+    s=re.sub(r"(['\"`])aot\.(?=['\"`a-z])",r'\1jotunheim.',s); s=s.replace('"name": "aot"','"name": "midgard-offensive"'); s=re.sub(r'\baot\b(?=[^/-]|$)','jotun',s)
     if f.endswith('.md'): s=prose(s)
     elif f.endswith(('js','mjs','cjs')):
         out=[]

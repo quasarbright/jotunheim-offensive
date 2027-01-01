@@ -10,7 +10,7 @@ export const LOOKS = ['crag', 'slab']; // the Mountain and the Runestone. Only t
 const soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); };
 export class Stone extends Giant {
   constructor(city, pos, yaw = 0, rand = Math.random, look = 'crag') {
-    super(city, pos, yaw, rand, false, 1); this.stone = true; this.look = look; this.build = BUILDS.kinds[4]; this.opened = false;
+    super(city, pos, yaw, rand, false, 1); this.stone = true; this.look = look; this.build = BUILDS.kinds[5]; this.opened = false;
     const p = this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }, q = restPose(this.build); q.pitch = 0.05; this.slouch(q, 0, 0); for (const n in q) if (q[n].isVector3) p[n].copy(q[n]); else if (typeof q[n] === 'number') p[n] = q[n];
     for (let i = 0; i < 40; i++) this.animate(null, 0.02); this.prevLocal = this.local; this.refresh();
   }
@@ -48,6 +48,7 @@ export class Stone extends Giant {
 
 // Her axe broke his chest open. That slash ends there, and it throws her a little way back off him, so the heart is in front of her.
 export function crackChest(game, t, how = null) {
+  if (t.warded) return false; // the war drummer's drum: see `clang` in game.js
   if (!t.opened && !how && t.attack?.told && t.strikeDue < GIANT.strike.meets.soonest) return meet(game, t, t.attack.side); // she slashed on the twinkle and got to his chest before his fist got to her, which is as good
   if (!t.open()) return false; const p = game.player, point = t.point('neckSpot'); (game.swing ? (game.swing.ended ||= new Set()) : new Set()).add(t); t.contact = 0; p.earnRunes();
   game.emit('chestcrack', { giant: t, point, dir: dir(p.slashVel || p.vel), parried: how === 'parry', points: how === 'sent' ? 0 : game.payCut(point, t) }); if (!how) throwBack(game, t, STONE.throws); return true;
@@ -67,6 +68,6 @@ export function punched(game, t) {
   if (p.safe || !p.canStun || p.iced) return false; a.hit = true; game.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); p.vel.multiplyScalar(STONE.hard); return true;
 }
 function meet(game, t, s) {
-  const p = game.player, S = GIANT.strike, at = t.hand(s); if (game.swing) { game.swing.hit = true; (game.swing.ended ||= new Set()).add(t); } for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); const shut = !t.opened; crackChest(game, t, 'parry'); t.clash(s); t.contact = 0;
+  const p = game.player, S = GIANT.strike, at = t.hand(s); if (game.swing) { game.swing.hit = true; (game.swing.ended ||= new Set()).add(t); } for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); if (t.warded) { game.clang(t, at); throwBack(game, t, S.throws); return true; } const shut = !t.opened; crackChest(game, t, 'parry'); t.clash(s); t.contact = 0;
   game.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); if (!shut) game.payCut(at, t); throwBack(game, t, S.throws); return true;
 }

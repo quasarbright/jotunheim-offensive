@@ -212,7 +212,7 @@ export class Giant {
           break;
         case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
-        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); this.again(alive ? player : null); } break;
+        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); if (this.warrior || this.stone) this.again(alive ? player : null); } break;
         case 'eat': this.speed = 0; if (this.t > this.eatAt + (this.holding ? 0.8 : 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
         case 'turn': this.yaw += this.turnBy * dt / this.turnFor * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / this.turnFor)); this.speed = 0; if (this.t >= this.turnFor) { if (this.aggro) this.clock.turn = GIANT.turnCooldown / this.quick; this.go('idle'); } break;
@@ -575,6 +575,8 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   }
   // His armored arm met her axe: the armor is off, and for a moment he's stunned where he stands.
   clash(side) { this.breakArmor('arm' + side); this.stung = side; this.attack = null; this.clock.attack = 0; this.go('stunned'); }
+  // Her axe rang off him while the drum protects him (see `warded` in game.js): he loses nothing, but whatever he was doing is off and he stands there stunned. In his grip, on the ground or getting up, nothing changes.
+  clang(from) { if (this.dead || !['idle', 'turn', 'attack', 'stunned'].includes(this.state)) return false; this.stung = from && this.in(from).x < 0 ? 'L' : 'R'; this.attack = null; this.cover = null; this.clock.attack = 0; this.go('stunned'); return true; }
   hold(player, side) { this.eatAt = GIANT.eatTime; this.holding = { player, side }; this.ate = side; this.attack = null; this.go('eat'); }
   letGo() { this.holding = null; }
   hurtHand(side) { this.injured[side] = this.lasts('hands', GIANT.handHeals); this.severed[side] ||= true; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat') { this.holding = null; this.settle(); } this.fallBack(); }
@@ -715,6 +717,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
       else { q['hand' + s] = V(n.x + x * 0.8, n.y + 0.7, n.z + 0.75); this.zone = { side: s, up: 1 }; q.curl = 0.55; q.pitch += 0.12; q.headPitch += 0.12; } } // elbow up beside its head, palm on the back of its neck
     const held = this.coverSide; if (held && !this.dead) { const s = held === 'L' ? 'R' : 'L', to = q['hand' + s], n = this.in(this.throat), out = to.clone().sub(n), d = out.length(), far = GIANT.cover.away + (this.reaching === s ? 0.4 : 1.2); if (d < far) { out.x += (s === 'L' ? -1 : 1) * 1.5; out.z -= 0.6; to.copy(n).addScaledVector(dir(out), far); } } // the free hand never comes to his neck as well
     if (this.calling > 0 && !this.dead && ['idle', 'turn'].includes(this.state)) { const u = clamp01((GIANT.call.time - this.calling) / 0.4), low = u < 1 && this.calling > GIANT.call.time - 0.35; q.pitch = low ? 0.3 : -0.2; q.pelvisY -= low ? 0.7 : 0.1; q.headPitch = low ? 0.35 : -0.4; q.headYaw *= 0.4; for (const [n, x] of [['L', -1], ['R', 1]]) if (this.injured[n] <= 0 && this.cover?.side !== n) { q['hand' + n] = low ? V(x * 2.6, 6.4, -2) : V(x * 5.2, 8.6, 0.6); handRate[n] = low ? 0.2 : 0.3; } q.curl = 0.8; rate = 0.18; }
+    if (this.perform && !this.dead) rate = this.perform(q, handRate) || rate;
     this.watch(player, p, q); if (this.cover && this.cover.front && this.state !== 'attack') { q.jaw = Math.min(q.jaw, 0.2); q.headPitch = Math.min(q.headPitch, -0.1); } /* it only bares its teeth over the hand: a wide open jaw would come down on it */ const eyesOn = this.aggro && player && !this.dead && !this.holding && this.state !== 'eat', was = [p.headYaw, p.headPitch, p.headRoll], jaw = p.jaw;
     if (this.chipped && !this.dead) this.lockNeck(q, dt);
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) p[n] = lerp(p[n], q[n], k(this.loose && /^head/.test(n) && this.state !== 'eat' ? 0.035 : n === 'jaw' && this.build.out ? Math.max(rate, 0.25) : rate));
@@ -763,7 +766,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   // Where the hand of an arm that isn't busy goes, in the space of the torso. Loose, it hangs straight down from its shoulder, whichever way the body leans,
   // and swings like a weight when it walks. A hand that reaches or holds goes exactly where it's wanted.
   hang(s, k, to, body) {
-    const a = this.attack; if (!this.build.out || this.reaching === s || this.cover?.side === s || this.calling > 0 || (this.state === 'attack' && a && a.side === s && a.kind !== 'kick' && a.kind !== 'stomp') || (this.holding && this.holding.side === s)) return to;
+    const a = this.attack; if (!this.build.out || this.reaching === s || this.cover?.side === s || this.calling > 0 || this.hands?.[s] || (this.state === 'attack' && a && a.side === s && a.kind !== 'kick' && a.kind !== 'stomp') || (this.holding && this.holding.side === s)) return to;
     if (this.loose && this.injured[s] <= 0) {
       const z = this.loose[s] - 0.15 - 1.3 * this.loose.ready, long = (this.build.long || 5.5) - 0.1 * Math.max(0, -z) - 0.3 * this.loose.ready, at = body.out(V(k * this.build.BODY.shoulder, this.build.BODY.spine - this.build.BODY.shoulderDrop, 0)).add(V(k * 0.25, -Math.sqrt(long * long - z * z), z));
       at.copy(body.in(at)); at.x *= k; return at;

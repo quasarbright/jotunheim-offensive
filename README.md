@@ -3,7 +3,7 @@
 A browser game about swinging through a walled town on a grappling hook and cutting down ice giants. Its movement is
 inspired by Roark's RAoTFG.
 
-Play it at https://quasarbright.github.io/jotunheim-offensive/ on a computer or a phone.
+Play it at https://quasarbright.github.io/midgard-offensive/ on a computer or a phone.
 
 To run it yourself, serve this folder:
 

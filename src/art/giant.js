@@ -73,8 +73,8 @@ function frost(skin, look, rand, bare) {
 const NONE = V(1e-4, 1e-4, 1e-4);
 const cache = []; // the three giants and the three warriors, built once
 // The new look's giants (norse.js) on the same bones.
-export function buildNorse(i) {
-  const look = norseLook(i), j = solvePose(bindPose(BUILDS.kinds[i])), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead });
+export function buildNorse(i, more = null) { // more(skin, j, look): whatever else he wears that bends with him
+  const look = norseLook(i), j = solvePose(bindPose(BUILDS.kinds[i])), skin = new Skin(BONES.map((q) => q[0])), at = (v) => j.pelvis.clone().add(v); norseGiant({ skin, j, look, spotColor, SPIN: inHead }); more?.(skin, j, look);
   return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: at(V(0, 4.62, 0.11)), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, ...(i < LOOKS.length && { guard: helmet(look, look.seed, look.top), armor: armor(look.whole ? { ...look, arm: 0.56, fist: 0.53, leg: 0.64 } : look, j, look.seed), open: { hair: norseHair(look), eyes: bareEyes(look, spotColor) } }), jaw: norseJaw(look), eyes: norseEyes(look, spotColor) };
 }
 // The warriors take a while to carve, so it's done a few milliseconds a frame from the moment the page opens. One that's needed sooner is finished on the spot.
@@ -270,7 +270,7 @@ export class GiantArt {
     H.compose(at, q, size); // a little tighter as it squeezes, so your head and your boots both stick out
     const w0 = this.bind['wrist' + s], step = new THREE.Matrix4(), turn = new THREE.Quaternion(), aim = (a, spread) => m.d.clone().multiplyScalar(Math.cos(a)).addScaledVector(palm0, Math.sin(a)).addScaledVector(row0, spread).normalize();
     for (let i = 0; i < 4; i++) {
-      const A = `digit${s}${i}a`, B = `digit${s}${i}b`, thumb = i === 3, shut = held ? (1 - f.loose) * (1 - 0.32 * (this.force || 0) * (0.7 + 0.3 * Math.sin(now * 31 + i))) * smooth((f.shut - 0.03 - (thumb ? 3 : i) * 0.055) / 0.11) : clamp01(f.grip * 1.75 - (thumb ? 0.75 : i * 0.25)), a0 = dir(this.bind[B].clone().sub(this.bind[A])), b0 = dir(this.bind[B + 'End'].clone().sub(this.bind[B])), sp = (1 - i) * (0.06 + 0.3 * f.open);
+      const A = `digit${s}${i}a`, B = `digit${s}${i}b`, thumb = i === 3, shut = held ? (1 - f.loose) * (1 - 0.32 * (this.force || 0) * (0.7 + 0.3 * Math.sin(now * 31 + i))) * smooth((f.shut - 0.03 - (thumb ? 3 : i) * 0.055) / 0.11) : Math.max(clamp01(f.grip * 1.75 - (thumb ? 0.75 : i * 0.25)), t.fists?.[s] || 0), a0 = dir(this.bind[B].clone().sub(this.bind[A])), b0 = dir(this.bind[B + 'End'].clone().sub(this.bind[B])), sp = (1 - i) * (0.06 + 0.3 * f.open);
       const c = lerp(lerp(f.curl, -0.22, f.open), 1.25, shut), e = lerp(lerp(f.curl * 1.9, 0.25, f.open), 2.75, shut);
       const a1 = thumb ? dir(aim(lerp(0.5, 1.45, shut), lerp(lerp(0.9, 1.7, f.open), 0.12, shut))) : aim(c, sp), b1 = thumb ? dir(aim(lerp(0.6, 0.55, shut), lerp(lerp(0.5, 1.3, f.open), 0.05, shut))) : aim(e, sp * 0.7);
       const M = this.body.bones[A].matrix.copy(H).multiply(step.compose(this.bind[A].clone().sub(w0), turn.setFromUnitVectors(a0, a1), one)), mid = this.bind[A].clone().sub(w0).add(this.bind[B].clone().sub(this.bind[A]).applyQuaternion(turn));

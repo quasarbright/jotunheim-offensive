@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
+import { killName } from '../src/hud.js';
+import { RANK } from '../src/config.js';
 import { V, city, input } from './help.js';
 
 const quiet = (t) => { t.tryAttack = () => false; t.roam = () => {}; return t; };
@@ -41,4 +43,9 @@ test('In a run he comes late, now and then, and never together with another youâ
   assert.ok(!run(null, 17).seen.some((l) => l !== 'ice')); for (const kills of [18, 45, 110]) { const { met, seen } = run(null, kills); if (met.stone) for (const k in met) assert.ok(k === 'stone' || met[k] > met.stone || met.stone - met[k] >= 11.9, `${k} ${JSON.stringify(met)}`); if (process.env.SAY) console.log(kills, seen.join(' '), met); }
   const g = new Game(city, { giants: false, seed: 1 }), deal = (kills, n) => { g.kills = kills; let c = 0; for (let i = 0; i < n; i++) if (g.stoneNext()) c++; return c; }; g.newAt = -99; g.time = 50; assert.equal(deal(17, 100), 0); const few = deal(18, 200); assert.ok(few >= 14 && few <= 19, `${few}`); assert.ok(deal(100, 200) > few);
   for (const [m, look] of [['mountain', 'crag'], ['runestone', 'slab']]) { const l = run(m).seen; assert.equal(l[0], look); assert.ok(l.every((k, i) => i % 2 || k === look), `${l}`); }
+});
+// Mike, 2027-01-01: "we could do rocked and then heartbroken for like a higher score one or something". Over every other name for him, Friendly Fire too.
+test('Killing him is Rocked, or Heartbroken when it pays what Pulverized needs', () => {
+  const kill = (streak, how = null) => { const g = new Game(city, { giants: false, seed: 1 }), t = g.addStone(V(0, 0, 60), 0); g.streak = streak; g.streakLeft = 5; t.returned = how; g.killGiant(t, 30, 0); const k = g.events.find((e) => e.type === 'kill'); return { k, name: killName({ ...k, times: 1 }), top: killName({ ...g.topKill, times: 1 }) }; };
+  for (const how of [null, 'friend', 'home']) { const low = kill(0, how), high = kill(30, how); assert.ok(low.k.points < RANK.pulverized && high.k.points >= RANK.pulverized); assert.deepEqual([low.name, low.top, high.name, high.top], ['Rocked', 'Rocked', 'Heartbroken', 'Heartbroken'], how); assert.equal(high.k.rank, 'pulverized', 'and he still goes to pieces as Pulverized does'); }
 });

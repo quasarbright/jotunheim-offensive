@@ -11,6 +11,8 @@ import { SmallSun, SmallQueen } from './coven.js';
 import { Wolf } from './wolf.js';
 import { Valkyrie } from './valkyrie.js';
 import { BigWitch } from './bigwitch.js';
+import { Stone } from './stone.js';
+import { Drummer } from './drummer.js';
 import { asked } from './record.js';
 import { buildCity } from './city.js';
 import { TICK } from './config.js';
@@ -22,7 +24,7 @@ const LASTS = 1000; // steps the hole a giant climbs out of stays
 const [UNDEF, NULL, NO, YES, NUM, ZERO, INF, LOW, NAN, TEXT, VEC, QUAT, LIST, THING, SAME, PLACE, MAP, SET] = Array(K).keys();
 // What is never written: the town, what follows from the rest, and what's only passing through.
 const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal'], Trees: ['city', 'world', 'were'] };
-SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.SmallSun = SKIP.SmallQueen = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch, SmallSun, SmallQueen }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.SmallSun = SKIP.SmallQueen = SKIP.Stone = SKIP.Drummer = SKIP.Giant; export const CAST = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch, SmallSun, SmallQueen, Stone, Drummer }; /* every enemy there is: one that isn't in here breaks every replay he's in (test/clips.test.js) */ const KINDS = CAST, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
 
 // Everything in the town that never changes, in a fixed order, so a step can point at a wall or a street corner by number.
 const places = new WeakMap();
@@ -45,7 +47,7 @@ export class Film {
   // `shot` is how the camera stood (shots.js).
   // Steps from `hold` on stay longer than the rest, up to `LONGEST` seconds.
   keep(game, more, numbers = null, shot = null) {
-    for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, speed: Math.round(e.speed), rank: e.rank, times: e.times || 1, ...(e.bonuses?.friendly ? { friendly: true } : {}), ...(e.bonuses?.oop ? { oop: true } : {}) }); else if (e.type === 'dead') this.note({ what: 'dead', how: e.how }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
+    for (const e of more.events || []) if (e.type === 'kill') this.note({ what: 'kill', points: e.points, speed: Math.round(e.speed), rank: e.rank, times: e.times || 1, ...(e.called ? { called: e.called } : {}), ...(e.bonuses?.friendly ? { friendly: true } : {}), ...(e.bonuses?.oop ? { oop: true } : {}) }); else if (e.type === 'dead') this.note({ what: 'dead', how: e.how }); else if (e.type === 'burrow' && !e.dig) this.note({ what: 'hole', id: e.giant.id, at: e.giant.pos.toArray(), yaw: e.giant.yaw });
     let r = this.reels[this.reels.length - 1]; if (!r || r.ends.length === STEPS) { r = this.fresh(); this.reels.push(r); }
     this.frame = (this.frame || 0) + 1; this.seen = new Set(); this.ki = this.ni = 0; if (this.steps % 25 === 0 && (this.k.length < 200000)) this.room();
     this.write(game); this.write(game.player); this.write(game.giants); this.write(game.trees); this.write(more); this.write(!r.ends.length && game.trees.cut.length ? game.world.convexes.filter((c) => !this.places.at.has(c)) : null);
@@ -94,7 +96,7 @@ function grown(a, need, size, i) { size[i] = Math.ceil(need * 1.5); const b = ne
 let spare = null;
 // Puts a step of a clip back into a game that only gets looked at: the rules never run in it.
 export class Projector {
-  constructor(city, clip) { this.city = city; this.clip = clip; this.places = placesOf(city); this.same = clip.town === this.places.mark; this.things = new Map(); this.at = -1; this.game = Object.assign(Object.create(Game.prototype), { city, world: city.world, events: [], rand: rng(1) }); if (!clip.ours) { const now = new Game(spare ||= buildCity()); for (const k of Object.keys(now)) if (!(k in this.game)) this.game[k] = now[k]; } }
+  constructor(city, clip) { this.city = city; this.clip = clip; this.places = placesOf(city); this.same = clip.town === this.places.mark; this.things = new Map(); this.at = -1; this.shapes = Object.fromEntries(Object.entries(clip.shapes).map(([i, s]) => [i, (!s.kind && s.keys.includes('stone') && s.keys.includes('pose') ? { ...s, kind: 'Stone', drop: SKIP.Giant } : s)])); /* clips kept on 2027-01-01, before he was in CAST, have him as nobody, with the town inside him */ this.game = Object.assign(Object.create(Game.prototype), { city, world: city.world, events: [], rand: rng(1) }); if (!clip.ours) { const now = new Game(spare ||= buildCity()); for (const k of Object.keys(now)) if (!(k in this.game)) this.game[k] = now[k]; } }
   // Shows step `i`. Going on by one keeps what it was before, so the picture can be drawn in between.
   show(i, exact = false) {
     const s = this.clip.steps[i], on = i === this.at + 1 && this.at >= 0; this.k = s.kinds; this.n = exact && s.exact || s.nums; this.ki = this.ni = 0; this.on = on; this.at = i; const g = this.game;
@@ -114,9 +116,9 @@ export class Projector {
     if (k === LIST) { if (!Array.isArray(o)) this.things.set(id, o = []); for (let i = 0; i < many; i++) o[i] = this.read(); o.length = many; return o; }
     if (k === MAP) { this.things.set(id, o = new Map()); for (let i = 0; i < many; i++) { const a = this.read(); o.set(a, this.read()); } return o; }
     if (k === SET) { this.things.set(id, o = new Set()); for (let i = 0; i < many; i++) o.add(this.read()); return o; }
-    const s = this.clip.shapes[many]; if (this.root) { o = this.root; this.root = null; this.things.set(id, o); } else if (!o) this.things.set(id, o = s.kind ? blank(s.kind, this.city) : {});
+    const s = this.shapes[many]; if (this.root) { o = this.root; this.root = null; this.things.set(id, o); } else if (!o) this.things.set(id, o = s.kind ? blank(s.kind, this.city) : {});
     if (!s.kind) for (const key in o) if (!s.keys.includes(key)) delete o[key];
-    for (const key of s.keys) o[key] = this.read(); return o;
+    for (const key of s.keys) { const v = this.read(); if (!s.drop?.includes(key)) o[key] = v; } return o;
   }
 }
 // A real game from an exact step (the first of any reel), to play on from with the same keys. It goes the way it went, to the last digit.
@@ -146,6 +148,7 @@ function blank(kind, city) {
   if (kind === 'Wolf') return new Wolf(city, V(), 0, () => 0.5);
   if (kind === 'Valkyrie') return new Valkyrie(city, V(0, 30, 0), 0, () => 0.5);
   if (kind === 'BigWitch') return new BigWitch(city, V(0, 30, 0), 0, () => 0.5);
+  if (kind === 'Stone' || kind === 'Drummer') return new KINDS[kind](city, V(0, -99, 0), 0, () => 0.5);
   if (kind === 'Giant') return new Giant(city, V(0, -99, 0), 0, () => (made = (made + 0.37) % 1));
   if (kind === 'Trees') return Object.assign(Object.create(Trees.prototype), { city, world: city.world, cut: [], passed: null, were: new Map(), shook: new Map() }); return Object.create(KINDS[kind].prototype);
 }
