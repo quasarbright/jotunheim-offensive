@@ -269,7 +269,7 @@ export class Sound {
   // Notes she had still to play, when she's cut or dies: they stop there.
   silence(giant) { this.casting = (this.casting || []).filter((c) => { if (giant && c.giant !== giant) return true; c.at.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); return false; }); }
   // Whatever is being gathered drops away for a moment, so the "ting" that says parry stands alone.
-  dip() { const now = this.ctx.currentTime; for (const c of this.casting || []) { c.loud ??= c.at.gain.value; c.at.gain.setTargetAtTime(0.12 * c.loud, now, 0.01); c.at.gain.setTargetAtTime(c.loud, now + 0.3, 0.08); } }
+  makeWay() { const now = this.ctx.currentTime; for (const c of this.casting || []) { c.loud ??= c.at.gain.value; c.at.gain.setTargetAtTime(0.12 * c.loud, now, 0.01); c.at.gain.setTargetAtTime(c.loud, now + 0.3, 0.08); } }
   casts(giant, at) { (this.casting ||= []).push({ giant, at }); if (this.casting.length > 12) this.casting.shift(); return at; }
   // Ice gathering for a spell: a chord that swells, chimes over it, and two cracks. `time`: how long it takes (s). `strum`: how far apart the notes of a chord start (s), from the low one up. `after`: when it begins.
   gathering(at, r, { time = HEX.gather, strum = 0, after = 0 } = {}) {
@@ -403,7 +403,7 @@ export class Sound {
       case 'raised': if (e.nth) { this.clip('icesmash', { gain: 0.8, rate: 0.6 * r, at: 0.08 * e.nth, into: this.place(e.point, player, 1.3, 260) }); break; } else { const at = this.place(e.point, player, 1.6, 340); this.clip('icesmash', { gain: 1.1, rate: 0.7 * r, into: at }); this.tone({ from: 120, to: 36, time: 0.5, gain: 0.9, into: at }); [587, 880, 1175].forEach((f, i) => this.glass(f, 1.1, 0.13, 0.03 * i, at)); break; }
       case 'throw': this.flung(this.place(e.point, player, 1.3, 220), r); break;
       case 'seek': { const k = e.k, at = this.place(e.point, player, 1.2, 160); this.glass(760 + 640 * k ** 1.5, 0.22 - 0.08 * k, 0.12 + 0.24 * k, 0, at); this.puff({ from: 1600 + 1800 * k, to: 2600 + 2600 * k, time: 0.14, gain: 0.15 + 0.55 * k * k, q: 1.2, attack: 0.05, into: at }); break; }
-      case 'parryready': this.dip(); [2637, 3951].forEach((f, i) => { this.tone({ from: f, time: 0.16, gain: 0.34 - 0.1 * i, at: 0.028 * i }); this.tone({ from: f * 2.76, time: 0.05, gain: 0.1, at: 0.028 * i }); }); break; // the twinkle on her ice: a tiny bright "ting", close by, since it's about your timing
+      case 'parryready': this.makeWay(); [2637, 3951].forEach((f, i) => { this.tone({ from: f, time: 0.16, gain: 0.34 - 0.1 * i, at: 0.028 * i }); this.tone({ from: f * 2.76, time: 0.05, gain: 0.1, at: 0.028 * i }); }); break; // the twinkle on her ice: a tiny bright "ting", close by, since it's about your timing
       case 'parry': this.supercharge(); if (e.beam) { // her ring on top, and low under it his beam caught on steel, with a hum that bends up as it turns round, and out it goes again (beamback)
         this.clip('icesmash', { gain: 0.45, rate: 0.95 * r }); this.clip('zap', { gain: 0.5, rate: 0.75 * r }); this.tone({ from: 120, to: 38, time: 0.4, gain: 0.9 }); this.tone({ from: 160 * r, to: 1250 * r, time: 0.2, gain: 0.14, type: 'sawtooth' }); break; }
         this.clip('icesmash', { gain: 0.5, rate: 1.25 * r }); this.tone({ from: 150, to: 45, time: 0.35, gain: 0.8 }); this.puff({ from: 900, to: 4800, time: 0.7, gain: 0.45, q: 0.8, at: 0.4, attack: 0.05 }); break;
