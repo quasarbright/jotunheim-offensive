@@ -2,14 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input, has } from './help.js';
-import { BigWitch } from '../src/bigwitch.js';
+import { BigWitch, LOOKS } from '../src/bigwitch.js';
+import { BigHexArt } from '../src/art/bighex.js';
 import { GRAND, SCORE, TICK } from '../src/config.js';
-import { dir, rng } from '../src/math.js';
+import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
-const FAR = V(0, 1.03, 175), LIES = V(2, 0, 118), AT = V(0, 5, 104);
+const FAR = V(0, 1.03, 175), LIES = V(2, 0, 118), AT = V(0, 11, 104);
 const met = (dead = true, pos = FAR) => { const g = fresh(pos.clone()), t = g.addBigWitch(AT.clone()); t.here = 1; t.next('wait', 99); g.events.length = 0; if (dead) { g.graves.push({ at: LIES.clone(), yaw: 0, kind: 1, warrior: true, left: 60, up: false }); t.grave = g.graves[0]; t.next('raise', GRAND.raise); } return { g, t, p: g.player }; };
-const play = ({ g, p }, n, at, slash = () => false) => { const log = []; for (let i = 0; i < n; i++) { const q = typeof at === 'function' ? at(i) : at; p.pos.copy(q); p.prevPos.copy(q); p.vel.set(0, 0, 0); if (slash(i)) { p.primed = false; p.slash = 0.05; p.cutHands = [true, false]; } g.hearts = 3; g.tick(input(p, { look: dir(AT.clone().setY(17).sub(q)) })); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return log; };
+const play = ({ g, p }, n, at, slash = () => false) => { const log = []; for (let i = 0; i < n; i++) { const q = typeof at === 'function' ? at(i) : at; p.pos.copy(q); p.prevPos.copy(q); p.vel.set(0, 0, 0); if (slash(i)) { p.primed = false; p.slash = 0.05; p.cutHands = [true, false]; } g.hearts = 3; g.tick(input(p, { look: dir(AT.clone().setY(23).sub(q)) })); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return log; };
 const by = (t, turn, far = 1.6) => { const n = t.point('neckSpot'), a = t.throat; return V(a.x + Math.sin(turn) * far, n.y + 0.2, a.z + Math.cos(turn) * far); };
 
 test('Left alone she raises one of the dead, bare of armor and coming for you, and he can’t get up twice', () => {
@@ -76,4 +77,20 @@ test('Her head comes off and all she raised fall, for one bonus each and no kill
 });
 test('One she raised that holds you lets go when she dies', () => {
   const m = met(), { g, t, p } = m; play(m, Math.ceil(GRAND.raise / TICK) + 5, FAR); const o = g.giants.find((q) => q.by === t); o.holding = 'L'; p.grabbed = { giant: o, side: 'L' }; g.killGiant(t, 30, 0); for (let i = 0; i < 90; i++) g.tick(input(p)); assert.ok(o.dead); assert.equal(p.grabbed, null);
+});
+
+// --- her three looks -----------------------------------------------------------------------------
+const art = (t) => Object.assign(new BigHexArt(new THREE.Scene(), t.guise), { eye: V(0, 20, 140) });
+test('She looks different each time she comes, and all three looks come up before one is repeated', () => {
+  const g = fresh(FAR.clone()), seen = Array.from({ length: 6 }, () => g.addBigWitch(AT.clone()).guise); assert.deepEqual([...seen.slice(0, 3)].sort(), [...LOOKS].sort()); assert.deepEqual(seen.slice(3), seen.slice(0, 3));
+});
+test('In every look her neck and hands are drawn where the rules have them, at rest, chanting and clawing', () => {
+  for (const guise of LOOKS) for (const how of ['rest', 'raise', 'claw']) {
+    const g = fresh(FAR.clone()), t = g.addBigWitch(AT.clone(), guise), a = art(t); t.here = 1; t.next('wait', 99); if (how === 'raise') { g.graves.push({ at: LIES.clone(), yaw: 0, kind: 1, warrior: true, left: 60, up: false }); t.grave = g.graves[0]; t.next('raise', GRAND.raise); }
+    for (let i = 0; i < 90; i++) { if (how === 'claw') { const q = by(t, 0, 4); g.player.pos.copy(q); g.player.vel.set(0, 0, 0); g.hearts = 3; } g.tick(input(g.player)); a.update(t, 1, TICK); }
+    assert.ok(a.out(a.j.neck).distanceTo(t.joints.neck) < 1, `${guise} ${how} neck`); for (const s of ['L', 'R']) assert.ok(a.out(a.j['wrist' + s]).distanceTo(t.joints['wrist' + s]) < 1.3, `${guise} ${how} ${s} ${a.out(a.j['wrist' + s]).distanceTo(t.joints['wrist' + s])}`);
+  }
+});
+test('In every look her head comes off with a clean neck, and her skirt stays with the body', () => {
+  for (const guise of LOOKS) { const g = fresh(FAR.clone()), t = g.addBigWitch(AT.clone(), guise), a = art(t); t.here = 1; t.shift(); a.update(t, 1, TICK); const { head, body, at } = a.halved(V(1, 0, 0)); head.geometry.computeBoundingBox(); body.geometry.computeBoundingBox(); assert.ok(body.geometry.boundingBox.min.y < at.y - 12 && head.geometry.boundingBox.max.y > at.y + 2, guise); const P = head.geometry.attributes.position; if (guise !== 'sun') assert.ok(head.geometry.boundingBox.min.y > at.y - 9, guise); assert.ok(P.count > 300); }
 });
