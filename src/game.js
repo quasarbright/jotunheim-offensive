@@ -13,7 +13,7 @@ import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
 import { Stone, clank, crackChest, punched } from './stone.js';
 import { Wolf } from './wolf.js';
-import { DRUM, Drummer } from './drummer.js';
+import { DRUM, Drummer, reach } from './drummer.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
 import { answers, meetsHand, parries, inTime, beamDue, spellDue, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
@@ -157,10 +157,15 @@ export class Game {
     for (let i = Math.min(near.length, 4 - this.giants.filter((t) => !t.dead).length); i > 0; i--) { const q = near.shift(), t = this.addGiant(V(q.x, 0, q.z), yaw(q), i % 2 === 0); if (t.warrior) this.dress(t); t.climbOut(); }
   }
   addDrummer(at, yaw = 0) { const t = new Drummer(this.city, at, yaw, this.rand); t.lure = this.player.pos; this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
-  // Who the drum protects right now: everybody near him but himself, flyers and witches too. They can still do anything to her. When he stops, for whatever reason, it's off everybody at once.
+  // Who the drum protects right now: everybody near him but himself, flyers and witches too, from when a wave off the drum has gone over them. `warding` is how much of one is black, and only all of it protects. They can still do anything to her. When he stops, for whatever reason, it's off everybody at once.
   shield() {
     for (const t of this.giants) if (t.fellOn) { t.fellOn = false; if (!t.dead) this.breakDrum(t, true); } // off his feet he fell on it
-    const d = this.giants.find((t) => t.beating), off = [], on = []; for (const t of this.giants) { const was = !!t.warded, now = !!d && !t.drummer && !t.dead && !t.buried && Math.hypot(t.pos.x - d.pos.x, t.pos.z - d.pos.z) < (was ? DRUM.far : DRUM.near); if (now === was) continue; t.warded = now; if (now) on.push(t); else if (!t.dead && !t.buried) off.push(t); }
+    const d = this.giants.find((t) => t.beating), from = d?.joints.drum, off = [], on = [];
+    for (const t of this.giants) {
+      const was = t.warding || 0, mid = d && !t.drummer && !t.dead && !t.buried && (t.joints?.chest || t.pos), far = mid ? mid.distanceTo(from) : Infinity; let now = 0;
+      if (was) { if (far < DRUM.far) now = Math.min(1, was + TICK / DRUM.covers); } else if (far < DRUM.near && d.pulses.some((a) => reach(a) >= far - 3 && reach(a - TICK) < far + 3)) { now = TICK / DRUM.covers; t.wardWay = dir(mid.clone().sub(from)); on.push(t); }
+      if (was && !now && !t.dead && !t.buried) off.push(t); if (now !== was) t.warding = now; t.warded = now >= 1;
+    }
     const close = (list) => list.reduce((a, t) => (!a || t.pos.distanceTo(this.player.pos) < a.pos.distanceTo(this.player.pos) ? t : a), null); if (on.length) this.emit('wardup', { giants: on, point: close(on).pos.clone().setY(6) }); if (off.length) this.emit('wardbreak', { giants: off, all: !d, point: close(off).pos.clone().setY(6) });
   }
   // A slash on somebody the drum protects rings off: nothing of his breaks, whatever it was going for, and he's stunned. Something sent back at him does the same. Mike: "I guess they just don't die even with a slash. But maybe they get stunned at least".
@@ -170,7 +175,7 @@ export class Game {
   }
   // The drum comes apart, and with it everything it did. He's an ordinary warrior from then on.
   breakDrum(t, more = false) {
-    if (!t.drum) return; const p = this.player, point = t.point('drum'), points = this.payCut(point, t); if (this.swing) this.swing.hit = true; for (const w of this.passes) if (w.t === t && w.part === 'drum') w.used = true; if (!t.breakDrum()) return; p.earnRunes(); this.emit('drumbreak', { more, points, giant: t, point, dir: dir(p.vel) });
+    if (!t.drum) return; const p = this.player, point = t.point('drum'), points = this.payCut(point, t, SCORE.tempo); if (this.swing) this.swing.hit = true; for (const w of this.passes) if (w.t === t && w.part === 'drum') w.used = true; if (!t.breakDrum()) return; p.earnRunes(); this.emit('drumbreak', { more, points, giant: t, point, dir: dir(p.vel) });
   }
   addValkyrie(at) { const p = this.player.pos, t = new Valkyrie(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // The big witches, as different from each other as can be. Whoever was raised never counts toward how many there can be, of any kind. Mike: "Resurrection should not care about limits at all". `?meet=bigwitch` brings her at once, with a few of the dead about.
@@ -433,8 +438,8 @@ export class Game {
     return false;
   }
   // A cut pays the same bonuses for how she got there as a kill, at a small share and without the streak, also on a part that grew back.
-  payCut(at, t) {
-    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, move, stunt: s?.stunt, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t) }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10;
+  payCut(at, t, extra = 0) {
+    const s = this.swing, move = s && s.move, b = gradeKill({ speed: 0, move, stunt: s?.stunt, far: move ? this.shot(at) : 0, air: this.air, flown: this.flown, front: this.headOn(t) }).bonuses, points = Math.round((SCORE.cut + SCORE.share * Object.values(b).reduce((n, x) => n + x, 0)) / 10) * 10 + extra;
     this.score += points; return points;
   }
   // How far down the line of her dash this point is, in a straight line from where it started, or 0 when it wasn't aimed this way. Mike: "if the ray of the dash is really close and then it ends up being a strike with no dashes or any other stuff in between".
@@ -461,7 +466,7 @@ export class Game {
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : t.stone && rankOf(own * times) !== 'pulverized' ? 'shattered' /* stone doesn't melt */ : rankOf(own * times);
-    const called = t.stone ? own * times >= RANK.pulverized ? 'heartbroken' : 'rocked' : null; // his own names, over every other one. Mike: "we could do rocked and then heartbroken for like a higher score one"
+    const called = t.stone ? own * times >= RANK.pulverized ? 'heartbroken' : 'rocked' : t.drum ? 'beat' : null; // their own names, over every other one. Mike on the drummer: "He could just be beat no matter what". Mike: "we could do rocked and then heartbroken for like a higher score one"
     if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, called, times, friendly: t.returned === 'friend', oop }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t);
     const drum = t.drum ? t.point('drum') : undefined; if (drum) t.drum = false; this.heal(); t.kill(); t.rank = rank; bury(this, t); if ((t.aloft || t.beast || t.grand) && this.player.hooks[0].giant === t) this.player.releaseHook(0); if (!more && !sent) this.shove(); // on to the next one

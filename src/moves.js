@@ -72,7 +72,7 @@ const rider = (g, off, wait = 0.2) => { const t = g.aimAt = g.addValkyrie(g.play
 // Meets her spear, then goes in for the kill while she reels.
 const finishes = (g) => { const t = g.aimAt, p = g.player; g.sent ||= meets(g); if (!g.sent) return keys(up(g)); const n = g.held = (g.held || 0) + 1, to = t.point('body', p.pos).sub(p.pos), d = to.length(), k = n - 18; if (t.dead) return keys(g.went || up(g)); g.went = dir(to.clone()); return keys(g.went, { y: 1, taps: k === 0 || k === 4 ? ['w'] : k === 2 ? ['W'] : [], slash: n < 5 || n > 17 && (d > 3.2 + p.speed * 0.03 || k < 16) }); };
 // The war drummer, beating already unless `act` says something else. `quiet` is somebody who only stands there.
-const quiet = (t) => { t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = t.roam = () => {}; t.coverNeck = () => {}; return t; }, drummer = (g, at, yaw, act = 'drum') => { const t = g.aimAt = g.addDrummer(at, yaw); t.begin(act); t.roam = () => {}; if (act === 'drum') { t.front = 1; t.fists = { L: 1, R: 1 }; } g.events.length = 0; return t; };
+const quiet = (t) => { t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = t.roam = () => {}; t.coverNeck = () => {}; return t; }, drummer = (g, at, yaw, act = 'drum') => { const t = g.aimAt = g.addDrummer(at, yaw); t.begin(act); t.roam = () => {}; if (act === 'drum') { t.acted = 0.84; t.front = 1; t.fists = { L: 1, R: 1 }; } g.events.length = 0; return t; };
 const watch = (g, c, pos = V(-9, 1.03, 31)) => hero(g, c, pos, dir(V(0, 8, 4).sub(pos)));
 const RUN = { speed: 25, at: [[3.4, 164], [-3.4, 137], [3.4, 110], [-3.4, 83], [3.4, 56]] };
 const rest = () => keys(NORTH, { follow: false });

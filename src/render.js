@@ -10,8 +10,8 @@ import { GiantArt } from './art/giant.js';
 import { ROCK, StoneArt } from './art/stone.js';
 import { StarerArt, Stare, Blast, Flare } from './art/starer.js';
 import { DrummerArt } from './art/drummer.js';
-import { Ward } from './art/ward.js';
-import { DRUM } from './drummer.js';
+import { Ward, Wave } from './art/ward.js';
+import { DRUM, reach } from './drummer.js';
 import { HexArt, IceBlock } from './art/hex.js';
 import { WolfArt } from './art/wolf-art.js';
 import { RiderArt } from './art/rider.js';
@@ -133,10 +133,10 @@ export class View {
   // Jumps to another moment of a run, for a replay: what's lying about is worked out from how the giants stand. Tracks in the snow stay. `holes` are the ones giants climbed out of, as [giant, seconds since].
   moment(game, holes = []) {
     this.sweep(); for (const [t, a] of this.giants) if (!game.giants.includes(t) || a.rank || a.bitten && !t.chipped) { a.dispose(); this.giants.delete(t); }
-    for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.ward.on = +!!t.warded; a.halos.dim = 1 - a.ward.on; a.update(t, 1, 0); a.ward.update(t, 0); if (t.beast) { a.broken = t.dead && (WOLF.oneHit || t.deadFor > BEAST.lies); continue; } if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
+    for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.ward.on = t.warding || 0; a.halos.dim = 1 - a.ward.on; a.update(t, 1, 0); a.ward.update(t, 0); if (t.beast) { a.broken = t.dead && (WOLF.oneHit || t.deadFor > BEAST.lies); continue; } if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
     for (const b of this.burrows) b.dispose(); this.burrows = holes.map(([t, age]) => Object.assign(new Burrow(this.scene, t), { giant: game.giants.find((q) => q.id === t.id) || t, age })).filter((b) => b.stays || b.dispose());
   }
-  drawn(t) { const a = this.modeled(t); a.ward = new Ward(a.group, t.aloft || t.rides || t.beast ? 0 : 20); return a; }
+  drawn(t) { const a = this.modeled(t); a.ward = new Ward(a.group, t.aloft || t.beast ? 3 : t.rides ? 5 : 6.5); return a; }
   modeled(t) { return t.drummer ? new DrummerArt(this.scene, t.id) : t.grand ? Object.assign(new BigHexArt(this.scene, t.guise), { eye: this.camera.position }) : t.rides ? Object.assign(new RiderArt(this.scene), { eye: this.camera.position }) : t.beast ? new WolfArt(this.scene) : t.aloft ? Object.assign(t.magic ? new SisterArt(this.scene, t.guise) : new HexArt(this.scene), { eye: this.camera.position }) : t.perched ? new StarerArt(this.scene, t.id) : t.stone ? new StoneArt(this.scene, t.id, t.look) : new GiantArt(this.scene, t.kind ?? t.id, t.warrior); }
   // Every laser giant's light. Where the beam lands, the snow and ice fly.
   stares(game, alpha, dt) {
@@ -209,11 +209,16 @@ export class View {
     return e.type === 'frozen';
   }
   // The war drummer: his horn, his beat, whoever is protected by it, and the drum in pieces.
+  // The black waves on their way out from the drum. The first one is the strongest, and the ones after it are softer.
+  waves(game, alpha) {
+    const d = game.giants.find((t) => t.beating && t.pulses.length), all = d ? d.pulses : []; if (!d && !this.rolling) return; this.rolling ||= [new Wave(this.scene), new Wave(this.scene)];
+    this.rolling.forEach((w, i) => { if (!(i < all.length)) return w.hide(); const age = all[i] + alpha * TICK; w.show(d.joints.drum, reach(age), age / DRUM.out, d.beats - (all.length - 1 - i) === 1); });
+  }
   drumwork(e, game, sweep, cross, way, pair, art) {
     const w = this.wounds, p = game.player;
     if (e.type === 'horn') { w.ring(e.giant.pos.clone(), 14, 0.6); return true; }
     if (e.type === 'drumup' || e.type === 'wardup') return true;
-    if (e.type === 'beat') { w.ring(e.giant.pos.clone(), DRUM.near, 0.75, 0.55); w.snow(e.giant.pos.clone(), 8, 2); return true; } // as far as he protects them
+    if (e.type === 'beat') { w.snow(e.giant.pos.clone(), 8, 2); return true; } // the wave itself is in `waves`
     if (e.type === 'ward') { const back = dir(p.pos.clone().sub(e.point)); w.soot(e.point, 26, 8, e.sent ? V() : back.multiplyScalar(5)); w.slice(e.point, sweep, 1.5, cross, pair); if (art) { art.ward.chip(e.giant, e.point); } return true; }
     if (e.type === 'wardbreak') { const each = Math.max(5, Math.round(150 / e.giants.length)); for (const t of e.giants) { const on = t.capsules(); for (let i = 0; i < each; i++) { const c = on[(i * 7) % on.length], at = c.a.clone().lerp(c.b, Math.random()); w.soot(at, 1, 7, dir(at.clone().sub(t.pos).setY(0)).multiplyScalar(7), 0.5, c.r); } } return true; }
     if (e.type === 'drumbreak' || e.type === 'kill' && e.drum) { if (art?.breakDrum) { const at = e.type === 'kill' ? e.drum : e.point; w.burst(art.breakDrum(), at, way); w.soot(at, 20, 11, V(), 0.3, 1.2); w.ring(e.giant.pos.clone(), 16, 0.45); if (e.type === 'drumbreak') { w.slice(at, sweep, 4, cross, pair); art.roar(); } } return e.type === 'drumbreak'; }
@@ -397,7 +402,7 @@ export class View {
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     if (game.graves?.length || this.remains) (this.remains ||= new Remains(this.scene)).update(game, dt);
-    this.stares(game, alpha, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
+    this.waves(game, alpha); this.stares(game, alpha, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
     if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
