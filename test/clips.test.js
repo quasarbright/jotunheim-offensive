@@ -56,7 +56,7 @@ test('A paste with a few wrong letters is put right, and a worse one says where 
   assert.equal(checks(s), check);
 });
 test('A kept clip shows every step as it was, to under a millimeter, and stays small', async () => {
-  const { g, film } = play(5, 1700), clip = film.cut(0, film.steps), bytes = await press(clip, { value: 7 }), back = await open(bytes); assert.ok(bytes.length < 1.6e6, `${bytes.length} bytes`); /* a step takes 0.7 to 1.35 KB, by how many enemies are about, and any change to how she moves makes this another run */ assert.equal(back.about.value, 7); assert.equal(back.length, clip.length); assert.deepEqual(back.marks, clip.marks);
+  const { g, film } = play(5, 1700), clip = film.cut(0, film.steps), bytes = await press(clip, { value: 7 }), back = await open(bytes); assert.ok(bytes.length < 1.3e6, `${bytes.length} bytes`); assert.equal(back.about.value, 7); assert.equal(back.length, clip.length); assert.deepEqual(back.marks, clip.marks);
   const a = new Projector(film.city, clip), b = new Projector(film.city, back); for (let i = 0; i < clip.length; i++) { a.show(i); b.show(i); if (i % 97) continue; const [p, q] = [a.game, b.game]; assert.ok(p.player.pos.distanceTo(q.player.pos) < 1e-3); p.giants.forEach((t, k) => { assert.equal(t.state, q.giants[k].state); assert.ok(t.local.headTop.distanceTo(q.giants[k].local.headTop) < 5e-3); }); }
   assert.ok(b.game.player.pos.distanceTo(g.player.pos) < 1e-3); assert.equal(b.game.score, g.score);
 });

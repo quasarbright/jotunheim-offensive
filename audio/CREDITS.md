@@ -55,12 +55,6 @@ original, which isn't in this repo.
 | thunderroll.wav | Thunder big crack explosive close (the roll after it) | TRP | https://freesound.org/s/574412/ |
 | battlecry.wav | female warrior cheer (its first shout) | skyrae | https://opengameart.org/node/68590 |
 | snarl.wav | Dog Snarl Grunt Grumble (the snarl) | qubodup | https://opengameart.org/node/5407 |
-| axe1.wav | Axe chopping wood (one chop) | xkeril | https://freesound.org/s/753925/ |
-| axe2.wav | Axe chopping wood (another chop) | xkeril | https://freesound.org/s/753925/ |
-| wingflap.wav | Large Wings Flapping - Foley (three flaps) | tothrec2 | https://freesound.org/s/596541/ |
-| neigh.wav | Renill de cavall / Horse Neigh | Salsero_classic | https://freesound.org/s/826753/ |
-| grunt1.wav | grunt | Reitanna | https://freesound.org/s/242623/ |
-| grunt2.wav | grunt2 | Reitanna | https://freesound.org/s/242622/ |
 
 This one was recorded by the US National Park Service, so it's in the public domain:
 

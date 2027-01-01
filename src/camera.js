@@ -1,7 +1,7 @@
 // The chase camera: over the right shoulder, further back and wider the faster you go.
 import { V, UP, clamp, clamp01, lerp, lerpPerFrame, ratio, rightOf, dir, flat, THREE } from './math.js';
 import { TICK, CAMERA, SPEED, LIMIT } from './config.js';
-import { wallLean, steepRun } from './wallrun.js';
+import { wallLean } from './wallrun.js';
 import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConvex } from './world.js';
 
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
@@ -63,9 +63,9 @@ export class ChaseCamera {
     const side = this.world.raycast(V(pos.x, base.y, pos.z), right, 1.1, mask), want = side ? Math.max(0, 1.1 - side.dist) : 0;
     now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); base.addScaledVector(right, -Math.min(now.slide, 0.75));
     // On a wall run it moves to the open side and up a bit, so she isn't where you aim the jump. 
-    const w = player.wallRun && steepRun(player.wallRun) < 1 ? player.wallRun : player.skim && player.skim.kind === 'side' ? player.skim : null;
-    now.over = was.over.clone().lerp(w ? V(w.side * (w.heading.dot(look) < 0 ? -1 : 1) > 0 ? -ARM.open[0] - 0.55 + Math.min(now.slide, 0.55) : ARM.open[1], ARM.open[2], 0).multiplyScalar(w === player.wallRun ? 1 - steepRun(w) : 1) : V(), lerpPerFrame(0.1, dt)); base.addScaledVector(right, now.over.x).addScaledVector(UP, now.over.y);
-    const climbs = steepRun(player.wallRun), running = !!player.wallRun && !player.grabbed; now.rising = lerp(was.rising || 0, climbs, lerpPerFrame(0.12, dt)); // running up a wall it keeps up with her and stays back
+    const w = player.wallRun && player.wallRun.kind === 'side' ? player.wallRun : player.skim && player.skim.kind === 'side' ? player.skim : null;
+    now.over = was.over.clone().lerp(w ? V(w.side * (w.heading.dot(look) < 0 ? -1 : 1) > 0 ? -ARM.open[0] - 0.55 + Math.min(now.slide, 0.55) : ARM.open[1], ARM.open[2], 0) : V(), lerpPerFrame(0.1, dt)); base.addScaledVector(right, now.over.x).addScaledVector(UP, now.over.y);
+    const climbs = !!player.wallRun && player.wallRun.kind === 'up', running = !!player.wallRun && !player.grabbed; now.rising = lerp(was.rising || 0, climbs ? 1 : 0, lerpPerFrame(0.12, dt)); // running up a wall it keeps up with her and stays back
     if (running) { now.lag.y *= 1 - 0.85 * now.rising; const by = now.lag.dot(look); if (by > 0) now.lag.addScaledVector(look, -by); }
     const l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask, slim); // never through a wall
     now.held = lerp(was.held, wall ? Math.max(0, wall.dist - 0.2) / l : 1, lerpPerFrame(wall ? 0.3 : 0.06, dt)); now.lag.multiplyScalar(now.held);
