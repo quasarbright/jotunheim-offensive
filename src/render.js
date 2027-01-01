@@ -255,7 +255,7 @@ export class View {
   // Beli: his armor breaks in slabs as big as she is, his head comes off whole, and the air and the ice of his breath.
   kingly(e, game, sweep, cross, way, pair) {
     const w = this.wounds, t = e.giant, p = game.player, art = this.giants.get(t); if (!art) return false; const open = (n, over = 1) => art.art.crackOpen(n, (bits, at) => { w.shatter(bits, at, { out: 9 * over, lift: 8, spin: 3 * over }); w.snow(at, 24, 2.4); w.ring(at, 9, 0.5); });
-    if (e.type === 'plate') { w.slice(e.point, sweep, e.broken ? 3 : 2, cross, pair); const helm = e.part === 'helm', bits = helm ? ['helmF', 'helmB'] : [e.part]; if (!e.broken) { for (const n of bits) art.art.weaken(n); w.cut(e.point, way, { k: 0.8, chips: 26, chunks: 2, drops: 0, up: 3, speed: 12 }); w.bloom(e.point, 5, 1); return true; } for (const n of bits) open(n); if (helm) open('helm', 1.3); art.roar(); return true; }
+    if (e.type === 'plate') { w.slice(e.point, sweep, e.broken ? 3 : 2, cross, pair); const helm = e.part === 'helm', bits = helm ? ['helmF', 'helmB'] : [e.part]; if (!e.broken) { for (const n of bits) art.art.weaken(n); if (helm) { const q = art.art.plates.helm; q.flash = 1; q.hit = 0; } /* all of it lights up, down over his neck too: that's what stopped the blade */ w.cut(e.point, way, { k: 0.8, chips: 26, chunks: 2, drops: 0, up: 3, speed: 12 }); w.bloom(e.point, 5, 1); return true; } for (const n of bits) open(n); if (helm) open('helm', 1.3); art.roar(); return true; }
     if (e.type === 'armor') { open(e.part); art.roar(); return true; }
     if (e.type === 'inhale' || e.type === 'breathstop') return true; if (e.type === 'exhale') { w.bloom(e.point, 14, 1.4); w.ring(e.point, 12, 0.3); return true; }
     if (e.type === 'stun' && e.kind === 'breath') { for (let i = 0; i < 30; i++) w.ice.add(p.pos.clone(), V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(16).addScaledVector(p.vel, 0.6), { size: V(0.1, 0.22, 0.1), life: 0.9, color: i % 2 ? 0xeefcff : 0x9fdcf6, spin: 10 }); w.ring(p.pos.clone(), 6, 0.35); w.bloom(p.pos.clone(), 5, 0.8); return true; }
@@ -364,7 +364,7 @@ export class View {
   shades(game) {
     const list = this.shade ||= []; let n = 0;
     for (const t of game.giants) {
-      const a = t.attack; if (t.state !== 'attack' || !a || a.kind !== 'stomp' && !(t.king && a.kind === 'kick') || t.dead || t.swingTime > 0.44) continue; const wide = t.size || 1; const u = clamp01((t.t + 0.05) / Math.max(0.1, t.t + 0.62 - t.swingTime)), at = a.spot || t.out(a.aim);
+      const a = t.attack; if (t.state !== 'attack' || !a || a.kind !== 'stomp' && !(t.king && a.kind === 'kick') || t.dead || t.swingTime > (t.king ? 0.6 : 0.44)) continue; const wide = t.king ? 1.35 : 1; const u = clamp01((t.t + 0.05) / Math.max(0.1, t.t + 0.62 - t.swingTime)), at = a.spot || t.out(a.aim);
       const m = list[n] ||= this.scene.add(new THREE.Mesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1a3c, transparent: true, depthWrite: false }))).children.at(-1); n++;
       m.visible = true; m.position.set(at.x, DEEP + 0.06, at.z); m.scale.set((2.6 + 1.1 * u) * wide, 1, (3.2 + 1.3 * u) * wide); m.rotation.y = t.yaw; m.material.opacity = 0.12 + 0.68 * u * u; // it grows and darkens till it's the size of the foot
     }

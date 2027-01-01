@@ -499,7 +499,7 @@ export class Game {
       if (!p.safe && t.biting && t.faces(p.pos) && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.neckSpot.z ? t.king ? BELI.reach.low : GIANT.biteLow : t.king ? BELI.reach.mouth : REACH.mouth)) return this.die('eaten', t, 'bitten');
       if (t.king && breathed(this, t)) return;
       const s = t.stomping;
-      if (s && !p.safe && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < (t.king ? BELI.reach.foot : REACH.foot) && f.y < 1.6 * (t.size || 1) && p.canStun) { t.attack.killed = true; t.attack.hit = true; return this.die('stomped', t); } } // nobody gets up from under that
+      if (s && !p.safe && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < (t.king ? BELI.reach.foot : REACH.foot) && f.y < 1.6 * (t.size || 1) && p.canStun) { if (t.king) { t.attack.hit = true; return this.knock('stomp', t, flat(p.pos.clone().sub(t.pos))); } t.attack.killed = true; t.attack.hit = true; return this.die('stomped', t); } } // nobody gets up from under that
       const k = t.kicking;
       if (k && !p.safe && p.canStun) { const f = closestOnSegment(p.pos, t.joints['heel' + k], t.joints['toe' + k]); if (f.distanceTo(p.pos) < (t.king ? BELI.reach.kick : REACH.kick)) return this.knock('kick', t, flat(p.pos.clone().sub(t.pos)).addScaledVector(t.forward, 3)); }
       if (t.attack?.strike) { if (t.stone ? punched(this, t) : this.struck1(t)) return; this.bumpInto(t); continue; }
