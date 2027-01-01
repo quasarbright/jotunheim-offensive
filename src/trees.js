@@ -64,9 +64,9 @@ export class Trees {
   knocks(game) {
     for (const g of game.giants) {
       const now = g.capsules().map((c) => [c.a.clone(), c.b.clone().lerp(c.a, 0.5), c.b.clone()]), was = this.were.get(g); this.were.set(g, now);
-      if (!was || !(g.attack || g.dead || g.state === 'fall')) continue; const least = g.dead ? TREE.knock.fall : TREE.knock.hit;
+      if (!was || !(g.attack || g.dead || g.king || g.state === 'fall')) continue; const least = g.king && !g.dead ? TREE.knock.shake : g.dead ? TREE.knock.fall : TREE.knock.hit; // Beli walks right through them
       this.city.pines.forEach((c, i) => {
-        if (Math.abs(c.x - g.pos.x) > 18 || Math.abs(c.z - g.pos.z) > 18 || !this.standing(i)) return;
+        if (Math.abs(c.x - g.pos.x) > 18 * (g.size || 1) || Math.abs(c.z - g.pos.z) > 18 * (g.size || 1) || !this.standing(i)) return;
         for (const [k, part] of now.entries()) for (const [j, p] of part.entries()) {
           if (p.y > c.h * 0.8) continue; const v = flat(p.clone().sub(was[k][j])).divideScalar(TICK), to = V(c.x - p.x, 0, c.z - p.z);
           if (v.length() < TREE.knock.shake || to.length() > g.capsules()[k].r + trunkRadius(c.h) * (1 - p.y / c.h) + 0.35 || v.dot(to) < 0) continue;

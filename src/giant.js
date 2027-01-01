@@ -136,11 +136,11 @@ export class Giant {
     this.cos = Math.cos(this.yaw); this.sin = Math.sin(this.yaw);
     this.joints = {};
     for (const k in this.local) if (!/^(hinge|palm)/.test(k)) this.joints[k] = this.out(this.local[k]);
-    this.shape = this.parts.map(([bone, a, b, r]) => ({ bone, a: this.joints[a], b: this.joints[b], r }));
+    this.shape = this.pieces.map(([bone, a, b, r]) => ({ bone, a: this.joints[a], b: this.joints[b], r }));
   }
   // How big he is next to an ordinary giant, and half as wide as the room he needs. Everything he does with his body is worked out at an ordinary size, and `out` and `in` go between there and the world. Only Beli is bigger.
   get size() { return 1; }
-  get parts() { return PARTS; }
+  get pieces() { return PARTS; }
   get girth() { return 1.9; }
   get strides() { return 1; }
   get jaws() { return GIANT.biteWindup; }

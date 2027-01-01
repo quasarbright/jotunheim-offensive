@@ -42,7 +42,7 @@ export class Beli extends Giant {
   get build() { return BUILD; }
   set build(v) { /* always his own */ }
   get size() { return BELI.size; }
-  get parts() { return PARTS; }
+  get pieces() { return PARTS; }
   get girth() { return BELI.girth; }
   get strides() { return BELI.walk; }
   get jaws() { return BELI.jaws; }
@@ -82,12 +82,14 @@ export class Beli extends Giant {
   pull(at) { const B = BELI.breath, a = this.air; if (!a || a.stage !== 'in' || this.dead) return 0; const d = at.distanceTo(this.joints.mouth); return d > B.range ? 0 : B.pull * soft(a.t / 0.5) * lerp(1, 0.35, d / B.range); }
   // The cone of it: how far off the middle of it this is (m) against how wide it is there, or null where it hasn't got to.
   inBreath(at) { const a = this.air, B = BELI.breath; if (!a || a.stage !== 'out' || this.dead) return false; const to = at.clone().sub(this.joints.mouth), far = to.dot(a.way); return far > 0 && far < a.front && to.addScaledVector(a.way, -far).length() < B.wide[0] + B.wide[1] * far && !this.world.blocked(this.joints.mouth, at); }
+  // How fast he comes round after you with it (rad/s): quick while he fills his lungs, hardly at all in the last moment of it, and then the ice starts behind you and gathers speed.
+  get turning() { const a = this.air, B = BELI.breath, [fill, late, slow, top] = B.turns; return THREE.MathUtils.degToRad(a.stage === 'in' ? (a.t < B.in - B.sets ? fill : late) : lerp(slow, top, clamp01(a.t / B.out))); }
   tickBreath(player, others, dt) {
     const a = this.air, B = BELI.breath, here = player && !player.dead, m = this.joints.mouth; a.t += dt; this.speed = lerp(this.speed, 0, 0.1);
     if (here) { // his whole body comes round after you, and the breath with it: quicker while he fills his lungs than while he blows
-      const to = dir(player.pos.clone().sub(m)), rate = THREE.MathUtils.degToRad(a.stage === 'in' ? B.turns[0] : B.turns[1]) * dt, off = a.way.angleTo(to); if (off > 1e-4) a.way.lerp(to, Math.min(1, rate / off)).normalize(); // near enough to a turn at these angles
+      const to = dir(player.pos.clone().sub(m)), rate = this.turning * dt, off = a.way.angleTo(to); if (off > 1e-4) a.way.lerp(to, Math.min(1, rate / off)).normalize(); // near enough to a turn at these angles
       if (off > 3) a.way.add(V(0.01 * this.cos, 0, -0.01 * this.sin)).normalize(); // straight behind him, he has to pick a side
-      const yaw = Math.atan2(-a.way.x, -a.way.z), d = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), most = THREE.MathUtils.degToRad(a.stage === 'in' ? B.turns[0] : B.turns[1]) * dt; if (Math.hypot(a.way.x, a.way.z) > 0.2) this.yaw += clamp(d, -most, most);
+      const yaw = Math.atan2(-a.way.x, -a.way.z), d = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), most = this.turning * dt; if (Math.hypot(a.way.x, a.way.z) > 0.2) this.yaw += clamp(d, -most, most);
     }
     this.move(others, dt, true);
     if (a.stage === 'in' && a.t >= B.in) { a.stage = 'out'; a.t = 0; this.emit('exhale', { point: m.clone() }); }
