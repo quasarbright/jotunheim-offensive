@@ -1,6 +1,6 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, TURN } from './config.js';
+import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, CROWD, TURN, capOf, nextIn, wild } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
@@ -96,7 +96,7 @@ export class Game {
       for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > SPAWN.from + 40 * i && d(n) < SPAWN.from + 60 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }
       if (this.spawned) return;
     }
-    now.alive = this.most(now.alive); if (this.kills > 2) now.few = Math.max(now.few, 2); now.few = Math.min(now.few, now.alive);
+    const k = Math.min(wild(this.kills), CROWD.giants); now.alive = Math.round(this.most(now.alive) * k); now.wait /= k; now.few *= k; if (this.kills > 2) now.few = Math.max(now.few, 2); now.few = Math.min(now.few, now.alive);
     if (this.kills > this.killsSeen) { this.killsSeen = this.kills; if (alive < now.alive) this.spawnIn = Math.min(this.spawnIn, SPAWN.soon); }
     if (alive < now.few) this.spawnIn = Math.min(this.spawnIn, SPAWN.soon);
     const none = !this.giants.some((t) => !t.dead && !t.crippled); if (none) this.spawnIn = 0; // Mike: "an enemy should spawn in if there are no more enemies"
@@ -109,19 +109,20 @@ export class Game {
   }
   // Laser giants come up out of the snow like the others, at the foot of a wall they can climb: the town's or, about half the time, a house's. Where she's looking, if there's one there. Mike: "it doesn't really make sense for the laser guy to just come up through a roof. So maybe he should have to come out of the ground and then climb up".
   seat() {
-    const p = this.player.pos, up = this.giants.filter((t) => t.perched && !t.aloft && !t.grand && !t.dead && !t.crippled), most = STARE.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up.length >= most || (this.gazeIn -= TICK) > 0) return; this.gazeIn = 1;
-    const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, open = (list) => list.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < STARE.apart) && !this.crowded(footOf(s), 14)), walls = open(climbs(this.city)), roofs = walls.filter((s) => s.slope), wall = walls.filter((s) => !s.slope), free = roofs.length && (!wall.length || this.rand() < STARE.roof) ? roofs : wall; if (!free.length) return;
-    const seen = free.filter((s) => this.sees(footOf(s))), list = seen.length ? seen : free; this.addStarer(list[Math.floor(this.rand() * list.length)], true).rise(); this.gazeIn = STARE.every;
+    const p = this.player.pos, up = this.giants.filter((t) => t.perched && !t.aloft && !t.grand && !t.dead && !t.crippled), most = capOf(STARE, this.kills), apart = STARE.apart[most > 3 ? 1 : 0]; if (this.over || up.length >= most || (this.gazeIn -= TICK) > 0) return; this.gazeIn = 1;
+    const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, open = (list) => list.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < apart) && !this.crowded(footOf(s), 14)), walls = open(climbs(this.city)), roofs = walls.filter((s) => s.slope), wall = walls.filter((s) => !s.slope), free = roofs.length && (!wall.length || this.rand() < STARE.roof) ? roofs : wall; if (!free.length) return;
+    const seen = free.filter((s) => this.sees(footOf(s))), list = seen.length ? seen : free; this.addStarer(list[Math.floor(this.rand() * list.length)], true).rise(); this.gazeIn = nextIn(STARE, most);
   }
-  // A laser giant and a witch never go for you at the same moment: one wants you gone or hidden, the other wants you to stand and swing.
+  // Everybody who shoots or charges goes for you whenever they're ready, however many are at it already, only never two of them starting in the same moment: each has its own warning, and you can tell them apart. Mike: "I have multiple laser guys constantly on me, which is actually a really good thing". (Valkyries take turns with each other besides, in valkyrie.js.)
   takeTurns() {
-    const up = this.giants.filter((t) => t.perched && !t.dead), witches = up.filter((t) => t.aloft && !t.rides), rides = up.filter((t) => t.rides), riding = rides.some((t) => t.casting), eyes = up.filter((t) => !t.aloft && !t.grand), staring = eyes.some((t) => t.stage !== 'rest'), ice = up.filter((t) => t.grand && !t.magic.raises), icy = ice.some((t) => t.casting), casting = icy || witches.some((t) => t.casting);
-    for (const t of ice) t.heldOff = staring || riding || witches.some((w) => w.casting); for (const t of witches) t.heldOff = staring || riding || icy; for (const t of rides) t.heldOff = staring || casting || rides.some((o) => o !== t && o.casting); for (const t of eyes) t.heldOff = casting || riding || [...witches, ...rides, ...ice].some((w) => w.due > TURN);
+    { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; } // valkyries keep apart in the sky
+    const all = this.giants.filter((t) => t.perched && !t.dead), at = (t) => (t.aloft || t.grand ? t.casting : t.stage !== 'rest'); this.calm = Math.max(0, (this.calm || 0) - TICK); for (const t of all) { const on = at(t); if (on && !t.atIt) this.calm = TURN; t.atIt = on; }
+    this.turn = ((this.turn || 0) + 1) % Math.max(1, all.length); all.forEach((t, i) => { t.heldOff = this.calm > 0 || i !== this.turn; }); // only one of them may begin in any one step
   }
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
-    const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, meet = SMALL[this.meets], most = Math.max(meet ? 1 : 0, HEX.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = meet ? 5 : HEX.every; if (meet === 'dead' && !this.graves.length) this.layDead();
+    const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead && !t.raised).length, meet = SMALL[this.meets], most = Math.max(meet ? 1 : 0, capOf(HEX, this.kills)); if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = meet ? 5 : nextIn(HEX, most); if (meet === 'dead' && !this.graves.length) this.layDead();
     const who = meet || this.nextSister(), dead = who === 'dead' && wanted(this.graves.filter((g) => g.what !== 'grand'), 1)[0], p = this.player.pos; this.addWitch(dead ? COVEN.dead.beside(this.world, this.rand, dead.at, p) : Witch.spot(this.world, this.rand, p, this.look), who); // the one who raises the dead comes straight to them
   }
   // The three of them take turns, the one with the ice tracker first. The one who raises the dead is passed over while there's nobody to raise.
@@ -130,8 +131,8 @@ export class Game {
   addWitch(at, guise = 'star') { const p = this.player.pos, t = new COVEN[guise](this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); if (t.magic?.raises) t.graves = this.graves; this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
   // Wolves come trotting in from a street you aren't looking at.
   prowl() {
-    const up = this.giants.filter((t) => t.beast && !t.dead).length, most = Math.max(this.meets === 'wolf' ? 1 : 0, WOLF.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || (this.wolfIn -= TICK) > 0 || up >= most) return; this.wolfIn = 1; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > 70 && far(n) < 140 && !this.crowded(n, 12) && !this.sees(n)); if (!list.length) return;
-    const n = list[Math.floor(this.rand() * list.length)]; this.addWolf(V(n.x, 0, n.z)); this.wolfIn = WOLF.every;
+    const up = this.giants.filter((t) => t.beast && !t.dead).length, most = Math.max(this.meets === 'wolf' ? 1 : 0, WOLF.on ? capOf(WOLF, this.kills, false) : 0); if (this.over || (this.wolfIn -= TICK) > 0 || up >= most) return; this.wolfIn = 1; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > 70 && far(n) < 140 && !this.crowded(n, 12) && !this.sees(n)); if (!list.length) return;
+    const n = list[Math.floor(this.rand() * list.length)]; this.addWolf(V(n.x, 0, n.z)); this.wolfIn = nextIn(WOLF, most);
   }
   // `?meet=wolf` brings him already after you.
   addWolf(at, yaw = Math.atan2(at.x - this.player.pos.x, at.z - this.player.pos.z)) { const t = new Wolf(this.city, at, yaw, this.rand); t.lure = this.player.pos; if (this.meets === 'wolf') t.alert = 100; /* he howls and comes at once */ this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
@@ -143,21 +144,27 @@ export class Game {
   }
   // Valkyries come flying in from far off, where you're looking.
   muster() {
-    const up = this.giants.filter((t) => t.rides && !t.dead).length, most = Math.max(this.meets === 'valkyrie' ? 1 : 0, RIDE.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up >= most || (this.rideIn -= TICK) > 0) return; this.rideIn = this.meets === 'valkyrie' ? 5 : RIDE.every; this.addValkyrie(Valkyrie.spot(this.rand, this.player.pos, this.look));
+    this.drop(); const up = this.giants.filter((t) => t.rides && !t.dead && !t.raised && !t.dropped).length, most = Math.max(this.meets === 'valkyrie' ? 1 : 0, capOf(RIDE, this.kills)); if (this.over || up >= most || (this.rideIn -= TICK) > 0) return; this.rideIn = this.meets === 'valkyrie' ? 5 : nextIn(RIDE, most); this.addValkyrie(Valkyrie.spot(this.rand, this.player.pos, this.look));
+  }
+  // Now and then one comes without a horse: she drops out of the sky into a street ahead of you, so you see her over the roofs, and runs at you. She never counts as one of those who fly. Mike: "maybe we could just have some Valkyrie spawn in on the ground directly, but very rare. And that won't count against the flying Valkyrie spawn count".
+  drop() {
+    const F = RIDE.foot, meet = this.meets === 'valkyriefoot'; if (this.over || this.giants.some((t) => t.dropped && !t.dead) || (this.dropIn = (this.dropIn ?? (meet ? 2 : F.every / 2)) - (meet || this.kills >= F.from ? TICK : 0)) > 0) return; this.dropIn = 1; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > F.off[0] && far(n) < F.off[1] && !this.crowded(n, 9) && dir(V(n.x - p.x, 0, n.z - p.z)).dot(dir(flat(this.look || V(0, 0, -1)))) > 0.8); if (!list.length) return;
+    const n = list[Math.floor(this.rand() * list.length)], t = this.addValkyrie(V(n.x, Math.max(F.high, p.y + 12), n.z)); t.dropped = true; t.unseat(V()); t.vel.set(0, -F.falls, 0); t.thrown = false; t.dazed = F.lands; this.dropIn = meet ? 5 : F.every;
   }
   addValkyrie(at) { const p = this.player.pos, t = new Valkyrie(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
-  // The big witch, one at a time. `?meet=bigwitch` brings her at once, with a few of the dead about.
+  // The big witches, as different from each other as can be. Whoever was raised never counts toward how many there can be, of any kind. Mike: "Resurrection should not care about limits at all". `?meet=bigwitch` brings her at once, with a few of the dead about.
   summon() {
-    const up = this.giants.some((t) => t.grand && !t.dead), most = Math.max(this.grandMeet ? 1 : 0, GRAND.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up || !most || (this.grandIn -= TICK) > 0) return; this.grandIn = this.grandMeet ? 8 : GRAND.every; const p = this.player.pos;
+    const all = this.giants.filter((t) => t.grand && !t.dead), up = all.filter((t) => !t.raised).length, most = Math.max(this.grandMeet ? 1 : 0, capOf(GRAND, this.kills)); if (this.over || up >= most || (this.grandIn -= TICK) > 0) return; this.grandIn = this.grandMeet ? 8 : nextIn(GRAND, most); const p = this.player.pos;
     if (this.grandMeet && !this.graves.length) this.layDead();
-    this.addBigWitch(BigWitch.spot(this.world, this.rand, p, this.look));
+    let at = null; for (let i = 0; i < 6 && (!at || all.some((t) => Math.hypot(t.pos.x - at.x, t.pos.z - at.z) < GRAND.apart)); i++) at = BigWitch.spot(this.world, this.rand, p, this.look); this.addBigWitch(at);
   }
   // A few of the dead not far from you, for `?meet=`.
   layDead() { const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; const at = []; for (let i = 0; i < 3 && near.length; i++) { const list = near.filter((n) => at.every((o) => Math.hypot(n.x - o.x, n.z - o.z) < TETHER.close - 4)); if (!list.length) break; const n = list[Math.floor(this.rand() * list.length)]; near.splice(near.indexOf(n), 1); at.push(n); const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
   // `guise`: which of her looks. Left out, it's the next one round, from a different one each run.
   // `?meet=glacier`, `?meet=sun` and `?meet=queen` always bring that one.
   get grandMeet() { return !!MEETS[this.meets]; }
-  addBigWitch(at, guise = MEETS[this.meets]?.[0] || LOOKS[this.guises = ((this.guises ?? Math.floor(this.rand() * LOOKS.length)) + 1) % LOOKS.length]) { const p = this.player.pos, t = new BigWitch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand, this.graves, guise); this.giants.push(t); this.emit('spawn', { giant: t }); if (!t.magic.haunts) this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
+  nextLook() { const next = () => LOOKS[this.guises = ((this.guises ?? Math.floor(this.rand() * LOOKS.length)) + 1) % LOOKS.length], up = (k) => this.giants.filter((t) => t.grand && !t.dead && t.guise === k).length, least = Math.min(...LOOKS.map(up)); let k = next(); while (up(k) > least) k = next(); return k; }
+  addBigWitch(at, guise = MEETS[this.meets]?.[0] || this.nextLook()) { const p = this.player.pos, t = new BigWitch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand, this.graves, guise); this.giants.push(t); this.emit('spawn', { giant: t }); if (!t.magic.haunts) this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
   warriorNext() { if (this.meets === 'warrior') return true; /* `?meet=warrior` */ const share = SPAWN.warriors.filter(([k]) => k <= this.kills).pop()[1]; if ((this.warriorsDue += share) < 1) return false; this.warriorsDue -= 1; return true; }
   // The most that can be alive right now: few at first, and more the better you do, up to `limit`.
   most(limit = arrivals(this.time).alive) { return Math.min(limit, Math.max(this.kills + 1, SPAWN.most.filter(([t]) => t <= this.time).pop()[1], this.time > SPAWN.most.at(-1)[0] ? limit : 0)); }
@@ -398,9 +405,11 @@ export class Game {
     if (t.grand && !light && !from) bonuses.grand = SCORE.grand; if (t.magic?.raises && !light && !from) { const n = hers(this, t); if (n) { bonuses.risen = SCORE.risen * n; this.emit('unraise', { giant: t, n, point: t.point('chest') }); } }
     if (t.perched && !t.aloft && !t.grand && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; }
     if (!light && !from && !t.returned && (this.onWall || t.climbing && t.perched)) bonuses.offwall = SCORE.offwall;
+    // Mike: "a bonus for anti-air where you kill a flying enemy while you're standing on the ground or just standing on anything". Something sent back counts by where she stood when she hit it.
+    if (!light && !from && (t.rides ? t.mounted : t.aloft || t.grand) && (t.returned ? t.returned === 'home' && this.player.sentFrom : this.player.grounded)) bonuses.antiair = SCORE.antiair;
     const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;
     if (t.rides && !light && !from && !t.returned && this.time < t.openTill) bonuses.riposte = SCORE.riposte;
-    const gazed = (bonuses.oop || 0) + (bonuses.riposte || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.risen || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0), sent = !!t.returned;
+    const gazed = (bonuses.oop || 0) + (bonuses.riposte || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.risen || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0) + (bonuses.antiair || 0), sent = !!t.returned;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : rankOf(own * times);

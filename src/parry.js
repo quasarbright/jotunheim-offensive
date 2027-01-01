@@ -13,7 +13,7 @@ export const parries = (p) => p.attacking && p.slash <= PARRY.sweep;
 export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + PARRY.sweep * 0.85; };
 // What can be cut off him from afar. His head goes for his neck.
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft || t.beast ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
-const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });
+export const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });
 // Every part of every giant, by how far off her aim it is. The neck counts for the whole head, and as a little nearer than it is.
 function spots(game, far) {
   const p = game.player, { eye, look } = eyeOf(p), out = []; for (const t of game.giants) for (const part of partsOf(t)) {
@@ -38,7 +38,7 @@ export const spellDue = (t, p) => Witch.reaches(t.spell, p) - PARRY.window;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
 export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.shards?.length || t.tinged) soon = Math.min(soon, Math.max(0, shardDue(t, p))); else if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
-export function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); game.emit('parry', { giant: t, point, way, ...more }); }
+export function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); p.sentFrom = !!p.grounded; game.emit('parry', { giant: t, point, way, ...more }); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.
 export function checkBeams(game) {
   const p = game.player;
@@ -72,7 +72,7 @@ function burnsOthers(game, t) {
 // Whether her spell is near enough in time to be sent back. A slash then draws it onto the blades, and that's where it turns round.
 export const spellMet = (t, p) => spellDue(t, p) <= 0 || t.touches(p);
 // On its way in, it hits whoever is standing in it, and breaks. Mike: "you should also be able to make it hit an enemy and it should count like a supercharge attack".
-export function strayed(game, t) { const s = t.spell; for (const o of game.giants) { if (o === t) continue; const hit = struck(o, s.was, s.pos, game.player.pos, 0.5); if (!hit) continue; const way = dir(s.vel), point = s.pos.clone(); t.spell = null; game.emit('spellbreak', { giant: t, point }); if (o.grand) o.daze(way); else game.laserCut(o, hit.part, way); return true; } return false; }
+export function strayed(game, t) { const s = t.spell; for (const o of game.giants) { if (o === t || o.pos.distanceTo(s.pos) > 30) continue; const hit = struck(o, s.was, s.pos, game.player.pos, 0.5); if (!hit) continue; const way = dir(s.vel), point = s.pos.clone(); t.spell = null; game.emit('spellbreak', { giant: t, point }); if (o.grand) o.daze(way); else game.laserCut(o, hit.part, way); return true; } return false; }
 export function sendSpell(game, t) { delete t.spell.met; const p = game.player, point = t.spell.pos.clone(), to = chased(game), way = to ? dir(to.point.clone().sub(point)) : eyeOf(p).look.clone(); t.parry(way, to && { giant: to.giant, part: to.part }); paid(game, t, point, way); }
 // On its way out: it lands on who it's after, or on anybody it passes through. With nobody left to chase it flies straight on.
 export function flySpell(game, t) {

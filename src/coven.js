@@ -21,7 +21,7 @@ export class SmallSun extends Witch {
     if (this.stage === 'shine') { this.act = 'spread'; if (!p) { this.tinged = false; this.emit('shinestop', { point: this.point('chest') }); this.next('wait', HEX.rest); } else if (this.left > 0) warns(this, p); else { loose(this, p, 0); this.shot = 1; this.emit('volley', { point: this.point('chest'), n: 0 }); this.next('bare', FEW.grow); } }
     else if (this.stage === 'bare') { this.act = this.left > FEW.grow - 0.5 ? 'throw' : 'drift'; if (this.left <= 0) { this.shot = 0; this.next('wait', FEW.rest); } }
   }
-  kill() { if (this.stage === 'shine') this.emit('shinestop', { point: this.point('chest') }); this.shards = []; this.tinged = false; super.kill(); }
+  kill() { if (this.stage === 'shine') this.emit('shinestop', { point: this.point('chest') }); this.shards = this.shards.filter((s) => s.back); this.tinged = false; super.kill(); }
 }
 
 // She turns up over one of the dead and gets them up, those who fly first, but never a big witch. Only one at a time. She stays: how she keeps near hers, and what becomes of them, is in tether.js.

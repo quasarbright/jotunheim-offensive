@@ -22,6 +22,8 @@ const MENU = {
 const SLOWED = { pitch: 0.65, late: 0.025, most: 1.5, ahead: 0.08, kept: 8 };
 
 const STRUM = 0.045; // seconds between the notes of a strummed chord
+// The sounds of something cut, and how they keep apart: at least `least` s and at most `most`, by how far apart they are at `blade` m/s. Nothing is heard more than `late` s after it happened.
+const CUTS = ['kill', 'knee', 'evade', 'sever', 'maim', 'armor', 'armorhit', 'helmet'], STAGGER = { least: 0.07, most: 0.14, blade: 30, late: 0.45 };
 export class Sound {
   constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`])]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
@@ -85,12 +87,12 @@ export class Sound {
   hush() { if (this.ctx) for (const l of [this.wind, this.blaze, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
   // A burst of filtered noise that sweeps from one pitch to another.
   puff({ from, to = from, time, gain, q = 1, type = 'bandpass', at = 0, attack = 0.004, into = this.out }) {
-    const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t); b.frequency.exponentialRampToValueAtTime(to, t + time);
+    const c = this.ctx, t = c.currentTime + at + (this.late || 0), s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t); b.frequency.exponentialRampToValueAtTime(to, t + time);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(gain * 0.04, t + time); g.gain.linearRampToValueAtTime(0, t + time + 0.04); s.connect(b).connect(g).connect(into); s.start(t, Math.random()); s.stop(t + time + 0.05);
   }
   // Part of a recording. `low` cuts what's above it, `high` what's below. `into` lets a cable's sound be cut short.
   clip(name, { gain, rate = 1, at = 0, from = 0, time = 9, attack = 0.001, low = 16000, high = 20, bend = 1, hold = false, into = this.out }) {
-    const buf = this.clips[name]; if (!buf) return; const c = this.ctx, t = c.currentTime + at, len = Math.min(time, (buf.duration - from) / rate), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain();
+    const buf = this.clips[name]; if (!buf) return; const c = this.ctx, t = c.currentTime + at + (this.late || 0), len = Math.min(time, (buf.duration - from) / rate), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain();
     s.buffer = buf; s.playbackRate.setValueAtTime(rate, t); if (bend !== 1) s.playbackRate.linearRampToValueAtTime(rate * bend, t + len); l.type = 'lowpass'; l.frequency.value = low; h.type = 'highpass'; h.frequency.value = high; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.setValueAtTime(gain, t + Math.max(attack, hold ? len - 0.004 : len * 0.35)); g.gain.linearRampToValueAtTime(0.0001, t + len);
     s.connect(l).connect(h).connect(g).connect(into); s.start(t, from); s.stop(t + len + 0.02);
   }
@@ -125,7 +127,7 @@ export class Sound {
   glass(f, time, gain, at = 0, into = this.out) { for (const [k, g, long] of [[1, 1, 1], [2.32, 0.55, 0.65], [4.25, 0.3, 0.45]]) this.tone({ from: f * k, time: time * long, gain: gain * g, at, into }); }
   // A great bell of ice, for the big witch: the spell's glass bells, far lower and longer, with a hum under the note and a small bright strike on top, so it's heard on any speaker.
   knell(f, time, gain, at = 0, into = this.out) { for (const [k, g, long] of [[0.5, 0.5, 1], [1, 1, 0.9], [1.19, 0.4, 0.7], [2, 0.9, 0.6], [2.98, 0.55, 0.45], [4.25, 0.4, 0.3], [6.8, 0.22, 0.16]]) this.tone({ from: f * k, to: f * k * 0.997, time: time * long, gain: gain * g, at, into }); this.puff({ from: 3400, to: 1500, time: 0.05, gain: gain * 1.2, q: 0.8, at, attack: 0.002, into }); }
-  tone({ from, to = from, time, gain, type = 'sine', at = 0, into = this.out }) { const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + time); o.connect(g).connect(into); o.start(t); o.stop(t + time + 0.02); }
+  tone({ from, to = from, time, gain, type = 'sine', at = 0, into = this.out }) { const c = this.ctx, t = c.currentTime + at + (this.late || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + time); o.connect(g).connect(into); o.start(t); o.stop(t + time + 0.02); }
   // Somewhere out in the world: louder when near, off to its side, with a bit of echo.
   // `past`: a hit goes round the dip that it makes in everything else (this.hits).
   place(point, player, loud = 1, reach = 90, past = this.out) {
@@ -181,9 +183,9 @@ export class Sound {
     const c = (n, o) => this.clip(n, { into: this.hits, ...o });
     c('icedeep', { gain: 1.9 * k, rate: 0.82 * r, time: 0.34, low: 2200 }); c('icesmash', { gain: 1.7 * k, rate: 0.62 * r, from: 0.06, time: 0.4, low: 1700 }); c('icecrunch', { gain: 1.1 * k, rate: 0.55 * r, time: 0.4, low: 2600 });
   }
-  // A leg or a hand comes off: the sound of a kill, a little quieter. Mike, after nine takes of its own: "Just do the kill sound". Two cuts in one swing are one sound.
+  // A leg or a hand comes off: the sound of a kill, a little quieter. Mike, after nine takes of its own: "Just do the kill sound".
   sever(r) {
-    const now = this.ctx.currentTime; if (now - (this.severed ?? -9) < 0.15) return; this.severed = now; const g = this.ctx.createGain(); g.gain.value = 0.72; g.connect(this.hits); this.cleave(r, 0.8); this.slice(ICE, 'iced', r, g);
+    const g = this.ctx.createGain(); g.gain.value = 0.72; g.connect(this.hits); this.cleave(r, 0.8); this.slice(ICE, 'iced', r, g);
   }
   // A giant comes down, on a knee or flat: his footstep, much bigger and longer, and the ground still shaking after it. Mike: "the stomping sound, like when they're walking, is good. Maybe just make it bigger and longer."
   thud(into, r) {
@@ -293,6 +295,14 @@ export class Sound {
     if (e.type === 'kill') this.killedAt = this.ctx.currentTime;
     if (e.type === 'kill' && e.streak > 1) this.chain(e.streak);
     if (e.giant && ['kill', 'death'].includes(e.type)) this.silence(e.giant);
+    const cuts = CUTS.includes(e.type) && !e.clash, wait = cuts ? this.inTurn(e) : 0; if (wait === null) return; this.late = wait; try { this.sounds(e, player, r, far); } finally { this.late = 0; }
+  }
+  // Every part that comes off is heard, never two at once: the next one waits for as long as a blade takes from one to the other, and at least a moment. Mike: "when you slice two things at once ... it only plays one sound", "a minimum amount of staggering". How long this one waits (s), or null if a whole crowd goes at once and it would come too late.
+  inTurn(e) {
+    const now = this.ctx.currentTime, last = this.cutLast, at = last ? Math.max(now, last.at + Math.min(STAGGER.most, Math.max(STAGGER.least, last.point && e.point ? last.point.distanceTo(e.point) / STAGGER.blade : 0))) : now; if (at - now > STAGGER.late) return null;
+    this.cutLast = { at, point: e.point?.clone() }; return at - now;
+  }
+  sounds(e, player, r, far) {
     switch (e.type) {
       // Hooks: a pop of air and a snap of metal, the cable running out until it bites, the bite, and the cable whipping back into its box.
       case 'fire': this.cutCable(e.side); this.shoot(e.side, r); break;
@@ -326,7 +336,7 @@ export class Sound {
         if (e.streak > 1) this.chain(e.streak); break; }
         if (e.rank === 'killed') { for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 0.8, rate: 0.68 * r, time: 0.35, low: 2400, into: at }); this.clip('thump', { gain: 0.9, rate: 0.62 * r, at: 1.12, low: 900, into: at }); this.tone({ from: 88, to: 40, time: 0.25, gain: 0.5, at: 1.12 }); break; } // it cracks off, and a moment later it thuds into the snow
         if (e.hands && e.hands[0] && e.hands[1]) this.puff({ from: 7600, to: 2600, time: 0.1, gain: 1.4, q: 0.9, at: 0.045, attack: 0.012 }); /* the second axe, right behind the first */ for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.cleave(r, 1.12); this.heft(r, e.rank === 'melted' ? 0.85 : 1); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
-      case 'knee': case 'evade': case 'sever': if (e.again) break; /* the second heel of one swing is one sound */ if (!e.ice) this.sever(r); else this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
+      case 'knee': case 'evade': case 'sever': if (!e.ice) this.sever(r); else this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null && !e.again) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
       case 'escape': this.puff({ from: 2300 * r, to: 480, time: 0.18, gain: 1.995, q: 0.8 }); this.clip('icecrack', { gain: 0.9, rate: 0.9 * r }); this.clip('icecrunch', { gain: 0.6, rate: r, time: 0.4 }); break;
       case 'dull': this.cleave(r, 0.75); break; // the edge hits him, and he doesn't care
       case 'miss': this.puff({ from: 800, to: 500, time: 0.12, gain: 2.6, q: 2 }); break;

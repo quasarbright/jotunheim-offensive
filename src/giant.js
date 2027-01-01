@@ -3,7 +3,7 @@
 // Local space: forward is -Z, right is +X, feet on y = 0.
 import { sound } from './limits.js';
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
-import { TICK, GIANT, SLASH, WATCH, HEAD, DECKS } from './config.js';
+import { TICK, GIANT, CROWD, SLASH, WATCH, HEAD, DECKS } from './config.js';
 import { obb, closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
@@ -195,7 +195,7 @@ export class Giant {
       this.speakUp(dt);
       const alive = player && !player.dead;
       if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
-      this.feel(alive ? player : null, dt); if (this.warrior) { this.feelSide(alive ? player : null, dt); this.lookAhead(alive ? player : null, dt); this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
+      this.feel(alive ? player : null, dt); if (this.warrior) { this.lookAhead(alive ? player : null, dt); this.feelRope(alive ? player : null, dt); this.guardNeck(alive ? player : null, dt); this.callOut(others, dt); }
       switch (this.state) {
         case 'fall': this.speed = 0; if (this.t > (this.downAs ? this.goneDown.time ?? DOWN.fall[this.downAs] : 1)) this.settle(); break;
         case 'kneel':
@@ -210,7 +210,8 @@ export class Giant {
         default: this.roam(alive ? player : null, others, dt);
       }
     }
-    this.animate(player, dt);
+    // In a big crowd those far off and only walking or standing move their limbs every other step. Posing them is most of the work.
+    this.skipped = !this.skipped && others?.length > CROWD.many && player && this.state === 'idle' && this.pos.distanceTo(player.pos) > CROWD.off; if (!this.skipped) this.animate(player, this.owed ? dt * 2 : dt); this.owed = this.skipped;
     this.refresh();
   }
 
@@ -374,6 +375,7 @@ export class Giant {
     const to = goal.clone().sub(this.pos).setY(0), dist = to.length();
     let a = this.facing(goal);
     const near = chase && dist < 4.5;
+    if (chase && this.warrior && !player.grounded && !near && !this.path) a = Math.sign(a) * Math.max(0, Math.abs(a) - GIANT.strike.slack); // his head follows her, and his body stays a little behind, so you can see which side of it you're on
     if (Math.abs(a) > THREE.MathUtils.degToRad(this.speed > 1 ? 100 : 75) && this.clock.turn <= 0 && dist > 1.5) {
       this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? GIANT.turnCooldown / this.quick : 0.6; this.go('turn'); return;
     }
@@ -445,28 +447,27 @@ export class Giant {
   // Mike, 2027-01-01: "make their arms more of a threat, especially in the front. That way you can't just go in and chop their head off", "we have to be careful how we do this".
   // Whether she's on her way to where a warrior's hand can meet her, high enough and not behind him. How long till then, from now.
   meets(player) {
-    const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5); if (!this.warrior || this.state === 'kneel' || this.down || this.downAs || player.grounded || this.only && this.only !== 'grab') return null;
-const s = this.arrives(player); if (s === null || s > S.time) return null; const at = Math.max(S.least, s), p = this.in(this.predict(player, at, 0.5)); return p.y >= S.over && p.z < S.side + 6 && this.in(player.pos).z < S.side ? { s: at, p } : null;
+    const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5); if (!this.warrior || this.downAs || this.down && this.state !== 'kneel' || player.grounded || this.only && this.only !== 'grab') return null;
+const s = this.arrives(player); if (s === null || s > S.time) return null; const at = Math.max(S.least, s), p = this.in(this.predict(player, at, 0.5)); return p.y >= this.strikesOver && p.z < S.side + 6 && this.in(player.pos).z < S.side ? { s: at, p } : null;
   }
+  // Only who comes in higher than this. On one knee he swipes just the same, from that much lower, but he can't turn round after her. Mike: "warriors should still do the parryable hand swipe stuff when they're on one knee".
+  get strikesOver() { return GIANT.strike.over - (this.down ? GIANT.strike.kneels : 0); }
   // How long till she's as near his chest as his hand can go. Nobody keeps the same curve for a second, so if neither straight on nor curving gets her there but she's on her way to him all the same, he goes by how fast she's closing in.
   arrives(player) {
     const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5), to = this.out(chest).sub(player.pos), d = to.length(); if (d <= S.reach) return 0;
     for (let s = 0.05; s <= S.time + 1e-6; s += 0.05) for (const curve of [1, 0.5, 0]) if (this.in(this.predict(player, s, curve)).distanceTo(chest) <= S.reach) return s;
     const closing = player.vel.dot(to) / d; return closing > player.speed * S.toward ? (d - S.reach) / closing : null;
   }
-  // Which side of him she's on, for the arm he swings: where she'll pass him, and which way round him she has come lately, since he keeps turning to face her.
-  sideOf(p) { return p.x + GIANT.strike.round * (this.rounds || 0); }
-  feelSide(player, dt) {
-    const d = player && Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z), at = d > 1 ? Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z) : null; if (at !== null && this.roundAt != null) { const by = this.roundAt - at; this.rounds = (this.rounds || 0) * Math.exp(-dt / GIANT.strike.recalls) + Math.atan2(Math.sin(by), Math.cos(by)); } this.roundAt = at;
-  }
+  // He swings the arm on the side of his body she's on right then, and only dead center is either. Mike: "if he's looking at you and you're slightly to the right of where his body is facing, he should use his right arm".
+  sideOf(player) { const p = this.in(player.pos); return Math.abs(Math.atan2(p.x, -p.z)) < GIANT.strike.middle ? (this.rand() < 0.5 ? 'L' : 'R') : p.x < 0 ? 'L' : 'R'; }
   strike(player) {
-    const m = this.meets(player); if (!m) return false; const by = this.sideOf(m.p), side = (Math.abs(by) < GIANT.strike.middle ? this.rand() < 0.5 : by < 0) ? 'L' : 'R', hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < GIANT.strike.across && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
+    const m = this.meets(player); if (!m) return false; const side = this.sideOf(player), hand = this.injured[side] <= 0 ? side : Math.abs(m.p.x) < GIANT.strike.across && this.injured[side === 'L' ? 'R' : 'L'] <= 0 ? (side === 'L' ? 'R' : 'L') : null; if (!hand) return false;
     if (this.cover) { this.lowering = this.cover.side; this.cover = null; } this.uncovered = Math.max(this.uncovered || 0, m.s + GIANT.strike.after);
     this.attack = { kind: 'grab', side: hand, aim: m.p, hit: false, strike: m.s }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true }); return true;
   }
   // Over the clash and she's still about in front of him: he draws his other arm back at once and waits with it, so she can't hang there and then beat him to it.
   again(player) {
-    const S = GIANT.strike; if (!player || player.grounded || this.state !== 'idle' || player.grabbed || player.stun) return; const p = this.in(player.pos), o = this.stung === 'L' ? 'R' : 'L', x = o === 'L' ? -1 : 1, side = this.injured[o] <= 0 && p.x * x > -S.across ? o : this.injured[this.stung] <= 0 ? this.stung : null; if (!side || p.z > S.side || p.y < S.over || Math.hypot(p.x, p.z) > S.near) return;
+    const S = GIANT.strike; if (!player || player.grounded || this.state !== 'idle' && this.state !== 'kneel' || this.downAs || player.grabbed || player.stun) return; const p = this.in(player.pos), o = this.stung === 'L' ? 'R' : 'L', x = o === 'L' ? -1 : 1, side = this.injured[o] <= 0 && p.x * x > -S.across ? o : this.injured[this.stung] <= 0 ? this.stung : null; if (!side || p.z > S.side || p.y < this.strikesOver || Math.hypot(p.x, p.z) > S.near) return;
     this.cover = null; this.uncovered = Math.max(this.uncovered || 0, S.longest + S.after); this.attack = { kind: 'grab', side, aim: p, hit: false, strike: S.longest, waits: true }; this.go('attack'); this.emit('attack', { kind: 'grab', strike: true });
   }
   // Whether a slash right now meets his hand, for the star on it: from the ting till a slash would come too late.
@@ -479,7 +480,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     const R = GIANT.reach, kneeling = this.state === 'kneel';
     if (this.warrior && soon === undefined) return GIANT.sooner.some((s) => this.tryAttack(player, s));
     const world = this.predict(player, soon), p = this.in(world), now = this.in(player.pos);
-    if (this.warrior && !kneeling && !this.down && !player.grounded && (p.y >= GIANT.strike.over && p.z < GIANT.strike.side || now.y >= GIANT.strike.over && now.z < 0) && !this.only) return false; // up there he strikes, or waits till he can
+    if (this.warrior && !player.grounded && (p.y >= this.strikesOver && p.z < GIANT.strike.side || now.y >= this.strikesOver && now.z < 0) && !this.only) return false; // up there he strikes, or waits till he can
     const hips = V(0, this.local.pelvis.y, 0), chest = V(0, this.local.shoulderL.y / 2 + this.local.shoulderR.y / 2, 0), neckSpot = this.local.neckSpot;
     const front = p.z < 0, both = this.injured.L > 0 && this.injured.R > 0;
     let kind = null;
@@ -596,8 +597,8 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   // The arm is knocked back the way it came, his chest with it, and it hangs there while he sways and tries to shake it off. At the end he finds her again.
   daze(q, r) {
     const s = this.stung, o = s === 'L' ? 'R' : 'L', x = s === 'L' ? -1 : 1, t = this.t, soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); }, blow = 1 - soft((t - 0.2) / 0.35), up = soft((t - GIANT.strike.stuns + 0.3) / 0.3), on = (1 - blow) * (1 - up), sway = Math.sin(t * 5.2), sh = this.local['shoulder' + s], so = this.local['shoulder' + o];
-    q.twist = x * (0.6 * blow + 0.16 * on); q.pitch = -0.24 * blow + 0.26 * on; q.roll = x * (0.1 * blow + 0.15 * on * sway); q.pelvisX += 0.45 * on * sway; q.pelvisY -= 0.3 * blow + 0.45 * on; q.pelvisZ += 0.6 * blow + 0.2 * on; q.headPitch = -0.35 * blow + 0.45 * on; q.headYaw = x * (0.35 * blow - 0.1 * on); q.headRoll = 0.36 * on * Math.sin(t * 5.2 - 0.7); q.jaw = 0.7 * blow + 0.25 * on; r.body = blow > 0.5 ? 0.2 : 0.13;
-    { const f = q['foot' + s], step = (a) => { const u = clamp01((t - a) / 0.42); return u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0; }; f.z += 1.3 * (1 - up); f.x += x * 0.3 * (1 - up); f.y += 1.1 * step(0) + 0.5 * step(GIANT.strike.stuns - 0.38); q['foot' + o].y += 0.5 * step(0.28); r.foot = 0.1; } // one real step back, then the other foot after it
+    q.twist = x * (0.6 * blow + 0.16 * on); q.pitch = -0.24 * blow + 0.26 * on; q.roll = x * (0.1 * blow + 0.15 * on * sway); q.pelvisX += 0.45 * on * sway; q.pelvisY -= 0.3 * blow + 0.45 * on; q.pelvisZ += 0.6 * blow + 0.2 * on; if (this.down) q.pelvisY = Math.max(q.pelvisY, 4.5); q.headPitch = -0.35 * blow + 0.45 * on; q.headYaw = x * (0.35 * blow - 0.1 * on); q.headRoll = 0.36 * on * Math.sin(t * 5.2 - 0.7); q.jaw = 0.7 * blow + 0.25 * on; r.body = blow > 0.5 ? 0.2 : 0.13;
+    if (!this.down) { const f = q['foot' + s], step = (a) => { const u = clamp01((t - a) / 0.42); return u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0; }; f.z += 1.3 * (1 - up); f.x += x * 0.3 * (1 - up); f.y += 1.1 * step(0) + 0.5 * step(GIANT.strike.stuns - 0.38); q['foot' + o].y += 0.5 * step(0.28); r.foot = 0.1; } // one real step back, then the other foot after it
     q['hand' + s] = V(x * 5, sh.y + 0.2, sh.z - 0.6).lerp(V(x * 3.1, sh.y - 4.6, sh.z - 0.9 + 0.5 * sway), 1 - blow); r.hand[s] = lerp(0.14, 0.4, blow); q.curl = -0.3;
     if (this.injured[o] <= 0) { q['hand' + o] = V(-x * 4.4, so.y - 1.6, so.z - 1.6).lerp(V(-x * 3.3, so.y - 4.2, so.z - 1 - 0.5 * sway), 1 - blow).lerp(V(-x * 4.9, so.y + 0.3, so.z + 0.3), up); r.hand[o] = 0.14; }
   }
@@ -827,7 +828,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
       const back = soft(w / 0.34), u = (lead - go) / S.swing, home = soft((w - a.strike - 0.2) / 0.4), out = 1 - home, far = S.from, past = at - S.past, turn = u <= 0 ? far : u < 1 ? lerp(far, at, u * u * (1.6 - 0.6 * u)) : Math.max(past, at - (far - at) * 1.4 * (u - 1)); // it's fastest as it gets to her
       const swung = clamp01((far - turn) / Math.max(0.5, far - past)), up = u <= 0 ? lerp(0.1, 0.16, back) : lerp(0.16, tall, clamp01(u)); setRate(u < 0 ? 0.13 : 0.32); q.curl = -0.35;
       q.twist = -x * lerp(0.62 * back, -0.62, swung) * out; q.pitch = lerp(-0.1 * back, 0.3 - high, swung) * out + 0.06; q.pelvisZ = lerp(0.6 * back, -1.5, soft(u)) * out; q.pelvisY -= (0.25 * back + 0.35 * soft(u)) * out; q.roll += x * lerp(0.1 * back, -0.08, swung) * out; q.headPitch = -q.pitch * 0.5;
-      q['foot' + s].z += 1.5 * back * out - 2.9 * soft(u * 1.2) * out; q['foot' + s].y += 1 * Math.sin(Math.PI * clamp01(u * 1.2)) * (u < 1 ? 1 : 0); q['foot' + o].z += 0.9 * soft(u) * out;
+      if (!this.down) { q['foot' + s].z += 1.5 * back * out - 2.9 * soft(u * 1.2) * out; q['foot' + s].y += 1 * Math.sin(Math.PI * clamp01(u * 1.2)) * (u < 1 ? 1 : 0); q['foot' + o].z += 0.9 * soft(u) * out; } else { q.pelvisZ *= 0.4; q.pelvisY = Math.max(q.pelvisY, 4.5); } // on one knee it's all in his chest
       if (this.injured[o] <= 0) { q['hand' + o] = V(-x * lerp(2.6, 4.2, swung), lerp(8.6, 8, swung), lerp(-3.4, 1.6, swung)); handRate[o] = 0.16; }
       if (home < 1) { const r = Math.cos(up) * long; q['hand' + s] = sh.clone().add(V(x * Math.sin(turn) * r, Math.sin(up) * long, -Math.cos(turn) * r)); handRate[s] = u <= 0 ? lerp(0.05, 0.2, soft(w / 0.14)) : home ? 0.2 : 0.8; if (home) { q['hand' + s].lerp(V(x * 2.9, 6.6, -1.4), home); handRate[s] = lerp(0.2, 0.09, soft(home * 3)); } } else { q['hand' + s] = V(x * 2.9, 6.6, -1.4); handRate[s] = 0.09; } return;
     }
