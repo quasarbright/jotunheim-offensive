@@ -6,7 +6,7 @@ import { BURN } from './art/fire.js';
 
 const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
-export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', friendly: 'Friendly Fire', oop: 'Alley-Oop', knee: 'Cold Feet', unhorse: 'Unhorsed', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws', hanging: 'Left Him Hanging', belayed: 'Belayed', rocked: 'Rocked', heartbroken: 'Heartbroken', beat: 'Beat', silenced: 'Silenced', drumbreak: 'Not Quite My Tempo' };
+export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', pulverized: 'Pulverized', tortured: 'Tortured', unfocused: 'Unfocused', returned: 'Returned to Sender', friendly: 'Friendly Fire', oop: 'Alley-Oop', knee: 'Cold Feet', unhorse: 'Grounded', evade: 'Frostbite', sever: 'Frostbite', maim: 'Cold Paws', hanging: 'Left Him Hanging', belayed: 'Belayed', rocked: 'Rocked', heartbroken: 'Heartbroken', beat: 'Beat', silenced: 'Silenced', drumbreak: 'Not Quite My Tempo' };
 // How a run ended, in a word: on the screen, in a replay and on the clips board.
 export const diedAs = (how) => ({ stomped: 'Stomped', blasted: 'Blasted', beaten: 'Beaten', speared: 'Ran Through', frozen: 'Frozen' })[how] || 'Eaten';
 // The small line under it. Mike's words for the leg, both legs and the hand.
