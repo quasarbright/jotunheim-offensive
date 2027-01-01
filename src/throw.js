@@ -5,7 +5,7 @@ import { V, clamp, clamp01, lerp } from './math.js';
 // `near`, `far`: how far off she has to be (m). `turns`: how fast he comes round to her while he's at it (radians/s), `wide`: and no further off to the side than this, or he gives up.
 // His moves, in seconds from the start: `bent` down, the ice is in his hand from `scoops`, `up` with his arm drawn back (before that he drops it and swipes if she comes in reach), `swings`, `throws`: it leaves his hand, and `ends`.
 // `speed` (m/s), `drop`: how hard it falls. `bends`: how far he counts on her curving (m). `size`: how big across, half of it, and `hit`: how near her middle gets her. `back`: how fast it goes once she's sent it back, `range` how far, and `wide1`: how much wider than itself it hits then. `skids`: it goes on along the street if it came down less steeply than this (the sine).
-export const BALL = { on: false, from: 6, first: 6, every: [18, 28], meet: [3, 5], near: 20, far: 95, turns: 1.6, wide: 1.1, bent: 0.5, scoops: 0.62, up: 1.2, swings: 1.42, throws: 1.58, ends: 2.3, speed: 95, drop: 14, bends: 16, size: 0.95, hit: 2, back: 170, range: 320, wide1: 0.6, skids: 0.7, rest: 1 };
+export const BALL = { on: false, from: 6, first: 6, every: [28, 45], meet: [3, 5], near: 20, far: 95, turns: 1.6, wide: 1.1, bent: 0.5, scoops: 0.62, up: 1.2, swings: 1.42, throws: 1.58, ends: 2.3, speed: 95, drop: 14, bends: 16, size: 0.95, hit: 2, back: 170, range: 320, wide1: 0.6, skids: 0.7, rest: 1 };
 const soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); };
 
 export const throwing = (t) => !t.dead && t.state === 'attack' && t.attack?.kind === 'throw';

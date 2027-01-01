@@ -16,7 +16,7 @@ const times = (log, type) => log.filter((e) => e.type === type).length, slash = 
 
 test('It stays out of ordinary runs until Mike says so', () => { assert.equal(BALL.on, false); const m = met({ meets: null }); m.g.kills = 50; assert.equal(times(go(m, 20), 'scoop'), 0); });
 test('Once it is on it comes after a few kills, and it is rare', () => {
-  BALL.on = true; try { const m = met({ meets: null, n: 4 }); m.p.stunSafe = 1e9; m.g.kills = BALL.from - 1; assert.equal(times(go(m, 12), 'scoop'), 0); m.g.kills = BALL.from; const log = go(m, 60), n = times(log, 'scoop'); assert.ok(n >= 2 && n <= 4, `${n} in a minute, with four of them there`); } finally { BALL.on = false; }
+  BALL.on = true; try { const m = met({ meets: null, n: 4 }); m.p.stunSafe = 1e9; m.g.kills = BALL.from - 1; assert.equal(times(go(m, 12), 'scoop'), 0); m.g.kills = BALL.from; const log = go(m, 60), n = times(log, 'scoop'); assert.ok(n >= 1 && n <= 2, `${n} in a minute, with four of them there`); } finally { BALL.on = false; }
 });
 test('One ball in the whole game at a time, however many warriors there are', () => { const m = met({ n: 5 }); m.p.stunSafe = 1e9; let most = 0; const log = go(m, 25, undefined, () => { most = Math.max(most, m.all.filter(throwing).length + (m.g.ball && !throwing(m.g.ball.by) ? 1 : 0)); }); assert.ok(times(log, 'scoop') >= 3); assert.equal(most, 1); });
 test('Only a warrior throws, only while she is out of his reach and in his sight, and not from too far', () => {
@@ -29,7 +29,7 @@ test('It takes no heart while she can do nothing about it', () => {
   for (const how of [(p) => p.knock('kick', V(0, 0, 1)), (p) => p.freeze(8)]) { const m = met(); how(m.p); m.g.ball = { by: m.t, pos: m.p.pos.clone().add(V(0, 0, -1)), was: m.p.pos.clone().add(V(0, 0, -3)), vel: V(0, 0, 95), age: 1, back: false }; m.g.events.length = 0; flyBall(m.g); assert.equal(m.g.hearts, HEARTS.full); assert.equal(m.g.ball, null); assert.ok(has(m.g.events, 'ballbreak')); }
 });
 test('Sent back it goes where she aims, through everybody and everything of theirs in its way', () => {
-  const m = met({ n: 4 }), log = go(m, 5.4, slash(m.g)); assert.equal(times(log, 'parry'), 1, log.map((e) => e.type).join()); assert.equal(times(log, 'kill'), 4); assert.ok(m.all.every((t) => t.dead)); assert.equal(m.g.hearts, HEARTS.full); assert.equal(times(log, 'plowed'), 4);
+  const m = met({ n: 4 }), log = go(m, 6, slash(m.g)); assert.equal(times(log, 'parry'), 1, log.map((e) => e.type).join()); assert.equal(times(log, 'kill'), 4); assert.ok(m.all.every((t) => t.dead)); assert.equal(m.g.hearts, HEARTS.full); assert.equal(times(log, 'plowed'), 4);
 });
 test('Sent steeply down into the street it breaks there', () => { const m = met(); m.g.ball = { by: m.t, back: true, pos: V(0, 20, 60), was: V(0, 20, 60), way: V(0, -0.9, -0.436), vel: V(0, -0.9, -0.436).multiplyScalar(BALL.back), age: 0, left: 300, toll: 0, met: [] }; for (let i = 0; i < 40 && m.g.ball; i++) flyBall(m.g); assert.ok(has(m.g.events, 'ballbreak') && !has(m.g.events, 'skid')); });
 test('It kills a big witch wherever it touches her', () => {
