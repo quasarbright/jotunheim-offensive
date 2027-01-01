@@ -60,6 +60,8 @@ export class BigHexArt extends HexArt {
     for (let i = 0; i < I.count; i += 3) { const b = bone(i), side = /^(head|hair)/.test(b) ? 0 : b === 'neck' ? null : 1, tri = [0, 1, 2].map((k) => mesh.getVertexPosition(i + k, V()).applyMatrix4(mesh.matrixWorld)), s = side ?? (v.copy(tri[0]).add(tri[1]).add(tri[2]).divideScalar(3).sub(at).dot(n) > 0 ? 0 : 1); if (tri[0].distanceToSquared(tri[1]) < 1e-9) continue; tri.forEach((q, k) => { of[s][0].push(q.x, q.y, q.z); of[s][1].push(C.getX(i + k), C.getY(i + k), C.getZ(i + k)); }); }
     const [head, body] = of.map(([pos, col]) => { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.computeVertexNormals(); o.computeBoundingSphere(); return { geometry: o, material: plainIce, matrix: new THREE.Matrix4() }; }); return { head, body, n, at };
   }
+  // However she dies, this is how she comes apart, never like the small witch.
+  end(how, sweep, eye, along) { return this.behead(sweep, along); }
   // Her head, handed back to be thrown. Her body hangs there a moment, then goes down.
   behead(sweep, along) {
     const { head, body, n, at } = this.halved(sweep), face = through(this.body.mesh, n, n.dot(at)).filter((c) => c.at.distanceTo(at) < 0.12 * this.size).slice(0, 1).map((c) => ({ geometry: c.face, material: CLEAN }));

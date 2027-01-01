@@ -17,7 +17,7 @@ const thrown = (m, at = OPEN) => { hold(m, at, 300, (l) => l.some((e) => e.type 
 const swing = (p, both = true) => { p.primed = false; p.slash = 0.05; p.cutHands = [true, both]; };
 
 test('She gathers for a while where you can hear it, throws, and the spell costs you a heart', () => {
-  const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), when = (k) => log.findIndex((e) => e.type === k); assert.ok(when('gather') >= 0 && when('gather') < when('throw') && when('throw') < when('spellhit')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spell); assert.ok(log.filter((e) => e.type === 'seek').length > 3); assert.ok(!m.p.stun && m.p.iced, 'it turns her to ice'); assert.equal(m.t.spell, null);
+  const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), when = (k) => log.findIndex((e) => e.type === k); assert.ok(when('gather') >= 0 && when('gather') < when('throw') && when('throw') < when('spellhit')); assert.equal(m.g.hearts, HEARTS.full - HEARTS.spell); assert.ok(log.filter((e) => e.type === 'seek').length >= 2, 'you hear it on its way, till the ting'); assert.ok(!m.p.stun && m.p.iced, 'it turns her to ice'); assert.equal(m.t.spell, null);
 });
 test('Her spell only gets faster, and catches anyone who just flies away from it', () => {
   const pos = V(0, 60, 0), vel = V(0, 0, 1).multiplyScalar(HUNT.speed), run = V(0, 60, 40); let hit = 0; for (let i = 1; i <= HUNT.life * 50 && !hit; i++) { run.z += 30 / 50; hunt(pos, vel, run, i / 50, 0.02); assert.ok(Math.abs(vel.length() - HUNT.speed) < 1e-6); if (pos.distanceTo(run) < 1.5) hit = i / 50; } assert.ok(hit > 2 && hit < 8, String(hit));
@@ -114,4 +114,9 @@ test('Flying at a wall with her spell behind you and turning away late sends it 
 });
 test('Slashed right in front of her as she throws, it’s an ordinary kill: her spell was never seen flying', () => {
   for (const [far, rank] of [[5, null], [25, 'returned']]) { const at = V(0, 60, far), m = thrown(met(at)), { g, t, p } = m, c = t.point('neckSpot'); p.pos.copy(c).add(V(0, 0, far)); t.spell.pos.copy(c).lerp(p.pos, 0.6); t.spell.was.copy(t.spell.pos); swing(p); const here = p.pos.clone(), log = hold(m, here, 60, () => t.dead), e = log.find((q) => q.type === 'kill'); assert.ok(e, `${far}: ${log.map((q) => q.type)}`); assert.equal(e.rank === 'returned', rank === 'returned', `${far}: ${e.rank}`); assert.equal(e.bonuses.hex, SCORE.hex); assert.equal(!!e.bonuses.parried, rank === 'returned'); }
+});
+// Mike: "make the same noise as the valkyrie parry-able when an ice tracker becomes parry-able. and the same twinkle". It did all along, under a chime just as loud, on a star just as white.
+test('From the moment a slash would send it back, nothing chimes over the “ting”, and it says so again if you got away', () => {
+  const m = met(), log = hold(m, OPEN, 700, (l) => l.some((e) => e.type === 'spellhit')), at = log.findIndex((e) => e.type === 'parryready'); assert.ok(at > 0); assert.ok(log.slice(0, at).some((e) => e.type === 'seek')); assert.ok(!log.slice(at).some((e) => e.type === 'seek'), 'it chimes over the ting');
+  const n = met(); hold(n, OPEN, 700, (l) => l.some((e) => e.type === 'parryready')); assert.ok(n.t.spell.ready); const away = n.t.spell.pos.clone().add(dir(OPEN.clone().sub(n.t.spell.pos)).multiplyScalar(90)); hold(n, away, 1); assert.ok(!n.t.spell || !n.t.spell.ready, 'still twinkling at somebody far away');
 });

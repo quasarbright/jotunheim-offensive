@@ -248,6 +248,5 @@ export class YmirArt {
   }
   // And the rest of him, without it.
   beheaded() { const at = this.body.bones.neck.matrix.elements, spot = V(at[12], at[13], at[14]); for (const n of ['head', ...HUNG]) this.body.bones[n].matrix.makeScale(0, 0, 0).setPosition(spot); this.eyes.visible = this.lids.visible = false; for (const n in this.plates) this.plates[n].light.visible = this.plates[n].faint.visible = false; } // no light left in his cracks
-  set near(v) { this.skin.userData.near.value = v; this.armor.userData.near.value = v; }
   dispose() { this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.skin.dispose(); this.eyes.material.dispose(); this.armor.dispose(); for (const n in this.plates) { this.plates[n].light.material.dispose(); this.plates[n].faint.material.dispose(); } this.body.mesh.skeleton.dispose(); }
 }

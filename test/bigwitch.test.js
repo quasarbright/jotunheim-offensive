@@ -103,7 +103,7 @@ const watch = (m, secs, each = () => {}) => { const log = [], { g, t, p } = m; f
 const times = (log, type, t) => log.filter((e) => e.type === type && e.giant === t).map((e) => e.at);
 
 test('The glacier throws ice trackers one at a time, far more often than the small witch, and raises nobody', () => {
-  const m = one('glacier', { dead: 3 }); let most = 0; const log = watch(m, 40, () => { most = Math.max(most, m.t.spell ? 1 : 0); }), thrown = times(log, 'throw', m.t); assert.ok(thrown.length >= 6, `${thrown.length} in 40 s`); assert.equal(most, 1); assert.ok(!has(log, 'raise') && !has(log, 'raised'));
+  const m = one('glacier', { dead: 3 }); let most = 0; const log = watch(m, 40, () => { most = Math.max(most, m.t.spell ? 1 : 0); }), thrown = times(log, 'throw', m.t); assert.ok(thrown.length >= 11, `${thrown.length} in 40 s`); assert.equal(most, 1); assert.ok(!has(log, 'raise') && !has(log, 'raised'));
   const s = fresh(V(0, 20, 165)), w = s.addWitch(V(0, 26, 104)), small = watch({ g: s, t: w, p: s.player, at: V(0, 20, 165) }, 40); assert.ok(thrown.length >= 2 * times(small, 'throw', w).length, `${thrown.length} and ${times(small, 'throw', w).length}`);
 });
 test('Her tracker sent back at the glacier kills her', () => {
@@ -117,14 +117,14 @@ test('The glacier throws only when you could see it coming', () => {
 });
 test('The queen of the dead is nowhere till somebody lies dead, comes to raise them, and is gone again', () => {
   const m = one('dead'); let seen = false; const quiet = watch(m, 12, () => { seen ||= !m.t.buried; }); assert.ok(!seen && !has(quiet, 'appear')); m.g.graves.push({ at: LIES.clone(), yaw: 0, kind: 0, warrior: false, left: 1e9, up: false });
-  const log = watch(m, GRAND.raise + GRAND.fade * 2 + 1.5); assert.ok(has(log, 'appear') && has(log, 'raised') && has(log, 'fade')); assert.ok(m.t.buried && !m.t.dead); assert.equal(m.t.stage, 'away');
+  const log = watch(m, GRAND.patience + GRAND.raise + GRAND.fade * 2 + GRAND.before + GRAND.after + 1.5); assert.ok(has(log, 'appear') && has(log, 'raised') && has(log, 'fade')); assert.ok(m.t.buried && !m.t.dead); assert.equal(m.t.stage, 'away');
 });
 test('Stopped halfway she’s gone too, and comes back later with her other hand. With both cut she can’t get away', () => {
-  const m = one('dead', { dead: 2 }); watch(m, GRAND.fade + 2); assert.equal(m.t.stage, 'raise'); m.t.hurtHand('L'); watch(m, GRAND.fade + 1); assert.equal(m.t.stage, 'away'); const log = watch(m, GRAND.away + GRAND.fade + 1); assert.ok(has(log, 'raise')); assert.equal(m.t.busyHand, 'R'); m.t.hurtHand('R'); watch(m, 20); assert.ok(!m.t.buried);
-  const late = one('dead', { dead: 1 }); watch(late, GRAND.fade + 2); late.t.hurtHand('R'); late.t.hurtHand('L'); late.t.next('go', 1); watch(late, 6); assert.ok(!late.t.buried, 'she left with no hands');
+  const m = one('dead', { dead: 3 }); watch(m, GRAND.fade + GRAND.before + 1); assert.equal(m.t.stage, 'raise'); m.t.hurtHand('L'); watch(m, GRAND.after + GRAND.fade + 1); assert.equal(m.t.stage, 'away'); const log = watch(m, GRAND.away + GRAND.fade + GRAND.before + 1); assert.ok(has(log, 'raise')); assert.equal(m.t.busyHand, 'R'); m.t.hurtHand('R'); watch(m, 20); assert.ok(!m.t.buried);
+  const late = one('dead', { dead: 3 }); watch(late, GRAND.fade + GRAND.before + 1); late.t.hurtHand('R'); late.t.hurtHand('L'); late.t.next('go', 1); watch(late, 6); assert.ok(!late.t.buried, 'she left with no hands');
 });
 test('She’s still yours to kill while she raises them, and those who got up fall with her', () => {
-  const m = one('dead', { dead: 2 }), log = watch(m, GRAND.fade + GRAND.raise + 1.5); assert.ok(has(log, 'raised')); m.g.killGiant(m.t, 30, 0); assert.ok(has(watch(m, 6), 'crumble'));
+  const m = one('dead', { dead: 3 }), log = watch(m, GRAND.fade + GRAND.before + GRAND.raise + 1.5); assert.ok(has(log, 'raised')); m.g.killGiant(m.t, 30, 0); assert.ok(has(watch(m, 6), 'crumble'));
 });
 
 test('The winter sun lights her fan for a long while, then shoots it all in bursts, and her fan is bare till it grows back', () => {
@@ -157,4 +157,10 @@ test('one icicle of the second burst comes right through where you will be if yo
     const at = p.pos.clone(), game = { player: { dead: true, pos: at }, giants: [], emit() {} }; let near = 99; for (let i = 0; i < 5 / TICK; i++) { at.addScaledVector(p.vel, TICK); flyShards(game, t, TICK); for (const s of t.shards) near = Math.min(near, s.pos.distanceTo(at)); }
     assert.ok(near < GRAND.sun.hit, `${far} m, ${speed} m/s: ${near.toFixed(1)} m`);
   }
+});
+test('The glacier throws about every 1.8 s, never lets go of a star while the last one is flying, and stops while you are in the ice', () => {
+  const m = one('glacier'), at = [], over = []; let had = null, iced = 0; m.t.here = 1; m.t.next('wait', 0); m.t.busy = 99;
+  const log = watch(m, 12, () => { const s = m.t.spell; if (s && s !== had) { at.push(m.t.t); if (had && !had.gone) over.push(m.t.t); had = s; } else if (!s && had) had.gone = true; m.p.frozen = null; }); const gaps = at.slice(1).map((t, i) => t - at[i]).sort((a, b) => a - b);
+  assert.ok(gaps.length >= 4 && gaps[gaps.length >> 1] < 2.3 && gaps[0] > 1.7, gaps.map((g) => g.toFixed(2)).join(' ')); assert.deepEqual(over, []);
+  m.t.spell = null; m.t.next('gather', 0.5); m.t.hurl(Object.create(m.p, { iced: { value: true } })); assert.equal(m.t.stage, 'wait');
 });
