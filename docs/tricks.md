@@ -24,6 +24,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Come at him from the front.** Head-On pays up to 300 for flying straight at his front, half from the side or from above, nothing from behind, and coming up at him from below less.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look up or down as you run and your path bends that way, and looking up you keep going up for as long as the wall does. A hook that's reeling pulls you its way too: on, up, down, and back again once you're well past it. Look a little away and press Space for a kick nearly as strong as a dash, for no rune.
+- **Draw a curve on a wall.** One wall run goes any way. Look toward the wall and it bends up, look along it and it levels out, look down and it dives, all at speed. A hook high ahead bends it up to there.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
 - **Dash off the ground.** Double tap a direction on the ground or a roof and you shoot off low over the snow into a slide. Look well up and it throws you into the air.
 - **Down is where you look.** Nothing dashes straight down. Look at the spot and double tap W.
