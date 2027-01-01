@@ -5,6 +5,7 @@ import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
 import { handOut } from './tokens.js';
+import { spread } from './swarm.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
@@ -120,7 +121,7 @@ export class Game {
   // As big as the crowd gets.
   get full() { let n = 0; for (const t of this.giants) if (!t.dead) n++; return n >= CROWD.full; }
   // Everybody who shoots, casts or charges needs a token for it (src/tokens.js), and valkyries keep apart in the sky.
-  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); }
+  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); spread(this); }
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
