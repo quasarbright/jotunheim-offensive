@@ -418,7 +418,7 @@ export class View {
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     if (game.graves?.length || this.remains) (this.remains ||= new Remains(this.scene)).update(game, dt);
-    this.lump.update(game, alpha, dt, this.camera.position, (at, b) => { if (b.low) this.snow.stamp(b.was, b.pos, 1.1); if (Math.random() < dt * (b.back ? 90 : 45)) this.puffs.add(at.clone(), dir(b.vel).multiplyScalar(6).add(V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3)), { size: 0.3, grow: 1.4, life: 0.55, color: 0xeaf5fd, alpha: 0.5, puff: true, drag: 2 }); });
+    this.lump.update(game, alpha, dt, this.camera.position, (at, b) => { if (b.low) this.snow.stamp(b.was, b.pos, 1.1); if (Math.random() < dt * (b.back ? 90 : 45)) this.puffs.add(at.clone().addScaledVector(dir(b.vel), -3), dir(b.vel).multiplyScalar(6).add(V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3)), { size: 0.3, grow: 1.4, life: 0.55, color: 0xeaf5fd, alpha: 0.5, puff: true, drag: 2 }); });
     this.waves(game, alpha); this.stares(game, alpha, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
     if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);

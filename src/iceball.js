@@ -56,7 +56,7 @@ export const ballStar = (game) => !!game.ballReady;
 
 export function sendBall(game, b, more) {
   const p = game.player, point = b.pos.clone(), { to } = beamed(game), way = dir(to.clone().sub(p.pos)); game.ballReady = false;
-  Object.assign(b, { back: true, age: 0, left: BALL.range, toll: 0, met: [], way, vel: way.clone().multiplyScalar(BALL.back), pos: p.pos.clone().addScaledVector(way, 2.2) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
+  Object.assign(b, { back: true, age: 0, left: BALL.range, toll: 0, met: [], way, vel: way.clone().multiplyScalar(BALL.back), pos: p.pos.clone().addScaledVector(way, 3.4) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
 }
 const broken = (game, b, more = {}) => { game.ball = null; game.ballReady = false; game.emit('ballbreak', { giant: b.by, point: b.pos.clone(), way: dir(b.vel), ...more }); };
 // Every step: what's in his hand, and what's in the air.
