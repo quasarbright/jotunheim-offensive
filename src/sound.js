@@ -24,14 +24,21 @@ const SLOWED = { pitch: 0.65, late: 0.025, most: 1.5, ahead: 0.08, kept: 8 };
 const STRUM = 0.045; // seconds between the notes of a strummed chord
 // The sounds of something cut, and how they keep apart: at least `least` s and at most `most`, by how far apart they are at `blade` m/s. Nothing is heard more than `late` s after it happened.
 const CUTS = ['kill', 'knee', 'evade', 'sever', 'maim', 'armor', 'armorhit', 'helmet', 'ward'], STAGGER = { least: 0.07, most: 0.14, blade: 30, late: 0.45 };
+// How many sounds play at once. Past 200 kills there were over 200 parts going at a time, five times the work of a crowd of 30, and the sound could drop out until you paused.
+// Once `some` parts sound, a crowd's small noises (QUIETER) wait their turn, and far ones already at half of it; past `most`, so does anything further off than `near` m. Your own sounds and the ones in VITAL always play.
+const QUIETER = ['appear', 'fade', 'step', 'burrow', 'grip', 'seated', 'shed', 'raised', 'regrow', 'drop', 'gape', 'icetap', 'pop', 'hexbreak', 'roar', 'flap', 'shardbreak', 'spellbreak', 'getup', 'propup', 'croak', 'treeshakes', 'treelands', 'treebreaks', 'treeslides', 'crumble', 'wardup'];
+const VITAL = ['parryready', 'parry', 'hurt', 'kill', 'death', 'dead', 'beam', 'stare', 'lock', 'grabbed', 'stun', 'armor', 'horn', 'drumbreak'];
+export const ROOM = { some: 70, most: 130, far: 45, near: 110, rings: 3, ring: 1.5 }; // and only `rings` of the witches' comings and goings in `ring` s
+// Is the sound still alive? Looked at every `every` s of play. `slow`: its clock has fallen behind by this much; `tries`: how often in a row before it's started again, and then made anew.
+export const ALIVE = { every: 1, slow: 0.7, nudge: 2, anew: 4, quiet: 3, most: 5 };
 export class Sound {
   constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`])]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    this.paused = false; this.look = null; if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    const c = this.ctx = new C(); this.main = c.createGain(); this.main.gain.value = this.volume; const comp = c.createDynamicsCompressor(), top = c.createWaveShaper(), bend = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23)); } top.curve = bend; const half = c.createGain(); half.gain.value = 0.5; this.duck = c.createGain(); this.main.connect(this.duck).connect(comp).connect(half).connect(top).connect(c.destination); this.past = c.createGain(); this.past.gain.value = this.volume; this.past.connect(half); /* slices go past the compressor, which would flatten them */ /* the loudest moments round off instead of clipping, up to twice full */
+    const c = this.ctx = new C(); this.main = c.createGain(); this.main.gain.value = this.volume; const comp = c.createDynamicsCompressor(), top = c.createWaveShaper(), bend = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23)); } top.curve = bend; const half = c.createGain(); half.gain.value = 0.5; this.duck = c.createGain(); this.main.connect(this.duck).connect(comp).connect(half).connect(top).connect(c.destination); if (c.createAnalyser) { this.ear = c.createAnalyser(); this.ear.fftSize = 1024; top.connect(this.ear); } this.past = c.createGain(); this.past.gain.value = this.volume; this.past.connect(half); /* slices go past the compressor, which would flatten them */ /* the loudest moments round off instead of clipping, up to twice full */
     this.steady = []; this.tapes = []; this.tape = null; this.rate = 1; this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const decode = () => Promise.all(this.files.map(async ([n, f]) => { const data = await f; if (data) try { this.clips[n] = await c.decodeAudioData(data.slice(0)); } catch { /* the made parts still play */ } }));
+    const decode = () => Promise.all(this.files.map(async ([n, f]) => { if (this.clips[n]) return; const data = await f; if (data) try { this.clips[n] = await c.decodeAudioData(data.slice(0)); } catch { /* the made parts still play */ } }));
     if (this.small) { this.ready = decode(); return; }
     { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (O) this.pulled = this.backward(O).then((b) => { this.clips.pull = b; }, () => {}); } // the runes' blast, run backward, for one coming back
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.main); s.start(0, Math.random()); this.steady.push(s); return { b, g }; };
@@ -47,7 +54,29 @@ export class Sound {
     this.room = c.createGain(); this.room.gain.value = 0.32; const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1500; for (const [d, v] of [[0.17, 1], [0.33, 0.55], [0.52, 0.28]]) { const l = c.createDelay(1), g = c.createGain(); l.delayTime.value = d; g.gain.value = v; this.room.connect(l).connect(g).connect(soft); } soft.connect(this.main);
   }
   setVolume(v) { this.volume = v; if (this.ctx) for (const o of [this.main, this.past]) o.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
-  pause() { if (this.ctx) this.ctx.suspend(); }
+  pause() { this.paused = true; if (this.ctx) this.ctx.suspend(); }
+  // Sound that dies in a run comes back by itself: first as a pause and back would do it, then with everything made anew. `now`: the real time (s).
+  watch(now = performance.now() / 1000) {
+    const c = this.ctx, was = this.look; if (this.paused || !c || c.startRendering) { this.look = null; return; }
+    if (!was || now - was.now > 3 * ALIVE.every) { this.look = { now, at: c.currentTime, bad: 0, quiet: 0 }; return; } if (now - was.now < ALIVE.every) return;
+    let broken = false, silent = false; if (this.ear) { const d = this.heardNow ||= new Float32Array(this.ear.fftSize); this.ear.getFloatTimeDomainData(d); broken = !d.every(Number.isFinite); silent = !broken && d.every((x) => x === 0) && this.sounding() > 9; }
+    const slow = c.state !== 'running' || c.currentTime - was.at < ALIVE.slow * (now - was.now); this.look = { now, at: c.currentTime, bad: slow ? was.bad + 1 : 0, quiet: silent ? was.quiet + 1 : 0 };
+    if ((broken || this.look.bad >= ALIVE.anew || this.look.quiet >= ALIVE.quiet) && (this.again || 0) < ALIVE.most) this.anew(); else if (this.look.bad >= ALIVE.nudge) { if (c.state === 'running') c.suspend().then(() => { if (!this.paused && this.ctx === c) c.resume(); }); else c.resume(); }
+  }
+  // All of it built again, on a clock that starts at nought. The recordings are kept.
+  anew() {
+    const old = this.ctx; this.again = (this.again || 0) + 1; this.ctx = null; try { old.close()?.catch?.(() => {}); } catch { /* it was gone already */ }
+    for (const k of ['alarmed', 'groaned', 'killedAt', 'popped', 'sharded', 'shedAt', 'shotAt', 'smashAt', 'tapped', 'cutLast', 'casting', 'menus', 'reelRun', 'ends', 'rings', 'only', 'ear', 'blown']) this[k] = undefined; this.start();
+  }
+  // Every part that's made is noted here, by when it starts and ends.
+  note(from, to) { (this.ends ||= []).push([from, to]); }
+  sounding() { const t = this.ctx.currentTime; this.ends = (this.ends || []).filter((e) => e[1] > t); let n = 0; for (const e of this.ends) if (e[0] <= t + 0.05) n++; return n; }
+  // Whether there's room for this one.
+  fits(e, player) {
+    if (VITAL.includes(e.type) || e.who === 'player') return true; const n = this.sounding(), less = QUIETER.includes(e.type), p = e.point || e.giant?.pos, d = p ? p.distanceTo(player.pos) : 0;
+    if (less ? n >= (d > ROOM.far ? ROOM.some / 2 : ROOM.some) : n >= ROOM.most && d > ROOM.near) return false; if (e.type !== 'appear' && e.type !== 'fade') return true;
+    const t = this.ctx.currentTime; this.rings = (this.rings || []).filter((x) => t - x < ROOM.ring); if (this.rings.length >= ROOM.rings) return false; this.rings.push(t); return true;
+  }
   // The old blue charge's sound, on a parry. Mike: "On parry, play the old blue charge sound".
   supercharge() {
     const into = this.hits; this.dip(0.35, 0.06); this.clip('anvil', { gain: 0.75, rate: 1.75, time: 0.3, into }); this.clip('snap', { gain: 0.6, rate: 1.5, from: 0.018, high: 900, into }); this.puff({ from: 6500, to: 9000, time: 0.014, gain: 2.4, q: 0.4, attack: 0.0005, into });
@@ -88,13 +117,13 @@ export class Sound {
   // A burst of filtered noise that sweeps from one pitch to another.
   puff({ from, to = from, time, gain, q = 1, type = 'bandpass', at = 0, attack = 0.004, into = this.out }) {
     const c = this.ctx, t = c.currentTime + at + (this.late || 0), s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t); b.frequency.exponentialRampToValueAtTime(to, t + time);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(gain * 0.04, t + time); g.gain.linearRampToValueAtTime(0, t + time + 0.04); s.connect(b).connect(g).connect(into); s.start(t, Math.random()); s.stop(t + time + 0.05);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(gain * 0.04, t + time); g.gain.linearRampToValueAtTime(0, t + time + 0.04); s.connect(b).connect(g).connect(into); s.start(t, Math.random()); s.stop(t + time + 0.05); this.note(t, t + time);
   }
   // Part of a recording. `low` cuts what's above it, `high` what's below. `into` lets a cable's sound be cut short.
   clip(name, { gain, rate = 1, at = 0, from = 0, time = 9, attack = 0.001, low = 16000, high = 20, bend = 1, hold = false, into = this.out }) {
     const buf = this.clips[name]; if (!buf) return; const c = this.ctx, t = c.currentTime + at + (this.late || 0), len = Math.min(time, (buf.duration - from) / rate), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain();
     s.buffer = buf; s.playbackRate.setValueAtTime(rate, t); if (bend !== 1) s.playbackRate.linearRampToValueAtTime(rate * bend, t + len); l.type = 'lowpass'; l.frequency.value = low; h.type = 'highpass'; h.frequency.value = high; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.setValueAtTime(gain, t + Math.max(attack, hold ? len - 0.004 : len * 0.35)); g.gain.linearRampToValueAtTime(0.0001, t + len);
-    s.connect(l).connect(h).connect(g).connect(into); s.start(t, from); s.stop(t + len + 0.02);
+    s.connect(l).connect(h).connect(g).connect(into); s.start(t, from); s.stop(t + len + 0.02); this.note(t, t + len);
   }
   // The raven's croak: a low voice broken into rattles, through a throat and an open beak.
   croak(r) {
@@ -127,7 +156,7 @@ export class Sound {
   glass(f, time, gain, at = 0, into = this.out) { for (const [k, g, long] of [[1, 1, 1], [2.32, 0.55, 0.65], [4.25, 0.3, 0.45]]) this.tone({ from: f * k, time: time * long, gain: gain * g, at, into }); }
   // A great bell of ice, for the big witch: the spell's glass bells, far lower and longer, with a hum under the note and a small bright strike on top, so it's heard on any speaker.
   knell(f, time, gain, at = 0, into = this.out) { for (const [k, g, long] of [[0.5, 0.5, 1], [1, 1, 0.9], [1.19, 0.4, 0.7], [2, 0.9, 0.6], [2.98, 0.55, 0.45], [4.25, 0.4, 0.3], [6.8, 0.22, 0.16]]) this.tone({ from: f * k, to: f * k * 0.997, time: time * long, gain: gain * g, at, into }); this.puff({ from: 3400, to: 1500, time: 0.05, gain: gain * 1.2, q: 0.8, at, attack: 0.002, into }); }
-  tone({ from, to = from, time, gain, type = 'sine', at = 0, into = this.out }) { const c = this.ctx, t = c.currentTime + at + (this.late || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + time); o.connect(g).connect(into); o.start(t); o.stop(t + time + 0.02); }
+  tone({ from, to = from, time, gain, type = 'sine', at = 0, into = this.out }) { const c = this.ctx, t = c.currentTime + at + (this.late || 0), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + time); o.connect(g).connect(into); o.start(t); o.stop(t + time + 0.02); this.note(t, t + time); }
   // Somewhere out in the world: louder when near, off to its side, with a bit of echo.
   // `past`: a hit goes round the dip that it makes in everything else (this.hits).
   place(point, player, loud = 1, reach = 90, past = this.out, dry = false) {
@@ -303,6 +332,7 @@ export class Sound {
     if (e.type === 'kill') this.killedAt = this.ctx.currentTime;
     if (e.type === 'kill' && e.streak > 1) this.chain(e.streak);
     if (e.giant && ['kill', 'death'].includes(e.type)) this.silence(e.giant);
+    if (!this.fits(e, player)) return;
     const cuts = CUTS.includes(e.type) && !e.clash, wait = cuts ? this.inTurn(e) : 0; if (wait === null) return; this.late = wait; try { this.sounds(e, player, r, far); } finally { this.late = 0; }
   }
   // Every part that comes off is heard, never two at once: the next one waits for as long as a blade takes from one to the other, and at least a moment. Mike: "when you slice two things at once ... it only plays one sound", "a minimum amount of staggering". How long this one waits (s), or null if a whole crowd goes at once and it would come too late.
@@ -490,7 +520,7 @@ export class Sound {
   // The steady sounds follow what the player is doing.
   update(her, dead) {
     const p = onFoot(her);
-    if (!this.ctx) return; if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.footstep(her.footfall.on, her.footfall.k); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
+    if (!this.ctx) return; this.watch(); if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.footstep(her.footfall.on, her.footfall.k); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, (170 + 620 * fast) * this.rate, 0.12);
     const on = p.wallRun || p.skim, dug = on && on.braking, drag = !dead && (on && on.kind === 'side' || p.wallSlide), knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, dug ? 0.3 + 0.35 * fast : drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, (dug ? 700 + 900 * fast : drag ? 1500 + 900 * fast : 520 + 900 * fast) * this.rate, 0.08);
