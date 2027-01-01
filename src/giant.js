@@ -206,7 +206,7 @@ export class Giant {
         case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); this.again(alive ? player : null); } break;
         case 'eat': this.speed = 0; if (this.t > this.eatAt + (this.holding ? 0.8 : 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
-        case 'turn': this.yaw += this.turnBy * dt / GIANT.turnTime * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / GIANT.turnTime)); this.speed = 0; if (this.t >= GIANT.turnTime) { if (this.aggro) this.clock.turn = GIANT.turnCooldown; this.go('idle'); } break;
+        case 'turn': this.yaw += this.turnBy * dt / this.turnFor * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / this.turnFor)); this.speed = 0; if (this.t >= this.turnFor) { if (this.aggro) this.clock.turn = GIANT.turnCooldown / this.quick; this.go('idle'); } break;
         default: this.roam(alive ? player : null, others, dt);
       }
     }
@@ -284,13 +284,22 @@ export class Giant {
   // to it, and hardly ever from behind. Losing sight of you for a while makes it forget.
   notice(player, dt) {
     const d = Math.hypot(player.pos.x - this.joints.headTop.x, player.pos.z - this.joints.headTop.z), front = Math.cos(this.facing(player.pos));
+    const wary = this.warrior ? this.wary(player, d, front) : 0;
     const near = d < 6 ? 5 : d < 12 ? 3 - d / 12 : d < 54 ? 1 - (d - 12) / 42 : -ratio(d, 54, 60);
     const side = front < -0.5 ? -(1 - ratio(front, -1, -0.5)) : ratio(front, -0.5, 0.5);
     const hooked = player.hooks.some((h) => h.state === 'attached' && h.giant === this);
     this.hiddenFor = this.world.blocked(this.joints.headTop, player.pos) ? this.hiddenFor + dt : 0;
     if (this.hiddenFor > GIANT.forgetHidden || (this.aggro && this.blockedFor > GIANT.forgetBlocked)) { this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0; this.clock.walk = 1; }
-    else if (!this.hiddenFor || this.aggro) this.alert = clamp(this.alert + 1.2 * (20 * near + 10 * side + 15 * hooked) * dt, 0, 100);
+    else if (!this.hiddenFor || this.aggro) this.alert = clamp(this.alert + Math.max(wary, 1.2 * (20 * near + 10 * side + 15 * hooked)) * dt, 0, 100);
   }
+  // A warrior is on his guard: whoever comes at him in plain sight he sees at once, farther off the faster she comes, and from behind he hears her, only late. How fast it wakes him. Mike, 2027-01-01: "Warriors are way too slow to notice you".
+  wary(player, d, front) {
+    const W = GIANT.wary, to = V(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z), coming = player.vel.dot(dir(to)), [soon, least, most, time] = front > W.wide ? W.sees : W.hears; return d < clamp(coming * soon, least, most) ? GIANT.alertLimit / time : 0;
+  }
+
+  // How long a turn on the spot takes him. A warrior who has seen her is quick.
+  get quick() { return this.warrior && this.aggro ? GIANT.wary.turns : 1; }
+  get turnFor() { return GIANT.turnTime / this.quick; }
 
   // Which way its face points, out in the world.
   // The way its face points in the world, with the body's turn, the neck's turn, nod and tilt, and lying on its back.
@@ -366,11 +375,11 @@ export class Giant {
     let a = this.facing(goal);
     const near = chase && dist < 4.5;
     if (Math.abs(a) > THREE.MathUtils.degToRad(this.speed > 1 ? 100 : 75) && this.clock.turn <= 0 && dist > 1.5) {
-      this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? GIANT.turnCooldown : 0.6; this.go('turn'); return;
+      this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? GIANT.turnCooldown / this.quick : 0.6; this.go('turn'); return;
     }
     if (near) a = this.facing(player.pos);
-    const deg = Math.abs(THREE.MathUtils.radToDeg(a)), rate = (deg > 90 ? deg - 90 : deg) / 90 * 0.92 + 0.262; // past a right angle it has to stop and turn round
-    this.yaw += clamp(a, -rate * dt, rate * dt);
+    const deg = Math.abs(THREE.MathUtils.radToDeg(a)), rate = (deg > 90 ? deg - 90 : deg) / 90 * 0.92 + 0.262, quick = chase ? this.quick : 1; // past a right angle it has to stop and turn round
+    this.yaw += clamp(a, -rate * quick * dt, rate * quick * dt);
     const want = near ? 0 : (chase ? GIANT.chaseSpeed : GIANT.wanderSpeed * this.walkRatio) * clamp01(1.25 - Math.abs(a) / 1.6);
     this.speed += clamp(want - this.speed, -4 * dt, 2.4 * dt);
     if (this.clock.walk > 0 && !chase) this.speed = lerp(this.speed, 0, 0.08);
@@ -659,7 +668,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     q.pelvisY -= 0.35 * go - 0.18 * go * Math.cos(ph * 2); q.pitch = 0.05 + 0.14 * go; q.twist = 0.16 * go * Math.sin(ph); q.pelvisX = Math.sin(ph) * -0.18 * go;
     q.roll = Math.sin(this.sway * 0.8) * 0.025; q.handL.z += Math.sin(ph) * 1.5 * go; q.handR.z -= Math.sin(ph) * 1.5 * go;
     q.headRoll = Math.sin(this.sway * 0.37) * 0.09;
-    if (this.state === 'turn') { const s = Math.sin(this.t / GIANT.turnTime * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / GIANT.turnTime * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
+    if (this.state === 'turn') { const s = Math.sin(this.t / this.turnFor * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / this.turnFor * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / this.turnFor * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
     this.loose = null; if (this.build.out && !this.dead && !this.down && !this.downAs && ['idle', 'turn', 'eat'].includes(this.state)) this.slouch(q, go, ph);
     if (this.aggro && player && !this.dead) { // looks at you
       const v = rotY(this.in(player.pos).sub(this.local.eyes), -p.twist), at = toFace(v);

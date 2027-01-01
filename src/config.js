@@ -203,6 +203,8 @@ export const GIANT = {
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, eager: 2, /* a warrior is ready for his next attack this many times sooner */ turnCooldown: 2, walkCooldown: 2, sooner: [0.85, 0.95, 1.05], late: 0.72, /* a warrior goes for wherever she'll be in reach first of these (s after it begins), along the way she's curving, and follows her this long */ lead: 0.85, // aims at where you'll be this long after the reach begins
+  // How a warrior notices her: in front of him (further round than `wide`, a cosine, is behind) or behind. He does when she's within this many seconds of him, but at least and at most this far off (m), and it takes this long (s). `turns`: how many times quicker than an ordinary giant he turns to her.
+  wary: { wide: -0.2, sees: [2.2, 50, 120, 0.25], hears: [1.6, 20, 80, 0.25], turns: 2 },
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   forGood: { hands: true, legs: true }, // what stays cut. Mike: "I actually think limbs maybe shouldn't grow back". Set one to false and it heals in the times below, as it did
   handHeals: 15, kneeHeals: 5, footGrows: 1.1, buds: 1.8, backBite: 3.6, // buds: how long before a hand or foot is back you can see it growing. backBite: flat on its back with no hands or feet, how near its face it can still bite you
