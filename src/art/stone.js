@@ -117,14 +117,20 @@ function build(name) {
   const empty = nothing(); return (made[name] = { look: { name, neck: 1.1, head: [1, 1, 1.5], arm: 1, fist: 1, leg: 1 }, geometry: skin.geometry(), bind: j, plain: true, material: stoneMaterial, at: { neckSpot: P(0, 4.62, 0.11), calfL: j.kneeL.clone(), calfR: j.kneeR.clone() }, jaw: { low: empty, up: empty, hole: empty }, eyes: empty, face: eyes.geometry(), chest: chestOf(body, j, look) });
 }
 
+export const ROCK = [0x7b7f84, 0x565a60, 0xa6a7a5]; // what flies off him
 export class StoneArt extends GiantArt {
   constructor(scene, id = 0, name = 'crag') {
     const m = build(name); super(scene, id, true, m); const c = m.chest, on = (g, bone, at) => { const q = this.body.attach(bone, new THREE.Mesh(g, this.material), at); q.castShadow = q.receiveShadow = true; return q; };
-    this.face3 = on(m.face, 'head', V()); this.lid = c.lid.map((p) => on(p.geometry, 'chest', p.at)); this.veins = on(c.veins, 'chest', c.at); this.sheet = on(c.sheet, 'chest', c.at); this.heart = on(c.heart, 'chest', c.at.clone().add(V(0, 0, c.deep + 0.6))); this.heart.scale.setScalar(Math.min(...m.chest.size || [1.15])); if (c.bands) on(c.bands, 'chest', c.at); this.beat = 0;
+    this.face3 = on(m.face, 'head', V()); this.lid = c.lid.map((p) => on(p.geometry, 'chest', p.at)); this.ways = c.lid.map((p) => p.way); this.veins = on(c.veins, 'chest', c.at); this.sheet = on(c.sheet, 'chest', c.at); this.heart = on(c.heart, 'chest', c.at.clone().add(V(0, 0, c.deep + 0.6))); this.heart.scale.setScalar(Math.min(...m.chest.size || [1.15])); if (c.bands) on(c.bands, 'chest', c.at); this.beat = 0;
   }
+  slabs() { return super.slabs().map((s) => ({ ...s, tones: ROCK })); }
+  // The slabs over his heart, each with the way it flies.
+  breakOpen() { this.group.updateMatrixWorld(true); return this.lid.map((m, i) => { const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); return { geometry: g, material: this.material, matrix: m.matrixWorld.clone(), center: g.boundingSphere.center.clone().applyMatrix4(m.matrixWorld), r: g.boundingSphere.radius * 0.6, way: this.ways[i].clone().transformDirection(m.matrixWorld) }; }); }
+  // His light goes out.
+  goOut() { this.dark = true; }
   update(t, alpha, dt = 1 / 60) {
-    super.update(t, alpha, dt); const open = !!t.opened; this.lid.forEach((m) => { m.visible = !open; }); this.sheet.visible = !open; this.heart.visible = open; this.beat += dt;
+    super.update(t, alpha, dt); const open = !!t.opened; if (this.dark) { this.face3.visible = this.veins.visible = this.sheet.visible = this.heart.visible = false; this.lid.forEach((m) => { m.visible = false; }); this.halos.set('neckSpot', this.now.neckSpot, null, 0, 0); this.halos.set('eyes', this.now.eyes, null, 0, 0); return; } this.lid.forEach((m) => { m.visible = !open; }); this.sheet.visible = !open; this.heart.visible = open; this.beat += dt;
     const k = 0.95 * (1 + 0.07 * Math.max(0, Math.sin(this.beat * 5)) ** 3); this.heart.scale.setScalar(k); for (const n of ['handL', 'handR', 'calfL', 'calfR']) this.halos.set(n, this.now[n], null, 0, 0);
-    const at = this.heart.getWorldPosition(V()); this.halos.set('neckSpot', at, this.world(V(0, 0, -1)), open ? 3.4 : 4, (open ? 0.16 : 0.3) * this.lit); this.now.neckSpot = at;
+    const at = this.heart.getWorldPosition(V()); this.halos.set('neckSpot', at, this.world(V(0, 0, -1)), open ? 3.4 : 5.5, (open ? 0.16 : 0.85) * this.lit); this.now.neckSpot = at;
   }
 }
