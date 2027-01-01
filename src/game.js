@@ -10,6 +10,7 @@ import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.
 import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
 import { flyShards, sendWave, shardAt, shardDue } from './icicles.js';
+import { ballAt, ballOpen, dealBall, flyBall, sendBall } from './iceball.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
 import { Stone, clank, crackChest, punched } from './stone.js';
@@ -121,7 +122,7 @@ export class Game {
   // As big as the crowd gets.
   get full() { let n = 0; for (const t of this.giants) if (!t.dead) n++; return n >= CROWD.full; }
   // Everybody who shoots, casts or charges needs a token for it (src/tokens.js), and valkyries keep apart in the sky.
-  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); spread(this); }
+  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); spread(this); dealBall(this); }
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
@@ -195,7 +196,7 @@ export class Game {
   get grandMeet() { return !!MEETS[this.meets]; }
   nextLook() { const next = () => LOOKS[this.guises = ((this.guises ?? Math.floor(this.rand() * LOOKS.length)) + 1) % LOOKS.length], up = (k) => this.giants.filter((t) => t.grand && !t.dead && t.guise === k).length, least = Math.min(...LOOKS.map(up)); let k = next(); while (up(k) > least) k = next(); return k; }
   addBigWitch(at, guise = MEETS[this.meets]?.[0] || this.nextLook()) { const p = this.player.pos, t = new BigWitch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand, this.graves, guise); this.giants.push(t); this.emit('spawn', { giant: t }); if (!t.magic.haunts) this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
-  warriorNext() { if (this.meets === 'warrior') return true; /* `?meet=warrior` */ const share = SPAWN.warriors.filter(([k]) => k <= this.kills).pop()[1]; if ((this.warriorsDue += share) < 1) return false; this.warriorsDue -= 1; return true; }
+  warriorNext() { if (this.meets === 'warrior' || this.meets === 'iceball') return true; /* `?meet=warrior`, `?meet=iceball` */ const share = SPAWN.warriors.filter(([k]) => k <= this.kills).pop()[1]; if ((this.warriorsDue += share) < 1) return false; this.warriorsDue -= 1; return true; }
   // The most that can be alive right now: few at first, and more the better you do, up to `limit`.
   most(limit = arrivals(this.time).alive) { return Math.min(limit, Math.max(this.kills + 1, SPAWN.most.filter(([t]) => t <= this.time).pop()[1], this.time > SPAWN.most.at(-1)[0] ? limit : 0)); }
   crowded(n, room) { return this.giants.some((t) => Math.hypot(t.pos.x - n.x, t.pos.z - n.z) < room); }
@@ -245,7 +246,7 @@ export class Game {
   guardNow(c) { return this.guarded(c) && cutsNow({ part: 'guard', point: c.point }, this.player); } // any slash takes a hand, charged or not
   slashTargets() { return [...this.spellMark(), ...this.picks()].map((c) => (this.guarded(c) ? { ...c, part: 'hand' + c.giant.coverSide, now: c.now || this.guardNow(c), point: c.giant.hand(c.giant.coverSide) } : c)); }
   // Her spell on its way, and a beam about to fire. `now`: a slash sends it back.
-  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellOpen(t, p).due, spellOpen(t, p).lasts) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => shardDue(t, p) < 1).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: shardAt(t, p), now: inTime(p, shardDue(t, p)) || p.ready && shardDue(t, p) <= 0 })), ...this.giants.filter((t) => t.perched && !t.aloft && !t.grand && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
+  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; const ball = ballOpen(this); return [...(ball.due < 1 ? [{ giant: this.ball ? this.ball.by : this.scooped.t, part: 'spell', point: ballAt(this).clone(), now: inTime(p, ball.due, ball.lasts) || p.ready && ball.due <= 0 }] : []), ...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellOpen(t, p).due, spellOpen(t, p).lasts) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => shardDue(t, p) < 1).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: shardAt(t, p), now: inTime(p, shardDue(t, p)) || p.ready && shardDue(t, p) <= 0 })), ...this.giants.filter((t) => t.perched && !t.aloft && !t.grand && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
   picks() {
     const p = this.player; if (p.attacking || p.grabbed || p.evade) return []; const aim = p.nearestGiant(), hand = p.handComing(), list = aim ? [{ giant: aim.giant, part: aim.part, point: aim.point, now: cutsNow(aim, p) }] : [];
     if (hand && !list.some((c) => c.giant === hand.giant && c.now)) { const h = { ...hand, now: this.handNow(hand) }, i = list.findIndex((c) => c.giant === hand.giant); if (i < 0) list.push(h); else list[i] = h; }
@@ -549,7 +550,7 @@ export class Game {
   knock(kind, t, out) { this.player.knock(kind, out); this.hurt(HEARTS[kind], t); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // The witch's spells: any swing sends one back at any moment of it, and one that gets to her costs a heart. Mike: "A regular supercharge should parry", "Parries should reward focus".
   checkSpells() {
-    const p = this.player; checkBeams(this); for (const t of this.giants) if (t.shards?.length) flyShards(this, t, TICK); for (const t of [...this.giants]) {
+    const p = this.player; checkBeams(this); flyBall(this); for (const t of this.giants) if (t.shards?.length) flyShards(this, t, TICK); for (const t of [...this.giants]) {
       if ((t.aloft || t.grand) && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
       if (t.aloft) this.hang(t); for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (!t.stars.includes(s)) continue; if (t.grand) t.now = s; this.checkStar(t, s); if (t.grand) t.now = null; }
     } this.sendNear();
@@ -558,6 +559,7 @@ export class Game {
   // Mike, 2027-01-01: "when you parry something, there's like a little sphere around you where pretty much everything just gets parried", "the sphere should not be that big. Probably like similar radius to like your slash", and "only for when you parry something normally, other things in the sphere also get sent".
   sendNear() {
     const p = this.player; if (!(this.time - (this.parriedAt ?? -9) <= PARRY.sweep) || p.grabbed || p.dead || p.frozen) return;
+    const ball = this.ball; if (ball && !ball.back && ball.pos.distanceTo(p.pos) < PARRY.sphere) sendBall(this, ball, { more: true });
     for (const t of this.giants) { if (t.dead) continue; for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (s.back || s.met !== undefined || s.pos.distanceTo(p.pos) > PARRY.sphere) continue; if (t.grand) t.now = s; sendSpell(this, t, { more: true }); if (t.grand) t.now = null; } const near = t.shards?.find((s) => !s.back && s.pos.distanceTo(p.pos) < PARRY.sphere); if (near) sendWave(this, t, near.n, true); }
   }
   // One star in the air.
