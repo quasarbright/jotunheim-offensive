@@ -47,6 +47,7 @@ export class Beli extends Giant {
   get strides() { return BELI.walk; }
   get jaws() { return BELI.jaws; }
   get quick() { return GIANT.wary.turns * BELI.turns; }
+  feel(...a) { if (!this.down) super.feel(...a); } // on one knee he can't reach round behind himself: that's your way in
   get canGrab() { return super.canGrab && !this.air; }
   // He always knows where you are, and never forgets.
   notice(player, dt) { this.alert = 100; this.hiddenFor = this.world.blocked(this.joints.headTop, player.pos) ? this.hiddenFor + dt : 0; this.blockedFor = Math.min(this.blockedFor, 2); }
