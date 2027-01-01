@@ -3,10 +3,10 @@
 import { HEX, RIDE, TICK, TOKENS, TURN } from './config.js';
 import { clamp01, dir } from './math.js';
 
-export const kindOf = (t) => (t.magic?.raises || !t.perched ? null : t.rides ? 'charge' : t.aloft || t.grand ? 'spell' : 'laser'); // the queens only raise the dead, and that's no attack
-const at = (t) => (kindOf(t) === 'laser' ? t.stage !== 'rest' : t.casting);
+export const kindOf = (t) => (t.king ? 'breath' : t.magic?.raises || !t.perched ? null : t.rides ? 'charge' : t.aloft || t.grand ? 'spell' : 'laser'); // the queens only raise the dead, and that's no attack
+const at = (t) => (kindOf(t) === 'laser' ? t.stage !== 'rest' : t.casting); // also Beli, filling his lungs or blowing
 // Rested, and with you in sight.
-const ready = (t, p) => { if (t.atIt || t.left > 0) return false; if (t.rides) return t.mounted ? t.stage === 'ride' && t.due > 0 && t.seen > RIDE.sees : t.stage === 'hunt' && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < RIDE.near && p.pos.y - t.pos.y < RIDE.tall; return t.due > 0 && (kindOf(t) === 'laser' || t.stage === 'wait'); };
+const ready = (t, p) => { if (t.atIt || t.left > 0) return false; if (t.king) return t.ready(p); if (t.rides) return t.mounted ? t.stage === 'ride' && t.due > 0 && t.seen > RIDE.sees : t.stage === 'hunt' && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < RIDE.near && p.pos.y - t.pos.y < RIDE.tall; return t.due > 0 && (kindOf(t) === 'laser' || t.stage === 'wait'); };
 export const allowed = (kind, kills) => TOKENS[kind].filter(([k]) => k <= kills).pop()[1];
 // How good a shot he has: where you're looking, and neither too near nor too far. Every second of waiting counts too, so whoever is behind you or far off gets a turn as well.
 const shot = (t, p) => { const to = t.pos.clone().sub(p.pos), d = to.length(); return (dir(to).dot(p.input?.look || p.forward) > HEX.view ? TOKENS.seen : 0) + 1 - clamp01(Math.abs(d - TOKENS.best) / TOKENS.wide) + t.waited * TOKENS.waits; };
@@ -18,10 +18,10 @@ export function handOut(game) {
   if (game.ease > 0) { for (const t of game.giants) if (kindOf(t)) t.heldOff = true; if (game.tokens) game.tokens.given = null; }
 }
 function give(game) {
-  const p = game.player, T = game.tokens ||= { calm: 0, mix: 0, laser: 0, spell: 0, charge: 0, given: null }, all = game.giants.filter((t) => !t.dead && kindOf(t)), out = { laser: 0, spell: 0, charge: 0 };
+  const p = game.player, T = game.tokens ||= { calm: 0, mix: 0, laser: 0, spell: 0, charge: 0, breath: 0, given: null }, all = game.giants.filter((t) => !t.dead && kindOf(t)), out = { laser: 0, spell: 0, charge: 0, breath: 0 };
   for (const k in out) T[k] = Math.max(0, T[k] - TICK); T.calm = Math.max(0, T.calm - TICK);
   for (const t of all) {
-    const kind = kindOf(t), on = at(t); if (on && !t.atIt) { T.mix = (T.mix + 0.618) % 1; T.calm = TURN * (0.9 + T.mix / 5); T[kind] = TOKENS.gap * (0.7 + 0.6 * T.mix) * Math.min(1, 2 / allowed(kind, game.kills)); /* never the same gap twice in a row, and without touching the game's own dice */ t.waited = t.kept = 0; if (T.given === t) T.given = null; } t.atIt = on; if (on) { out[kind]++; t.kept += TICK; }
+    const kind = kindOf(t), on = at(t); if (on && !t.atIt) { T.mix = (T.mix + 0.618) % 1; if (kind !== 'breath') T.calm = TURN * (0.9 + T.mix / 5); /* his takes so long to start that nobody has to wait for it */ T[kind] = TOKENS.gap * (0.7 + 0.6 * T.mix) * Math.min(1, 2 / allowed(kind, game.kills)); /* never the same gap twice in a row, and without touching the game's own dice */ t.waited = t.kept = 0; if (T.given === t) T.given = null; } t.atIt = on; if (on) { out[kind]++; t.kept += TICK; }
     t.up = ready(t, p); t.waited = t.up ? (t.waited || 0) + TICK : Math.max(0, (t.waited || 0) - TICK); t.heldOff = true;
   }
   for (const t of all) if (t.atIt && t.magic?.throws && (t.kept < TOKENS.keeps || !all.some((o) => o.up && kindOf(o) === 'spell'))) t.heldOff = false; // the glacier goes on throwing with the same one, till somebody else has waited for it
