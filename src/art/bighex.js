@@ -2,7 +2,7 @@
 import { THREE, V, clamp01, dir } from '../math.js';
 import { HexArt } from './hex.js';
 import { WitchArt, Spell } from './witch.js';
-import { Ready } from './twinkle.js';
+import { Ready, Twinkles } from './twinkle.js';
 import { Threads } from './threads.js';
 import { Auras, bond, lying, pulls } from './aura.js';
 import { through, CLEAN } from './limb.js';
@@ -29,12 +29,12 @@ export class Icicles {
     const tail = new THREE.ConeGeometry(0.2 * G.long, 9, 6, 1, true).rotateX(Math.PI).translate(0, -G.long * 0.6 - 4.5, 0), glow = new THREE.MeshBasicMaterial({ color: 0x3fb4ff, transparent: true, opacity: 0.42, depthWrite: false, fog: false, side: THREE.DoubleSide }); glow.userData.shine = true;
     const tip = new THREE.CylinderGeometry(0, 0.05 * G.long, G.long * 0.29, 6).translate(0, -G.long * 0.13, 0), lit = new THREE.MeshBasicMaterial({ color: 0xe6fbff, fog: false }); lit.userData.shine = true; // a bright point, so the one that's coming straight at you, seen end on, is the easiest to see and not the hardest
     [pick, butt, ...P].forEach((g) => g.dispose());
-    this.ready = new Ready(scene, 1.5); this.star = null; this.G = G; this.scene = scene; this.parts = [new THREE.InstancedMesh(all, new THREE.MeshLambertMaterial({ color: 0x8fd0f4, emissive: 0x1f86f0, flatShading: true }), most), new THREE.InstancedMesh(tail, glow, most), new THREE.InstancedMesh(tip, lit, most)]; for (const m of this.parts) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NONE); scene.add(m); } this.parts[0].castShadow = true;
+    this.ready = new Twinkles(scene, waveOf(G)); this.G = G; this.scene = scene; this.parts = [new THREE.InstancedMesh(all, new THREE.MeshLambertMaterial({ color: 0x8fd0f4, emissive: 0x1f86f0, flatShading: true }), most), new THREE.InstancedMesh(tail, glow, most), new THREE.InstancedMesh(tip, lit, most)]; for (const m of this.parts) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NONE); scene.add(m); } this.parts[0].castShadow = true;
   }
   // `eye`: one that's right at the camera isn't drawn, or all you'd see is its side.
   update(t, alpha, dt, eye) {
-    // The same star as on everything else you can send back: on her head while the wave isn't out, and then on the icicle that's coming. It stays on that one.
-    if (this.star && (this.star.back || !t.shards.includes(this.star)) || t.dead) this.star = null; const now = t.dead ? null : starred(t, t.prey); if (!now || !this.star) this.star = now; const on = !t.dead && (!!now || glints(t, t.prey)); this.ready.update(dt, on, this.star ? this.star.was.clone().lerp(this.star.pos, alpha) : t.point('headTop'), eye || t.pos);
+    // The same star as on everything else you can send back, on every icicle of the wave that's coming: on the ones in her fan while it isn't out, and then on them as they fly.
+    const next = t.dead ? null : starred(t, t.prey); this.ready.update(dt, next ? t.shards.filter((s) => s.n === next.n && !s.back).map((s) => s.was.clone().lerp(s.pos, alpha)) : !t.dead && glints(t, t.prey) ? this.G.fan.filter((_, i) => burstOf(i, this.G) === t.shot).map((f) => t.out(f.at.clone().addScaledVector(f.way, f.long * 0.9).multiplyScalar(this.G.size))) : [], eye || t.pos);
     const q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1), m = new THREE.Matrix4(); t.shards.forEach((s, i) => { q.setFromUnitVectors(up, s.way); const at = s.was.clone().lerp(s.pos, alpha), f = this.G.fan[s.i], k = s.back || !s.from ? 1 : smooth(s.age / 0.25), size = one.clone(); /* it leaves as the one in her fan, and turns and grows on its way */ if (s.unseen || s.back && s.age < 0.03 /* not while the picture stops for the parry, or they'd hang over it */ || eye && closestOnSegment(eye, at, at.clone().addScaledVector(s.way, -(s.back ? 6 : 2.2 * this.G.long))).distanceTo(eye) < 3.2) { for (const p of this.parts) p.setMatrixAt(i, NONE); return; } if (k < 1) { const long = f.long * this.G.size; at.addScaledVector(s.from, 0.4 * long * (1 - k)); q.slerpQuaternions(new THREE.Quaternion().setFromUnitVectors(up, s.from), q.clone(), k); size.set(0.55 + 0.45 * k, long / this.G.long + (1 - long / this.G.long) * k, 0.55 + 0.45 * k); } if (s.back) size.set(0.5, 0.42, 0.5); this.parts[0].setMatrixAt(i, m.compose(at, q, size)); const near = eye ? clamp01((eye.distanceTo(at) - 4) / 14) : 1; /* its streak gets thin close by, so you still see her and the town */ this.parts[1].setMatrixAt(i, m.compose(at, q, V(near, clamp01(s.age / 0.4), near))); this.parts[2].setMatrixAt(i, m.compose(at, q, size.clone().multiplyScalar(smooth(s.age / 0.25)))); });
     for (const p of this.parts) { p.count = Math.max(1, t.shards.length); if (!t.shards.length) p.setMatrixAt(0, NONE); p.instanceMatrix.needsUpdate = true; }
   }

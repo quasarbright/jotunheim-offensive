@@ -1,6 +1,7 @@
 // The big witch's three looks, on one set of bones: a glacier, a winter sun and a queen of the dead. The rules are in ../bigwitch.js, and bighex.js moves her.
 // Mike, 2026-12-31: "the big witch needs a more unique, grand look than the regular witch, not just the regular witch scaled up". Then, of the three: "I actually kind of like all of these". Of the glacier: "make it so it looks more like a skirt and less like a cone". Of the sun: "her wrist spikes should point away from her... like a bracelet with spikes on it".
 // In her own measure: she's 1.8 tall to the top of her head and looks along -z.
+import { legs, carveLegs } from './legs.js';
 import { THREE, V, clamp01, dir, rng } from '../math.js';
 import { Skin, mirror } from './body.js';
 import { CORE, along } from './witch.js';
@@ -12,13 +13,13 @@ const EYES = new THREE.Color(1.9, 2.9, 3.6), GLOW = C(0x9af4ff);
 
 // --- her bones ----------------------------------------------------------------------------------
 // Her skirt hangs in ten chains round her, and hair or a veil in chains of its own. They're ice, so they barely sway.
-const SKIRT = 10, LINKS = 3, HIP = 0.75, LINK = 0.5;
+const SKIRT = 10, LINKS = 3, HIP = 0.75, LINK = 0.5, LEGS = { glacier: legs(1.32), sun: legs(1.22), dead: legs(1.22) };
 const turned = (c, rows) => { const d = rows.slice(1).map((p, i) => dir(p.clone().sub(rows[i]))); return Object.assign(c, { top: rows[0], n: d.length, link: rows[0].distanceTo(rows[1]), way: (i) => d[i].clone() }); };
 const skirt = (bell) => Array.from({ length: SKIRT }, (_, i) => { const a = i / SKIRT * TAU, o = around(a), at = (k) => { const y = HIP - LINK * k, R = bell(y); return V(o.x * R, y, o.z * R); }; return turned({ name: 'skirt' + i, on: 'pelvis', air: 0.15, sway: 0.012, ease: 5, fling: 0.35, phase: a, out: o }, [0, 1, 2, 3].map(at)); });
 // Which links carry a spot of the skirt: the two chains it hangs between, as far down as it is.
 const inSkirt = (p) => { if (p.y > HIP) return { pelvis: 1 }; const q = ((Math.atan2(p.x, -p.z) / TAU) % 1 + 1) % 1 * SKIRT, i = Math.floor(q) % SKIRT, f = q - Math.floor(q), t = Math.min(LINKS, (HIP - p.y) / LINK), w = {}; for (const [k, s] of [[i, 1 - f], [(i + 1) % SKIRT, f]]) for (const [n, v] of Object.entries(along('skirt' + k, LINKS, t, s))) w[n] = (w[n] || 0) + v; return w; };
-function frame(hold, sh, el, chains) {
-  const bind = { pelvis: V(0, 0.94, 0), waist: V(0, 1.08, 0), chest: V(0, 1.38, 0.005), neck: V(0, 1.5, 0.005), headTop: V(0, 1.8, 0.005) }, rest = hold.rest, f = (v, k) => v.clone().setX(v.x * k), arm = { upper: sh.distanceTo(el), fore: el.distanceTo(rest.hand), hand: 0.2 };
+function frame(hold, sh, el, chains, legs) {
+  chains = [...chains, ...legs]; const bind = { pelvis: V(0, 0.94, 0), waist: V(0, 1.08, 0), chest: V(0, 1.38, 0.005), neck: V(0, 1.5, 0.005), headTop: V(0, 1.8, 0.005) }, rest = hold.rest, f = (v, k) => v.clone().setX(v.x * k), arm = { upper: sh.distanceTo(el), fore: el.distanceTo(rest.hand), hand: 0.2 };
   for (const [s, k] of SIDES) { bind['shoulder' + s] = f(sh, k); bind['elbow' + s] = f(el, k); bind['wrist' + s] = f(rest.hand, k); bind['fingers' + s] = f(rest.hand.clone().addScaledVector(dir(dir(rest.hand.clone().sub(el)).multiplyScalar(0.6).add(rest.way)), arm.hand), k); }
   for (const c of chains) { let p = bind[c.name + '_0'] = c.top.clone(); for (let i = 0; i < c.n; i++) bind[`${c.name}_${i + 1}`] = p = p.clone().addScaledVector(c.way(i), c.link); }
   return { chains, arm, bind: () => bind, bones: [...CORE, ...chains.flatMap((c) => Array.from({ length: c.n }, (_, i) => [`${c.name}_${i}`, `${c.name}_${i}`, `${c.name}_${i + 1}`]))], light: 0.16 };
@@ -100,7 +101,7 @@ function glacier(P) {
   const pane = (a, half, y0, y1, out, cols, slant) => { const rows = 5, back = (1 - Math.cos(a)) / 2, at = (u, t, d) => { const q = around(a + u * half * [0.9, 1, 1.02, 1, 0.96, 0.84][Math.round(t * rows)]), y = y0 + (y1 - y0) * t - (t > 0.99 ? slant * u * 0.13 + 0.05 * (1 - Math.abs(u)) : 0), R = bell(y) + out * (0.4 + 0.6 * t) + d; return V(q.x * R, y, q.z * R * 0.94 + 0.16 * back * t * t); };
     K.loft(Array.from({ length: rows + 1 }, (_, i) => { const t = i / rows, th = 0.03 + 0.03 * t; return { w: W, pts: [at(-1, t, -0.03), at(-0.62, t, th), at(-0.05, t, th * 1.9), at(0.5, t, th * 0.5), at(1, t, -0.03), at(0, t, -0.05)] }; }), (i, k) => mix(cols[0], cols[1], [0.15, 0.62, 1, 0.38, 0, 0][k] - 0.05 * i));
     for (const u of [-0.72, -0.25, 0.22, 0.7]) { const o = around(a + u * half), big = u * slant > 0 ? 1.35 : 0.8; K.shard(at(u * 0.92, 1, 0.01).add(V(0, 0.05, 0)), V(o.x * 0.1, -1, o.z * 0.1), (0.2 + r() * 0.14) * big, 0.05 * half / 0.3, 0.035, [mix(cols[0], cols[1], 0.5), ICE[3]], o, { n: 5, wideAt: 0.16 }); } };
-  K.loft([0.9, 0.78, 0.5, 0.1, -0.3, -0.62].map((y, i) => ({ w: W, pts: Array.from({ length: 18 }, (_, k) => { const o = around(k / 18 * TAU), R = bell(y) * (k % 2 ? 0.95 : 0.84); return V(o.x * R, y, o.z * R * 0.92 + (i > 2 ? 0.02 * i : 0)); }) })), (i, k) => (i < 1 ? SEA[3] : NIGHT[1 + (k % 2)])); // dark inside, so the gaps between panes read
+  K.loft([0.9, 0.78, 0.5, 0.1, -0.3, -0.62].map((y, i) => ({ w: W, pts: Array.from({ length: 18 }, (_, k) => { const o = around(k / 18 * TAU), R = bell(y) * (k % 2 ? 0.95 : 0.84); return V(o.x * R, y, o.z * R * 0.92 + (i > 2 ? 0.02 * i : 0)); }) })), (i, k) => (i < 1 ? SEA[3] : NIGHT[k % 2]), { capEnd: false }); carveLegs(K.s, LEGS.glacier, [C(0x3c76a6), C(0x5f9cc8), C(0x8abfe0)], 0.29); // dark inside and open below, so the gaps between panes read and so do her legs
   const turns = (n, f) => { for (let i = 0; i < n; i++) f(i, i / n * TAU); };
   turns(12, (i, a) => pane(a + 0.13, 0.25, 0.7, [-0.72, -0.84, -0.62][i % 3] - r() * 0.05, 0.0, [SEA[0], SEA[2]], i % 2 ? 1 : -1)); // long folds, from her hips to the hem
   turns(8, (i, a) => pane(a + 0.5, 0.25, 0.78, [-0.28, -0.5, -0.06, -0.38][(i * 3) % 4] - r() * 0.05, 0.075, [SEA[1], SEA[3]], i % 2 ? -1 : 1));
@@ -128,8 +129,8 @@ function sun(P) {
   for (let i = 0; i < 14; i++) { const o = around(i / 14 * TAU); K.shard(V(o.x * 0.128, 1.045, o.z * 0.102), V(o.x * 0.25, -1, o.z * 0.25), 0.12 + (i === 0 ? 0.2 : 0.03 * (i % 2)), 0.022, 0.012, [ICE[1], ICE[3]], o); }
   // skirt: three tiers of long petals, each opening wider, over a dark core
   K.on(inSkirt);
-  K.tube([[V(0, 1.0, 0), 0.125, 0.105], [V(0, 0.6, 0.02), 0.17, 0.15], [V(0, 0.2, 0.05), 0.24, 0.22], [V(0, -0.15, 0.1), 0.2]], (i, k) => NIGHT[(k + i) % 2], { n: 12 });
-  for (const [y, n, len, rad, open, wide, a0, cols] of [[0.98, 9, 0.8, 0.12, 0.2, 0.09, 0, [NIGHT[1], NIGHT[3]]], [0.72, 11, 0.95, 0.15, 0.3, 0.1, 0.5, [NIGHT[2], ICE[1]]], [0.36, 15, 1.02, 0.18, 0.4, 0.12, 0, [NIGHT[3], ICE[3]]]]) for (let i = 0; i < n; i++) { const a = (i + a0) / n * TAU, o = around(a), back = (1 - Math.cos(a)) / 2; K.shard(V(o.x * rad, y, o.z * rad * 0.9), V(o.x * open, -1, o.z * open + 0.1 * back), len * (1 + 0.18 * back), wide, 0.022, cols, o, { bend: 0.16, wideAt: 0.5 }); }
+  K.tube(LINING.sun.map(([y, w, d, z]) => [V(0, y, z), w, d]), (i, k) => NIGHT[(k + i) % 2], { n: 12, caps: { capEnd: false } }); carveLegs(K.s, LEGS.sun, SKIN, 0.155);
+  for (const [y, n, len, rad, open, wide, a0, cols] of [[0.98, 9, 0.8, 0.12, 0.2, 0.09, 0, [NIGHT[1], NIGHT[3]]], [0.72, 11, 0.95, 0.17, 0.29, 0.1, 0.5, [NIGHT[2], ICE[1]]], [0.36, 15, 1.02, 0.25, 0.36, 0.12, 0, [NIGHT[3], ICE[3]]]]) for (let i = 0; i < n; i++) { const a = (i + a0) / n * TAU, o = around(a), back = (1 - Math.cos(a)) / 2; K.shard(V(o.x * rad, y, o.z * rad * 0.9), V(o.x * open, -1, o.z * open + 0.1 * back), len * (1 + 0.18 * back), wide, 0.022, cols, o, { bend: 0.16, wideAt: 0.5 }); }
   for (const k of [-1, 1]) arm(K, k, P.bind(), 'sun', { col: [NIGHT[1], NIGHT[2]], cuff: (a, e, w, L) => { // a bracelet of ice with spikes standing straight out all round it
     const u = dir(w.clone().sub(e)), x = dir(u.clone().cross(V(0, 0, 1))), y = x.clone().cross(u), c = L(e, w, 0.84); K.tube([[c.clone().addScaledVector(u, -0.035), 0.036], [c.clone().addScaledVector(u, -0.028), 0.05], [c.clone().addScaledVector(u, 0.028), 0.05], [c.clone().addScaledVector(u, 0.035), 0.036]], (i, q) => (q % 2 ? NIGHT[3] : ICE[1]), { n: 8 });
     for (let i = 0; i < 8; i++) { const t = (i + 0.5) / 8 * TAU, o = x.clone().multiplyScalar(Math.cos(t)).addScaledVector(y, Math.sin(t)); K.shard(c.clone().addScaledVector(o, 0.036), o.clone().addScaledVector(u, 0.12), i % 2 ? 0.15 : 0.21, 0.026, 0.02, [NIGHT[3], ICE[3]], u, { n: 5, wideAt: 0.25 }); } } });
@@ -150,17 +151,20 @@ function dead(P) {
   const R = rows.map(([y, w, b, z, span], i) => Array.from({ length: n + 1 }, (_, k) => { const u = k / n * 2 - 1, a = Math.PI + u * span, o = around(a), fold = 1 + (i > 2 ? deep[k] * (k % 2 ? 1 : -1) * Math.min(1, (i - 2) / 3) : 0); return V(o.x * w * fold, y + (i === rows.length - 1 ? (k % 2 ? -0.5 : 0.16) + (r() - 0.6) * 0.34 : 0), o.z * b * fold + z); }));
   K.on(inVeil).sheet(R, (i, k) => mix(V1[(k % 2) + (i > 4 ? 0 : 1)], V1[3], 0.15 + 0.07 * i), V(0, 0.9, 0));
   K.on((p) => (p.y > HIP + 0.1 ? inTorso(p) : inSkirt(p))); // the dark gown inside it
-  K.tube([[V(0, 1.06, 0), 0.13, 0.112], [V(0, 0.98, 0), 0.155, 0.13], [V(0, 0.7, 0.03), 0.2, 0.17], [V(0, 0.2, 0.09), 0.3, 0.27], [V(0, -0.3, 0.16), 0.4, 0.36]], (i, k) => NIGHT[(k % 2) + (i > 1 ? 1 : 0)], { n: 16 });
+  K.tube([[V(0, 1.06, 0), 0.13, 0.112], ...LINING.dead.map(([y, w, d, z]) => [V(0, y, z), w, d])], (i, k) => NIGHT[(k % 2) + (i > 1 ? 1 : 0)], { n: 16, caps: { capEnd: false } }); carveLegs(K.s, LEGS.dead, [C(0x7a9abb), C(0xa3bfd6), C(0xc4d9e8)]);
   for (let i = 0; i < 16; i++) { const o = around(i / 16 * TAU); K.shard(V(o.x * 0.38, -0.24, o.z * 0.34 + 0.15), V(o.x * 0.2, -1, o.z * 0.2), 0.3 + 0.2 * (i % 2), 0.08, 0.02, [NIGHT[2], V1[1]], o); }
   for (const k of [-1, 1]) arm(K, k, P.bind(), 'dead', { col: [NIGHT[1], V1[0]], thick: 0.82, big: 1.45, claw: 0.42 });
   return K.done();
 }
 
+// The dark inside of each skirt: how high, half as wide, half as deep and how far back. Her legs stay in that (legs.js).
+const LINING = { sun: [[1.0, 0.125, 0.105, 0], [0.6, 0.17, 0.15, 0.02], [0.2, 0.24, 0.22, 0.05], [-0.15, 0.33, 0.31, 0.09]], dead: [[0.98, 0.155, 0.13, 0], [0.7, 0.2, 0.17, 0.03], [0.2, 0.3, 0.27, 0.09], [-0.3, 0.4, 0.36, 0.16]], glacier: [[0.9, 0.84 * 0.15, 0.77 * 0.15, 0], [-0.62, 0.84 * 0.72, 0.77 * 0.72, 0.1]] };
+const gapIn = (rows, R) => { const at = [1, 2, 3].map((k) => between(rows.map((r) => [r[0], r[k]]))); return (x, z, y) => { const h = Math.max(-0.5, y), [w, d, back] = at.map((f) => f(h)); return Math.max(0.01, R(h) - back * z - Math.hypot(w * x, d * z)); }; };
 const SH = V(0.18, 1.375, 0), still = { ease: 4, fling: 0.3 };
 const PLANS = {
-  glacier: () => frame(HOLD.glacier, SH, V(0.45, 1.24, 0.03), [...skirt(bell), ...FALLS.map(({ o, a, low }, i) => turned({ name: 'hair' + i, on: 'head', air: 0.2, sway: 0.02, phase: i * 1.7, out: o, ...still }, [1.42, (1.42 + low) / 2, low].map((y, k) => V(o.x * (0.17 + 0.075 * k), y, o.z * (0.15 + 0.06 * k) + 0.055))))]),
-  sun: () => frame(HOLD.sun, SH, V(0.42, 1.16, 0.05), [...FAN.map(({ at, way, long }, i) => turned({ name: 'fan' + i, on: 'chest', from: 'waist', air: 0, sway: 0, phase: 0, fling: 0, ease: 20, out: V() }, [at, at.clone().addScaledVector(way, long)])), ...skirt(petals), turned({ name: 'hair0', on: 'head', air: 0.25, sway: 0.03, phase: 0, out: V(0, 0, 1), ...still }, [[1.5, 0.2], [1.16, 0.28], [0.82, 0.355], [0.49, 0.46], [0.18, 0.59]].map(([y, z]) => V(0, y, z)))]),
-  dead: () => frame(HOLD.dead, SH, V(0.4, 1.08, -0.04), [...skirt(gown), ...Array.from({ length: VEIL }, (_, i) => { const u = i / (VEIL - 1) * 2 - 1; return turned({ name: 'veil' + i, on: 'chest', from: 'waist', air: 0.25, sway: 0.03, phase: i * 0.9, out: around(Math.PI + u * 2.4), ...still }, VEILS.map(([y, w, b, z, span]) => { const o = around(Math.PI + u * span); return V(o.x * w, y, o.z * b + z); })); })]),
+  glacier: () => frame(HOLD.glacier, SH, V(0.45, 1.24, 0.03), [...skirt(bell), ...FALLS.map(({ o, a, low }, i) => turned({ name: 'hair' + i, on: 'head', air: 0.2, sway: 0.02, phase: i * 1.7, out: o, ...still }, [1.42, (1.42 + low) / 2, low].map((y, k) => V(o.x * (0.17 + 0.075 * k), y, o.z * (0.15 + 0.06 * k) + 0.055))))], LEGS.glacier),
+  sun: () => frame(HOLD.sun, SH, V(0.42, 1.16, 0.05), [...FAN.map(({ at, way, long }, i) => turned({ name: 'fan' + i, on: 'chest', from: 'waist', air: 0, sway: 0, phase: 0, fling: 0, ease: 20, out: V() }, [at, at.clone().addScaledVector(way, long)])), ...skirt(petals), turned({ name: 'hair0', on: 'head', air: 0.25, sway: 0.03, phase: 0, out: V(0, 0, 1), ...still }, [[1.5, 0.2], [1.16, 0.28], [0.82, 0.355], [0.49, 0.46], [0.18, 0.59]].map(([y, z]) => V(0, y, z)))], LEGS.sun),
+  dead: () => frame(HOLD.dead, SH, V(0.4, 1.08, -0.04), [...skirt(gown), ...Array.from({ length: VEIL }, (_, i) => { const u = i / (VEIL - 1) * 2 - 1; return turned({ name: 'veil' + i, on: 'chest', from: 'waist', air: 0.25, sway: 0.03, phase: i * 0.9, out: around(Math.PI + u * 2.4), ...still }, VEILS.map(([y, w, b, z, span]) => { const o = around(Math.PI + u * span); return V(o.x * w, y, o.z * b + z); })); })], LEGS.dead),
 }, CARVE = { glacier, sun, dead }, made = {};
 // A look's bones and its carved body.
-export const queen = (look) => made[look] ||= (() => { const P = PLANS[look](); return Object.assign(P, { body: CARVE[look](P) }); })();
+export const queen = (look) => made[look] ||= (() => { const P = PLANS[look](); return Object.assign(P, { gap: gapIn(LINING[look], { glacier: bell, sun: petals, dead: gown }[look]), body: CARVE[look](P) }); })();
