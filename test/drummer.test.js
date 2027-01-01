@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, input, has } from './help.js';
 import { DRUM, reach } from '../src/drummer.js';
-import { SCORE } from '../src/config.js';
+import { CROWD, SCORE, STONE } from '../src/config.js';
 import { WORDS } from '../src/effects.js';
 import { killName } from '../src/hud.js';
 import { SEATS } from '../src/starer.js';
@@ -75,9 +75,15 @@ test('A wave goes out with every beat, and nobody is protected until it has gone
 });
 test('It’s a ball: someone right over him is as far off as someone down the street', () => { const g = fresh(away); beats(g); const low = g.addGiant(V(0, 30, 100), 0), high = g.addGiant(V(4, 60, 100), 0); for (const t of [low, high]) t.tick = () => {}; hold(g, 90); assert.ok(low.warded && !high.warding); });
 test('Whoever comes in later turns black with the next wave that gets to him, and never flickers at the edge', () => { const g = fresh(away), d = beats(g), t = still(g.addGiant(V(DRUM.far + 6, 0, 100), 0)); hold(g, 120); assert.ok(!t.warding); t.pos.x = 30; t.refresh(); hold(g, 90); assert.ok(t.warded); const log = []; for (let i = 0; i < 200; i++) { t.pos.x = DRUM.near + 1.5 * Math.sin(i / 7); t.refresh(); log.push(...hold(g, 1)); } assert.ok(!has(log, 'wardup') && !has(log, 'wardbreak')); });
-// Mike: "could we legally say 'not quite my tempo' as a bonus for destroying the drum?", and for killing him "say BEAT", "He could just be beat no matter what".
-test('Breaking his drum is Not Quite My Tempo and pays, and killing him is Beat whatever it paid, until the drum is gone', () => {
+// Mike: "could we legally say 'not quite my tempo' as a bonus for destroying the drum?", and for killing him "say BEAT", then "let's have silenced for high score kill on drummer".
+test('Breaking his drum is Not Quite My Tempo and pays, and killing him is Beat, or Silenced when it pays what Pulverized needs, until the drum is gone', () => {
   const g = fresh(away), d = beats(g), was = g.score, k = slash(g, d, 'drum').find((e) => e.type === 'drumbreak'); assert.ok(k.points >= SCORE.tempo + SCORE.cut && g.score === was + k.points); assert.equal(WORDS.drumbreak, 'Not Quite My Tempo');
   const kill = (streak, how, drum = true) => { const h = fresh(away), t = beats(h); t.drum = drum; t.returned = how; h.streak = streak; h.streakLeft = 5; h.killGiant(t, 30, 0); const e = h.events.find((x) => x.type === 'kill'); return [killName({ ...e, times: 1 }), killName({ ...h.topKill, times: 1 }), e.rank]; };
-  for (const how of [null, 'friend', 'home']) for (const streak of [0, 40]) assert.deepEqual(kill(streak, how).slice(0, 2), ['Beat', 'Beat']); assert.equal(kill(40, null)[2], 'pulverized'); assert.equal(kill(40, null, false)[0], 'Pulverized');
+  for (const how of [null, 'friend', 'home']) { assert.deepEqual(kill(0, how).slice(0, 2), ['Beat', 'Beat']); assert.deepEqual(kill(40, how).slice(0, 2), ['Silenced', 'Silenced']); } assert.equal(kill(40, null)[2], 'pulverized'); assert.equal(kill(40, null, false)[0], 'Pulverized');
+});
+// Mike, 2027-01-01: "We can put the drummer guy in the main thing. He's good.", "one drummer boy at a time, and make him pretty rare".
+test('In a run he comes from so many kills on, one at a time and rarely, never just after another you’ve never met, and not into a full town', () => {
+  const make = (kills) => { const g = fresh(V(0, 1.03, 130)); g.kills = kills; g.time = 100; g.newAt = 0; g.events.length = 0; return g; }, go = (g, s, each = () => {}) => { const came = []; for (let i = 0; i < s * 50; i++) { g.time += 1 / 50; each(g, i); const was = g.giants.length; g.rally(); if (g.giants.length > was) { assert.equal(g.giants.length, was + 1, 'he comes alone'); came.push(i / 50); } } return came; }, dead = (g) => g.giants.forEach((t) => { t.dead = true; });
+  assert.deepEqual(go(make(DRUM.from - 1), 200), []); const g = make(DRUM.from), first = go(g, 200); assert.equal(first.length, 1); assert.ok(first[0] >= DRUM.soon - 0.1 && first[0] < DRUM.soon + 1); g.giants[0].drum = false; assert.deepEqual(go(g, 200), [], 'not while the last one is alive, drum or no drum'); dead(g); const next = go(g, 200)[0]; assert.ok(next >= DRUM.every - 1 && next < DRUM.every + 2, `${next}`);
+  const late = make(DRUM.from); late.newAt = late.time; assert.ok(go(late, 60)[0] >= STONE.apart - 0.1); const full = make(60); for (let i = 0; i < CROWD.full; i++) full.giants.push({ dead: false }); assert.deepEqual(go(full, 30), []); const other = make(60); other.meets = 'stone'; assert.deepEqual(go(other, 60), []);
 });

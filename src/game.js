@@ -65,7 +65,7 @@ export class Game {
     this.spawned = 0; this.made = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
     this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.wolfIn = WOLF.soon; this.rideIn = RIDE.soon; this.grandIn = GRAND.wait; this.rallyIn = undefined; this.graves = []; // graves: where giants died lately, for the big witch
   }
-  emit(type, data = {}) { this.events.push({ type, ...(this.swing && this.swing.sent ? { afar: true } : {}), ...data }); } // `afar`: something she sent back did it, not her own axes
+  emit(type, data = {}) { if (type === 'spawn') this.meet(data.giant); this.events.push({ type, ...(this.swing && this.swing.sent ? { afar: true } : {}), ...data }); } // `afar`: something she sent back did it, not her own axes
 
   tick(input) {
     const p = this.player;
@@ -153,10 +153,13 @@ export class Game {
     const F = RIDE.foot, meet = this.meets === 'valkyriefoot'; if (this.over || this.giants.some((t) => t.dropped && !t.dead) || (this.dropIn = (this.dropIn ?? (meet ? 2 : F.every / 2)) - (meet || this.kills >= F.from ? TICK : 0)) > 0) return; this.dropIn = 1; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > F.off[0] && far(n) < F.off[1] && !this.crowded(n, 9) && dir(V(n.x - p.x, 0, n.z - p.z)).dot(dir(flat(this.look || V(0, 0, -1)))) > 0.8); if (!list.length) return;
     const n = list[Math.floor(this.rand() * list.length)], t = this.addValkyrie(V(n.x, Math.max(F.high, p.y + 12), n.z)); t.dropped = true; t.unseat(V()); t.vel.set(0, -F.falls, 0); t.thrown = false; t.dazed = F.lands; this.dropIn = meet ? 5 : F.every;
   }
-  // The war drummer: one at a time, and only with `?meet=drummer` so far. He comes up out of the snow a good way off, with a few others about, blows his horn, and then drums.
+  // When somebody of a kind you hadn't met in this run last came, and whether that's only just been: then the rare ones wait.
+  meet(t) { const known = this.known ||= new Set(), kind = t.constructor.name + (t.warrior ? 'W' : ''); if (!known.has(kind)) { known.add(kind); this.newAt = this.time; } }
+  get newcomer() { return this.time < (this.newAt || 0) + STONE.apart; }
+  // The war drummer: one at a time, drum or no drum, and rare. He comes up out of the snow a good way off, blows his horn, and then drums. With `?meet=drummer` he comes at once, with a few others about.
   rally() {
-    const meet = this.meets === 'drummer'; if (!meet || this.over || this.giants.some((t) => t.drummer && !t.dead && t.drum) || (this.rallyIn = (this.rallyIn ?? 2) - TICK) > 0) return; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > DRUM.meets[0] && far(n) < DRUM.meets[1] && !this.crowded(n, 9)); if (!list.length) return;
-    const n = list[Math.floor(this.rand() * list.length)], yaw = (q) => Math.atan2(p.x - q.x, p.z - q.z) + Math.PI, near = this.city.nodes.filter((q) => q !== n && far(q) > 30 && !this.crowded(q, 9)).sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z)); this.addDrummer(V(n.x, 0, n.z), yaw(n)).climbOut(); this.rallyIn = 15;
+    const meet = this.meets === 'drummer'; if (this.over || !meet && (this.meets || this.kills < DRUM.from) || this.giants.some((t) => t.drummer && !t.dead && (t.drum || !meet)) || (this.rallyIn = (this.rallyIn ?? (meet ? 2 : DRUM.soon)) - TICK) > 0 || !meet && (this.full || this.newcomer)) return; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > DRUM.meets[0] && far(n) < DRUM.meets[1] && !this.crowded(n, 9)); if (!list.length) return;
+    const n = list[Math.floor(this.rand() * list.length)], yaw = (q) => Math.atan2(p.x - q.x, p.z - q.z) + Math.PI, near = this.city.nodes.filter((q) => q !== n && far(q) > 30 && !this.crowded(q, 9)).sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z)); this.addDrummer(V(n.x, 0, n.z), yaw(n)).climbOut(); this.rallyIn = meet ? 15 : DRUM.every; if (!meet) return;
     for (let i = Math.min(near.length, 4 - this.giants.filter((t) => !t.dead).length); i > 0; i--) { const q = near.shift(), t = this.addGiant(V(q.x, 0, q.z), yaw(q), i % 2 === 0); if (t.warrior) this.dress(t); t.climbOut(); }
   }
   addDrummer(at, yaw = 0) { const t = new Drummer(this.city, at, yaw, this.rand); t.lure = this.player.pos; this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
@@ -211,8 +214,8 @@ export class Game {
   // Now and then one of those who come up is stone: the last of the new ones you meet, and never in the same moments as another you've never met. Dealt out evenly, like the warriors.
   stoneNext() {
     if (this.meets === 'stone' || LOOKED[this.meets]) return !((this.stones = (this.stones ?? -1) + 1) % 2); if (this.meets) return false;
-    const now = STONE.come.filter(([k]) => k <= this.kills).pop(), known = this.known ||= new Set(); for (const t of this.giants) { const kind = t.constructor.name + (t.warrior ? 'W' : ''); if (!known.has(kind)) { known.add(kind); this.newAt = this.time; } }
-    if (!now[1]) return false; this.stonesDue = Math.min(1, (this.stonesDue ?? 1) + now[1]); if (this.stonesDue < 1 - 1e-6 || this.time < (this.newAt || 0) + STONE.apart || this.giants.filter((t) => t.stone && !t.dead).length >= now[2]) return false; this.stonesDue = 0; return true;
+    const now = STONE.come.filter(([k]) => k <= this.kills).pop();
+    if (!now[1]) return false; this.stonesDue = Math.min(1, (this.stonesDue ?? 1) + now[1]); if (this.stonesDue < 1 - 1e-6 || this.newcomer || this.giants.filter((t) => t.stone && !t.dead).length >= now[2]) return false; this.stonesDue = 0; return true;
   }
   addGiant(pos, yaw = 0, warrior = false) { const t = new Giant(this.city, pos, yaw, this.rand, warrior, this.made = (this.made || 0) + 1); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
 
@@ -469,7 +472,7 @@ export class Game {
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : t.stone && rankOf(own * times) !== 'pulverized' ? 'shattered' /* stone doesn't melt */ : rankOf(own * times);
-    const called = t.stone ? own * times >= RANK.pulverized ? 'heartbroken' : 'rocked' : t.drum ? 'beat' : null; // their own names, over every other one. Mike on the drummer: "He could just be beat no matter what". Mike: "we could do rocked and then heartbroken for like a higher score one"
+    const called = t.stone ? own * times >= RANK.pulverized ? 'heartbroken' : 'rocked' : t.drum ? own * times >= RANK.pulverized ? 'silenced' : 'beat' : null; // their own names, over every other one. Mike on the drummer: "let's have silenced for high score kill on drummer". Mike: "we could do rocked and then heartbroken for like a higher score one"
     if (own * times > this.topKill.points) this.topKill = { points: own * times, rank, called, times, friendly: t.returned === 'friend', oop }; if (!from && !sent) this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(BURST.kill); if (!from && !sent) this.player.killed(t);
     const drum = t.drum ? t.point('drum') : undefined; if (drum) t.drum = false; this.heal(); t.kill(); t.rank = rank; bury(this, t); if ((t.aloft || t.beast || t.grand) && this.player.hooks[0].giant === t) this.player.releaseHook(0); if (!more && !sent) this.shove(); // on to the next one
