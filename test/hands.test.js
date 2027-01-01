@@ -9,7 +9,7 @@ import { allowed } from '../src/tokens.js';
 function ring(kills, { secs = 12, at = V(0, 11, 100), each = () => {} } = {}) {
   const g = fresh(at.clone()), all = []; g.kills = g.killsSeen = kills; g.hurt = () => {}; g.die = () => {}; g.checkGrab = () => {}; g.checkBite = () => {};
   for (let i = 0; i < 9; i++) { const a = i * 0.698, d = i % 2 ? 9 : 16, s = V(at.x + Math.sin(a) * d, 0, at.z + Math.cos(a) * d); all.push(i % 4 === 3 ? g.addStone(s, a) : g.addGiant(s, a, i % 2 === 0)); }
-  let most = 0, last = -9, soonest = Infinity, went = 0, still = 0, n = 0; const who = new Set();
+  let most = 0, last = -1e4, soonest = Infinity, went = 0, still = 0, n = 0; const who = new Set();
   for (let i = 0; i < secs / TICK; i++) {
     for (const t of all) { t.alert = 100; t.angry = true; } const p = g.player; p.pos.copy(at).add(V(Math.sin(i * 0.05) * 3, 0, Math.cos(i * 0.05) * 3)); p.prevPos.copy(p.pos); p.vel.set(Math.cos(i * 0.05) * 7, 0, -Math.sin(i * 0.05) * 7); p.stun = p.grabbed = p.frozen = null;
     const was = all.map((t) => t.attack); g.tick(input(p)); g.events.length = 0; each(g, all);
