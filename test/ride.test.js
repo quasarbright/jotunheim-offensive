@@ -115,3 +115,7 @@ test('Killed while she reels from a parry or half a second after, there is a Rip
   for (const [wait, pays] of [[0.5, true], [1.8, true], [2.3, false]]) { const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 20, 150)); parrySpear(g, t); g.time += wait; g.events.length = 0; g.killGiant(t, 30, 0.5); const k = g.events.find((e) => e.type === 'kill'); assert.equal(k.bonuses.riposte || 0, pays ? SCORE.riposte : 0, `${wait} s`); assert.ok(!/Riposte/.test(killName(k))); assert.equal(bonusLines(k.bonuses).some(([n]) => n === 'Riposte'), pays); }
   const g = fresh(V(0, 1.03, 170)), t = g.addValkyrie(V(0, 20, 150)); g.events.length = 0; g.killGiant(t, 30, 0.5); assert.ok(!g.events.find((e) => e.type === 'kill').bonuses.riposte, 'no parry, no bonus');
 });
+
+test('Every third charge comes from behind you', () => {
+  const m = met(); m.t.left = 0; const from = []; for (let i = 0; i < 3600 && from.length < 3; i++) { m.g.hearts = 3; m.p.stun = null; still(OPEN)(m.p); m.g.tick(input(m.p, { look: NORTH })); for (const e of m.g.events) if (e.type === 'charge') from.push(dir(flat(m.t.pos.clone().sub(m.p.pos))).dot(NORTH)); m.g.events.length = 0; } assert.ok(from.length === 3 && from[0] > 0.6 && from[1] > 0.6 && from[2] < -0.3, `${from}`);
+});

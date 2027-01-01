@@ -4,7 +4,7 @@
 import { V, clamp01, dir } from './math.js';
 import { Giant } from './giant.js';
 import { closestOnSegment } from './world.js';
-import { GRAVITY, HEX, HUNT, PARRY, TETHER, TICK } from './config.js';
+import { BEHIND, GRAVITY, HEX, HUNT, PARRY, TETHER, TICK } from './config.js';
 import { follows } from './tether.js';
 
 const S = HEX.size, LOW = 0.27 * S, TALL = 1.62 * S, THICK = 0.32 * S; // her body, from the hem of her gown to her eyes
@@ -70,7 +70,7 @@ export class Witch extends Giant {
   }
   // Her rest is over: she starts on her spell if you could see her do it, and goes elsewhere if you don't look her way for long.
   begins(p, hooked, dt) {
-    const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
+    const seen = BEHIND.on || !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
     if (this.unseen > HEX.lost && !hooked && !this.stays) { this.unseen = 0; this.leave(); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.starts(); } else this.left = 0.3;
   }
   starts() { this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); }

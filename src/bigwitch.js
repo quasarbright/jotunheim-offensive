@@ -8,7 +8,7 @@
 // Kept with the giants. `perched` keeps her out of the count of those in the streets, and `grand` tells her from the laser giants. How she looks is in art/bighex.js, and what's left of the dead in art/remains.js.
 import { V, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
-import { GRAND, HEX, HUNT, TETHER, TICK } from './config.js';
+import { BEHIND, GRAND, HEX, HUNT, TETHER, TICK } from './config.js';
 import { Witch } from './witch.js';
 import { wanted } from './graves.js';
 import { follows, mind, roomOf, steer } from './tether.js';
@@ -122,7 +122,7 @@ export class BigWitch extends Giant {
   get rests() { return this.magic.haunts ? GRAND.after : this.magic.throws ? GRAND.ice.rest : GRAND.sun.rest; }
   // Whether the glacier throws now, or the winter sun lights her fan: when you look her way and nothing is between you. Up close she claws instead.
   aims(p, hooked, dt) {
-    if (this.magic.throws && p?.iced) this.left = Math.max(this.left, GRAND.ice.thaw); if (!p || this.left > 0 || this.claw || this.dazed || this.magic.throws && !this.caster || this.busy <= 0 && !hooked) return false; const to = p.pos.clone().sub(this.throat), d = to.length(), seen = !p.input?.look || dir(to.clone().negate()).dot(p.input.look) > HEX.view;
+    if (this.magic.throws && p?.iced) this.left = Math.max(this.left, GRAND.ice.thaw); if (!p || this.left > 0 || this.claw || this.dazed || this.magic.throws && !this.caster || this.busy <= 0 && !hooked) return false; const to = p.pos.clone().sub(this.throat), d = to.length(), seen = BEHIND.on || !p.input?.look || dir(to.clone().negate()).dot(p.input.look) > HEX.view;
     this.unseen = seen ? 0 : this.unseen + dt; this.due = seen ? this.due + dt : 0; if (!seen || this.heldOff || d < GRAND.near || d > GRAND.far || dir(flat(to)).dot(this.forward) < 0.3) return false; if (this.world.blocked(this.held, p.pos)) { this.left = 0.3; return false; } this.due = 0; if (this.magic.shoots) { this.emit('shine', { point: this.point('headTop') }); return true; } this.hand1 = this.caster; this.emit('gather', { point: this.held }); return true;
   }
   fan(p) {

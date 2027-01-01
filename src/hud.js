@@ -3,7 +3,7 @@ import { Witch } from './witch.js';
 import { runeLook } from './runes.js';
 import { whenDrawn } from './art/display.js';
 import { V, clamp, clamp01, lerp } from './math.js';
-import { BURST, SCORE, HEARTS } from './config.js';
+import { BEHIND, BURST, SCORE, HEARTS } from './config.js';
 import { Effects, WORDS, SMALL, multi, diedAs } from './effects.js';
 import { PRONGS, clearOfDot } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
@@ -113,7 +113,7 @@ export class Hud {
   // Mike: "I think we only need the warning thing when something is off screen", and the first one "takes up a lot of space... get rid of the red octagon around it and make the red chevron smaller".
   coming(alive, p, cam, w, h, game) {
     const box = $('coming'), marks = this.chevrons ||= new Map(), near = (at) => 1 - clamp01((at.distanceTo(p.pos) - INCOMING.near) / (INCOMING.far - INCOMING.near)), all = new Map(); // what's on its way and out of view: one mark for every star, or one for the witch or valkyrie herself
-    const on = (t) => (t.threat ? [[t, t.threat]] : t.coming ? t.stars.filter((s) => !s.back && Witch.due(s, p) < (marks.has(s) ? 6 : 4)).map((s) => [s, s.pos]) /* not one that missed you and is flying off */ : []);
+    const on = (t) => (t.threat ? [[t, t.threat]] : BEHIND.on && (t.stage === 'gather' || t.stage === 'throw') && !t.coming ? [[t, t.held]] /* one growing in her hand behind you */ : t.coming ? t.stars.filter((s) => !s.back && Witch.due(s, p) < (marks.has(s) ? 6 : 4)).map((s) => [s, s.pos]) /* not one that missed you and is flying off */ : []);
     if (!game.over && !p.frozen && !p.grabbed) for (const t of alive) for (const [id, at] of on(t)) { if (!inView(this.v.copy(at).project(cam), marks.get(id)?.seen)) all.set(id, { t, at }); else if (marks.has(id)) marks.get(id).seen = true; }
     const big = w >= 1800 && h >= 1100 ? 1.5 : clamp(Math.min(w, h) / 700, 0.75, 1), R = Math.min(w, h) * INCOMING.ring, tall = w <= 760 && h > w, set = [];
     const dt = clamp(game.time - (this.cameAt ?? game.time), 0, 0.1); this.cameAt = game.time; for (const [id, m] of marks) if (!all.has(id)) { m.shown -= dt / 0.06; if (m.shown <= 0) { m.e.remove(); marks.delete(id); } else m.e.style.opacity = m.shown; }

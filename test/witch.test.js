@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input } from './help.js';
 import { Witch, hunt } from '../src/witch.js';
-import { HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
+import { BEHIND, HEX, HUNT, SCORE, HEARTS, FREEZE, SLASH } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { rng, dir } from '../src/math.js';
 import { closestOnSegment } from '../src/world.js';
@@ -68,7 +68,9 @@ test('Her spell counts from the throw on, and never in time before you’re read
 test('She comes only after some kills, and never counts as one of the giants in the streets', () => {
   const g = fresh(V(0, 1.03, 60)); g.spawning = true; const up = () => g.giants.filter((t) => t.aloft).length; for (let i = 0; i < 400; i++) g.conjure(); assert.equal(up(), 0); g.kills = HEX.come.at(-1)[0]; for (let i = 0; i < 6000; i++) g.conjure(); assert.equal(up(), HEX.come.at(-1)[1]); g.giants.forEach((t) => assert.ok(t.perched));
 });
-test('She only casts where you can see her, and comes to where you look when you never do', () => { const m = met(), { t } = m; t.next('wait', 0.05); const away = { look: V(0, 0, 1) }, log = hold(m, OPEN, 200, () => false, away); assert.ok(!log.some((e) => e.type === 'gather')); const more = hold(m, OPEN, 400, (l) => l.some((e) => e.type === 'gather'), away); assert.ok(more.some((e) => e.type === 'fade') && more.some((e) => e.type === 'gather')); assert.ok(t.pos.clone().sub(OPEN).normalize().dot(away.look) > HEX.view); });
+test('With `BEHIND` off she only casts where you can see her, and comes to where you look when you never do', () => { BEHIND.on = false; const m = met(), { t } = m; t.next('wait', 0.05); const away = { look: V(0, 0, 1) }, log = hold(m, OPEN, 200, () => false, away); assert.ok(!log.some((e) => e.type === 'gather')); const more = hold(m, OPEN, 400, (l) => l.some((e) => e.type === 'gather'), away); BEHIND.on = true; assert.ok(more.some((e) => e.type === 'fade') && more.some((e) => e.type === 'gather')); assert.ok(t.pos.clone().sub(OPEN).normalize().dot(away.look) > HEX.view); });
+// Mike: "let's try dropping it ... Right now I want there to be threats that you have to deal with ASAP".
+test('She casts behind your back too, from where she is', () => { const m = met(), { t } = m; t.next('wait', 0.05); const log = hold(m, OPEN, 200, () => false, { look: V(0, 0, 1) }); assert.ok(log.some((e) => e.type === 'gather') && !log.some((e) => e.type === 'fade')); assert.ok(t.pos.z < OPEN.z); });
 test('She and a laser giant never go for you at the same moment, and both get their turn', () => {
   const m = met(), { g, t, p } = m, s = g.addStarer({ at: V(12, 0, 210), yaw: 0, slope: 0 }) /* straight behind her, where his beam never cuts the witch down */; let both = 0, cast = 0, beams = 0; p.hearts = 3;
   for (let i = 0; i < 4000; i++) { g.hearts = 3; t.away = 99; s.sees = () => true; const look = t.pos.clone().sub(OPEN).normalize(); for (const e of hold(m, OPEN, 1, () => false, { look })) { if (e.type === 'gather') cast++; if (e.type === 'beam') beams++; } if (t.casting && s.stage !== 'rest') both++; if (p.stun || p.frozen) { p.stun = null; p.frozen = null; } if (g.over) break; }

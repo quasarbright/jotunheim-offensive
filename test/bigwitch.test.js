@@ -5,7 +5,7 @@ import { V, city, fresh, input, has } from './help.js';
 import { loose, flyShards, MANY, starred, waveOf } from '../src/icicles.js';
 import { BigWitch, LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
-import { GRAND, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
+import { BEHIND, GRAND, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
 import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
@@ -112,8 +112,8 @@ test('Her tracker sent back at the glacier kills her', () => {
 test('A cut hand leaves the glacier the other one to throw with, and without hands she throws nothing', () => {
   const m = one('glacier'); watch(m, 3); m.t.hurtHand('L'); const log = watch(m, 20); assert.ok(times(log, 'throw', m.t).length >= 2); assert.equal(m.t.hand1, 'R'); m.t.hurtHand('R'); m.t.stars = []; assert.equal(times(watch(m, 15), 'throw', m.t).length, 0);
 });
-test('The glacier throws only when you could see it coming', () => {
-  const m = one('glacier'); m.t.here = 1; m.t.next('wait', 0); m.t.yaw = Math.PI; const see = (look) => m.t.aims(Object.assign(m.p, { input: { look } }), false, TICK), to = dir(m.t.throat.clone().sub(m.p.pos)); assert.equal(see(to.clone().negate()), false); assert.equal(see(to), true);
+test('The glacier throws behind your back too, and with `BEHIND` off only when you could see it coming', () => {
+  const m = one('glacier'); m.t.here = 1; m.t.next('wait', 0); m.t.yaw = Math.PI; const see = (look) => m.t.aims(Object.assign(m.p, { input: { look } }), false, TICK), to = dir(m.t.throat.clone().sub(m.p.pos)); assert.equal(see(to.clone().negate()), true); BEHIND.on = false; const back = see(to.clone().negate()), front = see(to); BEHIND.on = true; assert.deepEqual([back, front], [false, true]);
 });
 test('The queen of the dead is nowhere till somebody lies dead, comes to raise them, and then she never goes', () => {
   const m = one('dead'); let seen = false; const quiet = watch(m, 12, () => { seen ||= !m.t.buried; }); assert.ok(!seen && !has(quiet, 'appear')); m.g.graves.push({ at: LIES.clone(), yaw: 0, kind: 0, warrior: false, left: 1e9, up: false });
