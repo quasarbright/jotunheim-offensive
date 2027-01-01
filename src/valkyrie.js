@@ -129,7 +129,7 @@ export class Valkyrie extends Giant {
 export function unhorse(game, t) { const p = game.player, point = t.point('body', p.pos).clone(), points = game.payCut(point, t); p.earnRunes(); game.emit('unhorse', { giant: t, point, points, dir: dir(p.vel) }); t.unseat(p.vel.clone().multiplyScalar(0.45).addScaledVector(flat(t.way), 6)); }
 // Whether the slash she's making now meets the spear, and what that does: she reels, and this swing does nothing more to her.
 export const spearMet = (t, p) => t.charging && !t.met && parries(p) && t.comes(p).due <= PARRY.window;
-export function parrySpear(game, t) { const p = game.player, point = p.pos.clone().addScaledVector(t.way, -1.2); if (game.swing) game.swing.hit = true; game.take(t, 'neckSpot'); for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(point); game.emit('parry', { giant: t, point, way: t.way.clone().negate(), spear: true }); p.earnRunes(); game.payCut(point, t); t.reel(p); t.openTill = game.time + RIDE.reel + RIDE.riposte; t.ready = false; }
+export function parrySpear(game, t) { const p = game.player, point = p.pos.clone().addScaledVector(t.way, -1.2); if (game.swing) game.swing.hit = true; game.take(t, 'neckSpot'); for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(point); game.emit('parry', { giant: t, point, way: t.way.clone().negate(), spear: true }); p.earnRunes(); if (!t.warded) { game.payCut(point, t); t.openTill = game.time + RIDE.reel + RIDE.riposte; } /* the drum's protection: she reels, and it pays nothing */ t.reel(p); t.ready = false; }
 // Every step: her spear against your axes, then against you.
 export function checkRides(game) {
   const p = game.player; if (p.grabbed || p.evade || p.frozen) return;

@@ -32,7 +32,7 @@ export class Drummer extends Giant {
     if (!this.standing) { if (up) this.begin('walk'); else if (this.act === 'horn') this.begin('come'); return; } // whatever stopped him, he starts that part over once he's up
     const was = this.acted; this.acted += dt; const far = player && !player.dead ? Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) : 0;
     if (this.act === 'come') { if (this.state === 'idle' && !(this.injured.R > 0) && this.acted > DRUM.first && (far < DRUM.comes || this.acted > DRUM.most)) { this.begin('horn'); this.alert = 100; } else if (this.injured.R > 0 && this.acted > DRUM.first) this.begin('walk'); }
-    else if (this.act === 'horn') { if (was < DRUM.blow && this.acted >= DRUM.blow) this.emit('horn', { point: this.point('mouth') }); if (this.acted >= DRUM.horn) this.begin('walk'); }
+    else if (this.act === 'horn') { if (this.injured.R > 0) this.begin('walk'); else if (was < DRUM.blow && this.acted >= DRUM.blow) this.emit('horn', { point: this.point('mouth') }); if (this.act === 'horn' && this.acted >= DRUM.horn) this.begin('walk'); }
     else if (this.act === 'walk') { if (this.acted > DRUM.walk && this.state === 'idle' && (far < DRUM.comes || this.acted > DRUM.most)) { this.begin('draw'); this.emit('drumup', { point: this.point('drum') }); } }
     else if (this.act === 'draw') { if (this.acted >= DRUM.draw && this.state === 'idle') { this.begin('drum'); this.beats = 0; this.lost = 0; } }
     else if (this.act === 'drum') {

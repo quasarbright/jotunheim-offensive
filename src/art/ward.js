@@ -13,10 +13,10 @@ const COAT = `if (uWard.x > 0.0) { vec3 W_ = vWardAt; float rough_ = wardZig(dot
         if (vColor.b > 8.5 && vColor.b < 9.5) k_ = vec3(0.56, 0.64, 0.75); outgoingLight = mix(outgoingLight, k_, on_); }
       outgoingLight = mix(outgoingLight, vec3(0.86, 0.93, 1.0), edge_ * 0.9); }
     `;
-const mine = new WeakSet();
+const mine = new WeakMap(); // a wolf's and a valkyrie's body is used again for the next one, so the switches stay with the material and the next one takes them over
 function coat(m, u) {
-  if (mine.has(m) || !m.vertexColors || !m.isMeshLambertMaterial) return; mine.add(m); const was = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vWardAt;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWardAt = (modelMatrix * vec4(transformed, 1.0)).xyz;'); s.fragmentShader = HEAD + s.fragmentShader.replace('#include <opaque_fragment>', COAT + '#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key + 'ward';
+  if (!m.vertexColors || !m.isMeshLambertMaterial) return; const had = mine.get(m), own = had || { uWard: {}, uChip: {} }; own.uWard.value = u.uWard.value; own.uChip.value = u.uChip.value; if (had) return; mine.set(m, own); const was = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, own); s.vertexShader = 'varying vec3 vWardAt;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWardAt = (modelMatrix * vec4(transformed, 1.0)).xyz;'); s.fragmentShader = HEAD + s.fragmentShader.replace('#include <opaque_fragment>', COAT + '#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key + 'ward';
 }
 const CHIP = { wide: 1.35, holds: 0.28, time: 1.05 }; // a chip: meters, seconds until it starts to close, and until it's gone
 export class Ward {

@@ -55,3 +55,11 @@ test('With ?meet=drummer there’s one at a time, and some company', () => {
   const g = fresh(V(0, 1.03, 130)); g.spawning = true; g.meets = 'drummer'; for (let i = 0; i < 2000; i++) { g.player.safeUntil = Infinity; hold(g, 1, V(0, 60, 130)); assert.ok(g.giants.filter((t) => t.drummer).length <= 1); } const d = g.giants.find((t) => t.drummer); assert.ok(d && d.beats > 0, d?.act); assert.ok(g.giants.some((t) => t.warded));
 });
 test('Without it nobody ever drums', () => { const g = fresh(V(0, 1.03, 130)); g.spawning = true; for (let i = 0; i < 500; i++) hold(g, 1); assert.ok(!g.giants.some((t) => t.drummer)); });
+test('A wolf’s body used again turns black for the new one only', async () => {
+  const { Ward } = await import('../src/art/ward.js'), { THREE } = await import('../src/math.js'), group = new THREE.Group(), m = new THREE.MeshLambertMaterial({ vertexColors: true }); group.add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+  const first = new Ward(group), s = { uniforms: {}, vertexShader: '', fragmentShader: '' }; m.onBeforeCompile(s); const him = (warded) => ({ warded, pos: V(), joints: {} }); first.update(him(true), 9); assert.equal(s.uniforms.uWard.value.x, 1); const next = new Ward(group); assert.equal(s.uniforms.uWard.value.x, 0); next.update(him(true), 9); assert.equal(s.uniforms.uWard.value.x, 1);
+});
+test('A protected valkyrie’s spear turned aside pays nothing', async () => {
+  const g = fresh(away), { parrySpear } = await import('../src/valkyrie.js'); beats(g); const v = g.addValkyrie(V(10, 20, 90)); hold(g, 10); assert.ok(v.warded); const was = g.score; parrySpear(g, v); assert.equal(g.score, was); assert.ok(!(v.openTill > g.time));
+});
+test('With his right hand off he can’t blow the horn', () => { const g = fresh(away), d = g.addDrummer(AT.clone(), 0); d.begin('horn'); d.hurtHand('R'); assert.ok(!has(hold(g, 60), 'horn')); });

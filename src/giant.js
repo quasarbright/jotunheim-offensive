@@ -203,7 +203,7 @@ export class Giant {
           break;
         case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
-        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); this.again(alive ? player : null); } break;
+        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); if (this.warrior || this.stone) this.again(alive ? player : null); } break;
         case 'eat': this.speed = 0; if (this.t > this.eatAt + (this.holding ? 0.8 : 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
         case 'turn': this.yaw += this.turnBy * dt / this.turnFor * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / this.turnFor)); this.speed = 0; if (this.t >= this.turnFor) { if (this.aggro) this.clock.turn = GIANT.turnCooldown / this.quick; this.go('idle'); } break;
