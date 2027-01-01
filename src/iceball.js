@@ -7,7 +7,7 @@ import { closestOnSegment } from './world.js';
 import { BALL, holding, inHand, throwing } from './throw.js';
 import { answers, beamed, byFriend, due, isBehind, paid, parries, struck } from './parry.js';
 
-const PINE = (c) => c.kind === 'pine', STEP = 0.02;
+const PINE = (c) => c.kind === 'pine', STEP = 0.01;
 
 // Who's at it.
 export const thrower = (game) => game.giants.find((t) => throwing(t)) || null;
@@ -31,6 +31,8 @@ function aimed(t, from, p, wait = 0) {
   let at = p.pos.clone(), time = 0; for (let i = 0; i < 4; i++) { time = Math.max(0.05, from.distanceTo(at) / BALL.speed); const all = time + wait; at = p.pos.clone().addScaledVector(p.vel, all); if (!p.grounded && t.bend) at.add(t.bend.clone().multiplyScalar(all * all / 2).clampLength(0, BALL.bends)); at.y = Math.max(at.y, 1.2); }
   return at.sub(from).divideScalar(time).add(V(0, BALL.drop * time / 2, 0));
 }
+// Whether it runs into a wall within `time`, along its arc, by the same rays as in flight.
+function walled(game, pos, vel, time) { const at = (s) => { const q = pos.clone().addScaledVector(vel, s); q.y -= BALL.drop * s * s / 2; return q; }; for (let i = 0; i < 3; i++) { const a = at(time * i / 3), b = at(time * (i + 1) / 3).sub(a), far = b.length(); if (far > 0.01 && game.world.raycast(a, b.divideScalar(far), far)) return true; } return false; }
 // When a slash sends it back (`due`, s, below 0 while it does) and for how long (`lasts`), if both go on as they are, she along the curve she's on. `wait`: it only leaves his hand after this long.
 // It's the last moment before it's on her, or as long as it's close behind her, by the same rule as a spell (`spellOpen`).
 const NEVER = { due: Infinity, lasts: 0 };
@@ -38,7 +40,7 @@ function touches(game, p, t, pos, vel, wait = 0) {
   const r = V(), b = !p.grounded && t.bend || V(), B = PARRY.behind * (p.attacking ? 1.4 : 1); let near = Infinity;
   for (let s = 0; s < 1.6; s += STEP) {
     const all = s + wait, at = pos.clone().addScaledVector(vel, s); at.y -= BALL.drop * s * s / 2; const her = p.pos.clone().addScaledVector(p.vel, all).addScaledVector(b, all * all / 2), d = r.copy(her).sub(at).length(); if (d < B && near === Infinity && isBehind(p, at, her)) near = all; if (d > BALL.hit) continue;
-    if (game.world.blocked(pos, at)) return NEVER; /* a wall stops it first: no star, since there'd be nothing to send back */ const hit = all - PARRY.window, from = Math.min(hit, near); return { due: from, lasts: Math.max(PARRY.window, all - from) };
+    if (walled(game, pos, vel, s - STEP)) return NEVER; /* a wall stops it first: no star, since there'd be nothing to send back */ const hit = all - PARRY.window, from = Math.min(hit, near); return { due: from, lasts: Math.max(PARRY.window, all - from) };
   } return NEVER;
 }
 // It counts from the swing of his arm already, since from nearby it's on her before a slash from scratch is ready.
@@ -54,7 +56,7 @@ export const ballStar = (game) => !!game.ballReady;
 
 export function sendBall(game, b, more) {
   const p = game.player, point = b.pos.clone(), { to } = beamed(game), way = dir(to.clone().sub(p.pos)); game.ballReady = false;
-  Object.assign(b, { back: true, age: 0, left: BALL.range, toll: 0, met: [], way, vel: way.clone().multiplyScalar(BALL.back), pos: p.pos.clone().addScaledVector(way, 1.5) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
+  Object.assign(b, { back: true, age: 0, left: BALL.range, toll: 0, met: [], way, vel: way.clone().multiplyScalar(BALL.back), pos: p.pos.clone().addScaledVector(way, 2.2) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
 }
 const broken = (game, b, more = {}) => { game.ball = null; game.ballReady = false; game.emit('ballbreak', { giant: b.by, point: b.pos.clone(), way: dir(b.vel), ...more }); };
 // Every step: what's in his hand, and what's in the air.
@@ -69,12 +71,14 @@ export function flyBall(game, dt = TICK) {
 function comes(game, b, dt) {
   const p = game.player; b.was.copy(b.pos); b.age += dt; b.vel.y -= BALL.drop * dt; b.pos.addScaledVector(b.vel, dt); const way = dir(b.vel), wall = game.world.raycast(b.was, way, b.was.distanceTo(b.pos) + BALL.size * 0.6), pass = b.pos.clone().sub(p.pos); b.missed = pass.dot(b.vel.clone().sub(p.vel)) > 0 && pass.length() > BALL.hit;
   for (const o of game.giants) { if (o === b.by || o.pos.distanceTo(b.pos) > 34) continue; const hit = struck(o, b.was, b.pos, p.pos, BALL.size * 0.5); if (hit) { broken(game, b); byFriend(game, o, hit, way); return; } } // one of his own in the way takes it
-  const near = closestOnSegment(V(), b.was.clone().sub(p.prevPos), b.pos.clone().sub(p.pos)).length(); if (near < BALL.hit && !p.dead && !p.grabbed) { if (p.iced || p.shaken || p.stun) return broken(game, b); /* it goes to pieces on her and takes nothing */ if (!p.safe && p.canStun) { b.pos.copy(p.pos); broken(game, b, { hit: true }); game.knock('swat', b.by, flat(way)); return; } }
+  const end = wall && wall.dist < b.was.distanceTo(b.pos) ? wall.point.clone() : b.pos.clone(), near = closestOnSegment(V(), b.was.clone().sub(p.prevPos), end.sub(p.pos)).length(); /* never through a corner */ if (near < BALL.hit && !p.dead && !p.grabbed) { if (p.iced || p.shaken || p.stun) return broken(game, b); /* it goes to pieces on her and takes nothing */ if (!p.safe && p.canStun) { b.pos.copy(p.pos); broken(game, b, { hit: true }); game.knock('swat', b.by, flat(way)); return; } }
   if (wall) { b.pos.copy(wall.point); broken(game, b, { snow: wall.normal?.y > 0.7 }); } else if (b.pos.y < 0 || b.age > 4) broken(game, b);
 }
 // Sent back it's a cannonball: everybody it touches dies, wherever it touches them, and it goes on.
 function plows(game, b, dt) {
   b.was.copy(b.pos); b.age += dt; const step = BALL.back * dt, wall = game.world.raycast(b.was, b.way, step + BALL.size, undefined, PINE), go = wall ? Math.max(0, wall.dist) : step; b.pos.addScaledVector(b.way, go); b.left -= go; game.trees.through(game, b.was, b.pos, BALL.size, { by: b.by });
   for (const o of game.giants) { if (b.met.includes(o) || o.pos.distanceTo(b.pos) > 40 || !struck(o, b.was, b.pos, game.player.pos, BALL.wide1 + BALL.size * 0.5)) continue; b.met.push(o); if (!o.warded) b.toll++; game.emit('plowed', { giant: o, point: closestOnSegment(o.point('chest'), b.was, b.pos).clone(), way: b.way.clone() }); game.sentCut(o, 'neckSpot', b.way.clone(), b.by, Math.max(1, b.toll)); }
+  // Sent down into the street it goes on along it, unless it came down steeply: she's nearly always above them.
+  if (wall && wall.normal.y > 0.9 && b.way.y > -BALL.skids && !b.low) { b.low = true; b.pos.copy(wall.point).y += BALL.size; b.way = dir(flat(b.way)); b.vel = b.way.clone().multiplyScalar(BALL.back); game.emit('skid', { giant: b.by, point: wall.point.clone(), way: b.way.clone() }); return; }
   if (wall) { b.pos.copy(wall.point); broken(game, b, { back: true }); } else if (b.left <= 0) { game.ball = null; }
 }
