@@ -30,6 +30,8 @@ export function loose(t, p, n) {
 }
 // When an icicle is nearest to her if both go on as they are (s), and how far off it is then.
 function pass(s, p) { const to = p.pos.clone().sub(s.pos), v = s.way.clone().multiplyScalar(s.speed).sub(p.vel), time = to.dot(v) / Math.max(v.lengthSq(), 1e-3); return { time, off: to.addScaledVector(v, -time).length() }; }
+// The one to warn of: the nearest that will pass close to her and hasn't yet.
+export function comes(t, p) { let best = null; for (const s of t.shards) { if (s.back) continue; const { time, off } = pass(s, p); if (time > 0 && off < t.blast.hit + 4 && (!best || time < best.time)) best = { time, s }; } return best && best.s; }
 // The next one that's going to hit her, and how long till it can be sent back: below 0 while it can, or Infinity.
 export function nextShard(t, p) { let next = null; for (const s of t.shards || []) { if (s.back || t.dead) continue; const { time, off } = pass(s, p); if (off < t.blast.hit + 0.5 && time > -0.05 && (!next || time < next.time)) next = { s, time }; } return next; }
 export const shardDue = (t, p) => { const next = nextShard(t, p); return next ? next.time - PARRY.window : Infinity; };

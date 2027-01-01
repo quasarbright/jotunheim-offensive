@@ -3,7 +3,7 @@
 import { V, clamp01 } from './math.js';
 import { HEX } from './config.js';
 import { Witch } from './witch.js';
-import { FEW, loose } from './icicles.js';
+import { FEW, loose, comes } from './icicles.js';
 import { wanted } from './graves.js';
 
 // Her fan lights up, and then all of it flies at where you're going, in one wave. The rules of the icicles are her big sister's (icicles.js).
@@ -13,7 +13,7 @@ export class SmallSun extends Witch {
   get casting() { return !this.dead && (this.stage === 'shine' || this.shards.length > 0); }
   get shining() { return !this.dead && this.stage === 'shine' ? clamp01(1 - this.left / FEW.build) : 0; }
   get grown() { return this.stage === 'bare' ? clamp01(1 - this.left / FEW.grow) : 1; }
-  get threat() { if (this.dead) return null; const p = this.prey, on = p && this.shards.filter((s) => !s.back && p.pos.clone().sub(s.pos).dot(s.way) > 0).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]; return on ? on.pos : this.shining > 0 ? this.point('chest') : null; }
+  get threat() { if (this.dead) return null; const p = this.prey, on = p && comes(this, p); return on ? on.pos : this.shining > 0 ? this.point('chest') : null; }
   tick(player, ...more) { this.prey = player && !player.dead ? player : null; super.tick(player, ...more); }
   starts() { this.next('shine', FEW.build); this.emit('shine', { point: this.point('chest') }); }
   works(p) {

@@ -11,7 +11,7 @@ import { Giant } from './giant.js';
 import { GRAND, HEX, HUNT, TICK } from './config.js';
 import { Witch } from './witch.js';
 import { wanted } from './graves.js';
-import { MANY, loose } from './icicles.js';
+import { MANY, loose, comes } from './icicles.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.5, 0), K = GRAND.claw; // where her neck is, in her own measure (she's 1.8 tall)
 // She has three looks (art/queens.js), a different one each time she comes. Mike: "I actually kind of like all of these".
@@ -56,7 +56,7 @@ export class BigWitch extends Giant {
   get grown() { return this.stage === 'bare' ? clamp01(1 - this.left / GRAND.sun.grow) : this.stage === 'loose' ? 0 : 1; }
   get blast() { return MANY; }
   // Where the danger is, for the mark at the edge of the picture.
-  get threat() { if (this.dead || !this.magic.shoots) return null; const p = this.prey, on = p && this.shards.filter((s) => !s.back && p.pos.clone().sub(s.pos).dot(s.way) > 0).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]; return on ? on.pos : this.shining > 0 ? this.point('headTop') : null; }
+  get threat() { if (this.dead || !this.magic.shoots) return null; const p = this.prey, on = p && comes(this, p); return on ? on.pos : this.shining > 0 ? this.point('headTop') : null; }
   // The hand her magic comes out of now: the one she began with, or else the first one she still has.
   get caster() { return this.busyHand || this.magic.hands.find((s) => !(this.injured[s] > 0)) || null; }
   get busyHand() { return ['raise', 'gather', 'throw'].includes(this.stage) && !(this.injured[this.hand1] > 0) ? this.hand1 : null; }
