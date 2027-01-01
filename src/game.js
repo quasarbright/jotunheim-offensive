@@ -6,6 +6,7 @@ import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
+import { COVEN, SISTERS } from './coven.js';
 import { flyShards, nextShard, shardDue } from './icicles.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake } from './graves.js';
@@ -46,7 +47,7 @@ export function cutsNow({ giant, part, point }, p) {
 const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 // Out of his way, to the side she's on, not on along it and into the camera behind her.
 const aside = (t, p) => { const h = dir(flat(t.h)), r = V(-h.z, 0, h.x); return r.multiplyScalar(p.pos.clone().sub(t.pos).dot(r) < 0 ? -1 : 1).addScaledVector(h, 0.25); };
-const MEETS = { bigwitch: [], glacier: ['glacier'], sun: ['sun'], queen: ['dead'] }; // who `?meet=` brings at once
+const MEETS = { bigwitch: [], glacier: ['glacier'], sun: ['sun'], queen: ['dead'] }, SMALL = { witch: 'star', smallsun: 'sun', smallqueen: 'dead' }; // who `?meet=` brings at once
 export class Game {
   constructor(city, { seed = Date.now(), giants = true } = {}) {
     this.city = city; climbs(city); /* worked out while the page loads, not in the middle of a run */  this.world = city.world; this.seed = seed; this.spawning = giants;
@@ -120,10 +121,13 @@ export class Game {
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
-    const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, most = HEX.come.filter(([k]) => k <= this.kills).pop()[1]; if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = HEX.every;
-    this.addWitch(Witch.spot(this.world, this.rand, this.player.pos, this.look));
+    const up = this.giants.filter((t) => t.aloft && !t.rides && !t.dead).length, meet = SMALL[this.meets], most = Math.max(meet ? 1 : 0, HEX.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up >= most || (this.hexIn -= TICK) > 0) return; this.hexIn = meet ? 5 : HEX.every; if (meet === 'dead' && !this.graves.length) this.layDead();
+    this.addWitch(Witch.spot(this.world, this.rand, this.player.pos, this.look), meet || this.nextSister());
   }
-  addWitch(at) { const p = this.player.pos, t = new Witch(this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
+  // The three of them take turns, the one with the ice tracker first. The one who raises the dead is passed over while there's nobody to raise.
+  nextSister() { for (;;) { const k = SISTERS[this.sisters = ((this.sisters ?? -1) + 1) % SISTERS.length]; if (k !== 'dead' || this.graves.some((g) => !g.up && g.what !== 'grand')) return k; }
+  }
+  addWitch(at, guise = 'star') { const p = this.player.pos, t = new COVEN[guise](this.city, at, Math.atan2(at.x - p.x, at.z - p.z), this.rand); if (t.magic?.raises) t.graves = this.graves; this.giants.push(t); this.emit('spawn', { giant: t }); this.emit('appear', { giant: t, point: t.point('chest') }); return t; }
   // Wolves come trotting in from a street you aren't looking at.
   prowl() {
     const up = this.giants.filter((t) => t.beast && !t.dead).length, most = Math.max(this.meets === 'wolf' ? 1 : 0, WOLF.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || (this.wolfIn -= TICK) > 0 || up >= most) return; this.wolfIn = 1; const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), list = this.city.nodes.filter((n) => far(n) > 70 && far(n) < 140 && !this.crowded(n, 12) && !this.sees(n)); if (!list.length) return;
@@ -144,9 +148,11 @@ export class Game {
   // The big witch, one at a time. `?meet=bigwitch` brings her at once, with a few of the dead about.
   summon() {
     const up = this.giants.some((t) => t.grand && !t.dead), most = Math.max(this.grandMeet ? 1 : 0, GRAND.come.filter(([k]) => k <= this.kills).pop()[1]); if (this.over || up || !most || (this.grandIn -= TICK) > 0) return; this.grandIn = this.grandMeet ? 8 : GRAND.every; const p = this.player.pos;
-    if (this.grandMeet && !this.graves.length) { const far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
+    if (this.grandMeet && !this.graves.length) this.layDead();
     this.addBigWitch(BigWitch.spot(this.world, this.rand, p, this.look));
   }
+  // A few of the dead not far from you, for `?meet=`.
+  layDead() { const p = this.player.pos, far = (n) => Math.hypot(n.x - p.x, n.z - p.z), near = this.city.nodes.filter((n) => far(n) > 35 && far(n) < 100 && !this.crowded(n, 9)); const told = this.events.length; for (let i = 0; i < 3 && near.length; i++) { const n = near.splice(Math.floor(this.rand() * near.length), 1)[0]; const t = [() => this.addWitch(V(n.x, 20, n.z)), () => this.addValkyrie(V(n.x, 12, n.z)), () => this.addGiant(V(n.x, 0, n.z), 0)][i](); this.giants.pop(); bury(this, t); } this.events.length = told; }
   // `guise`: which of her looks. Left out, it's the next one round, from a different one each run.
   // `?meet=glacier`, `?meet=sun` and `?meet=queen` always bring that one.
   get grandMeet() { return !!MEETS[this.meets]; }
@@ -388,7 +394,7 @@ export class Game {
     if (t.aloft && !light && !from) { bonuses[t.rides ? 'ride' : 'hex'] = t.rides ? SCORE.ride : SCORE.hex; }
     if (t.beast && !light && !from) bonuses.wolf = SCORE.wolf;
     if (t.returned === 'home') bonuses.parried = SCORE.parried; if (t.returned === 'friend') bonuses.friendly = SCORE.friendly; if (t.returned && t.nth > 1) bonuses.collateral = SCORE.collateral * (t.nth - 1);
-    if (t.grand && !light && !from) { bonuses.grand = SCORE.grand; const n = hers(this, t); if (n) { bonuses.risen = SCORE.risen * n; this.emit('unraise', { giant: t, n, point: t.point('chest') }); } }
+    if (t.grand && !light && !from) bonuses.grand = SCORE.grand; if (t.magic?.raises && !light && !from) { const n = hers(this, t); if (n) { bonuses.risen = SCORE.risen * n; this.emit('unraise', { giant: t, n, point: t.point('chest') }); } }
     if (t.perched && !t.aloft && !t.grand && !light && !from) { bonuses.gaze = SCORE.gaze; if (unfocused) bonuses.unfocused = SCORE.unfocused; }
     if (!light && !from && !t.returned && (this.onWall || t.climbing && t.perched)) bonuses.offwall = SCORE.offwall;
     const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;

@@ -1,4 +1,4 @@
-// What's left of the dead while the big witch is about: a low heap of ice where each of them fell. As she raises one, his pieces lift off the snow and find their places, till he stands there.
+// What's left of the dead while somebody who can raise them is about: a low heap of ice where each of them fell. As she raises one, his pieces lift off the snow and find their places, till he stands there.
 import { THREE, V, clamp01, rng } from '../math.js';
 import { restPose, solvePose } from '../giant.js';
 import { GRAND } from '../config.js';
@@ -13,11 +13,11 @@ export class Remains {
     this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x7fb4d6, emissive: 0x16364c, flatShading: true }), EACH * (GRAND.keeps + GRAND.most)); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.count = 0; scene.add(this.mesh); this.shown = 0; this.up = new Map(); // who's being raised, and once they're up, how long ago
   }
   update(game, dt) {
-    const by = game.giants.find((t) => t.grand && t.magic.raises && !t.dead), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0); this.shown = clamp01(this.shown + (by ? dt : -dt) / 0.8); let n = 0; this.mesh.visible = this.shown > 0; if (!this.shown) { this.mesh.count = 0; return; }
-    for (const g of by?.group || []) if (GOES[g.what]) this.up.set(g, 0); for (const [g, t] of this.up) if (game.graves.includes(g)) { if (!by?.group.includes(g)) this.up.delete(g); } else if (t + dt > GOES[g.what]) this.up.delete(g); else this.up.set(g, t + dt);
+    const all = game.giants.filter((t) => t.magic?.raises && !t.dead), by = all.length, who = (g) => all.find((t) => t.group.includes(g)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0); this.shown = clamp01(this.shown + (by ? dt : -dt) / 0.8); let n = 0; this.mesh.visible = this.shown > 0; if (!this.shown) { this.mesh.count = 0; return; }
+    for (const g of all.flatMap((t) => t.group)) if (GOES[g.what]) this.up.set(g, 0); for (const [g, t] of this.up) if (game.graves.includes(g)) { if (!who(g)) this.up.delete(g); } else if (t + dt > GOES[g.what]) this.up.delete(g); else this.up.set(g, t + dt);
     for (const g of [...game.graves.slice(0, GRAND.keeps), ...this.up.keys()].filter((g, i, all) => all.indexOf(g) === i).slice(0, GRAND.keeps + GRAND.most)) {
       const left = this.up.has(g) && !game.graves.includes(g) ? 1 - this.up.get(g) / GOES[g.what] : 1;
-      const k = left < 1 ? 1 : by && by.group.includes(g) ? by.raising : 0; q.setFromAxisAngle(up, g.yaw); const small = this.shown * clamp01(g.left / 3) * smooth(left), [big, up1] = AS[g.what] || [1, 0];
+      const k = left < 1 ? 1 : who(g)?.raising || 0; q.setFromAxisAngle(up, g.yaw); const small = this.shown * clamp01(g.left / 3) * smooth(left), [big, up1] = AS[g.what] || [1, 0];
       for (const l of this.lumps) { const u = smooth(k * 1.35 - 0.35 * l.late), at = l.down.clone().lerp(l.up.clone().multiplyScalar(big).setY(l.up.y * big + up1 * (g.high || 0)), u); if (u > 0 && u < 1) { const a = (1 - u) * 5 + l.late * 6, w = 2.2 * Math.sin(Math.PI * u); at.x += Math.cos(a) * w; at.z += Math.sin(a) * w; } at.applyQuaternion(q).add(g.at); this.mesh.setMatrixAt(n++, m.compose(at, q.clone().multiply(l.turn), l.size.clone().multiplyScalar(Math.max(1e-3, small * (0.62 + 0.38 * u))))); }
     }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;

@@ -11,7 +11,7 @@ import { Giant } from './giant.js';
 import { GRAND, HEX, HUNT, TICK } from './config.js';
 import { Witch } from './witch.js';
 import { wanted } from './graves.js';
-import { loose } from './icicles.js';
+import { MANY, loose } from './icicles.js';
 
 const S = GRAND.size, SIDES = [['L', -1], ['R', 1]], NECK = V(0, 1.5, 0), K = GRAND.claw; // where her neck is, in her own measure (she's 1.8 tall)
 // She has three looks (art/queens.js), a different one each time she comes. Mike: "I actually kind of like all of these".
@@ -51,6 +51,7 @@ export class BigWitch extends Giant {
   // How far along lighting her fan is, 0 to 1, and how much of it has grown back.
   get shining() { return this.dead ? 0 : this.stage === 'shine' ? clamp01(1 - this.left / GRAND.sun.build) : this.stage === 'loose' ? 1 : 0; }
   get grown() { return this.stage === 'bare' ? clamp01(1 - this.left / GRAND.sun.grow) : this.stage === 'loose' ? 0 : 1; }
+  get blast() { return MANY; }
   // Where the danger is, for the mark at the edge of the picture.
   get threat() { if (this.dead || !this.magic.shoots) return null; const p = this.prey, on = p && this.shards.filter((s) => !s.back && p.pos.clone().sub(s.pos).dot(s.way) > 0).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]; return on ? on.pos : this.shining > 0 ? this.point('headTop') : null; }
   // The hand her magic comes out of now: the one she began with, or else the first one she still has.
@@ -68,13 +69,13 @@ export class BigWitch extends Giant {
   // How far along the ones she's raising are, 0 to 1.
   get raising() { return !this.dead && this.stage === 'raise' ? clamp01(1 - this.left / GRAND.raise) : 0; }
   // Whoever of the dead she wants most (graves.js), if a hand is on and hardly any she raised are still about.
-  dead1() { return this.magic.raises && this.caster && this.crowd <= GRAND.still ? wanted(this.graves)[0] || null : null; }
+  dead1() { return this.magic.raises && this.caster && this.crowd <= GRAND.still ? wanted(this.graves, 1, this)[0] || null : null; }
   // She waits till there are enough of them for a whole group, or as long as she can stand it. Mike: "up to 3 at once".
   enough(dt) { const n = this.dead1() ? this.graves.filter((g) => !g.up).length : 0; this.waited = n ? (this.waited || 0) + dt : 0; return n >= GRAND.most || n > 0 && this.waited > GRAND.patience; }
 
   next(stage, time) { if (stage === 'raise' || stage === 'gather') this.hand1 = this.magic.hands.find((s) => !(this.injured[s] > 0)) || 'L'; this.stage = stage; this.left = time; if (stage === 'raise') this.muster(); }
   // One chant raises the hardest of them, wherever they lie, with the one she came to among them.
-  muster() { this.group = [this.grave, ...wanted(this.graves).filter((g) => g !== this.grave)].slice(0, GRAND.most); }
+  muster() { this.group = [this.grave, ...wanted(this.graves, GRAND.most, this).filter((g) => g !== this.grave)].slice(0, GRAND.most); }
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.t += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     if (this.dead) { this.deadFor += dt; if (this.deadFor > 4) this.gone = true; return; }

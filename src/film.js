@@ -7,6 +7,7 @@ import { Player } from './player.js';
 import { Giant, solvePose } from './giant.js';
 import { Starer } from './starer.js';
 import { Witch } from './witch.js';
+import { SmallSun, SmallQueen } from './coven.js';
 import { Wolf } from './wolf.js';
 import { Valkyrie } from './valkyrie.js';
 import { BigWitch } from './bigwitch.js';
@@ -21,7 +22,7 @@ const LASTS = 1000; // steps the hole a giant climbs out of stays
 const [UNDEF, NULL, NO, YES, NUM, ZERO, INF, LOW, NAN, TEXT, VEC, QUAT, LIST, THING, SAME, PLACE, MAP, SET] = Array(K).keys();
 // What is never written: the town, what follows from the rest, and what's only passing through.
 const SKIP = { Game: ['city', 'world', 'player', 'giants', 'trees', 'events', 'rand'], Player: ['world'], Giant: ['city', 'world', 'rand', 'joints', 'shape', 'cos', 'sin', 'local', 'prevLocal'], Trees: ['city', 'world', 'were'] };
-SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
+SKIP.Starer = SKIP.Witch = SKIP.Wolf = SKIP.Valkyrie = SKIP.BigWitch = SKIP.SmallSun = SKIP.SmallQueen = SKIP.Giant; const KINDS = { Game, Player, Giant, Trees, Starer, Witch, Wolf, Valkyrie, BigWitch, SmallSun, SmallQueen }, NAMES = new Map(Object.entries(KINDS).map(([k, c]) => [c.prototype, k]));
 
 // Everything in the town that never changes, in a fixed order, so a step can point at a wall or a street corner by number.
 const places = new WeakMap();
@@ -142,6 +143,7 @@ function blank(kind, city) {
   if (kind === 'Player') return new Player(city.world, city.playerSpawn, 0);
   if (kind === 'Starer') return new Starer(city, V(), 0, () => 0.5);
   if (kind === 'Witch') return new Witch(city, V(0, 30, 0), 0, () => 0.5);
+  if (kind === 'SmallSun' || kind === 'SmallQueen') return new KINDS[kind](city, V(0, 30, 0), 0, () => 0.5);
   if (kind === 'Wolf') return new Wolf(city, V(), 0, () => 0.5);
   if (kind === 'Valkyrie') return new Valkyrie(city, V(0, 30, 0), 0, () => 0.5);
   if (kind === 'BigWitch') return new BigWitch(city, V(0, 30, 0), 0, () => 0.5);

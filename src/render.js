@@ -11,6 +11,7 @@ import { HexArt, IceBlock } from './art/hex.js';
 import { WolfArt } from './art/wolf-art.js';
 import { RiderArt } from './art/rider.js';
 import { BigHexArt } from './art/bighex.js';
+import { SisterArt } from './art/smallhex.js';
 import { Remains } from './art/remains.js';
 import { Rubble, HER } from './art/rubble.js';
 import { PlayerArt } from './art/player.js';
@@ -131,7 +132,7 @@ export class View {
     for (const t of game.giants) { if (!this.giants.has(t)) this.giants.set(t, this.drawn(t)); const a = this.giants.get(t); a.update(t, 1, 0); if (t.beast) { a.broken = t.dead && (WOLF.oneHit || t.deadFor > BEAST.lies); continue; } if (t.dead) { a.die(t.rank || 'iced', t, this.camera.position); a.broken = t.perched || t.rank === 'shattered' || t.rank === 'pulverized' ? t.deadFor > 0.22 : t.rank !== 'melted' && !!t.thud; } }
     for (const b of this.burrows) b.dispose(); this.burrows = holes.map(([t, age]) => Object.assign(new Burrow(this.scene, t), { giant: game.giants.find((q) => q.id === t.id) || t, age })).filter((b) => b.stays || b.dispose());
   }
-  drawn(t) { return t.grand ? Object.assign(new BigHexArt(this.scene, t.guise), { eye: this.camera.position }) : t.rides ? Object.assign(new RiderArt(this.scene), { eye: this.camera.position }) : t.beast ? new WolfArt(this.scene) : t.aloft ? Object.assign(new HexArt(this.scene), { eye: this.camera.position }) : t.perched ? new StarerArt(this.scene, t.id) : new GiantArt(this.scene, t.kind ?? t.id, t.warrior); }
+  drawn(t) { return t.grand ? Object.assign(new BigHexArt(this.scene, t.guise), { eye: this.camera.position }) : t.rides ? Object.assign(new RiderArt(this.scene), { eye: this.camera.position }) : t.beast ? new WolfArt(this.scene) : t.aloft ? Object.assign(t.magic ? new SisterArt(this.scene, t.guise) : new HexArt(this.scene), { eye: this.camera.position }) : t.perched ? new StarerArt(this.scene, t.id) : new GiantArt(this.scene, t.kind ?? t.id, t.warrior); }
   // Every laser giant's light. Where the beam lands, the snow and ice fly.
   stares(game, alpha, dt) {
     const all = this.lights ||= new Map(); for (const [t, s] of all) if (!game.giants.includes(t)) { s.dispose(); all.delete(t); this.sentBack?.get(t)?.dispose(); this.sentBack?.delete(t); }

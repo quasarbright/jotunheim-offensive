@@ -57,12 +57,20 @@ export class Witch extends Giant {
     if (this.stage === 'come') { this.here = clamp01(this.here + dt / HEX.fade); this.act = 'cross'; if (this.here >= 1) this.next('wait', HEX.first); }
     else if (this.stage === 'go') { this.here = clamp01(this.here - dt / HEX.fade); this.act = 'cross'; if (hooked) this.next('come', HEX.fade); /* held on to, she can't get away */ else if (this.here <= 0) this.hop(p); }
     else if (this.stage === 'wait') { this.act = this.spell?.back ? 'ward' : 'drift';
-      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) { this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); }
-      else if (this.left <= 0) { const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
-        if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); } else this.left = 0.3; }
+      if (!p || this.spell) this.left = Math.max(this.left, this.spell ? HEX.rest : 0.2); else if (!hooked && (this.away <= 0 || this.pos.distanceTo(p.pos) > HEX.far)) this.leave();
+      else if (this.left <= 0) this.begins(p, hooked, dt);
     } else if (this.stage === 'gather') { this.act = this.left < HEX.throw ? 'draw' : 'hold'; if (!p) this.next('wait', HEX.rest); else if (this.left <= 0) { this.next('throw', HEX.throw); const at = this.leaves(p.pos); this.spell = { pos: at, was: at.clone(), vel: dir(p.pos.clone().sub(at)).multiplyScalar(HUNT.speed), age: 0, back: false, far: p.pos.distanceTo(at) }; this.beat = 0; this.emit('throw', { point: at.clone() }); } }
     else if (this.stage === 'throw') { this.act = this.left > HEX.throw - 0.2 ? 'throw' : 'thrown'; this.gather = 0; if (this.left <= 0) this.next('wait', HEX.rest); }
+    else this.works(p);
   }
+  // Her rest is over: she starts on her spell if you could see her do it, and goes elsewhere if you don't look her way for long.
+  begins(p, hooked, dt) {
+    const seen = !p.input?.look || dir(this.pos.clone().sub(p.pos)).dot(p.input.look) > HEX.view; this.unseen = seen ? 0 : (this.unseen || 0) + dt; this.due = seen ? (this.due || 0) + dt : 0;
+    if (this.unseen > HEX.lost && !hooked) { this.unseen = 0; this.leave(); } else if (!seen || this.heldOff) {} else if (this.clear(p.pos)) { this.due = 0; this.starts(); } else this.left = 0.3;
+  }
+  starts() { this.next('gather', HEX.gather); this.emit('gather', { point: this.held }); }
+  works() {} // what her sisters do instead (coven.js)
+  leave() { this.next('go', HEX.fade); this.emit('fade', { point: this.point('chest') }); }
   clear(at) { return !this.world.blocked(this.held, at); }
   // Somewhere else in the sky: near enough to see, in the open, off the roofs, and with you in plain sight. `look`: rather where you're looking.
   static spot(world, rand, from, look = null) {
@@ -73,7 +81,8 @@ export class Witch extends Giant {
   }
   // Whether all of her, arms and gown too, fits there with room to spare. `touch` hears about everything too close: which way is out, and how far. Mike: "It's possible for the witch to teleport into the wall."
   static fits(world, at, touch = null) { let ok = true; for (const y of HEX.middles) world.collideSphere(at.clone().setY(at.y + y), HEX.room, (n, deep) => { ok = false; if (touch) touch(n, deep); }); return ok; }
-  hop(p) { if (p) this.pos.copy(Witch.spot(this.world, this.rand, p.pos, p.input?.look)); this.prevPos.copy(this.pos); this.goal = null; this.vel.set(0, 0, 0); this.away = HEX.hop * (0.8 + 0.4 * this.rand()); this.next('come', HEX.fade); this.emit('appear', { point: this.point('chest') }); }
+  place(p) { return p ? Witch.spot(this.world, this.rand, p.pos, p.input?.look) : this.pos; }
+  hop(p) { this.pos.copy(this.place(p)); this.prevPos.copy(this.pos); this.goal = null; this.vel.set(0, 0, 0); this.away = HEX.hop * (0.8 + 0.4 * this.rand()); this.next('come', HEX.fade); this.emit('appear', { point: this.point('chest') }); }
 
   // --- the spell -------------------------------------------------------------------------------
   fly(p, dt) {
