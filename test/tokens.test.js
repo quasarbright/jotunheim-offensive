@@ -21,7 +21,8 @@ test('Nobody waits forever, behind you or far away, but whoever is in front of y
   const g = crowd([...many('laser', 8)], 20); play(g, 120); for (const t of g.giants) assert.ok(t.began.length >= 3, `${t.pos.z}: ${t.began.length}`); const turns = (front) => { const of = g.giants.filter((t) => (t.pos.z < 40) === front); return of.reduce((n, t) => n + t.began.length, 0) / of.length; }; assert.ok(turns(true) >= turns(false));
 });
 test('No two begin in the same moment, and those of one kind never fall into a beat', () => {
-  const g = crowd([...many('laser', 8), ...many('spell', 8), ...many('charge', 4)], 300); play(g, 60); const at = g.giants.flatMap((t) => t.began).sort((a, b) => a - b); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 0.5, `${at[i - 1]} ${at[i]}`);
+  const run = (kills) => { const g = crowd([...many('laser', 8), ...many('spell', 8), ...many('charge', 4)], kills); play(g, 60); return g; }, starts = (g) => g.giants.flatMap((t) => t.began).sort((a, b) => a - b), apart = (at, least) => { for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > least, `${at[i - 1]} ${at[i]}`); return at.length; };
+  const g = run(300), few = apart(starts(run(60)), 0.5), many1 = apart(starts(g), 0.2); assert.ok(many1 > 1.3 * few, `deep into a run they come faster: ${few}, ${many1}`);
   const one = g.giants.filter((t) => t.kind === 'laser').flatMap((t) => t.began).sort((a, b) => a - b), gaps = new Set(one.slice(1).map((x, i) => (x - one[i]).toFixed(1))); assert.ok(gaps.size > 4, [...gaps].join());
 });
 test('A token comes back when he’s dead, and when he doesn’t use it', () => {
