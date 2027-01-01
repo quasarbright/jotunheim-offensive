@@ -262,18 +262,21 @@ export class Player {
     if (this.speedXZ >= this.slideStart()) this.runSpeed += SLIDEIN * Math.max(0, Math.hypot(Math.max(this.speedXZ, this.landV || 0), Math.max(0, -(this.landVy || 0))) - this.runSpeed);
     if (this.runSpeed < this.slideStart()) this.runSpeed *= a <= 135 ? 1 - a / 135 : 0;
   }
-  slideStart() { return this.time - this.skimmed < 0.5 ? KNEE.end + 1 : KNEE.start; } // a dash along the ground ends in a slide, however slowly she set off
-  slideEnd() { return KNEE.end; }
+  slideStart() { return this.time - this.skimmed < 0.5 ? KNEE.dash + 1 : KNEE.start; } // a dash along the ground ends in a slide, however slowly she set off
+  slideEnd() { return this.dashed ? KNEE.dash : KNEE.end; }
 
   runOnGround() {
     const { input, dt } = this;
     const wasSliding = this.sliding;
     const moving = (input.x !== 0 || input.y !== 0) && !this.locked;
     const target = moving || this.sliding ? SPEED.run : 0;
+    // A slide into a wall is over at once, or she'd kneel there sliding on the spot till the speed she no longer has ran out.
+    if (this.sliding && this.slidAt && this.pos.distanceTo(this.slidAt) < this.runSpeed * dt * 0.35) { if (++this.stuckFor > 3) { this.runSpeed = Math.min(this.runSpeed, SPEED.run); this.slideRise = 0; } } else this.stuckFor = 0;
+    this.slidAt = this.sliding ? this.pos.clone() : null;
     this.sliding = this.sliding ? this.runSpeed > this.slideEnd() : this.runSpeed >= this.slideStart();
     if (wasSliding && !this.sliding) this.slideRise = 0.45;
     if (!wasSliding && this.sliding) { // any way she faces: she keeps facing it, and a forward key that was already down doesn't brake
-      const f = flat(this.forward), l = this.landDir; this.slideTurn = Math.atan2(l.z * f.x - l.x * f.z, l.dot(f)); this.slideHeld = moving && input.y >= 0; this.emit('slide', { speed: this.runSpeed });
+      const f = flat(this.forward), l = this.landDir; this.slideTurn = Math.atan2(l.z * f.x - l.x * f.z, l.dot(f)); this.slideHeld = moving && input.y >= 0; this.dashed = this.time - this.skimmed < 0.5; this.emit('slide', { speed: this.runSpeed });
     }
     if (!moving) this.slideHeld = false;
     let grip = 1; // how hard the knees dig in
@@ -414,7 +417,7 @@ export class Player {
     if (key === 'w' || key === 's') this.vel.copy(d.clone().multiplyScalar(this.speed * BURST.carry(this.speed > 0.01 ? dir(this.vel).dot(d) : 1)));
     this.after.by = 'dash'; this.after.from = null; this.through = BURST.through; // Mike: "any dash should blow away corpses"
     const along = this.vel.dot(d), kept = Math.max(0, along);
-    this.vel.addScaledVector(d, kept + BURST.push(kept, key) - along); this.capSpeed();
+    const to = kept + BURST.push(kept, key), { least, more } = BURST.ground; this.vel.addScaledVector(d, (low && key !== 'up' ? Math.max(to, least + more * kept) : to) - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
     this.dash = { key, t: 0, d: d.clone(), rise: d.y, face: key === 'up' ? dir(flat(this.forward)) : look }; this.chop = null;
     this.burstAt = this.time; this.safeUntil = this.time + BURST.safe; this.tank -= BURST.cost;

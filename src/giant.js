@@ -420,7 +420,7 @@ export class Giant {
   follow(goal) {
     const end = this.nearestNode(goal);
     if (!this.path || this.path.end !== end || !this.path.list.length) {
-      const start = this.nearestNode(this.pos), cost = new Map([[start, 0]]), from = new Map(), open = [start];
+      const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z), near = [...this.city.nodes].sort((a, b) => d(a) - d(b)).slice(0, 8).filter((n) => clear(this.world, this.pos, n.pos, 2)), open = near.length ? near : [this.nearestNode(this.pos)], cost = new Map(open.map((n) => [n, d(n)])), from = new Map(); // from any corner he can walk to: the nearest one may belong to another street, and then he'd go all the way round the town
       while (open.length) {
         open.sort((a, b) => cost.get(b) + b.pos.distanceTo(end.pos) - cost.get(a) - a.pos.distanceTo(end.pos));
         const n = open.pop(); if (n === end) break;

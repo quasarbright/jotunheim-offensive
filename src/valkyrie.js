@@ -48,7 +48,6 @@ export class Valkyrie extends Giant {
 
   next(stage, time = 0) { this.stage = stage; this.left = time; this.went = 0; }
   tick(player, others, dt = TICK) {
-    if (others?.some((o) => o !== this && o.rides && o.casting)) this.heldOff = true; // never two at once, even in the same step
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.wasPitch = this.pitch; this.t += dt; this.time += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt); this.left -= dt; this.went += dt;
     this.since = this.casting ? 0 : this.since + dt; if (!this.dead && (this.stage === 'ride' || this.stage === 'hunt')) { const all = (others?.includes(this) ? others : [this, ...others || []]).filter((o) => o.rides && (!o.dead || o === this)); for (const o of all) this.left = Math.max(this.left, (o === this ? this.waits : Math.max(RIDE.next, this.waits / all.length)) - o.since); } // a real rest after every charge, and the others in between. Mike: "There should be a longer cooldown between how often the Valkyrie could charge"
     if (this.dead) { this.deadFor += dt; this.moves(null, dt); if (this.deadFor > 4) this.gone = true; return; }

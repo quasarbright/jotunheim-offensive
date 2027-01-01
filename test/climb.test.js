@@ -1,7 +1,8 @@
 // The laser giant on the side of a house: what he does when, and what a cut does to him there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, city, fresh } from './help.js';
+import { V, city, fresh, input } from './help.js';
+import { Game } from '../src/game.js';
 import { CLIMB } from '../src/climb.js';
 import { SEATS, Starer, climbs, footOf, roofSeats } from '../src/starer.js';
 import { SCORE, STARE } from '../src/config.js';
@@ -72,6 +73,16 @@ test('Killed on the wall he falls off it and stays down', () => { const t = out(
 test('Stay beside him on the wall and he turns his head to you and shoots, where otherwise he climbs on', () => {
   const f = V(-Math.sin(high.yaw), 0, -Math.cos(high.yaw)), side = V(-f.z, 0, f.x), go = (d) => { const t = out(); till(t, 'climb', 1.5); t.left = 6; const off = (k) => t.point('eyes').clone().addScaledVector(side, d * k).addScaledVector(f, 9), p = { pos: t.clear(off(1)) ? off(1) : off(-1), vel: V(), speed: 0, dead: false }; let first = null; run(t, 5, p, (g) => { if (first === null && g.stage !== 'rest') first = g.time; }); return [first !== null, t]; };
   assert.ok(go(16)[0], 'he never minded her'); assert.ok(!go(STARE.near + 20)[0], 'he minds her from far off');
+});
+// Mike: "A lot of times when the laser giant is climbing a wall and I wall run and slash him from the side, I end up just chopping the hand instead of the neck".
+test('Run past him along the wall at the height of his neck and a slash takes his head, from both sides, also through a hand, and too far below it only the hand', () => {
+  const past = (from, n, up, speed, near) => {
+    const g = new Game(city, { giants: false, seed: 1 }), p = g.player, t = g.addStarer(high, true); for (let i = 0; i < 3000 && (t.wall.stage !== 'climb' || t.wall.n < n); i++) t.tick(null, []); t.wall.wait = true; for (let i = 0; i < 50; i++) { t.left = 999; t.tick(null, []); } t.events.length = 0;
+    const f = V(-Math.sin(high.yaw), 0, -Math.cos(high.yaw)), r = V(-f.z, 0, f.x).multiplyScalar(from), log = []; p.reset(high.at.clone().addScaledVector(f, high.run + 0.9).addScaledVector(r, -16).setY(t.point('neckSpot').y + up)); p.vel.copy(r).multiplyScalar(speed).addScaledVector(f, -3).setY(1.5); let let1 = false;
+    for (let i = 0; i < 110; i++) { t.left = 999; const at = t.point('neckSpot', p.pos); let1 ||= Math.min(...['neckSpot', 'wristL', 'wristR'].map((k) => t.point(k, p.pos).distanceTo(p.pos))) < near; g.tick(input(p, { look: r.clone().addScaledVector(f, -0.2).normalize().lerp(at.sub(p.pos).normalize(), 0.3).normalize(), move: { x: 0, y: 1 }, slash: !let1 && i > 4 })); log.push(...g.events.map((e) => e.type)); g.events.length = 0; } return log;
+  };
+  for (const from of [-1, 1]) for (const n of [2, 3]) for (const speed of [17, 28]) for (const near of [3.2, 5.5]) for (const up of [0, 2]) assert.ok(past(from, n, up, speed, near).includes('kill'), `${from} ${n} ${up} ${speed} ${near}`);
+  assert.ok([-1, 1].some((from) => { const log = past(from, 3, -2, 28, 4.5); return log.includes('evade') && !log.includes('kill'); }));
 });
 test('Left Him Hanging, Belayed and On the Wall pay once each, and only on the wall', () => {
   const g = fresh(V(0, 1.03, 60)), t = g.addStarer(high, true).rise(), paid = (go) => { const was = g.score; g.events.length = 0; go(); return [g.score - was, g.events.slice()]; }; till(t, 'climb', 4);

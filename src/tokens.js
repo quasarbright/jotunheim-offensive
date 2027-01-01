@@ -1,0 +1,32 @@
+// Who may go for you right now. Everybody who shoots, casts or charges needs a token to begin, and gives it back when it's over: the shot fired, the spell gone, or they're dead, stunned or lost you. There are only so many of each kind (`TOKENS`), so a crowd can be huge and you can still read it.
+// Mike, 2027-01-01, about Doom's demons sharing a limited number of attacks: "Yeah, let's try that." Hands, bites and claws need none.
+import { HEX, RIDE, TICK, TOKENS, TURN } from './config.js';
+import { clamp01, dir } from './math.js';
+
+export const kindOf = (t) => (t.magic?.raises || !t.perched ? null : t.rides ? 'charge' : t.aloft || t.grand ? 'spell' : 'laser'); // the queens only raise the dead, and that's no attack
+const at = (t) => (kindOf(t) === 'laser' ? t.stage !== 'rest' : t.casting);
+// Rested, and with you in sight.
+const ready = (t, p) => { if (t.atIt || t.left > 0) return false; if (t.rides) return t.mounted ? t.stage === 'ride' && t.due > 0 && t.seen > RIDE.sees : t.stage === 'hunt' && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < RIDE.near && p.pos.y - t.pos.y < RIDE.tall; return t.due > 0 && (kindOf(t) === 'laser' || t.stage === 'wait'); };
+export const allowed = (kind, kills) => TOKENS[kind].filter(([k]) => k <= kills).pop()[1];
+// How good a shot he has: where you're looking, and neither too near nor too far. Every second of waiting counts too, so whoever is behind you or far off gets a turn as well.
+const shot = (t, p) => { const to = t.pos.clone().sub(p.pos), d = to.length(); return (dir(to).dot(p.input?.look || p.forward) > HEX.view ? TOKENS.seen : 0) + 1 - clamp01(Math.abs(d - TOKENS.best) / TOKENS.wide) + t.waited * TOKENS.waits; };
+
+export function handOut(game) {
+  if (!TOKENS.on) return inTurn(game);
+  const p = game.player, T = game.tokens ||= { calm: 0, mix: 0, laser: 0, spell: 0, charge: 0, given: null }, all = game.giants.filter((t) => !t.dead && kindOf(t)), out = { laser: 0, spell: 0, charge: 0 };
+  for (const k in out) T[k] = Math.max(0, T[k] - TICK); T.calm = Math.max(0, T.calm - TICK);
+  for (const t of all) {
+    const kind = kindOf(t), on = at(t); if (on && !t.atIt) { T.mix = (T.mix + 0.618) % 1; T.calm = TURN * (0.9 + T.mix / 5); T[kind] = TOKENS.gap * (0.7 + 0.6 * T.mix) * Math.min(1, 2 / allowed(kind, game.kills)); /* never the same gap twice in a row, and without touching the game's own dice */ t.waited = t.kept = 0; if (T.given === t) T.given = null; } t.atIt = on; if (on) { out[kind]++; t.kept += TICK; }
+    t.up = ready(t, p); t.waited = t.up ? (t.waited || 0) + TICK : Math.max(0, (t.waited || 0) - TICK); t.heldOff = true;
+  }
+  for (const t of all) if (t.atIt && t.magic?.throws && (t.kept < TOKENS.keeps || !all.some((o) => o.up && kindOf(o) === 'spell'))) t.heldOff = false; // the glacier goes on throwing with the same one, till somebody else has waited for it
+  const g = T.given; if (g) { if (g.dead || !game.giants.includes(g) || (T.lasts -= TICK) <= 0) { T.given = null; g.waited = 0; g.left = Math.max(g.left, TOKENS.again); } else g.heldOff = false; return; } // he didn't get to it after all: the next one
+  if (T.calm > 0 || p.dead) return; let best = null, most = -1; for (const t of all) { const kind = kindOf(t); if (T[kind] > 0 || out[kind] >= allowed(kind, game.kills) || !t.up) continue; const s = shot(t, p); if (s > most) { most = s; best = t; } }
+  if (best) { T.given = best; T.lasts = TOKENS.lasts; best.heldOff = false; }
+}
+
+// How it was before the tokens (`TOKENS.on` false): whoever is ready goes, however many are at it already, only never two in the same moment.
+function inTurn(game) {
+  const all = game.giants.filter((t) => t.perched && !t.dead); game.calm = Math.max(0, (game.calm || 0) - TICK); for (const t of all) { const on = t.aloft || t.grand ? t.casting : t.stage !== 'rest'; if (on && !t.atIt) game.calm = TURN; t.atIt = on; }
+  game.turn = ((game.turn || 0) + 1) % Math.max(1, all.length); const charging = all.some((t) => t.rides && t.casting); all.forEach((t, i) => { t.heldOff = game.calm > 0 || i !== game.turn || !!t.rides && charging; });
+}

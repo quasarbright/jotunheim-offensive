@@ -1,9 +1,10 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, CROWD, TURN, capOf, nextIn, wild } from './config.js';
+import { FREEZE, TICK, SLASH, HANDS, GIANT, SPAWN, TETHER, RANK, SCORE, STRUGGLE, CHOP, BUMP, GRAVITY, BURST, REACH, ARMOR, HEARTS, STARE, HEX, WOLF, RIDE, GRAND, PARRY, CROWD, capOf, nextIn, wild } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
+import { handOut } from './tokens.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
@@ -113,12 +114,8 @@ export class Game {
     const far = (s) => Math.hypot(s.at.x - p.x, s.at.z - p.z), [from, to] = STARE.seat, open = (list) => list.filter((s) => far(s) > from && far(s) < to && !up.some((t) => Math.hypot(t.pos.x - s.at.x, t.pos.z - s.at.z) < apart) && !this.crowded(footOf(s), 14)), walls = open(climbs(this.city)), roofs = walls.filter((s) => s.slope), wall = walls.filter((s) => !s.slope), free = roofs.length && (!wall.length || this.rand() < STARE.roof) ? roofs : wall; if (!free.length) return;
     const seen = free.filter((s) => this.sees(footOf(s))), list = seen.length ? seen : free; this.addStarer(list[Math.floor(this.rand() * list.length)], true).rise(); this.gazeIn = nextIn(STARE, most);
   }
-  // Everybody who shoots or charges goes for you whenever they're ready, however many are at it already, only never two of them starting in the same moment: each has its own warning, and you can tell them apart. Mike: "I have multiple laser guys constantly on me, which is actually a really good thing". (Valkyries take turns with each other besides, in valkyrie.js.)
-  takeTurns() {
-    { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; } // valkyries keep apart in the sky
-    const all = this.giants.filter((t) => t.perched && !t.dead), at = (t) => (t.aloft || t.grand ? t.casting : t.stage !== 'rest'); this.calm = Math.max(0, (this.calm || 0) - TICK); for (const t of all) { const on = at(t); if (on && !t.atIt) this.calm = TURN; t.atIt = on; }
-    this.turn = ((this.turn || 0) + 1) % Math.max(1, all.length); all.forEach((t, i) => { t.heldOff = this.calm > 0 || i !== this.turn; }); // only one of them may begin in any one step
-  }
+  // Everybody who shoots, casts or charges needs a token for it (src/tokens.js), and valkyries keep apart in the sky.
+  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); }
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
@@ -185,7 +182,7 @@ export class Game {
     const p = this.player, by = (part) => sweepDistance(p.prevPos, to, t.point(part, p.pos)), now = t.in(to).z, was = t.in(p.prevPos).z, out = [];
     if (t.buried || Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
     if (t.beast) { for (const part of t.parts) { const d = by(part); if (d <= (part === 'neckSpot' ? REACH.neckSpot : REACH.calf) * p.reach) out.push({ part, d }); } return out.sort(this.closer(t)); }
-    const neckSpot = by('neckSpot'); if (neckSpot <= REACH.neckSpot * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
+    const neckSpot = by('neckSpot'); if (neckSpot <= (t.climbing && t.perched ? REACH.hangs : REACH.neckSpot) * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
     if (t.aloft) return out;
     if (t.perched) { const eye = by('eyes'), flat = t.downAs === 'back'; if (t.eyeOpen && eye <= REACH.eyes * p.reach && (flat || p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5) && (flat || Math.min(now, was) < t.local.eyes.z + 0.35)) out.push({ part: 'eyes', d: eye }); for (const s of ['L', 'R']) if (t.injured[s] <= 0) { const d = Math.min(by('wrist' + s), by('fingers' + s)); if (d <= REACH.calf * p.reach) out.push({ part: 'wrist' + s, d }); } if (t.legsOpen) for (const s of ['L', 'R']) if (!t.footless[s]) { const d = Math.min(by('ankle' + s), by('calf' + s), by('heel' + s)); if (d <= REACH.calf * p.reach) out.push({ part: 'calf' + s, d }); } return out.sort(this.closer(t)); }
     // The leg, from the knee down to the heel.
@@ -274,7 +271,10 @@ export class Game {
   take(t, part) { if (this.took(t, part)) return false; if (this.swing) (this.swing.took ||= new Set()).add(t.id + this.thing(part)); return true; }
   // A swing goes through everything it reaches. Once what you aimed at is cut, it takes a target on every other giant that was in reach at any moment of it.
   sweep(speed) {
-    const s = this.swing, first = s.landing[0], open = this.passes.filter((w) => !w.used && w.t !== first && !w.t.dead && w.t.contact <= 0 && w.seen >= s.from && !s.more?.has(w.t) && this.wanted(w));
+    const s = this.swing, first = s.landing[0];
+    // On a wall his hands are nearer than his neck, so a slash that took one goes on into the neck if it gets there. Mike: "when the laser giant is climbing a wall and I wall run and slash him from the side, I end up just chopping the hand instead of the neck".
+    if (first.perched && (first.climbing || first.wall?.stage === 'fall') && !first.dead && s.landed && /^(wrist|calf)/.test(s.landing[1])) { const w = this.passes.find((w) => w.t === first && w.part === 'neckSpot' && w.seen >= s.from); if (w) { s.landing = [first, 'neckSpot', Math.max(speed, w.speed), w.d]; this.cut(...s.landing); } }
+    const open = this.passes.filter((w) => !w.used && w.t !== first && !w.t.dead && w.t.contact <= 0 && w.seen >= s.from && !s.more?.has(w.t) && this.wanted(w));
     for (const t of new Set(open.map((w) => w.t))) {
       const on = open.filter((w) => w.t === t).sort((a, b) => (b.part === 'neckSpot') - (a.part === 'neckSpot') || this.closer(t)(a, b))[0];
       (s.more ||= new Set()).add(t); this.cut(t, on.part, Math.max(speed, on.speed), on.d, true);

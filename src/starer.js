@@ -78,7 +78,7 @@ export class Starer extends Giant {
   next(stage) { this.stage = stage; this.left = STARE[stage]; }
   stare(p, dt) {
     this.was = this.end; const see = !!p && this.sees(p); this.left -= dt; this.slip += ((p && p.speed >= STARE.dodge ? 1 : 0) - this.slip) * (1 - Math.exp(-dt * 9)); // while you're too fast for him his light goes faint, so you can tell
-    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = this.behind = null; if (see && this.heldOff) this.left = 0; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
+    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; this.due = 0; if (this.left <= 0) { this.target = this.behind = null; if (see) this.due = 1; if (see && this.heldOff) this.left = 0; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
     if (see) { this.lost = 0; if (['wake', 'aim', 'hold'].includes(this.stage)) { this.target ||= p.pos.clone(); this.chase(p, see, dt, STARE.track); } } else this.lost += dt;
     if (this.stage === 'wake') { this.wake = clamp01(this.wake + dt / STARE.wake); if (this.left <= 0) { this.next('aim'); this.beats = 0; } }
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone

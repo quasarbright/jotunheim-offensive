@@ -25,3 +25,14 @@ test('Out of a slide, a dash aimed even a little up lifts her off, and one aimed
     run(g, 40, (i) => { high = Math.max(high, p.pos.y); return { y: 1, look, taps: i === 0 || i === 6 ? ['w'] : i === 3 ? ['W'] : [] }; }); assert.equal(high > 1.35, up, `${v} m/s, ${deg} degrees: up to ${high}`);
   }
 });
+
+// Mike: "when you W dash on the ground, you end up sliding very slowly, which is unsatisfying".
+test('A dash along the ground leaves her well above running speed, no slower than one in the air, and is back to a run before it crawls', () => {
+  for (const running of [0, 50]) for (const k of 'ws') { // to the sides there are houses in the way
+    const r = dash(k, { running }), p = r.p; assert.ok(p.sliding && p.speedXZ > 22, `${k} ${running}: ${p.speedXZ}`); let low = 99; run(r.g, 300, () => { if (p.sliding) low = Math.min(low, p.speedXZ); return { look: N, y: 1 }; }); assert.ok(!p.sliding && low > 15, `${k} ${running}: slid down to ${low}`);
+  }
+  const fast = (air) => { const g = fresh(V(0, air ? 60 : 1.6, 150)), p = g.player; g.spawning = false; p.vel.set(0, air ? 0 : -2, -30); run(g, 15, () => ({ y: 1, look: N })); run(g, 18, (i) => ({ y: 1, look: N, taps: i === 0 || i === 6 ? ['w'] : i === 3 ? ['W'] : [] })); return p.speedXZ; }; assert.ok(fast(false) <= fast(true) + 0.5, 'nothing for free when she’s already fast');
+});
+test('A dash along the ground into a wall is over when she hits it: no sliding on the spot', () => {
+  for (const [k, look] of [['w', V(-1, 0, 0)], ['a', N], ['d', N]]) { const g = fresh(V(-5, 1.03, 112)), p = g.player; g.spawning = false; run(g, 20); let still = 0, most = 0, was = p.pos.clone(); run(g, 200, (i) => { still = p.sliding && p.pos.distanceTo(was) < 0.05 ? still + 1 : 0; most = Math.max(most, still); was = p.pos.clone(); return { look, x: k === 'a' ? -1 : k === 'd' ? 1 : 0, y: k === 'w' ? 1 : 0, taps: i === 0 || i === 6 ? [k] : i === 3 ? [k.toUpperCase()] : [] }; }); assert.ok(most < 8, `${k}: ${most} steps`); }
+});
