@@ -6,7 +6,7 @@ import { SISTERS, SmallSun, SmallQueen } from '../src/coven.js';
 import { bury } from '../src/graves.js';
 import { SisterArt } from '../src/art/smallhex.js';
 import { Game } from '../src/game.js';
-import { HEX, TICK } from '../src/config.js';
+import { HEX, TETHER, TICK } from '../src/config.js';
 import { THREE, dir } from '../src/math.js';
 
 const AT = V(0, 20, 150);
@@ -23,7 +23,7 @@ test('The ting comes before her wave gets to you, and a slash sends it back and 
 });
 test('The small queen gets one up at a time, the hardest first and never a big witch, and nobody else while he lives', () => {
   const m = met('dead', { dead: ['giant', 'big', 'ride'] }), log = play(m, 30), up = log.filter((e) => e.type === 'raised'); assert.ok(m.t instanceof SmallQueen); assert.equal(up.length, 1); assert.equal(up[0].what, 'ride'); const o = up[0].giant; assert.equal(o.by, m.t);
-  m.g.killGiant(o, 30, 0); const next = play(m, 30).filter((e) => e.type === 'raised'); assert.deepEqual(next.map((e) => e.what), ['giant']);
+  m.g.killGiant(o, 30, 0); const next = play(m, TETHER.again + 0.5).filter((e) => e.type === 'raised'); assert.deepEqual(next.map((e) => e.what), ['ride']); // the same one, and nobody else
 });
 test('Kill the small queen and the one she raised falls to bits, and halfway through nobody gets up', () => {
   const m = met('dead', { dead: ['giant'] }), log = play(m, 20), o = log.find((e) => e.type === 'raised').giant; m.g.killGiant(m.t, 30, 0); const after = play(m, 4); assert.ok(o.dead && o.rank === 'crumbled' && has(after, 'crumble')); assert.equal(m.g.graves.length, 0);

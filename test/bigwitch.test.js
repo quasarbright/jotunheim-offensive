@@ -5,7 +5,7 @@ import { V, city, fresh, input, has } from './help.js';
 import { loose, flyShards, MANY, waveOf } from '../src/icicles.js';
 import { BigWitch, LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
-import { GRAND, HUNT, SCORE, TICK } from '../src/config.js';
+import { GRAND, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
 import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
@@ -14,9 +14,9 @@ const met = (dead = true, pos = FAR) => { const g = fresh(pos.clone()), t = g.ad
 const play = ({ g, p }, n, at, slash = () => false) => { const log = []; for (let i = 0; i < n; i++) { const q = typeof at === 'function' ? at(i) : at; p.pos.copy(q); p.prevPos.copy(q); p.vel.set(0, 0, 0); if (slash(i)) { p.primed = false; p.slash = 0.05; p.cutHands = [true, false]; } g.hearts = 3; g.tick(input(p, { look: dir(AT.clone().setY(23).sub(q)) })); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return log; };
 const by = (t, turn, far = 1.6) => { const n = t.point('neckSpot'), a = t.throat; return V(a.x + Math.sin(turn) * far, n.y + 0.2, a.z + Math.cos(turn) * far); };
 
-test('Left alone she raises one of the dead, bare of armor and coming for you, and he can’t get up twice', () => {
+test('Left alone she raises one of the dead, bare of armor and coming for you, and he gets up again when you kill him', () => {
   const m = met(), log = play(m, Math.ceil(GRAND.raise / TICK) + 5, FAR), up = log.find((e) => e.type === 'raised'); assert.ok(up, 'nobody got up'); assert.ok(Math.abs(up.i * TICK - GRAND.raise) < 0.1); const o = up.giant; assert.ok(o.pos.distanceTo(LIES) < 3 && !o.dead && o.aggro); assert.ok(!o.helmet && !Object.values(o.armor).some(Boolean)); assert.equal(m.g.graves.length, 0);
-  m.g.killGiant(o, 30, 0); assert.equal(m.g.graves.length, 0);
+  m.g.killGiant(o, 30, 0); assert.equal(m.g.graves.length, 1); assert.equal(m.g.graves[0].by, m.t); assert.ok(has(play(m, Math.ceil(TETHER.again / TICK) + 3, FAR), 'raised'));
 });
 test('Cutting her left hand or killing her stops it, and he stays down', () => {
   for (const how of ['hand', 'kill']) { const m = met(); play(m, 100, FAR); if (how === 'hand') m.t.hurtHand('L'); if (how === 'kill') m.g.killGiant(m.t, 30, 0); const log = play(m, 400, how === 'near' ? by(m.t, 0, 9) : FAR); assert.ok(!has(log, 'raised'), how); if (how !== 'kill') assert.equal(m.t.dead, false); }
@@ -115,13 +115,13 @@ test('A cut hand leaves the glacier the other one to throw with, and without han
 test('The glacier throws only when you could see it coming', () => {
   const m = one('glacier'); m.t.here = 1; m.t.next('wait', 0); m.t.yaw = Math.PI; const see = (look) => m.t.aims(Object.assign(m.p, { input: { look } }), false, TICK), to = dir(m.t.throat.clone().sub(m.p.pos)); assert.equal(see(to.clone().negate()), false); assert.equal(see(to), true);
 });
-test('The queen of the dead is nowhere till somebody lies dead, comes to raise them, and is gone again', () => {
+test('The queen of the dead is nowhere till somebody lies dead, comes to raise them, and then she never goes', () => {
   const m = one('dead'); let seen = false; const quiet = watch(m, 12, () => { seen ||= !m.t.buried; }); assert.ok(!seen && !has(quiet, 'appear')); m.g.graves.push({ at: LIES.clone(), yaw: 0, kind: 0, warrior: false, left: 1e9, up: false });
-  const log = watch(m, GRAND.patience + GRAND.raise + GRAND.fade * 2 + GRAND.before + GRAND.after + 1.5); assert.ok(has(log, 'appear') && has(log, 'raised') && has(log, 'fade')); assert.ok(m.t.buried && !m.t.dead); assert.equal(m.t.stage, 'away');
+  const log = watch(m, GRAND.patience + GRAND.raise + GRAND.fade + GRAND.before + 40); assert.ok(has(log, 'appear') && has(log, 'raised') && !has(log, 'fade')); assert.ok(!m.t.buried && !m.t.dead);
 });
-test('Stopped halfway she’s gone too, and comes back later with her other hand. With both cut she can’t get away', () => {
-  const m = one('dead', { dead: 3 }); watch(m, GRAND.fade + GRAND.before + 1); assert.equal(m.t.stage, 'raise'); m.t.hurtHand('L'); watch(m, GRAND.after + GRAND.fade + 1); assert.equal(m.t.stage, 'away'); const log = watch(m, GRAND.away + GRAND.fade + GRAND.before + 1); assert.ok(has(log, 'raise')); assert.equal(m.t.busyHand, 'R'); m.t.hurtHand('R'); watch(m, 20); assert.ok(!m.t.buried);
-  const late = one('dead', { dead: 3 }); watch(late, GRAND.fade + GRAND.before + 1); late.t.hurtHand('R'); late.t.hurtHand('L'); late.t.next('go', 1); watch(late, 6); assert.ok(!late.t.buried, 'she left with no hands');
+test('Stopped halfway she stays and tries again with her other hand. With both cut nobody gets up, and who you kill stays dead', () => {
+  const m = one('dead', { dead: 3 }); watch(m, GRAND.fade + GRAND.before + 1); assert.equal(m.t.stage, 'raise'); m.t.hurtHand('L'); const log = watch(m, GRAND.after + GRAND.raise + 1); assert.ok(has(log, 'raise') && has(log, 'raised') && !m.t.buried);
+  m.t.hurtHand('R'); const o = m.g.giants.find((q) => q.raised); m.g.killGiant(o, 30, 0); assert.ok(!has(watch(m, 20), 'raised')); assert.ok(!m.t.buried && !m.t.dead); assert.equal(m.g.graves.length, 0);
 });
 test('She’s still yours to kill while she raises them, and those who got up fall with her', () => {
   const m = one('dead', { dead: 3 }), log = watch(m, GRAND.fade + GRAND.before + GRAND.raise + 1.5); assert.ok(has(log, 'raised')); m.g.killGiant(m.t, 30, 0); assert.ok(has(watch(m, 6), 'crumble'));

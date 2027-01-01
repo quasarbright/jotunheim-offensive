@@ -12,14 +12,14 @@ function band(scene, most, rows, color, order) {
 }
 export class Threads {
   constructor(scene, most = 3) { this.scene = scene; this.most = most; this.t = 0; this.bands = [band(scene, most, ROWS, BLUE, 4), band(scene, most, CORE, DARK, 5)]; }
-  // `all`: what goes where, { a, b, on }, from her to them, and how strong it is, 0 to 1.
+  // `all`: what goes where, { a, b, on }, from her to them, and how strong it is, 0 to 1. `thin`: fewer and finer, for those who just walk about with her, or from far off she's lost in a tangle. `loose`: when she raises several at once, calmer ones that come out of her hand side by side, or they'd be a scribble.
   update(dt, all, eye) {
     this.t += dt; const list = all.filter((o) => o.on > 0.01).slice(0, this.most), T = this.t; for (const o of this.bands) { o.mesh.visible = list.length > 0; o.mesh.geometry.setDrawRange(0, list.length * o.each); } if (!list.length) return; let k = 0;
-    list.forEach(({ a, b, on }, n) => { const far = a.distanceTo(b), turns = Math.max(1.5, far / 11); WAY.copy(b).sub(a).normalize(); SIDE.set(-WAY.z, 0, WAY.x); if (SIDE.lengthSq() < 0.01) SIDE.set(1, 0, 0); SIDE.normalize(); ACROSS.crossVectors(SIDE, WAY);
-      for (let s = 0; s < STRANDS; s++) {
-        const off = s * 2.094 + n * 1.3, at = (u, to) => { const free = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** 0.7, w = free * Math.min(2.6, far * 0.11), x = u * turns * 6.283 - T * 4.2 + off; return to.copy(a).lerp(b, u).addScaledVector(SIDE, w * (Math.sin(x) + 0.35 * Math.sin(x * 2.3 + T * 2.7))).addScaledVector(ACROSS, w * 0.8 * Math.cos(x * 0.8 + off)).setY(to.y + free * far * 0.05 * Math.sin(T * 1.7 + off)); };
+    list.forEach(({ a, b, on, thin = false, loose = false }, n) => { const far = a.distanceTo(b), turns = loose ? Math.max(1, far / 24) : Math.max(1.5, far / 11); WAY.copy(b).sub(a).normalize(); SIDE.set(-WAY.z, 0, WAY.x); if (SIDE.lengthSq() < 0.01) SIDE.set(1, 0, 0); SIDE.normalize(); ACROSS.crossVectors(SIDE, WAY);
+      const many = thin || loose ? 2 : STRANDS, near = P.copy(a).lerp(b, 0.5).distanceTo(eye), fat = Math.max(1, Math.min(thin || loose ? 2 : 4, near / 45)); for (let s = 0; s < STRANDS; s++) {
+        const off = s * 2.094 + n * 1.3, at = (u, to) => { const free = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** 0.7, w = free * (loose ? u : 1) * Math.min(loose ? 1.6 : 2.6, far * 0.11), x = u * turns * 6.283 - T * 4.2 + off; return to.copy(a).lerp(b, u).addScaledVector(SIDE, w * (Math.sin(x) + 0.35 * Math.sin(x * 2.3 + T * 2.7))).addScaledVector(ACROSS, w * 0.8 * Math.cos(x * 0.8 + off)).setY(to.y + free * far * 0.05 * Math.sin(T * 1.7 + off)); };
         for (let i = 0; i <= SEG; i++, k++) {
-          const u = i / SEG; at(u, P); at(Math.min(1, u + 0.01), A); at(Math.max(0, u - 0.01), B); A.sub(B); Q.copy(eye).sub(P).cross(A).normalize(); const flow = 0.5 + 0.5 * Math.sin(u * 9 - T * 6 + off * 2), wide = (0.1 + 0.13 * flow) * (0.5 + 0.5 * on) * Math.max(1, P.distanceTo(eye) / 45) * Math.min(1, 0.25 + 6 * Math.min(u, 1 - u));
+          const u = i / SEG; at(u, P); at(Math.min(1, u + 0.01), A); at(Math.max(0, u - 0.01), B); A.sub(B); Q.copy(eye).sub(P).cross(A).normalize(); const flow = 0.5 + 0.5 * Math.sin(u * 9 - T * 6 + off * 2), wide = (0.1 + 0.13 * flow) * (0.5 + 0.5 * on) * (s < many ? fat : 0) * Math.min(1, 0.25 + 6 * Math.min(u, 1 - u));
           for (const { mesh, rows } of this.bands) { const { position: pos, color } = mesh.geometry.attributes; rows.forEach(([out, solid], r) => { const q = k * rows.length + r, w = wide * out; pos.setXYZ(q, P.x + Q.x * w, P.y + Q.y * w, P.z + Q.z * w); color.setW(q, on * solid * (0.7 + 0.3 * flow)); }); }
         }
       } });
