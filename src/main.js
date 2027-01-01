@@ -160,7 +160,7 @@ function record(e) {
 function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
 
 function finish() {
-  clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), game.over.by === 'wolf' ? 'A Wolf|Got You' : { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', speared: 'A Valkyrie|Ran You Through', blasted: 'A Laser Giant|Blew You Up', frozen: 'A Witch|Froze You' }[game.over.by === 'speared' ? 'speared' : game.over.how] || 'A Giant|Ate You'); settle();
+  clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), game.over.by === 'wolf' ? 'A Wolf|Got You' : game.over.king ? `Beli|${{ stomped: 'Stepped on You', beaten: 'Beat You', frozen: 'Froze You' }[game.over.king] || 'Ate You'}` : { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', speared: 'A Valkyrie|Ran You Through', blasted: 'A Laser Giant|Blew You Up', frozen: 'A Witch|Froze You' }[game.over.by === 'speared' ? 'speared' : game.over.how] || 'A Giant|Ate You'); settle();
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
@@ -219,7 +219,7 @@ function happened(e, unheard = false) {
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
-  if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
+  if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : e.king ? 1.2 : 0.8)); } else if (e.type === 'attack' && e.giant.king && ['stomp', 'kick'].includes(e.kind)) chase.jolt(0.7); else if (e.type === 'grabbed') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 // One screen frame: turn the view at once, then run the physics steps that have come due.
 function frame(raw, now = Infinity) {
