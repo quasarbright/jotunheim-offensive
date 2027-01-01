@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { city, fresh, input, V } from './help.js';
 import { Game } from '../src/game.js';
+import { readFileSync, readdirSync } from 'node:fs';
 import { Input } from '../src/input.js';
 import { Clock } from '../src/clock.js';
 import { TICK } from '../src/config.js';
-import { Film, Projector, acted, goOn, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
+import { CAST, Film, Projector, acted, goOn, playOn, towards, STEPS, KEEP, LONGEST } from '../src/film.js';
 import { ASKS, TURN, asked, steady, stands, unpack } from '../src/record.js';
 import { checks, mend, open, press, read, write } from '../src/squeeze.js';
 import { SIZE, Shots, put, viewed } from '../src/shots.js';
@@ -125,4 +126,17 @@ test('The camera hangs in a replay exactly where it hung', () => {
   const c = new ChaseCamera(city.world), d = new ChaseCamera(city.world); c.now = { ...c.now, lag: V(1, 2, 3), slide: 0.3, dist: 5, fov: 81, roll: 0.1, low: 0.2, aside: V(0, 1, 0), lift: 0.1, held: 0.9, over: V(-1, 0.3, 0), rising: 0.4, down: 0.2 }; c.jolt(1); c.burst(V(0, 0, -1)); c.punch(3);
   const s = new Shots(); s.frame(TICK); const shot = s.step(c, 0, [1, 0.1]); assert.equal(shot.length, SIZE + 4); put(d, shot, true); assert.deepEqual(d.now, c.now); assert.equal(d.was, d.now); assert.deepEqual([d.shake, d.kick, d.spring.wide, d.spring.v], [c.shake, c.kick, c.spring.wide, c.spring.v]);
   const keys = new Set(Object.keys(c.now)); const g = fresh(V(0, 40, 0)); c.tick(g.player); for (const k of Object.keys(c.now)) assert.ok(keys.has(k), `the camera's "${k}" is not written down: add it to src/shots.js`);
+});
+
+// Mike, 2027-01-01, after 219 kills: "I'm hearing the sounds in the replay, but the video isn't moving at all." The stone giant was new and missing here, so the film wrote him down as nobody and nothing could draw him.
+test('Every kind of enemy there is can be filmed', () => {
+  const src = new URL('../src/', import.meta.url), all = readdirSync(src).filter((f) => f.endsWith('.js')).flatMap((f) => [...readFileSync(new URL(f, src), 'utf8').matchAll(/class (\w+) extends (\w+)/g)].map((m) => m.slice(1))), kin = new Set(['Giant']);
+  for (let was = 0; was < kin.size;) { was = kin.size; for (const [k, of] of all) if (kin.has(of)) kin.add(k); } assert.ok(kin.size > 8); for (const k of kin) assert.ok(CAST[k], `${k} is missing from CAST in src/film.js`);
+});
+test('One of everybody in a crowd stands in a replay where they stood, and a run plays on from there', () => {
+  const town = buildCity(), g = new Game(town, { seed: 5, giants: false }), film = new Film(town), was = []; g.player.reset(V(0, 25, 60));
+  g.addGiant(V(0, 0, 20)); g.addGiant(V(12, 0, 0), 0, true); g.addStone(V(-8, 0, 10), 0, 'crag'); g.addStone(V(0, 0, -25), 0, 'slab'); g.addStarer(SEATS[16]); for (const k of ['star', 'sun', 'dead']) g.addWitch(V(5, 26, 30), k); g.addBigWitch(V(0, 20, -40), 'glacier'); g.addValkyrie(V(20, 30, -60)); g.addWolf(V(0, 0, 90));
+  for (let i = 0; i < 220; i++) { g.hearts = 3; const { numbers, input: said } = steady(input(g.player, {})); g.tick(said); film.keep(g, { events: g.events.splice(0), yaw: 0, pitch: 0 }, numbers); was.push(g.giants.map((o) => o.joints.headTop.clone())); }
+  const clip = film.cut(0, film.steps), p = new Projector(town, clip); for (let i = 0; i < was.length; i += 9) { p.show(i); p.game.giants.forEach((o, k) => assert.ok(o.joints.headTop.distanceTo(was[i][k]) < 0.02, `${o.constructor.name} ${i}`)); }
+  const on = playOn(town, clip, 0); goOn(on, clip.keys); assert.equal(sure(on), sure(g));
 });
