@@ -460,7 +460,7 @@ export class Player {
   // --- slash: hold to ready, release to cut ---------------------------------------------------
   checkSlash() {
     const { input, dt } = this;
-    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = (this.wall !== WALL.stop || this.slammed && (this.primed || this.canSuper)) && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
+    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.canSlash; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = !!input.slash && !this.waitSlash; if (!this.primed) this.winds = [null, null];
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.emit('slashed'); } else return; }
     // Every slash winds up first, and one let go sooner still finishes that. A ready one waits for as long as Slash is held.
@@ -475,6 +475,7 @@ export class Player {
       this.primed = false;
     }
   }
+  get canSlash() { return (this.wall !== WALL.stop || !!this.slammed && (this.primed || this.canSuper)) && !this.stun && !this.waitSlash && !this.chop; }
   // How long until a slash she's holding, or starts now, can be let go.
   get windsUp() { return this.wound ? 0 : (1 - Math.max(0, ...this.winds)) * SLASH.windup; }
   // A kill: she can dash straight away, and a hook in what she killed comes loose, until you press again.

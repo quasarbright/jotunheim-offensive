@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, input, has } from './help.js';
-import { loose, flyShards, MANY, starred, waveOf } from '../src/icicles.js';
+import { loose, flyShards, glints, MANY, starred, waveOf } from '../src/icicles.js';
 import { BigWitch, LOOKS } from '../src/bigwitch.js';
 import { BigHexArt } from '../src/art/bighex.js';
 import { HexArt } from '../src/art/hex.js';
@@ -219,6 +219,6 @@ test('Fly on, straight or turning, and the blast gets you at any speed, the big 
   }
 });
 
-test('The star on her blast shows from the ting, first on her and then on an icicle of the wave', () => {
-  const m = one('sun', { pos: V(0, 20, 165) }); let before = 0, riding = 0; watch(m, GRAND.fade + GRAND.sun.rest + GRAND.sun.build + 1, () => { if (m.t.tinged) before++; const s = starred(m.t, m.p); if (s) { riding++; assert.ok(s.told && !s.back); } }); assert.ok(before > 5 && riding > 5, `${before} ${riding}`);
+test('The star on her blast shows from the ting, first on her, and with a slash on its way then on an icicle of the wave', () => {
+  const m = one('sun', { pos: V(0, 20, 165) }); let before = 0, riding = 0; watch(m, GRAND.fade + GRAND.sun.rest + GRAND.sun.build + 1, () => { if (glints(m.t, m.p)) { before++; m.p.primed = true; m.p.winds = [0.01, 0.01]; } const s = starred(m.t, m.p); if (s) { riding++; assert.ok(s.told && !s.back); } }); assert.ok(before > 1 && riding > 1, `${before} ${riding}`);
 });

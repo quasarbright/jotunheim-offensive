@@ -6,7 +6,7 @@ import { V, clamp, clamp01, dir, flat } from './math.js';
 import { Giant } from './giant.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
 import { BEHIND, BURST, GRAVITY, HEARTS, PARRY, RIDE, TETHER, TICK } from './config.js';
-import { inTime, parries } from './parry.js';
+import { answers, parries } from './parry.js';
 import { VALKYRIE, moveValkyrie, valkyrieShape } from './valkyrie-pose.js';
 
 const S = RIDE.size, HAND = { up: 1.2 * S, foot: 0.73 * S }, TIP = 2.45 * S; // how high her spear is, on the horse and on foot, and how far in front of her its point
@@ -134,7 +134,7 @@ export function parrySpear(game, t) { const p = game.player, point = p.pos.clone
 export function checkRides(game) {
   const p = game.player; if (p.grabbed || p.evade || p.frozen) return;
   for (const t of game.giants) {
-    if (!t.rides || !t.charging || t.met) { if (t.rides && !t.charging) t.met = t.ready = false; continue; } const { near, due } = t.comes(p); if (!t.ready && inTime({ primed: false }, due)) { t.ready = true; game.emit('parryready', { giant: t, point: t.tip }); } // a slash started now would meet it
+    if (!t.rides || !t.charging || t.met) { if (t.rides && !t.charging) t.met = t.ready = t.rang = false; continue; } const { near, due } = t.comes(p); t.ready = answers(p, due - PARRY.window); if (!t.rang && t.ready) { t.rang = true; game.emit('parryready', { giant: t, point: t.tip }); } // a slash started now would meet it
     if (spearMet(t, p) && !game.took(t, 'neckSpot')) { parrySpear(game, t); continue; }
     if (near > RIDE.hit || p.safe || !p.canStun) continue; t.met = true; game.emit('speared', { giant: t, point: p.pos.clone() }); game.knock('spear', t, t.way.clone()); if (t.mounted) t.away(); else { t.vel.multiplyScalar(0.2); t.next('hunt', RIDE.tired); } // on past you, not on top of you
   }

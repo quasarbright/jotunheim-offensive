@@ -4,8 +4,8 @@
 // It comes in waves, aimed at where you'll be. Each is rings within rings with room between its icicles, and none of them turns after you. Then her fan is bare, and till it has grown back she does nothing at all.
 import { V, clamp01, dir } from './math.js';
 import { closestOnSegment } from './world.js';
-import { GRAND, HEX, PARRY } from './config.js';
-import { struck, parries, inTime, chased, paid, eyeOf } from './parry.js';
+import { GRAND, HEX, PARRY, SLASH } from './config.js';
+import { struck, answers, parries, chased, paid, eyeOf } from './parry.js';
 
 // Her fan, in her own measure: where each icicle grows, which way, how long, and whether it's one of the big ones. Left to right.
 const MID = V(0, 1.5, 0.13), ROOT = 0.16;
@@ -25,8 +25,10 @@ const root = (t, f) => t.out(f.at.clone().addScaledVector(f.way, f.long * 0.6).m
 const ahead = (t, p, time) => { const at = p.pos.clone(); if (!p.grounded && t.turning) at.add(t.turning.clone().multiplyScalar(time * time / 2).clampLength(0, t.blast.bends)); return at.addScaledVector(p.vel, time); };
 // Every step: how she's turning.
 export function follows(t, p, dt) { const v = p && p.vel.clone(), was = t.wasVel; t.wasVel = v; if (!v || !was) { t.turning = null; return; } const now = v.clone().sub(was).divideScalar(dt); if (now.length() < 120) (t.turning ||= V()).lerp(now, 0.25); /* more than that is a dash or a knock */ }
+// How long till the wave that isn't out yet gets to her, counting how fast she's coming or going.
+function arrives(t, p) { const to = t.point('headTop').sub(p.pos), d = to.length(), near = p.vel.dot(to) / Math.max(d, 1e-3), left = Math.max(0, t.left); return left + Math.max(0, d - near * left - t.blast.hit) / Math.max(20, t.blast.speed + near) + SLOW; }
 // The next wave leaves in `t.left` s. The ting comes `tells` s before it gets to you, whether it's out yet or not.
-export function warns(t, p) { if (t.tinged) return; if (t.left + flight(t, t.point('headTop'), p.pos) > t.blast.tells || t.world.blocked(t.point('headTop'), p.pos)) return; t.tinged = true; t.emit('parryready', { point: t.point('headTop') }); }
+export function warns(t, p) { if (t.tinged) return; /* with her axes drawn back already they're there at once, so it waits for them */ if (arrives(t, p) > t.blast.tells - (p.primed ? SLASH.windup - p.windsUp : 0) || t.world.blocked(t.point('headTop'), p.pos)) return; t.tinged = true; t.emit('parryready', { point: t.point('headTop') }); }
 export function loose(t, p, n) {
   const G = t.blast, mine = G.fan.map((f, i) => [f, i]).filter(([, i]) => burstOf(i, G) === n), from = root(t, mine.at(-1)[0]); let at = p.pos.clone(); for (let i = 0; i < 4; i++) at = ahead(t, p, flight(t, from, at)); at.y = Math.max(at.y, 1.5); const told = !!t.tinged; t.tinged = false;
   const way = dir(at.clone().sub(from)), x = dir(V(-way.z, 0, way.x).lengthSq() > 1e-4 ? V(-way.z, 0, way.x) : V(1, 0, 0)), y = x.clone().cross(way);
@@ -38,12 +40,13 @@ function pass(s, p) { const to = p.pos.clone().sub(s.pos), v = s.way.clone().mul
 // The one to warn of: the nearest that will pass close to her and hasn't yet.
 export function comes(t, p) { let best = null; for (const s of t.shards) { if (s.back) continue; const { time, off } = pass(s, p); if (time > 0 && off < t.blast.hit + 4 && (!best || time < best.time)) best = { time, s }; } return best && best.s; }
 // The next one that's going to hit her, and how long till it can be sent back: below 0 while it can, or Infinity.
-export function nextShard(t, p) { let next = null; for (const s of t.shards || []) { if (s.back || t.dead) continue; const { time, off } = pass(s, p); if (off < t.blast.hit + 0.5 && time > -0.05 && (!next || time < next.time)) next = { s, time }; } return next; }
-const landDue = (t, p) => { const next = nextShard(t, p); return next ? next.time - PARRY.window : Infinity; };
+export function nextShard(t, p) { let next = null; for (const s of t.shards || []) { if (s.back || t.dead) continue; const { time, off } = pass(s, p); if (off >= t.blast.hit + 0.5 || time <= -0.05 || next && time >= next.time) continue; const touch = time - Math.sqrt(Math.max(0, t.blast.hit ** 2 - off ** 2)) / s.way.clone().multiplyScalar(s.speed).sub(p.vel).length(); if (s.left > touch * s.speed - 0.5) next = { s, time, touch }; /* not one that a wall stops first: there'd be a star on it, and nothing to send back */ } return next; }
+const landDue = (t, p) => { const next = nextShard(t, p); return next ? next.touch - PARRY.window : Infinity; };
 // The same, but it also counts the wave that has tinged and isn't out yet. And where that is.
-export const shardDue = (t, p) => Math.min(landDue(t, p), t.tinged && !t.dead ? t.left + flight(t, t.point('headTop'), p.pos) - PARRY.window : Infinity);
-// The one the star is on: the nearest of a wave that has tinged.
-export const starred = (t, p) => { const next = p && nextShard(t, p); return next && next.s.told ? next.s : null; };
+export const shardDue = (t, p) => Math.min(landDue(t, p), t.tinged && !t.dead ? arrives(t, p) - PARRY.window : Infinity);
+// The one the star is on, while a slash would send it back: the nearest of a wave that has tinged. Before the wave is out it's on her head (`glints`).
+export const starred = (t, p) => { const next = p && nextShard(t, p); return next && next.s.told && answers(p, next.touch - PARRY.window) ? next.s : null; };
+export const glints = (t, p) => !!p && !!t.tinged && answers(p, shardDue(t, p)) && !t.world.blocked(t.point('headTop'), p.pos);
 export const shardAt = (t, p) => { const next = nextShard(t, p); return next ? next.s.pos.clone() : t.point('headTop'); };
 // One slash sends back the whole wave. Mike: "if your parry hits multiple icicles, at least one of them should go right where you're aiming, but the others can spread a little bit". So the first goes right where she aims, the next at whoever is nearest to that, and the rest spread round it (`G.spread`, degrees).
 function sendWave(game, t, n) {
@@ -60,7 +63,7 @@ function sendWave(game, t, n) {
 // Every step: they fly straight, break on what's solid, and hurt whoever is in the way, her own side too. Sent back they kill her in one. Mike: "the giant witch should die in one hit if you deflect a projectile at her. Just like anything else."
 export function flyShards(game, t, dt) {
   const G = t.blast, p = game.player, due = p.grabbed || p.dead ? Infinity : landDue(t, p), met = due <= 0 && parries(p);
-  if (met && p.slash >= PARRY.strike - 1e-6) sendWave(game, t, nextShard(t, p).s.n); else if (!met && due < Infinity && inTime({ primed: false }, due)) { const { s } = nextShard(t, p); if (!s.told) { for (const o of t.shards) if (o.n === s.n) o.told = true; game.emit('parryready', { giant: t, point: s.pos.clone() }); } }
+  if (met && p.slash >= PARRY.strike - 1e-6) sendWave(game, t, nextShard(t, p).s.n); else if (!met && due < Infinity && answers(p, due)) { const { s } = nextShard(t, p); if (!s.told) { for (const o of t.shards) if (o.n === s.n) o.told = true; game.emit('parryready', { giant: t, point: s.pos.clone() }); } }
   for (const s of t.shards) {
     if (t.dead && !s.back) continue; s.was.copy(s.pos); s.age += dt; const step = (s.back ? G.back : s.speed * clamp01(0.25 + s.age / WAKES)) * dt; s.pos.addScaledVector(s.way, step); s.left -= step; const tail = s.pos.clone().addScaledVector(s.way, -G.long);
     if (s.left <= 0) { s.over = true; if (s.wall) game.emit('shardbreak', { giant: t, point: s.pos.clone() }); continue; }

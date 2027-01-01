@@ -11,6 +11,9 @@ const RAD = Math.PI / 180, SIDES = ['L', 'R'];
 export const parries = (p) => p.attacking && p.slash <= PARRY.sweep;
 // Whether a slash let go now, or tapped now, is going at some moment of a window that opens in `due` seconds (it's open already below 0).
 export const inTime = (p, due) => { const wind = p.primed ? p.windsUp : SLASH.windup; return due + PARRY.window * 0.6 >= wind && due < wind + PARRY.sweep * 0.85; };
+// Whether a slash right now would do it: one let go, one tapped, or the one she's in the middle of. What's dark blue with a star on it goes by this at every moment, so it never promises more than her axes can do as she holds them.
+// Mike, 2027-01-01: "I slash at an ice tracker that turned dark blue for parry, and then it didn't actually parry." Her axes were drawn back, so they swung at once, and the blue had counted on a wind-up.
+export const answers = (p, due) => !p.frozen && (p.attacking ? due <= PARRY.sweep * 0.85 - p.slash : p.canSlash !== false && inTime(p, due));
 // What can be cut off him from afar. His head goes for his neck.
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft || t.beast ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 export const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });

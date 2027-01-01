@@ -9,7 +9,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Dash out of a reach.** A giant's hand commits 0.55 seconds in. Dash when it draws back and it grabs air.
 - **Stop dead.** A dash keeps the share of your speed that already goes its way, so one straight back cancels a dive past a giant and sends you off at 16 the other way. Sideways keeps half.
 - **Cut the hand.** Let a slash go as a hand comes for you and the axe meets it, and you fly on. Mashing doesn't work.
-- **Into the wall.** Her spell turns slowly. Fly at a wall with it behind you, turn away late, and it smashes into the wall.
+- **Into the wall.** Her spell is no faster than you can be. Fly at a wall with it close behind you, turn away at the last moment, and it goes wide or smashes into the wall.
 - **Sneak up.** Giants hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
 - **Both legs.** Slide between a giant's legs and one swing takes both. It sits down, and its neck is open from behind.

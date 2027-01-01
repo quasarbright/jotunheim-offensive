@@ -1,4 +1,4 @@
-// The witch's rules. She spins into the sky over the town, gathers a star of ice between her hands and throws it, and it hunts you at one speed, turning slowly, till it breaks on something solid or dies out.
+// The witch's rules. She spins into the sky over the town, gathers a star of ice between her hands and throws it, and it hunts you at one speed till it breaks on something solid or dies out.
 // Mike: "just have constant projectile speed", "something is going for you, and then you make it hit a wall". Any slash sends it back at her: "straight at the witch, super seeking, super fast".
 // She's no giant, but she's kept with them so a hook, a slash and the marks work on her the same way. All of her can be cut, and any slash kills her. Mike: "Witches should die in one hit." How she looks is in art/witch.js.
 import { V, clamp01, dir } from './math.js';
@@ -95,7 +95,7 @@ export class Witch extends Giant {
     if (s.back && !s.goal) return this.straight(s, dt); const goal = s.back ? s.goal.giant.point(s.goal.part, s.pos) : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); if (s.met !== undefined) s.pos.lerp(p.pos.clone().addScaledVector(dir(s.was.clone().sub(p.pos)), PARRY.blade), Math.min(1, dt / Math.max(dt, s.met))); else hunt(s.pos, s.vel, goal, s.age, dt, s.back, s.back ? solid : null);
     const step = s.pos.clone().sub(s.was), long = step.length(), hit = !s.back && s.met === undefined && long > 1e-6 && this.world.raycast(s.was, step.divideScalar(long), long + 0.2); if (hit) { s.pos.copy(hit.point); return this.fizzle(); } // it goes round nothing, so any wall or house between you is cover. Mike: "if ice tracker collides with a wall, it should break", "or any geo really". Sent back, it stops for nothing
     s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > PARRY.tires) s.pos.copy(goal); return; }
-    if (this.stars.some((o) => o.ready && !o.back)) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
+    if (this.stars.some((o) => o.rang && !o.back)) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
   }
   // Sent back at nobody: it flies on till it meets something.
   straight(s, dt) { const way = dir(s.vel), hit = this.world.raycast(s.pos, way, HUNT.back.speed * dt); s.pos.addScaledVector(way, HUNT.back.speed * dt); if (hit || s.age > PARRY.gone) { if (hit) s.pos.copy(hit.point); this.fizzle(); } }
