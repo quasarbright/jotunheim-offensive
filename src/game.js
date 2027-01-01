@@ -454,7 +454,7 @@ export class Game {
       if (!t.aloft && !(t.grand && t.spell)) continue; if (t.aloft) this.hang(t); if (t.spell && t.spell.back && !t.dead) { flySpell(this, t); continue; } if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; continue; }
       const s = t.spell; if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); continue; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); continue; }
       if (strayed(this, t)) continue;
-      if (!s.ready && inTime({ primed: false }, spellDue(t, p))) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
+      const due = spellDue(t, p); if (s.ready && due > SLASH.windup + PARRY.sweep + 0.3) s.ready = false; /* you got away from it, so it says so again when it's back */ if (!s.ready && inTime({ primed: false }, due)) { s.ready = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); } // a slash started now would send it back
       if (!t.touches(p) || p.frozen && !p.iced || p.safe) continue; const point = t.spell.pos.clone(); t.spell = null; if (p.iced) { this.emit('spellbreak', { giant: t, point }); continue; } // ice on ice
       this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = STRUGGLE.ice(this.lost), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
       p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });

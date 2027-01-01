@@ -141,16 +141,19 @@ export const star = () => { const g = new THREE.Group(), m = new THREE.MeshBasic
 export class Star {
   constructor(scene) { this.scene = scene; this.t = 0; this.mesh = star(); this.halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), new THREE.MeshBasicMaterial({ color: 0x2fb4ff, transparent: true, opacity: 0.4, depthWrite: false, fog: false })); this.halo.material.userData.shine = true; scene.add(this.mesh, this.halo); }
   update(dt, pos, on) { this.t += dt; const t = this.t; this.mesh.visible = this.halo.visible = on > 0.01; this.mesh.position.copy(pos); this.halo.position.copy(pos); this.mesh.rotation.set(t * 3.1, t * 4.3, t * 9); this.mesh.scale.setScalar(Math.max(1e-3, on)); this.halo.scale.setScalar(Math.max(1e-3, on * (1 + 0.1 * Math.sin(t * 41)))); }
+  dim(on) { if (on === !!this.dark) return; this.dark = on; for (const m of new Set(this.mesh.children.map((o) => o.material))) { m.userData.pale ??= m.color.getHex(); m.color.setHex(on ? DARK.ice : m.userData.pale); } this.halo.material.color.setHex(on ? DARK.halo : 0x2fb4ff); }
   dispose() { this.scene.remove(this.mesh, this.halo); }
 }
+const DARK = { ice: 0x1f6fd6, halo: 0x0d3f9e };
 export class Spell {
   constructor(scene, storm) { this.scene = scene; this.storm = storm; const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false })); m.material.userData.shine = true; m.visible = false; scene.add(m); return m; }; const splinter = (...a) => { const m = ball(...a); m.geometry = new THREE.OctahedronGeometry(a[0] * 1.25, 0).scale(0.5, 0.5, 1.7); return m; }; this.star = new Star(scene); this.core = ball(0.2, 0xffffff, 1); this.tail = Array.from({ length: 16 }, (_, i) => splinter(0.36 * (1 - i / 17), i % 2 ? 0x7fdcff : 0xd2f6ff, 0.55 * (1 - i / 16))); this.path = []; this.t = 0; this.wait = 0; }
   // `k`: drawn bigger when it's far off, so a spell coming at 100 m/s never starts as a speck.
-  update(dt, pos, on = 1, k = 1) {
+  // `ready`: a slash would send it back, and the twinkle on it (twinkle.js) says so. The ice goes dark blue behind that, or a white star on a white star is no signal at all.
+  update(dt, pos, on = 1, k = 1, ready = false) {
     this.t += dt; const show = on > 0.01; if (show) this.path.unshift(pos.clone()); this.path.length = Math.min(this.path.length, 60); for (const m of [this.core]) { m.visible = show; m.position.copy(pos); m.rotation.set(this.t * 9, this.t * 7, 0); m.scale.setScalar(Math.max(1e-3, k * Math.min(on, 1.3) * (1 + 0.12 * Math.sin(this.t * 41)))); }
-    this.star.update(dt, pos, on * k);
+    this.star.dim(ready); this.core.material.color.setHex(ready ? DARK.ice : 0xffffff); this.star.update(dt, pos, on * k);
     this.tail.forEach((m, i) => { const p = this.path[(i + 1) * 3]; m.visible = show && !!p; if (p) { m.position.copy(p); m.lookAt(this.path[(i + 1) * 3 - 2]); m.rotateZ(this.t * 5 + i); m.scale.setScalar(Math.max(1e-3, k * Math.min(on, 1.4))); } });
-    this.wait -= dt; if (show && this.wait <= 0 && dt > 0) { this.wait = 0.045; const r = () => (Math.random() - 0.5) * 2.4; for (let i = 0; i < 2; i++) { const off = V(r(), r(), r()); this.storm.bolt(() => this.core.position.clone(), () => this.core.position.clone().add(off), { life: 0.08, w: 0.012, bow: 0.25, hot: 1.1, piece: 0.2 }); } const p = this.path[Math.min(this.path.length - 1, 20 + Math.floor(Math.random() * 20))]; if (p) this.storm.bolt(() => this.core.position.clone(), () => p, { life: 0.09, w: 0.014, bow: 0.4, piece: 0.3 }); }
+    this.wait -= dt; if (show && !ready && this.wait <= 0 && dt > 0) { this.wait = 0.045; const r = () => (Math.random() - 0.5) * 2.4; for (let i = 0; i < 2; i++) { const off = V(r(), r(), r()); this.storm.bolt(() => this.core.position.clone(), () => this.core.position.clone().add(off), { life: 0.08, w: 0.012, bow: 0.25, hot: 1.1, piece: 0.2 }); } const p = this.path[Math.min(this.path.length - 1, 20 + Math.floor(Math.random() * 20))]; if (p) this.storm.bolt(() => this.core.position.clone(), () => p, { life: 0.09, w: 0.014, bow: 0.4, piece: 0.3 }); }
   }
   dispose() { this.star.dispose(); this.scene.remove(this.core, ...this.tail); }
 }

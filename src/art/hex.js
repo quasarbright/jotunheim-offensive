@@ -46,7 +46,7 @@ export class HexArt extends WitchArt {
   }
   // Her star in the air.
   flying1(t, alpha, dt, pos) {
-    const s = t.spell, on = !!s && !t.dead; if (on && !this.flying) this.spell.path = []; this.flying = on; this.spell.update(dt, on ? s.was.clone().lerp(s.pos, alpha) : pos, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1); this.ready.update(dt, on && !!s.ready && !s.back, on ? s.was.clone().lerp(s.pos, alpha) : pos, this.eye);
+    const s = t.spell, on = !!s && !t.dead; if (on && !this.flying) this.spell.path = []; this.flying = on; this.spell.update(dt, on ? s.was.clone().lerp(s.pos, alpha) : pos, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1, on && !!s.ready && !s.back); this.ready.update(dt, on && !!s.ready && !s.back, on ? s.was.clone().lerp(s.pos, alpha) : pos, this.eye);
   }
   // She's dead, in the pose she had. `normal`: which way the cut faces. `along`: how fast what's left of her goes on.
   // `eye`: where the axe came from. It goes through her just there, level with it, and each half gets a flat face of ice.
