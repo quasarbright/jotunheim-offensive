@@ -5,7 +5,7 @@ import { V, clamp, clamp01, dir } from './math.js';
 import { Giant, BUILDS, reach, restPose, rotY, solvePose, toFace } from './giant.js';
 import { closestOnSegment } from './world.js';
 import { BURIED, CLIMB, EAVE, HIPS, WAYS, blend, dangle, fallTime, falling, gait, lowly, onWall, onWay, over, round, stands, stepsIn, walkTime, walkedTo, walking } from './climb.js';
-import { RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK } from './layout.js';
+import { CRAGS, RING, INWARD, SEAGATE, WALL_HEIGHT, WALL_THICK, joint } from './layout.js';
 import { GIANT, HEAD, STARE, TICK, PARRY } from './config.js';
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
@@ -78,7 +78,7 @@ export class Starer extends Giant {
   next(stage) { this.stage = stage; this.left = STARE[stage]; }
   stare(p, dt) {
     this.was = this.end; const see = !!p && this.sees(p); this.left -= dt; this.slip += ((p && p.speed >= STARE.dodge ? 1 : 0) - this.slip) * (1 - Math.exp(-dt * 9)); // while you're too fast for him his light goes faint, so you can tell
-    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = this.behind = null; if (see && this.heldOff) this.left = 0.2; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
+    if (this.stage === 'rest') { this.wake = Math.max(0, this.wake - dt / 0.8); this.fire = this.aim = 0; this.end = null; if (this.left <= 0) { this.target = this.behind = null; if (see && this.heldOff) this.left = 0; else if (see && !this.steady) this.wall.wait = true; else if (see) { this.next('wake'); this.alert = 100; this.emit('alerted'); this.emit('stare'); } else this.alert = 0; } return; }
     if (see) { this.lost = 0; if (['wake', 'aim', 'hold'].includes(this.stage)) { this.target ||= p.pos.clone(); this.chase(p, see, dt, STARE.track); } } else this.lost += dt;
     if (this.stage === 'wake') { this.wake = clamp01(this.wake + dt / STARE.wake); if (this.left <= 0) { this.next('aim'); this.beats = 0; } }
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone
@@ -229,9 +229,11 @@ const climbable = (city, c, f) => c.y1 >= 15 && c.w >= 12 && roomy(city, c, f, c
 const CLEAR = 16.5, lands = (city, at, f, run) => { const r = V(-f.z, 0, f.x); let room = true; for (let z = 6; z <= CLEAR; z += 2.5) for (const k of [-3, 0, 3]) city.world.collideSphere(V(at.x, 2.6, at.z).addScaledVector(f, run + z).addScaledVector(r, k), 1.8, () => { room = false; }); return room; };
 // The walls new ones climb, worked out once for a town: every such side of a house, and every such stretch of the town's own wall. Never a watchtower. Mike: "don't let him climb the watchtower if you can't stand on top of it".
 const ways = new WeakMap();
+// Nor where the big rocks of ice come through the wall, with room for all of him beside them. Mike: "Don't let laser giants climb up those big ice things, because they end up sitting like in the big ice thing on the wall".
+const inCrag = (i, at) => CRAGS.some(([side, u, w]) => side === i && Math.abs(at.clone().sub(joint(i, 0)).dot(dir(joint(i + 1, 0).sub(joint(i, 0)))) - u) < w / 2 + 7);
 export function climbs(city) {
   if (ways.has(city)) return ways.get(city); roofSeats(city); const out = [];
-  RING.forEach(([ax, az], i) => { if (i === SEAGATE) return; const [bx, bz] = RING[(i + 1) % RING.length], long = Math.hypot(bx - ax, bz - az), n = INWARD[i], f = V(n.x, 0, n.z); for (let d = 12; d < long - 12; d += 6) { const u = d / long, at = V(ax + (bx - ax) * u, 0, az + (bz - az) * u); if (Math.abs(at.z - 210) < 3 && Math.abs(at.x) < 26) continue; if (roomy(city, at, f, WALL_THICK / 2, WALL_HEIGHT) && lands(city, at, f, WALL_THICK / 2)) out.push({ at, yaw: Math.atan2(-n.x, -n.z), slope: 0, top: WALL_HEIGHT, run: WALL_THICK / 2, climb: true }); } });
+  RING.forEach(([ax, az], i) => { if (i === SEAGATE) return; const [bx, bz] = RING[(i + 1) % RING.length], long = Math.hypot(bx - ax, bz - az), n = INWARD[i], f = V(n.x, 0, n.z); for (let d = 12; d < long - 12; d += 6) { const u = d / long, at = V(ax + (bx - ax) * u, 0, az + (bz - az) * u); if (Math.abs(at.z - 210) < 3 && Math.abs(at.x) < 26 || inCrag(i, at)) continue; if (roomy(city, at, f, WALL_THICK / 2, WALL_HEIGHT) && lands(city, at, f, WALL_THICK / 2)) out.push({ at, yaw: Math.atan2(-n.x, -n.z), slope: 0, top: WALL_HEIGHT, run: WALL_THICK / 2, climb: true }); } });
   out.push(...sides.get(city).filter((s) => lands(city, s.at, V(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)), s.run))); ways.set(city, out); return out;
 }
 // Where he comes up for that seat.

@@ -49,3 +49,7 @@ test('A giant who gets up under your feet gives you time to get away, and the he
 test('With both hands off she gets nobody up again, and the auras and threads fade', () => {
   const m = met('big', ['giant'], V(0, 60, 165)), art = {}; for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 1); m.q.hurtHand('L'); m.q.hurtHand('R'); for (let i = 0; i < 60; i++) bond(art, m.q, TICK); assert.equal(art.bond, 0); run(m, 0.1); assert.ok(pulls(m.q, [V()], V(), art.bond).every((o) => o.on === 0));
 });
+// Mike: "when there are many of them, they never really actually attack me", "I wonder if the raised Valkyrie's holding back is more of a range and tugging thing".
+test('Three raised valkyries go for you far more often than one, and they don’t hold back from 120 m off', () => {
+  const charges = (n, z) => run(met('big', Array(n).fill('ride'), V(0, 40, z)), 60).filter((e) => e.type === 'charge').length, one = charges(1, 165); assert.ok(one >= 3, `${one}`); for (const z of [165, 210]) { const three = charges(3, z); assert.ok(three >= one * (z > 200 ? 1 : 1.5) /* one alone goes for you as often as she can rest */, `${three} at ${z}, ${one}`); }
+});

@@ -8,7 +8,7 @@ import { BigHexArt } from '../src/art/bighex.js';
 import { HexArt } from '../src/art/hex.js';
 import { SisterArt } from '../src/art/smallhex.js';
 import { GAZE } from '../src/art/witch.js';
-import { BEHIND, GIANT, GRAND, HEX, HUNT, SCORE, TETHER, TICK } from '../src/config.js';
+import { BEHIND, GIANT, GRAND, HEX, HUNT, PARRY, SCORE, TETHER, TICK } from '../src/config.js';
 import { THREE, dir, rng } from '../src/math.js';
 import { flySpell, strayed } from '../src/parry.js';
 
@@ -166,6 +166,15 @@ test('Each wave of icicles you stand in costs a heart', () => {
 const slasher = (at, waves = 9, pos = V(0, 20, 165)) => { const m = one('sun', { pos }), { g, t, p } = m, log = []; let held = 0, used = 0; for (let i = 0; i < 12 / TICK && !t.dead; i++) { p.pos.copy(m.at); p.prevPos.copy(m.at); p.vel.set(0, 0, 0); g.grandIn = g.hexIn = g.gazeIn = 1e9; const now = g.spellMark().some((c) => c.now); if (!held && now && used < waves) { held = 12; used++; } g.tick(input(p, { look: at(t, m), slash: held > 1 })); if (held) held--; log.push(...g.events.map((e) => ({ ...e, at: i * TICK }))); g.events.length = 0; } return { ...m, log }; };
 test('A slash sends a wave of icicles back, and it kills her in one', () => {
   const { log, t, g } = slasher((t, m) => dir(t.point('neckSpot').sub(m.at))); assert.ok(has(log, 'parryready') && has(log, 'parry')); assert.ok(!has(log, 'hurt')); assert.ok(t.dead); assert.equal(g.kills, 1); assert.equal(t.rank, 'returned');
+});
+test('What you sent back flies on after she dies', () => {
+  const m = one('sun'), { t, g } = m; t.here = 1; loose(t, m.p, 0); t.shards.slice(0, 5).forEach((s) => { s.back = true; s.pos.set(0, 60, 0); s.way.set(0, 0, 1); }); g.killGiant(t, 30, 0); assert.equal(t.shards.length, 5); const z = t.shards[0].pos.z; g.tick(input(m.p)); assert.ok(t.shards[0].pos.z > z + 2);
+});
+// Mike: "at least one of them should go right where you're aiming, but the others can spread a little bit".
+test('A wave sent back goes one right where you aim, and the rest spread a little round it', () => {
+  const look = dir(V(0.3, 0.8, 1)), m = one('sun'), { t, p } = m; t.here = 1; p.pos.copy(m.at); p.vel.set(0, 0, 0); p.input = { look, eye: p.pos.clone().add(V(0, 2, -6)) }; loose(t, p, 0); m.g.world.raycast = () => null; Object.assign(p, { slash: PARRY.strike, startSlice() {} });
+  let sent = null; for (let i = 0; i < 80 && !sent; i++) { p.input = { look, eye: p.pos.clone().add(V(0, 2, -6)) }; Object.defineProperty(p, 'attacking', { value: true, configurable: true }); flyShards(m.g, t, TICK); if (t.shards.some((s) => s.back)) sent = t.shards.filter((s) => s.back); }
+  const off = sent.map((s) => s.way.angleTo(look) * 180 / Math.PI).sort((a, b) => a - b); assert.ok(off[0] < 1.5, `${off[0]}`); assert.ok(off.at(-1) > 4 && off.at(-1) < 9, `${off.at(-1)}`); assert.ok(off.filter((a) => a > 2).length > sent.length / 2);
 });
 test('A wave goes back where you look, and each one takes its own slash', () => {
   const up = (t, m) => (t.stage === 'wait' || t.stage === 'come' ? dir(t.point('neckSpot').sub(m.at)) : dir(V(0, 1, 0.4))), all = slasher(up), two = slasher(up, 1); assert.equal(all.log.filter((e) => e.type === 'parry').length, 3); assert.ok(!has(all.log, 'hurt') && !all.t.dead); assert.equal(two.log.filter((e) => e.type === 'parry').length, 1); assert.ok(has(two.log, 'hurt'), 'the next wave still gets her');

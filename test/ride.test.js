@@ -74,15 +74,16 @@ test('A dash goes through the spear, and she never charges at someone who is dow
   const o = met(); play(o, 100, { move: (p) => { still(OPEN)(p); p.stun = { kind: 'kick', t: 0, time: 9, down: true, air: 0 }; } }); assert.ok(!o.t.casting);
 });
 // Mike: "There should be a longer cooldown between how often the Valkyrie could charge."
-test('After every charge comes a real rest, a hook in her never cuts it short, and two of them share it', () => {
-  for (const two of [false, true]) { const m = met(V(0, 60, 60)); const all = [m.t]; if (two) all.push(m.g.addValkyrie(V(14, 60, 12))); let end = null, was = false, least = 99, n = 0; for (let i = 0; i < 2000; i++) { m.g.hearts = 3; m.p.stun = null; still(OPEN)(m.p); m.g.tick(input(m.p)); m.g.events.length = 0; const on = all.some((t) => t.charging), cry = all.some((t) => t.stage === 'cry'); if (was && !on) end = i; if (cry && end !== null) { least = Math.min(least, (i - end) * TICK); end = null; n++; } was = on; } assert.ok(n >= 2, `${n} charges`); assert.ok(least > 10.4 && least < 13, `${least} s with ${all.length}`); }
+// Then, of the many a necromancer raises: "they never really actually attack me". So each rests as long as before, and another goes in the meantime.
+test('After every charge comes a real rest, a hook in her never cuts it short, and a second one fills half of it, never at the same time', () => {
+  for (const two of [false, true]) { const m = met(V(0, 60, 60)); const all = [m.t]; if (two) all.push(m.g.addValkyrie(V(14, 60, 12))); let end = null, was = false, least = 99, n = 0; for (let i = 0; i < 2000; i++) { m.g.hearts = 3; m.p.stun = null; still(OPEN)(m.p); m.g.tick(input(m.p)); m.g.events.length = 0; const on = all.some((t) => t.charging), cry = all.some((t) => t.stage === 'cry'); if (was && !on) end = i; if (cry && end !== null) { least = Math.min(least, (i - end) * TICK); end = null; n++; } was = on; } assert.ok(n >= 2, `${n} charges`); assert.ok(two ? least > RIDE.next - 0.2 && least < 8 : least > 10.4 && least < 13, `${least} s with ${all.length}`); }
 });
 test('A hook in her doesn’t hurry her, and on her way out of a charge you catch her', () => {
   const held = (m) => Object.create(m.p, { hooks: { value: [{ state: 'attached', giant: m.t }] } }), m = met(); m.t.left = 9; m.p.pos.copy(OPEN); for (let i = 0; i < 100; i++) m.t.tick(held(m), []); assert.ok(!m.t.casting); assert.ok(m.t.vel.length() < RIDE.towed * 1.3);
   const o = met(); o.t.next('away', 1); o.t.vel.set(0, 0, -50); for (let i = 0; i < 80; i++) o.t.tick(held(o), []); assert.equal(o.t.stage, 'away'); assert.ok(o.t.vel.length() < RIDE.towed * 1.3, String(o.t.vel.length()));
 });
-test('She waits her turn: never with a spell on its way, and the witch waits for her', () => {
-  const m = met(), w = m.g.addWitch(OPEN.clone().add(V(20, 0, -50))); w.here = 1; w.next('gather', 1); play(m, 60, { move: still(OPEN) }); assert.ok(!m.t.casting, 'she charged with a spell coming'); w.kill(); play(m, 200, { move: still(OPEN), done: () => m.t.casting }); assert.ok(m.t.casting); const v = m.g.addWitch(OPEN.clone().add(V(-20, 0, -50))); m.g.takeTurns(); assert.ok(v.heldOff);
+test('She charges with a spell on its way too, but the two never begin in the same moment', () => {
+  const m = met(), w = m.g.addWitch(OPEN.clone().add(V(20, 0, -50))); w.here = 1; w.next('gather', 30); m.g.takeTurns(); assert.ok(m.t.heldOff && w.heldOff); play(m, 400, { move: still(OPEN), done: () => m.t.casting }); assert.ok(m.t.casting && w.casting);
 });
 test('They turn up after a few kills where you are looking, and leave the witches their places', () => {
   const g = fresh(OPEN.clone()); g.look = NORTH.clone(); g.kills = 2; for (let i = 0; i < 400; i++) g.muster(); assert.equal(g.giants.length, 0); g.kills = 3; g.rideIn = 0; for (let i = 0; i < 3000; i++) g.muster(); assert.equal(g.giants.filter((t) => t.rides).length, 1); assert.ok(dir(flat(g.giants[0].pos.clone().sub(OPEN))).dot(NORTH) > 0.8); g.kills = 8; g.hexIn = 0; g.conjure(); assert.equal(g.giants.filter((t) => !t.rides).length, 1); assert.equal(HEX.come[1][0], 8);

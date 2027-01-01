@@ -178,7 +178,7 @@ export class BigWitch extends Giant {
   // A star got to her, sent back or one that strayed: her arms fly open and whatever she was doing stops.
   daze(way) { this.dazed = GRAND.daze; this.claw = null; this.vel.addScaledVector(way, 5); if (this.stage === 'loose') { this.stop(); this.next('bare', GRAND.sun.grow); } else if (['raise', 'gather', 'throw', 'shine'].includes(this.stage)) { this.stop(); this.next('wait', this.rests); } this.emit('dazzled', { point: this.point('chest') }); }
   hurtKnee() { return false; }
-  kill() { this.stop(); this.dead = true; for (const s of this.stars) this.emit('spellbreak', { point: s.pos.clone() }); this.stars = []; this.now = null; this.shards = []; this.go('dead'); this.emit('death'); }
+  kill() { this.stop(); this.dead = true; for (const s of this.stars) this.emit('spellbreak', { point: s.pos.clone() }); this.stars = []; this.now = null; this.shards = this.shards.filter((s) => s.back); /* what you sent back flies on */ this.go('dead'); this.emit('death'); }
 }
 
 // The star she throws is the small witch's own, so it's ruled by the same code.

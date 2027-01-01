@@ -5,6 +5,7 @@ import { V, city, fresh } from './help.js';
 import { CLIMB } from '../src/climb.js';
 import { SEATS, Starer, climbs, footOf, roofSeats } from '../src/starer.js';
 import { SCORE, STARE } from '../src/config.js';
+import { crags } from '../src/layout.js';
 
 const spots = roofSeats(city).filter((s) => s.climb), best = spots.reduce((a, s) => (s.top > a.top ? s : a), spots[0]);
 const start = () => new Starer(city, best.at, best.yaw, () => 0.5, best.slope).climb(best), run = (t, time, p = null, each = () => {}) => { const seen = []; for (let i = 0; i < time / 0.02; i++) { t.tick(p, []); for (const e of t.events) seen.push([e.type, i * 0.02]); t.events.length = 0; each(t); } return seen; };
@@ -44,9 +45,11 @@ test('He reaches round the eaves of a roof, never through them', () => {
 const walls = climbs(city), high = walls.find((s) => !s.slope), house = walls.filter((s) => s.slope).reduce((a, s) => (s.top > a.top ? s : a)), out = (s = high) => new Starer(city, s.at, s.yaw, () => 0.5, s.slope).climb(s).rise();
 const till = (t, stage, more = 0, p = null) => { const seen = []; for (let i = 0; i < 6000 && t.wall && t.wall.stage !== stage; i++) seen.push(...run(t, 0.02, p)); assert.equal(t.wall?.stage, stage); seen.push(...run(t, more, p)); return seen; };
 test('There are plenty of walls to climb, on houses and round the town, and never a watchtower', () => {
-  assert.ok(walls.filter((s) => s.slope).length >= 6 && walls.filter((s) => !s.slope).length >= 25, `${walls.length}`);
+  assert.ok(walls.filter((s) => s.slope).length >= 6 && walls.filter((s) => !s.slope).length >= 20, `${walls.length}`);
   for (const s of walls) { let hit = false; city.world.collideSphere(footOf(s).setY(4), 2, () => { hit = true; }); assert.ok(!hit, `something stands where he comes up, ${s.at.x | 0}, ${s.at.z | 0}`); assert.ok(s.slope || s.top === high.top); assert.ok(!city.houses || !s.slope || city.houses.some((c) => ['hall', 'store'].includes(c.kind) && Math.hypot(c.x - s.at.x, c.z - s.at.z) < 0.1), 'not a house'); }
 });
+// Mike: "Don't let laser giants climb up those big ice things, because they end up sitting like in the big ice thing on the wall".
+test('Nobody climbs or sits where the big rocks of ice come through the wall', () => { const rock = crags().flatMap((c) => c.rows.flat()); for (const s of walls) if (!s.slope) assert.ok(Math.min(...rock.map((v) => Math.hypot(v.x - s.at.x, v.z - s.at.z))) > 6, `${s.at.x | 0}, ${s.at.z | 0}`); });
 test('He comes up out of the snow, walks to the wall, climbs it and sits down, and nothing jumps on the way', () => {
   for (const s of [house, high]) { const t = out(s), stages = []; let was = null, most = 0, who = ''; const seen = run(t, s.slope ? 24 : 60, null, (g) => { g.left = 99; const st = g.wall ? g.wall.stage : 'sat'; if (stages.at(-1) !== st) stages.push(st); if (was && st !== 'rise') for (const k in g.joints) { const d = g.joints[k].distanceTo(was[k]) / 0.02; if (d > most) { most = d; who = `${k} ${st}`; } } was = g.joints; });
     assert.deepEqual(stages.filter((q) => q !== 'stand'), ['rise', 'step', 'grab', 'climb', 'over', 'turn', 'sat']); assert.equal(seen.filter(([e]) => e === 'seated').length, 1); assert.ok(most < 29, `${most.toFixed(1)} m/s: ${who}`); }
@@ -81,4 +84,11 @@ test('A kill while she is on a wall pays On the Wall, and not on the ground, in 
   const pays = (as) => { const g = fresh(V(0, 1.03, 60)), t = g.addWitch(V(0, 8, 70)), p = g.player; Object.assign(p, { grounded: false }, as(t)); g.events.length = 0; g.killGiant(t, 30, 0.5); return g.events.find((e) => e.type === 'kill').bonuses.offwall || 0; }, n = V(1, 0, 0);
   for (const [say, as] of [['running', { wallRun: { n } }], ['running on the rope', { skim: { n, giant: null } }], ['sliding', { wallSlide: { n } }], ['slammed', { slammed: { n } }], ['hanging', { hang: { n, feet: [null, null] } }]]) assert.equal(pays(() => as), SCORE.offwall, say);
   for (const [say, as] of [['in the air', () => ({})], ['standing', () => ({ grounded: true })], ['hanging free', () => ({ hang: { n: null } })], ['on a giant', (t) => ({ wallRun: { n, on: { giant: t } } })], ['past a giant on the rope', (t) => ({ skim: { n, giant: t } })]]) assert.equal(pays(as), 0, say);
+});
+// Mike: "a bonus for anti-air where you kill a flying enemy while you're standing on the ground or just standing on anything".
+test('Killing one who flies while standing on something pays Anti-Air, by hand or with what you sent back, and not in the air, on a wall or off her horse', () => {
+  const pays = (who, as, more = () => {}) => { const g = fresh(V(0, 1.03, 60)), p = g.player, t = { witch: () => g.addWitch(V(0, 8, 70)), big: () => g.addBigWitch(V(0, 20, 30)), rider: () => g.addValkyrie(V(0, 8, 70)), giant: () => g.addGiant(V(0, 0, 70), 0) }[who](); Object.assign(p, { grounded: false }, as); more(g, t); g.events.length = 0; g.killGiant(t, 30, 0.5); return g.events.find((e) => e.type === 'kill').bonuses.antiair || 0; }, up = { grounded: true }, n = V(1, 0, 0);
+  for (const who of ['witch', 'big', 'rider']) { assert.equal(pays(who, up), SCORE.antiair, who); assert.equal(pays(who, {}), 0, who); assert.equal(pays(who, { wallRun: { n } }), 0, who); }
+  assert.equal(pays('giant', up), 0); assert.equal(pays('rider', up, (g, t) => t.unseat(V())), 0);
+  assert.equal(pays('witch', { sentFrom: true }, (g, t) => { t.returned = 'home'; }), SCORE.antiair); assert.equal(pays('witch', { grounded: true, sentFrom: false }, (g, t) => { t.returned = 'home'; }), 0); assert.equal(pays('witch', { grounded: true, sentFrom: true }, (g, t) => { t.returned = 'friend'; }), 0);
 });

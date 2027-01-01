@@ -5,7 +5,7 @@
 import { V, clamp01, dir } from './math.js';
 import { closestOnSegment } from './world.js';
 import { GRAND, HEX, PARRY } from './config.js';
-import { struck, parries, inTime, chased, paid } from './parry.js';
+import { struck, parries, inTime, chased, paid, eyeOf } from './parry.js';
 
 // Her fan, in her own measure: where each icicle grows, which way, how long, and whether it's one of the big ones. Left to right.
 const MID = V(0, 1.5, 0.13), ROOT = 0.16;
@@ -45,11 +45,16 @@ export const shardDue = (t, p) => Math.min(landDue(t, p), t.tinged && !t.dead ? 
 // The one the star is on: the nearest of a wave that has tinged.
 export const starred = (t, p) => { const next = p && nextShard(t, p); return next && next.s.told ? next.s : null; };
 export const shardAt = (t, p) => { const next = nextShard(t, p); return next ? next.s.pos.clone() : t.point('headTop'); };
-// One slash sends back the whole wave: at whoever is nearest to her aim, or else just where she looks.
+// One slash sends back the whole wave. Mike: "if your parry hits multiple icicles, at least one of them should go right where you're aiming, but the others can spread a little bit". So the first goes right where she aims, the next at whoever is nearest to that, and the rest spread round it (`G.spread`, degrees).
 function sendWave(game, t, n) {
-  const G = t.blast, p = game.player, to = chased(game), look = (p.input?.look || p.forward).clone(), mine = t.shards.filter((s) => s.n === n && !s.back && s.pos.distanceTo(p.pos) < G.reach), point = nextShard(t, p).s.pos.clone();
-  // They turn round at her blades, in a bunch in front of her, so none of them hangs over the picture while it stops.
-  const aim = to ? dir(to.point.clone().sub(p.pos)) : look, x = Math.abs(aim.y) > 0.98 ? V(1, 0, 0) : dir(V(-aim.z, 0, aim.x)); for (const [i, s] of mine.entries()) { const a = i % SEEN * 2.4, r = 3.2 * Math.sqrt((i % SEEN + 0.5) / SEEN), side = x.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(x.clone().cross(aim), Math.sin(a) * r); s.unseen = i >= SEEN; /* only a few are drawn, loosely spread, or together they look like a wall she put up */ const at = p.pos.clone().add(side), wall = t.world.raycast(at, aim, G.range * 2); s.back = true; s.age = 0; s.pos = at.addScaledVector(aim, Math.min(AWAY, wall ? wall.dist : AWAY)); s.was = s.pos.clone(); s.way = to ? dir(to.point.clone().sub(s.pos)) : look.clone(); s.left = wall ? Math.max(0, wall.dist - AWAY) : G.range * 2; s.wall = !!wall; }
+  const G = t.blast, p = game.player, to = chased(game), { eye, look } = eyeOf(p), mine = t.shards.filter((s) => s.n === n && !s.back && s.pos.distanceTo(p.pos) < G.reach), point = nextShard(t, p).s.pos.clone();
+  const met = game.world.raycast(eye, look, G.range * 2), mark = eye.clone().addScaledVector(look, met ? Math.max(met.dist, 15) : G.range * 2), aim = dir(mark.clone().sub(p.pos)), x = Math.abs(aim.y) > 0.98 ? V(1, 0, 0) : dir(V(-aim.z, 0, aim.x)), y = x.clone().cross(aim), each = Math.max(1, Math.ceil(mine.length / SEEN));
+  // They turn round at her blades, in a bunch in front of her that opens as it flies, so none of them hangs over the picture while it stops.
+  for (const [i, s] of mine.entries()) {
+    const a = i * 2.4, r = Math.sqrt(i / mine.length), out = x.clone().multiplyScalar(Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r), from = p.pos.clone().addScaledVector(out, 1.5), wall = game.world.raycast(from, aim, AWAY); s.unseen = i % each > 0 && i !== 1; /* only a few are drawn, loosely spread, or together they look like a wall she put up */
+    s.pos = from.addScaledVector(aim, wall ? wall.dist : AWAY); s.was = s.pos.clone(); s.way = dir((i === 1 && to ? to.point : i ? p.pos.clone().addScaledVector(dir(aim.clone().addScaledVector(out, Math.tan(G.spread * Math.PI / 180))), 1000) : mark).clone().sub(s.pos));
+    const end = game.world.raycast(s.pos, s.way, G.range * 2); s.back = true; s.age = 0; s.left = end ? end.dist : G.range * 2; s.wall = !!end;
+  }
   paid(game, t, point, to ? dir(to.point.clone().sub(point)) : look);
 }
 // Every step: they fly straight, break on what's solid, and hurt whoever is in the way, her own side too. Sent back they kill her in one. Mike: "the giant witch should die in one hit if you deflect a projectile at her. Just like anything else."
@@ -57,7 +62,7 @@ export function flyShards(game, t, dt) {
   const G = t.blast, p = game.player, due = p.grabbed || p.dead ? Infinity : landDue(t, p), met = due <= 0 && parries(p);
   if (met && p.slash >= PARRY.strike - 1e-6) sendWave(game, t, nextShard(t, p).s.n); else if (!met && due < Infinity && inTime({ primed: false }, due)) { const { s } = nextShard(t, p); if (!s.told) { for (const o of t.shards) if (o.n === s.n) o.told = true; game.emit('parryready', { giant: t, point: s.pos.clone() }); } }
   for (const s of t.shards) {
-    if (t.dead) return; s.was.copy(s.pos); s.age += dt; const step = (s.back ? G.back : s.speed * clamp01(0.25 + s.age / WAKES)) * dt; s.pos.addScaledVector(s.way, step); s.left -= step; const tail = s.pos.clone().addScaledVector(s.way, -G.long);
+    if (t.dead && !s.back) continue; s.was.copy(s.pos); s.age += dt; const step = (s.back ? G.back : s.speed * clamp01(0.25 + s.age / WAKES)) * dt; s.pos.addScaledVector(s.way, step); s.left -= step; const tail = s.pos.clone().addScaledVector(s.way, -G.long);
     if (s.left <= 0) { s.over = true; if (s.wall) game.emit('shardbreak', { giant: t, point: s.pos.clone() }); continue; }
     for (const o of game.giants) { if (s.over || !s.back && (o === t || o.grand)) continue; const hit = o.pos.distanceTo(s.pos) < 30 && struck(o, s.was, s.pos, p.pos, 0.5); if (hit) { s.over = true; game.emit('shardbreak', { giant: t, point: s.pos.clone() }); if (s.back) game.sentCut(o, o.grand ? 'neckSpot' : hit.part, s.way.clone(), t); else game.laserCut(o, hit.part, s.way.clone()); } }
     if (s.over || s.back || met || p.dead || p.grabbed || p.safe || p.iced || !p.canStun) continue; const near = Math.min(closestOnSegment(p.pos, s.pos, tail).distanceTo(p.pos), closestOnSegment(p.prevPos, s.was, tail).distanceTo(p.prevPos)); if (near > G.hit) continue;
