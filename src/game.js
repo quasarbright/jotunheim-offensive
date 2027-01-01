@@ -241,7 +241,7 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
-    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.aloft) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
+    if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.aloft) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else if (t.grand) this.emit('graze', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); /* nothing, and nothing that sounds like a hit */ else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // Whether a warrior's hand takes this cut instead of his neck: when it was in between as she got to it, also if she let go a little late. Past it, or round the side it isn't on, the neck is open.
@@ -406,7 +406,7 @@ export class Game {
       if (t.dead) { if (p.through > 0) t.passed = true; /* a burst goes right through a dead giant, and it's never solid again after that, so she can't end up stuck inside */ if (!t.passed && t.deadFor < (t.rank === 'shattered' || t.rank === 'pulverized' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
       if (t.beast) { this.hang(t); if (!p.safe && p.canStun && (t.teeth && t.gets(p) || t.plows(p))) { this.bitten(t); return; } continue; }
       if (t.aloft) continue; // she's light: you fly right past, and she never stops you
-      if (t.grand) { this.bumpInto(t); continue; }
+      if (t.grand) { if (this.clawed(t)) return; this.bumpInto(t); continue; }
       if (t.perched) { if (!p.safe && t.burns(p)) return this.burn(t); /* a dash outlasts only a moment of the beam, which burns her right after if she's still in it */ this.bumpInto(t); continue; }
       if (!p.safe && t.gulping && t.joints.mouth.distanceTo(p.pos) < GIANT.rope.bite) return this.die('eaten', t, 'roped');
       if (t.hauling && t.contact <= 0 && p.slashFrames > 0 && t.hand(t.attack.side).distanceTo(p.pos) < REACH.sure * p.reach) { this.cutHand(t, t.attack.side); return; }
@@ -427,6 +427,13 @@ export class Game {
       }
       if (!t.hauling) { const was = p.vel.clone(); this.bumpInto(t); if (p.iced && was.distanceTo(p.vel) > FREEZE.crash) p.frozen.crashed = was; } // he pulls you past his chest and up
     }
+  }
+  // The big witch's claws: a slash that's cutting as they get there takes the hand off. Too early or too late, and they knock you away for a heart.
+  clawed(t) {
+    const p = this.player, s = t.clawing; if (!s || t.claw.hit) return false; const a = t.joints['wrist' + s], b = t.joints['fingers' + s], d = Math.min(...[0, 0.5, 1].map((k) => sweepDistance(p.prevPos, p.pos, a.clone().lerp(b, k)))); if (d > GRAND.claw.hit) return false;
+    if (parries(p) && !(t.injured[s] > 0)) { t.claw.hit = true; this.cutHand(t, s); return true; }
+    if (p.safe || !p.canStun || p.iced || p.primed && p.waited > 0 || p.waited > 0 && p.slash === 0) return false; /* let go in time: her axes are nearly there */
+    t.claw.hit = true; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true;
   }
   // Readying a slash, slashing, just done, or near enough to the neck to start.
   cutting(t) { const p = this.player; return p.primed || p.attacking || p.time - p.releasedAt < BUMP.after || t.point('neckSpot', p.pos).distanceTo(p.pos) < BUMP.near; }

@@ -172,9 +172,15 @@ export class View {
     // One of the dead gets up: he was in pieces a moment ago, and the last of the light goes off him.
     if (e.type === 'raise') { w.ring(e.point, 12, 0.6); w.snow(e.point.clone(), 14, 2); return true; }
     if (e.type === 'raisestop') return true;
+    if (e.type === 'clawready') { burst(e.point, 14, 7); return true; }
+    if (e.type === 'claw') return true;
+    if (e.type === 'graze') { w.snow(p.pos.clone().addScaledVector(dir(e.point.clone().sub(p.pos)), 0.9), 5, 0.4); return true; }
+    if (e.type === 'dazzled') { const at = e.giant.point('neckSpot'); burst(at, 22, 13); w.bloom(at, 9, 1.1); w.ring(at, 9, 0.4); art?.roar(); return true; }
+    // Her head comes off whole, like a giant's, and what's left of her drops into the street and breaks there.
+    if (e.type === 'kill' && e.giant.grand) { const rank = e.rank === 'returned' ? 'shattered' : e.rank || 'iced', along = p.vel.clone().multiplyScalar(0.12); if (art && !art.death && !art.broken) { art.rank = e.rank; art.onBreak = (pieces, mid, kind) => this.hexBreak(pieces, mid, kind, e, game); w.behead(art.behead(sweep, along), rank, way, p.vel); } w.slice(e.point, sweep, { melted: 3, iced: 6, shattered: 8, pulverized: 9 }[rank] || 3, cross, pair); w.cut(e.point, way, { k: 0.9, chips: 24, chunks: 2, drops: 0, up: 3, speed: 18 }); burst(e.point, 18, 12, p.vel.clone().multiplyScalar(0.5)); return true; }
     if (e.type === 'raised') { const at = e.giant.pos.clone(); w.bloom(e.point, 14, 1.4); w.ring(at, 16, 0.5); w.snow(at, 34, 3.4); for (const c of e.giant.capsules()) w.cut(c.a, UP, { k: 0.8, chips: 3, drops: 0, up: 5, speed: 9 }); return true; }
     if (e.type === 'kill' && e.giant.rides && !e.sent && !e.light) { if (art) art.rank = e.rank; cleft('all'); return true; }
-    if (e.type === 'kill' && (e.giant.aloft || e.giant.grand)) {
+    if (e.type === 'kill' && e.giant.aloft) {
       const at = e.giant.point('chest'), how = e.sent ? 'sent' : e.light ? 'crumble' : 'cut', fast = p.vel.length(), along = e.sent ? dir(at.clone().sub(p.pos)).multiplyScalar(13) : p.vel.clone().multiplyScalar({ crumble: 0.45, cut: 0.85 }[how]);
       if (art && !art.death && !art.broken) { art.rank = e.rank; art.onBreak = (pieces, mid, kind) => this.hexBreak(pieces, mid, kind, e, game); const head = art.end(how, sweep, p.pos.clone().add(V(0, 0.3, 0)), fast > 1 ? along : V(0, 0, -1), e.giant); if (head) w.slabs.add(head, along.clone().multiplyScalar(0.35).add(V(0, 8, 0)), 5, 5, { whole: true }); }
       if (how === 'sent') { burst(e.point, 34, 14); w.bloom(at, 12, 1.4); w.ring(at, 9, 0.4); return true; }
