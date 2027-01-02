@@ -371,7 +371,7 @@ export class Game {
   }
   bitten(t) { const p = this.player; t.bitten = true; t.cool = WOLF.fed; this.emit('wolfbite', { giant: t, point: p.pos.clone() }); this.knock('wolf', t, aside(t, p)); }
   // Where on him her axes go for a part: an arm or a leg right where she is beside it, which is where it comes off.
-  spotOn(t, part) { const on = !t.king && !t.stone && !t.beast && limbOf(part), at = on && spot(t, ...on, this.player); return at ? at.at : t.point(part); }
+  spotOn(t, part) { const on = !t.stone && !t.beast && limbOf(part), at = on && spot(t, ...on, this.player); return at ? at.at : t.point(part); }
   // A limb comes off right where she chops it. `off` is the rules' own part of it. Gives the spot, and what `off` gave.
   lop(t, part, more, off) { const on = limbOf(part), by = this.swing?.sent ? null : this.player, at = chop(t, ...on, by, more && !this.turned), got = off(); if (rehook(t, ...on, this.player.hooks[0]) === false) this.player.releaseHook(0); return { at, got }; }
   // Any speed cuts. Speed only counts toward the score.

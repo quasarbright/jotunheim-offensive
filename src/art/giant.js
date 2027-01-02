@@ -223,9 +223,9 @@ function slump(j, k) {
 }
 
 // Everything skinned to the bones that match `mine`, just as it stands, as a loose piece to throw.
-export function pieceOf(body, group, mine, material, bone) {
+export function pieceOf(body, group, mine, material, bone, gone = null) { // gone(i): whether that triangle is off already
   group.updateMatrixWorld(true); const mesh = body.mesh, g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, out = { position: [], color: [] }, v = V(); mesh.skeleton.update();
-  for (let i = 0; i < si.count; i += 3) { let k = 0; for (let n = i; n < i + 3; n++) if (mine.test(body.parts[sw.getX(n) >= sw.getY(n) ? si.getX(n) : si.getY(n)][0])) k++; if (k < 3) continue; for (let n = i; n < i + 3; n++) { mesh.applyBoneTransform(n, v.fromBufferAttribute(g.attributes.position, n)); v.applyMatrix4(mesh.matrixWorld); out.position.push(v.x, v.y, v.z); out.color.push(g.attributes.color.getX(n), g.attributes.color.getY(n), g.attributes.color.getZ(n)); } }
+  for (let i = 0; i < si.count; i += 3) { let k = 0; for (let n = i; n < i + 3; n++) if (mine.test(body.parts[sw.getX(n) >= sw.getY(n) ? si.getX(n) : si.getY(n)][0])) k++; if (k < 3 || gone && gone(i)) continue; for (let n = i; n < i + 3; n++) { mesh.applyBoneTransform(n, v.fromBufferAttribute(g.attributes.position, n)); v.applyMatrix4(mesh.matrixWorld); out.position.push(v.x, v.y, v.z); out.color.push(g.attributes.color.getX(n), g.attributes.color.getY(n), g.attributes.color.getZ(n)); } }
   const geometry = new THREE.BufferGeometry(); for (const n in out) geometry.setAttribute(n, new THREE.Float32BufferAttribute(out[n], 3)); geometry.computeVertexNormals(); geometry.computeBoundingSphere(); const { center, radius } = geometry.boundingSphere;
   return { bone, geometry, material, matrix: new THREE.Matrix4(), center: center.clone(), r: radius * 0.6 };
 }
@@ -324,7 +324,7 @@ export class GiantArt {
   // Where it's cut is on him (`cuts`, ../cuts.js). `cut`: that, or null for one that only happened. `piece` false: it came off where nobody was looking, as when a replay starts later, so only the stump is made.
   cutOff(part, s, cut = null, piece = true) {
     const key = part + s, i = KEYS.indexOf(key), u = cut ? cut.u : CHOP.plain[part], up = u <= 1, [j0, j1, j2] = CHAIN[part].map((n) => this.bind[n + s]), [A, B] = up ? [j0, j1] : [j1, j2], bone = (part === 'foot' ? (up ? 'thigh' : 'shin') : up ? 'upperArm' : 'foreArm') + s, axis = dir(B.clone().sub(A));
-    this.group.updateMatrixWorld(true); const b = BONES.findIndex(([n]) => n === bone), turn = new THREE.Matrix4().multiplyMatrices(this.group.matrixWorld, this.body.bones[bone].matrix).multiply(this.body.mesh.skeleton.boneInverses[b]), yaw = this.group.rotation.y;
+    this.group.updateMatrixWorld(true); const b = this.body.parts.findIndex(([n]) => n === bone), turn = new THREE.Matrix4().multiplyMatrices(this.group.matrixWorld, this.body.bones[bone].matrix).multiply(this.body.mesh.skeleton.boneInverses[b]), yaw = this.group.rotation.y;
     const n = !cut ? null : piece ? cut.n.clone().applyAxisAngle(UP, yaw).transformDirection(turn.clone().invert()) : cut.n.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(cut.axis, axis)), p = n ? { c: A.clone().lerp(B, up ? u : u - 1), axis, n: upright(n, axis) } : plane(A, B, up ? u : u - 1), root = j0.clone().sub(p.c); if (!up) this.clear(p, root); past(this.body.mesh.geometry, i + 1, p, axis); const off = sever(this.body.mesh, i + 1, p, piece);
     if (part === 'foot') this.feet[s] = 0; else this.fingers[s].whole = 0; if (!off) return null;
     this.drop(key); const q = new THREE.SkinnedMesh(off.stub, this.clean); q.frustumCulled = false; q.receiveShadow = true; q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); this.group.add(q); this.ends[key] = { q, bone, ...p, knee: up ? B.distanceTo(p.c) : 0, past: 0, long: B.distanceTo(p.c) + (up ? j1.distanceTo(j2) : 0) }; this.body.mesh.customDepthMaterial = this.shade ||= shadeOf(this.material); this.end(part, s, 0, 9); if (!piece) return null;
