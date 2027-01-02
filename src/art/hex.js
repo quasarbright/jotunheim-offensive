@@ -47,7 +47,7 @@ export class HexArt extends WitchArt {
   // Her star in the air. The big glacier has one of these for each of hers (bighex.js).
   flying1(t, alpha, dt, pos) { this.star2(this, t.dead ? null : t.spell, alpha, dt, pos); }
   // `slot`: what one star is drawn with, { spell, ready }.
-  star2(slot, s, alpha, dt, pos) { const on = !!s, at = on ? s.was.clone().lerp(s.pos, alpha) : pos; if (on && slot.star3 !== s) slot.spell.path = []; slot.star3 = s; slot.spell.update(dt, at, on ? (s.back ? 1.5 : 1.25) : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1, on && !!s.ready && !s.back); slot.ready.update(dt, on && !!s.ready && !s.back, at, this.eye); }
+  star2(slot, s, alpha, dt, pos) { const on = !!s, at = on ? s.was.clone().lerp(s.pos, alpha) : pos; if (on && slot.star3 !== s) slot.spell.path = []; slot.star3 = s; slot.spell.update(dt, at, on ? (s.back ? 1.5 : 1.25) * clamp(at.distanceTo(this.eye) / 7, 0.15, 1) /* one between you and the camera never gets bigger on the picture, or it hides her */ : 0, on ? clamp(s.pos.distanceTo(this.eye) / 14, 1, 5) : 1, on && !!s.ready && !s.back); slot.ready.update(dt, on && !!s.ready && !s.back, at, this.eye); }
   // She's dead, in the pose she had. `normal`: which way the cut faces. `along`: how fast what's left of her goes on.
   // `eye`: where the axe came from. It goes through her just there, level with it, and each half gets a flat face of ice.
   end(how, sweep, eye, along) {

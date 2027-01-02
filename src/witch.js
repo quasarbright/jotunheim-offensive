@@ -6,11 +6,12 @@ import { Giant } from './giant.js';
 import { closestOnSegment } from './world.js';
 import { BEHIND, GRAVITY, HEX, HUNT, PARRY, TETHER, TICK } from './config.js';
 import { follows } from './tether.js';
+import { toward } from './swarm.js';
 
 const S = HEX.size, LOW = 0.27 * S, TALL = 1.62 * S, THICK = 0.32 * S; // her body, from the hem of her gown to her eyes
 // One step of the hunt: turns `vel` toward `goal` and moves `pos`. `clear(pos, way, far)` says what's in the way ({ dist, normal }), and it goes round that.
-export function hunt(pos, vel, goal, age, dt, back = false, clear = null) {
-  const speed = back ? HUNT.back.speed : HUNT.speed, rate = (back ? HUNT.back.turn : HUNT.turn + HUNT.quick * Math.max(0, 1 - age / HUNT.fresh)) * dt; let want = dir(goal.clone().sub(pos)); const far = goal.distanceTo(pos), hit = clear && clear(pos, want, Math.min(far, speed * 0.35)); if (hit) want = dir(want.addScaledVector(hit.normal, 1.2).add(V(0, 0.8, 0)));
+export function hunt(pos, vel, goal, age, dt, back = false, clear = null, pace = 1) {
+  const speed = back ? HUNT.back.speed : HUNT.speed * pace, rate = (back ? HUNT.back.turn : HUNT.turn + HUNT.quick * Math.max(0, 1 - age / HUNT.fresh)) * dt; let want = dir(goal.clone().sub(pos)); const far = goal.distanceTo(pos), hit = clear && clear(pos, want, Math.min(far, speed * 0.35)); if (hit) want = dir(want.addScaledVector(hit.normal, 1.2).add(V(0, 0.8, 0)));
   const way = dir(vel), angle = way.angleTo(want); if (angle > 1e-4) way.lerp(want, Math.min(1, rate / angle)).normalize(); vel.copy(way.multiplyScalar(speed)); pos.addScaledVector(vel, dt); return pos;
 }
 
@@ -101,7 +102,7 @@ export class Witch extends Giant {
   // --- the spell -------------------------------------------------------------------------------
   fly(p, dt) {
     const s = this.spell; s.was.copy(s.pos); s.age += dt; if (!s.back && (!p || s.age > HUNT.life)) return this.fizzle();
-    if (s.back && !s.goal) return this.straight(s, dt); const goal = s.back ? s.goal.giant.point(s.goal.part, s.pos) : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); if (s.met !== undefined) s.pos.lerp(p.pos.clone().addScaledVector(dir(s.was.clone().sub(p.pos)), PARRY.blade), Math.min(1, dt / Math.max(dt, s.met))); else hunt(s.pos, s.vel, goal, s.age, dt, s.back, s.back ? solid : null);
+    if (s.back && !s.goal) return this.straight(s, dt); const goal = s.back ? s.goal.giant.point(s.goal.part, s.pos) : p.pos, solid = (at, way, far) => this.world.raycast(at, way, far); if (s.met !== undefined) s.pos.lerp(p.pos.clone().addScaledVector(dir(s.was.clone().sub(p.pos)), PARRY.blade), Math.min(1, dt / Math.max(dt, s.met))); else hunt(s.pos, s.vel, s.back ? goal : toward(s, s.pos, goal, s.age), s.age, dt, s.back, s.back ? solid : null, s.pace);
     const step = s.pos.clone().sub(s.was), long = step.length(), hit = !s.back && s.met === undefined && long > 1e-6 && this.world.raycast(s.was, step.divideScalar(long), long + 0.2); if (hit) { s.pos.copy(hit.point); return this.fizzle(); } // it goes round nothing, so any wall or house between you is cover. Mike: "if ice tracker collides with a wall, it should break", "or any geo really". Sent back, it stops for nothing
     s.far = s.pos.distanceTo(goal); if (s.back) { if (s.age > PARRY.tires) s.pos.copy(goal); return; }
     if (this.stars.some((o) => o.rang && !o.back)) return; /* from here on only the "ting" counts, so nothing chimes over it */ this.beat -= dt; if (this.beat <= 0) { const k = clamp01(1 - s.far / Math.max(20, s.vel.length() * 1.6)); this.beat = 0.5 * (1 - k) ** 1.2 + 0.08; this.emit('seek', { k, point: s.pos.clone() }); }
@@ -114,7 +115,11 @@ export class Witch extends Giant {
   // How long till it gets to you if you go on as you are, or till it's nearest to you when it only comes within reach of your blades. Infinity if it does neither within `most` seconds. It turns after you, so this flies it on ahead to see.
   static reaches(s, p, most = 0.6) {
     if (s.far > PARRY.reach + (HUNT.speed + p.speed) * most) return Infinity; const pos = s.pos.clone(), vel = s.vel.clone(), at = p.pos.clone(), go = p.vel.clone(), falls = !p.grounded && !p.hooked && !p.wallRun; let near = s.far, when = 0;
-    for (let t = TICK; t <= most; t += TICK) { if (falls) go.y -= GRAVITY * TICK; at.addScaledVector(go, TICK); hunt(pos, vel, at, s.age + t, TICK); const d = pos.distanceTo(at); if (d < HEX.hit) return t; if (d < near) { near = d; when = t; } else if (near < PARRY.reach && d > near + 0.5) break; } return near < PARRY.reach && when < most - TICK ? when : Infinity;
+    for (let t = TICK; t <= most; t += TICK) { if (falls) go.y -= GRAVITY * TICK; at.addScaledVector(go, TICK); hunt(pos, vel, toward(s, pos, at, s.age + t), s.age + t, TICK, false, null, s.pace); const d = pos.distanceTo(at); if (d < HEX.hit) return t; if (d < near) { near = d; when = t; } else if (near < PARRY.reach && d > near + 0.5) break; } return near < PARRY.reach && when < most - TICK ? when : Infinity;
+  }
+  // Flies it on for up to `most` seconds with her going on as she is, and tells `each` (time, how far off, where it is, where she is) till that says stop.
+  static ahead(s, p, most, each) {
+    const pos = s.pos.clone(), vel = s.vel.clone(), at = p.pos.clone(), go = p.vel.clone(), falls = !p.grounded && !p.hooked && !p.wallRun; for (let t = 0; t <= most; t += TICK) { if (t) { if (falls) go.y -= GRAVITY * TICK; at.addScaledVector(go, TICK); hunt(pos, vel, toward(s, pos, at, s.age + t), s.age + t, TICK, false, null, s.pace); } if (each(t, pos.distanceTo(at), pos, at)) return; }
   }
   // Whether it passed through her this step, counting how she moved too.
   touches(p) { const s = this.spell, a = s.was.clone().sub(p.prevPos), b = s.pos.clone().sub(p.pos); return this.coming && closestOnSegment(V(), a, b).length() < HEX.hit; }

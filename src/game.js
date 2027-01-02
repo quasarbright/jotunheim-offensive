@@ -5,10 +5,11 @@ import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { Starer, climbs, footOf } from './starer.js';
 import { handOut } from './tokens.js';
+import { spread } from './swarm.js';
 import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.js';
 import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
-import { flyShards, shardAt, shardDue } from './icicles.js';
+import { flyShards, sendWave, shardAt, shardDue } from './icicles.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
 import { Beli, breathed, cutBeli, dragged, drawIn, hitPlate, wayIn } from './beli.js';
@@ -17,7 +18,7 @@ import { Wolf } from './wolf.js';
 import { DRUM, Drummer, reach } from './drummer.js';
 import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
-import { answers, meetsHand, parries, inTime, beamDue, spellDue, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
+import { answers, meetsHand, parries, inTime, beamDue, spellOpen, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
 
 export { REACH };
 // `flown` is the same with bursts allowed. `move` is what carried her into it: 'slide', 'wall', 'dash', 'jump', or null for the hook. `front` is 0 from behind to 1 straight at his front, see headOn. `air` is seconds of pure airtime, see noteAir.
@@ -66,7 +67,7 @@ export class Game {
     this.spawned = 0; this.made = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
     this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.wolfIn = WOLF.soon; this.rideIn = RIDE.soon; this.grandIn = GRAND.wait; this.rallyIn = undefined; this.graves = []; // graves: where giants died lately, for the big witch
   }
-  emit(type, data = {}) { if (type === 'spawn') this.meet(data.giant); this.events.push({ type, ...(this.swing && this.swing.sent ? { afar: true } : {}), ...data }); } // `afar`: something she sent back did it, not her own axes
+  emit(type, data = {}) { if (type === 'parry' && !data.more) this.parriedAt = this.time; if (type === 'spawn') this.meet(data.giant); this.events.push({ type, ...(this.swing && this.swing.sent ? { afar: true } : {}), ...data }); } // `afar`: something she sent back did it, not her own axes
 
   tick(input) {
     const p = this.player;
@@ -121,7 +122,7 @@ export class Game {
   // As big as the crowd gets.
   get full() { let n = 0; for (const t of this.giants) if (!t.dead) n++; return n >= CROWD.full; }
   // Everybody who shoots, casts or charges needs a token for it (src/tokens.js), and valkyries keep apart in the sky.
-  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); }
+  takeTurns() { let n = 0; for (const t of this.giants) if (t.rides && !t.dead) t.fan = n++ % 4; handOut(this); spread(this); }
   addStarer(s, climbs = false) { const t = new Starer(this.city, s.at, s.yaw, this.rand, s.slope); if (climbs) t.climb(s); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
   // Witches come out of the sky by themselves, where you can see them if there's a good spot there.
   conjure() {
@@ -255,7 +256,7 @@ export class Game {
   guardNow(c) { return this.guarded(c) && cutsNow({ part: 'guard', point: c.point }, this.player); } // any slash takes a hand, charged or not
   slashTargets() { return [...this.spellMark(), ...this.picks()].map((c) => (this.guarded(c) ? { ...c, part: 'hand' + c.giant.coverSide, now: c.now || this.guardNow(c), point: c.giant.hand(c.giant.coverSide) } : c)); }
   // Her spell on its way, and a beam about to fire. `now`: a slash sends it back.
-  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellDue(t, p)) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => shardDue(t, p) < 1).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: shardAt(t, p), now: inTime(p, shardDue(t, p)) || p.ready && shardDue(t, p) <= 0 })), ...this.giants.filter((t) => t.perched && !t.aloft && !t.grand && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
+  spellMark() { const p = this.player; if (p.attacking || p.grabbed) return []; return [...this.giants.filter((t) => t.coming).sort((a, b) => a.spell.far - b.spell.far).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.spell.pos.clone(), now: inTime(p, spellOpen(t, p).due, spellOpen(t, p).lasts) || p.ready && spellMet(t, p) })), ...this.giants.filter((t) => shardDue(t, p) < 1).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: shardAt(t, p), now: inTime(p, shardDue(t, p)) || p.ready && shardDue(t, p) <= 0 })), ...this.giants.filter((t) => t.perched && !t.aloft && !t.grand && beamDue(t) < 1 && t.clear(p.pos)).slice(0, 1).map((t) => ({ giant: t, part: 'spell', point: t.source, now: inTime(p, beamDue(t)) }))]; }
   picks() {
     const p = this.player; if (p.attacking || p.grabbed || p.evade) return []; const aim = p.nearestGiant(), hand = p.handComing(), list = aim ? [{ giant: aim.giant, part: aim.part, point: aim.point, now: cutsNow(aim, p) }] : [];
     if (hand && !list.some((c) => c.giant === hand.giant && c.now)) { const h = { ...hand, now: this.handNow(hand) }, i = list.findIndex((c) => c.giant === hand.giant); if (i < 0) list.push(h); else list[i] = h; }
@@ -476,7 +477,7 @@ export class Game {
     // Mike: "a bonus for anti-air where you kill a flying enemy while you're standing on the ground or just standing on anything". Something sent back counts by where she stood when she hit it.
     if (!light && !from && (t.rides ? t.mounted : t.aloft || t.grand) && (t.returned ? t.returned === 'home' && this.player.sentFrom : this.player.grounded)) bonuses.antiair = SCORE.antiair;
     const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;
-    if (t.rides && !light && !from && !t.returned && this.time < t.openTill) bonuses.riposte = SCORE.riposte;
+    if (!light && !from && !t.returned && this.time < t.openTill) bonuses.riposte = SCORE.riposte;
     const gazed = (bonuses.oop || 0) + (bonuses.riposte || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.beli || 0) + (bonuses.risen || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0) + (bonuses.antiair || 0), sent = !!t.returned;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
@@ -542,7 +543,7 @@ export class Game {
   // She's the one who's thrown. Mike: "we can't really do that much knockback on the warrior because there's going to be shit behind him".
   clash(t, s) {
     const p = this.player, S = GIANT.strike.throws, at = t.hand(s), v = Math.min(p.speed, S.top), way = flat(p.pos.clone().sub(t.joints.chest)), out = way.lengthSq() > 1 ? dir(way) : t.forward.clone();
-    if (this.swing) { this.swing.hit = true; (this.swing.ended ||= new Set()).add(t); } for (const w of this.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); t.clash(s); t.contact = 0;
+    if (this.swing) { this.swing.hit = true; (this.swing.ended ||= new Set()).add(t); } for (const w of this.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); t.clash(s); t.contact = 0; t.openTill = this.time + GIANT.strike.stuns + RIDE.riposte;
     this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s, clash: true }); this.payCut(at, t);
     p.rebound(out.multiplyScalar(S.out[0] + S.out[1] * v).setY(S.up[0] + S.up[1] * v), S.slack); return true;
   }
@@ -564,14 +565,20 @@ export class Game {
     const p = this.player; checkBeams(this); for (const t of this.giants) if (t.shards?.length) flyShards(this, t, TICK); for (const t of [...this.giants]) {
       if ((t.aloft || t.grand) && t.buried && p.hooks[0].giant === t && p.hooks[0].state !== 'idle') p.releaseHook(0);
       if (t.aloft) this.hang(t); for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (!t.stars.includes(s)) continue; if (t.grand) t.now = s; this.checkStar(t, s); if (t.grand) t.now = null; }
-    }
+    } this.sendNear();
+  }
+  // She met something with her axes, so whatever else is as near to her as a slash reaches goes back with it, for the rest of that slash. It never sends anything back by itself.
+  // Mike, 2027-01-01: "when you parry something, there's like a little sphere around you where pretty much everything just gets parried", "the sphere should not be that big. Probably like similar radius to like your slash", and "only for when you parry something normally, other things in the sphere also get sent".
+  sendNear() {
+    const p = this.player; if (!(this.time - (this.parriedAt ?? -9) <= PARRY.sweep) || p.grabbed || p.dead || p.frozen) return;
+    for (const t of this.giants) { if (t.dead) continue; for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (s.back || s.met !== undefined || s.pos.distanceTo(p.pos) > PARRY.sphere) continue; if (t.grand) t.now = s; sendSpell(this, t, { more: true }); if (t.grand) t.now = null; } const near = t.shards?.find((s) => !s.back && s.pos.distanceTo(p.pos) < PARRY.sphere); if (near) sendWave(this, t, near.n, true); }
   }
   // One star in the air.
   checkStar(t, s) {
     const p = this.player; if (t.spell && t.spell.back && !t.dead) return flySpell(this, t); if (!t.coming || p.grabbed) { if (t.spell) delete t.spell.met; if (t.coming) strayed(this, t); /* in a fist she's safe from it, but nobody else is */ return; }
     if (s.met !== undefined) { if ((s.met -= TICK) <= 1e-6) sendSpell(this, t); return; } if (parries(p) && spellMet(t, p)) { s.met = Math.max(PARRY.strike - p.slash, Math.min(PARRY.meets, Math.max(0, s.far - PARRY.blade) / 100)); p.aimSlice(s.pos); if (s.met <= TICK) sendSpell(this, t); return; }
     if (strayed(this, t)) return;
-    const due = spellDue(t, p); s.ready = answers(p, due); /* a slash now would send it back */ if (s.rang && due > SLASH.windup + PARRY.sweep + 0.3) s.rang = false; /* you got away from it, so it says so again when it's back */ if (!s.rang && s.ready) { s.rang = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); }
+    const { due, lasts } = spellOpen(t, p); s.ready = answers(p, due, lasts); /* a slash now would send it back */ if (s.rang && due > SLASH.windup + PARRY.sweep + 0.3) s.rang = false; /* you got away from it, so it says so again when it's back */ if (!s.rang && s.ready) { s.rang = true; this.emit('parryready', { giant: t, point: s.pos.clone() }); }
     if (!t.touches(p) || p.frozen && !p.iced || p.safe) return; const point = t.spell.pos.clone(); t.spell = null; if (p.iced || p.shaken) { this.emit('spellbreak', { giant: t, point }); return; } // ice on ice, and nothing takes a heart while she's stunned
     this.emit('spellhit', { giant: t, point }); const last = this.hearts <= HEARTS.spell, taps = Math.round(STRUGGLE.ice(this.lost)), grip = this.taps; this.hurt(HEARTS.spell, t); if (last) this.beaten = null;
     p.freeze(last ? 0 : taps); p.frozen.by = t; p.frozen.grip = grip; this.emit('frozen', { giant: t, last, point: p.pos.clone() });
