@@ -181,7 +181,7 @@ export class Sound {
   }
   // Steel on armor: a heavy clank that rings a little. `small` is a warrior's, `big` a hit on Beli's that holds, and `great` one that breaks a piece of it off, with a low bell under it and the piece clattering away.
   ring(into, r, size) {
-    const [gain, rate, body] = { small: [0.8, 1.12, 0.35], big: [1.35, 0.72, 0.8], great: [1.5, 0.52, 1.2] }[size], c = (n, o) => this.clip(n, { ...o, into });
+    const [gain, rate, body] = { small: [0.8, 1.12, 0.35], big: [1.7, 0.72, 0.9], great: [1.5, 0.52, 1.2] }[size], c = (n, o) => this.clip(n, { ...o, into });
     c('clang', { gain, rate: rate * r }); c('anvil', { gain: gain * 0.5, rate: rate * 0.8 * r, time: 0.7 }); c('clank', { gain: gain * 0.7, rate: rate * 0.9 * r, time: 0.25 }); this.tone({ from: 240 * rate * r, to: 110 * rate, time: 0.14, gain: body, into });
     if (size === 'great') { c('clang', { gain: 0.7, rate: 0.3 * r, at: 0.01 }); [0.42, 0.63, 0.78].forEach((at, i) => c(i % 2 ? 'clang' : 'clank', { gain: 0.5 - 0.1 * i, rate: (0.62 + 0.16 * i) * r, at, time: 0.35 })); }
   }
