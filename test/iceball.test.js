@@ -61,3 +61,6 @@ test('Somebody with his own kind of ball throws that, on his own clock, and its 
   assert.ok(times(log, 'hurl') >= 2, `${times(log, 'hurl')} throws`); assert.equal(size, 5); assert.ok(star > 5); assert.equal(m.g.ballIn, undefined, 'the warriors’ clock never ran');
   const n = met({ meets: null, z: 0 }); n.t.balls = ballsOf({ size: 5, first: 1 }); let hit = null; n.t.ballBack = (at, way, by) => { hit = by; }; const back = go(n, 8, slash(n.g)); assert.ok(has(back, 'parry')); assert.equal(hit, n.t); assert.ok(!n.t.dead, 'he has his own rule for one sent back');
 });
+test('However early the slash, the ball is seen coming and never jumps to her', () => {
+  const m = met({ z: 10 }); m.t.throwBall(m.p); let last = null, most = 0; const log = go(m, 4, (i) => ({ slash: i >= 78 && i < 86 }), () => { const b = m.g.ball; if (b && !b.back) { if (last) most = Math.max(most, last.distanceTo(b.pos)); last = b.pos.clone(); } }); assert.ok(has(log, 'parry')); assert.ok(most > 1 && most < 7, `${most.toFixed(1)} m in one step`);
+});

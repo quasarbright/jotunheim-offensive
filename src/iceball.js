@@ -58,7 +58,7 @@ export const ballAt = (game) => { const b = game.ball; if (b) return b.back || b
 export const ballStar = (game) => !!game.ballReady;
 
 // Her axes are on their way to it: it's pulled in to them, so that's where it turns round.
-function drawn(b, p) { const to = b.pos.clone().sub(p.pos), d = to.length(), A = ballOf(b.by).meets; b.was.copy(b.pos); if (d > A) b.pos.copy(p.pos).addScaledVector(to, A / d + (1 - A / d) * clamp01(1 - TICK / (PARRY.strike - p.slash + TICK))); }
+function drawn(b, p) { const to = b.pos.clone().sub(p.pos), d = to.length(), A = ballOf(b.by).meets; b.pull ??= Math.max(2.6, (d - A) / 8); /* m a step: quick, but you still see it come */ b.was.copy(b.pos); const left = Math.max(Math.min(A, d), d - b.pull); b.pos.copy(p.pos).addScaledVector(to, left / d); return left <= A; }
 export function sendBall(game, b, more) {
   const p = game.player, B = ballOf(b.by), point = b.pos.clone(), { to } = beamed(game), way = dir(to.clone().sub(p.pos)); game.ballReady = false;
   Object.assign(b, { back: true, age: 0, left: B.range, way, vel: way.clone().multiplyScalar(B.back), pos: p.pos.clone().addScaledVector(way, B.meets) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
@@ -69,7 +69,7 @@ export function flyBall(game, dt = TICK) {
   const p = game.player, h = game.scooped; // the ball falls with whatever stops him
   if (h && !holding(h.t)) { game.scooped = null; game.ballReady = false; if (!h.out) game.emit('ballbreak', { giant: h.t, point: h.at, way: V(0, -1, 0), dropped: true }); }
   const t = thrower(game); if (t && t.attack.has) { game.scooped = { t, at: inHand(t), out: false }; if (t.t >= ballOf(t).throws) { const from = inHand(t); t.attack.has = false; t.attack.hit = true; game.scooped.out = true; game.ball = { by: t, pos: from, was: from.clone(), vel: aimed(t, from, p), age: 0, told: !!t.attack.told, back: false }; game.ballReady = false; } }
-  const b = game.ball, { due: left, lasts } = ballOpen(game), can = left < Infinity && !p.grabbed && !p.dead; if (b && !b.back && !p.grabbed && !p.dead && parries(p) && (b.caught || can && left <= 0)) { b.caught = true; /* she flies on while her blades come round, so from here on it can't miss them */ if (p.slash >= PARRY.strike - 1e-6) sendBall(game, b); else drawn(b, p); return; } // it waits for her blades
+  const b = game.ball, { due: left, lasts } = ballOpen(game), can = left < Infinity && !p.grabbed && !p.dead; if (b && !b.back && !p.grabbed && !p.dead && (b.caught || parries(p) && can && left <= 0)) { b.caught = true; /* she flies on while her blades come round, so from here on it can't miss them */ const here = drawn(b, p); if (here && p.slash >= PARRY.strike - 1e-6 || !p.attacking) sendBall(game, b); return; } // it waits for her blades
   game.ballReady = can && answers(p, left, lasts); if (game.ballReady) { const told = b || t.attack; if (!told.told) { told.told = true; game.emit('parryready', { giant: b ? b.by : t, point: (b ? b.pos : inHand(t)).clone() }); } }
   if (b) b.back ? goesBack(game, b, dt) : comes(game, b, dt);
 }

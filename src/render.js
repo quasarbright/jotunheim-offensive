@@ -218,7 +218,7 @@ export class View {
     // The ice ball a warrior throws (iceball.js).
     if (e.type === 'scoop') { const at = e.point.clone().setY(0.4); at.copy(e.giant.out(V(0, 0, -5))).setY(0.4); w.snow(at, 50, 4); w.spray(at, 3.4); w.ring(at, 9, 0.5); burst(at, 30, 13, V(0, 7, 0), 0.4); this.snow.stamp(at, at.clone().addScaledVector(e.giant.forward, -1), 3); return true; }
     if (e.type === 'hurl') { art?.roar(true); return true; }
-    if (e.type === 'ballbreak') { const on = e.hit ? p.vel.clone().multiplyScalar(0.5) : e.on ? e.way.clone().multiplyScalar(9) : e.way.clone().multiplyScalar(-3); burst(e.point, e.back ? 70 : 45, e.dropped ? 6 : 17, on, 0.45); this.chunks(e.point, on, e.dropped ? 4 : e.on ? 13 : 9, game, (e.hit ? 0.6 : 1) * ballOf(e.giant).size / 2.8); w.ring(e.point, e.back ? 12 : 8, 0.4); if (e.on) w.bloom(e.point, 8, 0.8); if (e.snow) { w.snow(e.point, 50, 4); w.spray(e.point, 3); } return true; }
+    if (e.type === 'ballbreak') { const on = e.hit ? p.vel.clone().multiplyScalar(0.5) : e.on ? e.way.clone().multiplyScalar(9) : e.way.clone().multiplyScalar(-3); burst(e.point, e.back ? 70 : 45, e.dropped ? 6 : 17, on, 0.45); this.chunks(e.point, on, e.dropped ? 4 : e.on ? 13 : 9, game, (e.hit || e.dropped ? 0.6 : 1) * ballOf(e.giant).size / 2.8); w.ring(e.point, e.back ? 12 : 8, 0.4); if (e.on) w.bloom(e.point, 8, 0.8); if (e.snow) { w.snow(e.point, 50, 4); w.spray(e.point, 3); } return true; }
     return e.type === 'frozen';
   }
   // The war drummer: his horn, his beat, whoever is protected by it, and the drum in pieces.
