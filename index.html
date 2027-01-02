@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="tutorial.css">
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="replay.css">
+<link rel="stylesheet" href="feats.css">
 <script type="module" src="https://quasarbright.github.io/sketches/shared/cohesion.js"></script>
 </head>
 <body data-screen="loading">
@@ -58,7 +59,7 @@
     <h1><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Midgard Offensive"></picture></h1>
     <p class="goal">Cut a giant’s neck to kill it.<br>Giants never stop coming.<br>Score all you can before one gets you.<span id="menuBest" hidden></span></p>
     <div id="noGpu" hidden><p>Your browser isn’t using your graphics card, so the game will be slow. Turn on graphics acceleration in the browser’s settings, then restart it.</p><button class="plain" id="noGpuOk">Got It</button></div>
-    <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial">Tutorial</button><button class="item" data-page="gallery.html">Gallery</button><button class="item" id="clipsItem" data-open="clips">Clips</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
+    <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial">Tutorial</button><button class="item" data-page="gallery.html">Gallery</button><button class="item" data-open="feats">Feats</button><button class="item" id="clipsItem" data-open="clips">Clips</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
   </section>
   <section class="screen for-pause">
     <h2 data-carve="84">Paused</h2>
@@ -74,6 +75,7 @@
   <section class="screen for-taught"><h2 id="taughtTitle" data-carve="84">You’re|Ready</h2><p id="taughtText"></p><div class="items"><button class="item go" id="taughtPlay">Play</button><button class="item" id="taughtMenu">Main Menu</button></div></section>
   <section class="screen in-controls"><div class="panel wide"><div class="head"><h2 data-carve="38">Controls</h2><p class="said" role="status"></p><button class="plain" id="resetKeys">Reset to Defaults</button></div><div class="keys"></div><div class="bursts"></div></div><button class="item back">Back</button></section>
   <section class="screen in-clips"><div class="panel wide"><div class="head"><h2 data-carve="38">Clips</h2><button class="plain" id="pasteOpen" aria-expanded="false" aria-controls="pasteBox">Paste a Clip</button></div><div class="paste" id="pasteBox" hidden><input id="pasteClip" type="text" placeholder="Paste a clip copied as text" aria-label="Paste a clip copied as text" autocomplete="off" spellcheck="false"><p id="pasteSays" role="status"></p></div><div class="clips"></div></div><button class="item back">Back</button></section>
+  <section class="screen in-feats"><div class="panel wide"><div class="head"><h2 data-carve="38">Feats</h2><p id="featsDone" role="img"></p></div><div class="far"><div id="featsBar" aria-hidden="true"></div><p id="featsCount"></p></div><div class="listed"><div class="feats" tabindex="-1" role="group" aria-label="Feats"></div><div class="slider" aria-hidden="true" hidden><i></i></div></div></div><button class="item back">Back</button></section>
   <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="item back">Back</button></section>
   <mike-footer overlay></mike-footer>
 </main>
