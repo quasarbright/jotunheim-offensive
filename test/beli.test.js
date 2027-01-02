@@ -76,7 +76,7 @@ test('He stands and walks upright, his head up, and his beard never goes into hi
 
 // Mike, 01-02: "he can also through really big ice balls, and less rarely than warriors".
 test('From farther off than his hands reach he throws ice balls twice as big as a warrior’s, and more often', () => {
-  const { g, t, p } = meet(V(0, 25, 110)), thrown = []; t.ready = () => false; assert.ok(t.balls.size >= BALL.size * 1.9 && t.balls.every[1] < BALL.every[0] / 2);
+  const { g, t, p } = meet(V(0, 25, 110)), thrown = []; t.ready = () => false; t.move = () => {}; assert.ok(t.balls.size >= BALL.size * 1.9 && t.balls.every[1] < BALL.every[0] / 2);
   for (let i = 0; i < 45 / TICK; i++) { g.hearts = 4; if (!p.stun) { p.pos.set(0, 25, 110); p.vel.set(0, 0.2, 0); } p.prevPos.copy(p.pos); g.tick(input(p)); for (const e of g.events) if (e.type === 'hurl') thrown.push(i * TICK); g.events.length = 0; } assert.ok(thrown.length >= 3, `${thrown}`);
 });
 test('Sent back, his ice ball takes one hit off the armor it’s sent at, a bare hand, or his bare neck', () => {
