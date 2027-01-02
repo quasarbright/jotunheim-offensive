@@ -14,9 +14,10 @@ function met({ at = SKY, z = 10, warrior = true, meets = 'iceball', n = 1 } = {}
 function go({ g, p, t }, s, how = () => ({}), each = () => {}) { const log = []; for (let i = 0; i < s / TICK; i++) { g.grandIn = g.hexIn = g.gazeIn = g.rideIn = 1e9; if (!p.stun && !p.dead) p.vel.set(0, 0.26, 0); g.tick(input(p, { look: dir(t.point('chest').clone().sub(p.pos)), ...how(i, log) })); log.push(...g.events.splice(0).map((e) => ({ ...e, i }))); each(i, log); } return log; }
 const times = (log, type) => log.filter((e) => e.type === type).length, slash = (g) => { let at = null; return (i) => { if (g.ballReady) at ??= i; return { slash: at !== null && i - at < 15 }; }; };
 
-test('It stays out of ordinary runs until Mike says so', () => { assert.equal(BALL.on, false); const m = met({ meets: null }); m.g.kills = 50; assert.equal(times(go(m, 20), 'scoop'), 0); });
-test('Once it is on it comes after a few kills, and it is rare', () => {
-  BALL.on = true; try { const m = met({ meets: null, n: 4 }); m.p.stunSafe = 1e9; m.g.kills = BALL.from - 1; assert.equal(times(go(m, 12), 'scoop'), 0); m.g.kills = BALL.from; const log = go(m, 60), n = times(log, 'scoop'); assert.ok(n >= 1 && n <= 2, `${n} in a minute, with four of them there`); } finally { BALL.on = false; }
+// Mike, 2027-01-02: "ice balls can go in runs".
+test('It is in ordinary runs, and can be switched off', () => { assert.equal(BALL.on, true); BALL.on = false; try { const m = met({ meets: null }); m.g.kills = 50; assert.equal(times(go(m, 20), 'scoop'), 0); } finally { BALL.on = true; } });
+test('It comes after a few kills, and it is rare', () => {
+  const m = met({ meets: null, n: 4 }); m.p.stunSafe = 1e9; m.g.kills = BALL.from - 1; assert.equal(times(go(m, 12), 'scoop'), 0); m.g.kills = BALL.from; const log = go(m, 60), n = times(log, 'scoop'); assert.ok(n >= 1 && n <= 2, `${n} in a minute, with four of them there`);
 });
 test('One ball in the whole game at a time, however many warriors there are', () => { const m = met({ n: 5 }); m.p.stunSafe = 1e9; let most = 0; const log = go(m, 25, undefined, () => { most = Math.max(most, m.all.filter(throwing).length + (m.g.ball && !throwing(m.g.ball.by) ? 1 : 0)); }); assert.ok(times(log, 'scoop') >= 3); assert.equal(most, 1); });
 test('Only a warrior throws, only while she is out of his reach and in his sight, and not from too far', () => {
@@ -63,4 +64,9 @@ test('Somebody with his own kind of ball throws that, on his own clock, and its 
 });
 test('However early the slash, the ball is seen coming and never jumps to her', () => {
   const m = met({ z: 10 }); m.t.throwBall(m.p); let last = null, most = 0; const log = go(m, 4, slash(m.g), () => { const b = m.g.ball; if (b && !b.back) { if (last) most = Math.max(most, last.distanceTo(b.pos)); last = b.pos.clone(); } }); assert.ok(has(log, 'parry')); assert.ok(most > 1 && most < 7, `${most.toFixed(1)} m in one step`);
+});
+// Mike, 2027-01-02: "we need a specific kind of shout before the throw".
+test('He shouts before every throw, once, over a second before it leaves his hands, and his mouth is open for it', () => {
+  const m = met(); let open = 0; const log = go(m, 12, undefined, () => { if (m.t.attack?.kind === 'throw') open = Math.max(open, m.t.pose.jaw); }), shouts = log.filter((e) => e.type === 'heave'), throws = log.filter((e) => e.type === 'hurl'); assert.ok(throws.length >= 2); assert.ok(shouts.length - throws.length <= 1 && shouts.length >= throws.length);
+  throws.forEach((e, n) => assert.ok((e.i - shouts[n].i) * TICK > 1, `${((e.i - shouts[n].i) * TICK).toFixed(2)} s`)); assert.ok(open > 0.5, `${open}`);
 });

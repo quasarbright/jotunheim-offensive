@@ -61,6 +61,8 @@ original, which isn't in this repo.
 | neigh.wav | Renill de cavall / Horse Neigh | Salsero_classic | https://freesound.org/s/826753/ |
 | grunt1.wav | grunt | Reitanna | https://freesound.org/s/242623/ |
 | grunt2.wav | grunt2 | Reitanna | https://freesound.org/s/242622/ |
+| shout1.wav | Shout | Video-Beb | https://freesound.org/s/740788/ |
+| shout2.wav | 06Grito de fuerza biorn | fabianacarmonas | https://freesound.org/s/491456/ |
 
 This one was recorded by the US National Park Service, so it's in the public domain:
 
