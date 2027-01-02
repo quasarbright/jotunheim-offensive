@@ -19,7 +19,7 @@ import { Stone, clank, crackChest, punched } from './stone.js';
 import { Wolf } from './wolf.js';
 import { DRUM, Drummer, reach } from './drummer.js';
 import { closestOnSegment } from './world.js';
-import { chop, chopNeck, limbOf, rehook, spot, stumpAt, swings } from './cuts.js';
+import { CHOP as CHOPS, chop, chopNeck, cutOn, limbOf, rehook, spot, stumpAt, swings } from './cuts.js';
 import { Trees } from './trees.js';
 import { answers, meetsHand, parries, inTime, beamDue, spellOpen, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
 
@@ -316,7 +316,7 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
-    if (frames >= SLASH.dull && !this.swing.hit && !this.swing.sure && !reached.length) this.handsNear();
+    if (frames >= SLASH.dull && !this.swing.hit && !this.swing.sure && !reached.length) { this.handsNear(); if (!this.swing.hit) this.limbsNear(speed); }
     if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { if (c.bone === 'hand' + t.activeHand) continue; /* a hand that's coming for her never sounds hit when it isn't cut */ const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.aloft) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else if (t.warded && !t.grand) this.clang(t, this.swing.body.at); else if (t.stone) { if (!clank(this, t, this.swing.body.at)) this.swing.body = null; } else if (t.grand) this.emit('graze', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); /* nothing, and nothing that sounds like a hit */ else if (t.warded) this.clang(t, this.swing.body.at); else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
@@ -425,6 +425,20 @@ export class Game {
       const was = t.contact; this.turned = true; /* the blades turn to it */ this.cutHand(t, k, true); this.turned = false; t.contact = was; p.aimSlice(stumpAt(t, 'hand', k) || this.spotOn(t, 'hand' + k));
     }
   }
+  // The bare arm or leg her axes meet, all of it and not only the hand or the calf, when that's what of him is nearest to her. Null when something else of him is, like his chest, or for what can't come off now.
+  // Mike: "his limbs should chop where you chop them".
+  limbMet(t, met) {
+    const p = this.player.pos; let best = null, least = Infinity; for (const c of t.capsules()) { const o = /^(upperArm|foreArm|hand|thigh|shin|foot)([LR])$/.exec(c.bone); if (o && cutOn(t, /rm$|hand/.test(o[1]) ? 'hand' : 'foot', o[2])) continue; /* already on its way off */ const q = closestOnSegment(p, c.a, c.b), d = q.distanceTo(p) - c.r; if (d < least && met(c, d)) { least = d; best = { c, q }; } }
+    const on = best && /^(upperArm|foreArm|hand|thigh|shin|foot)([LR])$/.exec(best.c.bone); if (!on) return null; const [, bone, s] = on, arm = /rm$|hand/.test(bone); if (/^(upper|thigh)/.test(bone) && best.q.distanceTo(best.c.a) < CHOPS.from[arm ? 'hand' : 'foot'] * best.c.a.distanceTo(best.c.b) - 0.3) return null; /* that's his shoulder or his hip */
+    if (arm ? t.injured[s] > 0 || t.attack?.strike && t.attack.side === s || this.player.slashGap < SLASH.evadeGap : t.perched && !t.legsOpen || t.footless[s] || t.cutLegs?.[s] || t.injured.knee > 0 || t.down) return null; return { arm, s, bone };
+  }
+  limbed(t) { return !t.dead && !t.buried && !t.aloft && !t.beast && !t.stone && !t.king && !t.rides; }
+  // A slash that gets to nothing else takes the arm or leg the steel would only ring on.
+  limbsNear(speed) {
+    for (const t of this.giants) { if (!this.limbed(t)) continue; const m = this.limbMet(t, (c, d) => d < REACH.body); if (!m || m.bone === 'hand' && t.covered && t.coverSide === m.s) continue; const was = t.contact; this.turned = true; if (m.arm) this.cutHand(t, m.s, true); else this.cutLeg(t, m.s); this.turned = false; t.contact = was; this.player.aimSlice(stumpAt(t, m.arm ? 'hand' : 'foot', m.s) || this.spotOn(t, (m.arm ? 'hand' : 'calf') + m.s)); }
+  }
+  // Whether his neck is in reach of this slash, now or on her way on: then that comes first.
+  neckDue(t) { const p = this.player, n = t.point('neckSpot', p.pos), to = p.pos.clone().addScaledVector(p.vel, SLASH.releaseTime); return this.swing.landing?.[0] === t || closestOnSegment(n, p.prevPos, to).distanceTo(n) <= REACH.neckSpot * p.reach && !t.covers(p.pos); }
   // Everything else the blades go through while they cross in front of her comes off too, hands before legs, whatever she was aiming at and however many giants it is. This never takes the swing away from what it's landing on.
   // Mike: "there are often attacks that should hit the hand but dont", "like my blade literally hit it. attacks should have less to do with aim", "attacks being purely hitbox-based".
   brush() {
@@ -437,6 +451,7 @@ export class Game {
       if (t.drum && !mine(t, 'drum') && this.bladeOn(t.point('drum').add(V(0, 1.2, 0)), t.point('drum').add(V(0, -1.2, 0)), DRUM.size) && this.take(t, 'drum')) this.breakDrum(t, true);
       if (t.perched && !t.legsOpen) continue;
       for (const k of ['L', 'R']) if (!t.footless[k] && !t.cutLegs[k] && !(t.injured.knee > 0) && !t.down && !mine(t, 'calf' + k) && !done.has(t.id + 'l' + k) && this.bladeOn(t.point('knee' + k), t.point('heel' + k), 0.55)) { done.add(t.id + 'l' + k); const was = t.contact; this.cutLeg(t, k); t.contact = was; }
+      if (this.limbed(t) && !this.neckDue(t)) { const m = this.limbMet(t, (c) => this.bladeOn(c.a, c.b, c.r)); if (m && !done.has(t.id + (m.arm ? 'h' : 'l') + m.s) && !(m.arm && m.s === cover) && !mine(t, (m.arm ? 'wrist' : 'calf') + m.s)) { done.add(t.id + (m.arm ? 'h' : 'l') + m.s); const was = t.contact; if (m.arm) this.cutHand(t, m.s, true); else this.cutLeg(t, m.s); t.contact = was; } } /* and the rest of an arm or a leg, where nothing else of him is in front of it */
     }
   }
   // Whether this slash meets the valkyrie herself and not only her horse: now, or in the moment it takes the blades to cross, the way the two of them are going.

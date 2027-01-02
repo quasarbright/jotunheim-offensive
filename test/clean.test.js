@@ -89,3 +89,9 @@ test('A big witch loses her head along the way the axes went, whichever one she 
     chopNeck(t, { pos, slice }); const { face } = a.behead(V(1, 0, 0), V(0, 0, 1), t); assert.equal(face.length, 1); const g = face[0].geometry, n = flatness(g).n; assert.ok(Math.abs(n.dot(swings(slice).ways[0])) < 0.12, `${guise} ${tilt}: ${n.dot(swings(slice).ways[0]).toFixed(2)}`);
   }
 });
+test('A slash anywhere on a bare arm or leg takes it off there, and one on his chest or back takes nothing', () => {
+  const fly = (at, off, way = V(-1, 0, 0)) => { const g = fresh(V(0, 1, 0)), t = g.addGiant(V(0, 0, 0), 0), p = g.player; t.tryBite = t.tryAttack = () => false; t.feel = t.turnTo = t.roam = () => {}; g.spawning = false; const log = []; for (let i = 0; i < 70; i++) { const spot = at(t).add(off); if (i < 50) { p.pos.copy(spot).addScaledVector(way, (i - 45) * 0.34); p.vel.copy(way).multiplyScalar(17).setY(0.26); } g.tick(input(p, { look: way.clone(), slash: i > 24 && i < 42 })); log.push(...g.events.map((e) => e.type)); g.events.length = 0; } return { t, log }; };
+  const on = (limb, u) => (t) => { const J = CHAIN[limb].map((n) => t.joints[n + 'R']); return u <= 1 ? J[0].clone().lerp(J[1], u) : J[1].clone().lerp(J[2], u - 1); };
+  for (const [limb, u] of [['hand', 0.9], ['hand', 1.1], ['hand', 1.5], ['foot', 0.6], ['foot', 0.9], ['foot', 1.5]]) for (const z of [-1.6, 1.6]) { const { t, log } = fly(on(limb, u), V(0, 0, z)), c = [t.cuts[limb + 'R'], t.cuts[limb + 'L']].filter(Boolean).sort((a, b) => Math.abs(a.u - u) - Math.abs(b.u - u))[0], name = `${limb} ${u} ${z}: ${log}`; assert.ok(c, name); assert.ok(Math.abs(c.u - u) < 0.45, `${name} at ${c.u.toFixed(2)}`); }
+  for (const z of [-2.2, 2.2]) { const { t, log } = fly((q) => q.joints.chest.clone().lerp(q.joints.pelvis, 0.8), V(0, 0, z), V(0, -0.05, z > 0 ? -1 : 1)); assert.ok(!Object.keys(t.cuts).length && log.includes('dull'), `${z}: ${log}`); }
+});
