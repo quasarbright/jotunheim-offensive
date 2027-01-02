@@ -2,7 +2,9 @@
 // Mike, 2027-01-01: "I slash at an ice tracker that turned dark blue for parry, and then it didn't actually parry."
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, input } from './help.js';
+import { V, city, fresh, input } from './help.js';
+import { SCENES } from '../src/scenes.js';
+import { Stage } from '../src/stage.js';
 import { dir } from '../src/math.js';
 import { TICK } from '../src/config.js';
 import { answers } from '../src/parry.js';
@@ -77,4 +79,9 @@ for (const [name, kind] of Object.entries(HANDS)) for (const held of [false, tru
 test('Every place in the game that tings goes by the same rule', async () => {
   const { readFileSync, readdirSync } = await import('node:fs'), at = new URL('../src/', import.meta.url), where = {}; for (const f of readdirSync(at).filter((n) => n.endsWith('.js') && !['moves.js', 'sound.js', 'scenes.js', 'gym.js'].includes(n))) for (const line of readFileSync(new URL(f, at), 'utf8').split('\n')) if (/emit\('parryready'/.test(line)) { where[f] = (where[f] || 0) + 1; assert.match(line, /answers\(|meetsHand\(/, `${f}: a twinkle that goes by something else`); }
   assert.deepEqual(where, { 'bigwitch.js': 1, 'game.js': 2, 'icicles.js': 2, 'stone.js': 1, 'valkyrie.js': 1 });
+});
+
+// One slash sends back all of a wave, so you hear and feel it once. The widest icicles used to be out of its reach, and went back with a second one.
+test('A slash on the ting of a blast is one parry, with nothing of the wave left over', () => {
+  for (const id of ['grand-sun-back', 'grand-sun-crowd']) { const st = new Stage(city, SCENES.find((x) => x.id === id)), g = st.game, emit = g.emit.bind(g); let n = 0; g.emit = (type, d = {}) => { if (type === 'parry') { n++; assert.ok(g.giants.every((t) => (t.shards || []).every((s) => s.back)), `${id}: some were left`); } emit(type, d); }; for (let i = 0; i < 280; i++) st.tick(); assert.equal(n, 1, id); }
 });
