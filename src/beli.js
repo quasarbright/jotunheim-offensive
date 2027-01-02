@@ -97,7 +97,7 @@ export class Beli extends Giant {
   reachable(player) { return !player.dead && this.joints.mouth.distanceTo(player.pos) < BELI.breath.from && this.hiddenFor < 0.5; }
   // Behind a house from him, she isn't left alone: he goes round to the nearest place he can see her from over the roofs. Picked again every second or so.
   follow(goal) {
-    if (this.hiddenFor < 0.8) this.view = null; else if (!this.view || this.t0 < 0) { this.t0 = 1.2; const at = this.after || goal, near = this.city.nodes.filter((n) => Math.hypot(n.x - at.x, n.z - at.z) < BELI.breath.from * 0.8 && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) > 5 && !this.world.blocked(V(n.x, BELI.looks, n.z), at)); const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z); this.view = near.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); }
+    if (this.hiddenFor < 0.8) this.view = null; else if (!this.view || this.t0 < 0) { this.t0 = 1.2; const at = this.after || goal, sees = (far) => this.city.nodes.filter((n) => Math.hypot(n.x - at.x, n.z - at.z) < far && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) > 5 && !this.world.blocked(V(n.x, BELI.looks, n.z), at)), close = sees(BELI.breath.from * 0.8), near = close.length ? close : sees(BELI.ball.far * 0.97); /* nowhere near enough to breathe on her: then from where he can throw */ const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z); this.view = near.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); }
     return super.follow(this.view ? this.view.pos : goal);
   }
   tryAttack(player) { if (!this.heldOff && this.ready(player)) { this.breathe(player); return true; } return super.tryAttack(player); }

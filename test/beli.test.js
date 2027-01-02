@@ -84,3 +84,6 @@ test('Sent back, his ice ball takes one hit off the armor it’s sent at, a bare
   const helm = back('helmF'); assert.ok(helm.t.helmet && !helm.t.dead); assert.equal(helm.t.worn.helmF, 1); const arm = back('foreL'); assert.ok(arm.t.armor.armL && arm.t.helmet); assert.equal(arm.t.worn.armL, 1);
   const hand = back('foreL', (t) => { t.armor.armL = false; }); assert.ok(hand.t.injured.L > 0 && !hand.t.dead); const neck = back('neckSpot', (t) => { t.helmet = false; }); assert.ok(neck.t.dead);
 });
+test('Wherever she stands, on the big wall or behind houses, he comes to where he can get at her and doesn’t stop on the way', () => {
+  for (const at of [[0, 51.03, 209], [0, 1.03, 60], [40, 16, 100]]) { const g = new Game(city, { seed: 3 }), p = g.player, spot = V(...at); g.meets = 'beli'; let went = 0; for (let i = 0; i < 40 / TICK && went < 2; i++) { g.hearts = 4; p.reset(spot.clone()); g.tick(input(p)); for (const e of g.events) if (['hurl', 'inhale'].includes(e.type) && e.giant?.king) went++; g.events.length = 0; } assert.ok(went >= 2, `${at}: ${went}`); }
+});
