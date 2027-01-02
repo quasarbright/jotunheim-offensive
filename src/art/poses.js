@@ -1,7 +1,10 @@
 // How a hurt giant holds itself: down on one knee, an arm that won't work.
 // This only moves pose targets. The rules decide when each one happens.
 import { V, clamp, clamp01, lerp } from '../math.js';
+import { cutOn } from '../cuts.js';
 
+// With his knee gone too he sinks lower, until the end of the stump is on the snow. How much lower, a bit more each moment while there's air under it.
+const sunk = (t, s) => { const c = cutOn(t, 'foot', s), a = t.local['hip' + s], b = t.local['knee' + s]; if (!c || c.u > 1.1 || !a || !b) return t.sunk = 0; const way = b.clone().sub(a).normalize(), r = t.shape?.find((q) => q.bone === 'thigh' + s)?.r || 0.8, low = lerp(a.y, b.y, Math.min(1, c.u)) - r * Math.hypot(way.x, way.z); return t.sunk = clamp((t.sunk || 0) + (low - 0.05) * 0.08, 0, 2.4); };
 const SIDES = [['L', -1], ['R', 1]];
 // A target no further from here than `reach`, so a slow arm stays slow even when it has a long way to go.
 export const eased = (from, to, reach) => { const d = to.clone().sub(from), l = d.length(); return l > reach ? from.clone().addScaledVector(d, reach / l) : to; };
@@ -13,7 +16,7 @@ export function injuryPose(giant, q, rate) {
 
   if (giant.down) { // the cut leg folds under it, the other foot is planted in front
     const cut = giant.kneeSide === 'R' ? 'R' : 'L', good = cut === 'L' ? 'R' : 'L', x = k(good);
-    q['foot' + cut].set(-x * 1.35, 0, 3.1); q['foot' + good].set(x * 1.6, 0, -2.5); q.pelvisX = -x * 0.25; rate.foot = 0.14;
+    q['foot' + cut].set(-x * 1.35, 0, 3.1); q['foot' + good].set(x * 1.6, 0, -2.5); q.pelvisX = -x * 0.25; rate.foot = 0.14; const low = sunk(giant, cut); q.pelvisY -= low; q['foot' + cut].y -= low; /* what isn't there anymore would be under the snow, so the thigh stays upright */
     if (state === 'fall' || state === 'kneel') { // one hand on the good knee, the other holding the hurt leg
       const drop = state === 'fall' ? clamp01(t / 0.75) : 1, jolt = state === 'fall' ? Math.sin(drop * Math.PI) : 0;
       q.pitch = 0.32 + jolt * 0.35; q.roll = -x * (0.1 + jolt * 0.12); q.twist = x * 0.12; q.headPitch += 0.12 * (1 - jolt); q.jaw = Math.max(q.jaw, jolt * 0.7);

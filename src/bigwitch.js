@@ -7,7 +7,8 @@
 // A hand that's cut stays off. Mike turned one big freezing star down on 12-31. Her neck kills her.
 // Kept with the giants. `perched` keeps her out of the count of those in the streets, and `grand` tells her from the laser giants. How she looks is in art/bighex.js, and what's left of the dead in art/remains.js.
 import { V, clamp01, dir, flat } from './math.js';
-import { Giant } from './giant.js';
+import { Giant, reach } from './giant.js';
+import { left } from './cuts.js';
 import { BEHIND, GIANT, GRAND, HEX, HUNT, TETHER, TICK } from './config.js';
 import { GOWNS, Witch, inGown } from './witch.js';
 import { wanted } from './graves.js';
@@ -21,10 +22,11 @@ export const LOOKS = ['glacier', 'sun', 'dead'];
 // Where a hand is, for her right side, and which way its fingers go. It's her real hand, the one you cut, so each look has its own.
 const open = { hand: V(0.66, 1.46, 0.1), way: V(1, 0.5, 0.3) };
 const PUSH = { hand: V(0.4, 1.3, -0.52), way: V(0.12, 0.25, -1) };
+export const SHOULDER = V(0.18, 1.375, 0), POLE = V(1, -0.6, 0.2); // where her arms begin, and which way her elbows point
 export const HOLD = {
-  glacier: { rest: { hand: V(0.76, 1.1, -0.16), way: V(0.8, 0.1, -0.6) }, raise: { hand: V(0.54, 1.86, -0.2), way: V(0.12, 1, -0.2) }, hurl: { hand: V(0.5, 1.36, -0.5), way: V(0, 0.1, -1) }, open },
-  sun: { rest: { hand: V(0.6, 0.92, -0.2), way: V(0.45, -0.55, -0.75) }, raise: { hand: V(0.54, 1.86, -0.2), way: V(0.12, 1, -0.2) }, open },
-  dead: { rest: { hand: V(0.56, 0.68, -0.34), way: V(0.25, -0.75, -0.65) }, raise: { hand: V(0.92, 1.74, -0.24), way: V(0.3, 1, -0.25) }, open },
+  glacier: { elbow: V(0.45, 1.24, 0.03), rest: { hand: V(0.76, 1.1, -0.16), way: V(0.8, 0.1, -0.6) }, raise: { hand: V(0.54, 1.86, -0.2), way: V(0.12, 1, -0.2) }, hurl: { hand: V(0.5, 1.36, -0.5), way: V(0, 0.1, -1) }, open },
+  sun: { elbow: V(0.42, 1.16, 0.05), rest: { hand: V(0.6, 0.92, -0.2), way: V(0.45, -0.55, -0.75) }, raise: { hand: V(0.54, 1.86, -0.2), way: V(0.12, 1, -0.2) }, open },
+  dead: { elbow: V(0.4, 1.08, -0.04), rest: { hand: V(0.56, 0.68, -0.34), way: V(0.25, -0.75, -0.65) }, raise: { hand: V(0.92, 1.74, -0.24), way: V(0.3, 1, -0.25) }, open },
 };
 // What each look does. `hands`: the hands her magic comes out of, the first one she still has. `throws`: ice trackers. `shoots`: icicles. `raises`: the dead. `haunts`: she only comes once there's somebody to raise, and then she stays.
 export const MAGIC = { glacier: { hands: ['L', 'R'], throws: true }, sun: { hands: [], shoots: true }, dead: { hands: ['L', 'R'], raises: true, haunts: true } };
@@ -39,10 +41,10 @@ export class BigWitch extends Giant {
   shift() {
     this.cos = Math.cos(this.yaw); this.sin = Math.sin(this.yaw); const at = (x, y, z = 0) => this.out(V(x * S, y * S, z * S)), J = this.joints;
     for (const k in J) J[k] = /^(eyes|mouth|jaw|face)/.test(k) ? at(0, 1.65, -0.1) : /^head/.test(k) ? at(0, 1.85) : k === 'neckSpot' ? at(0, NECK.y, 0.06) : /^neck/.test(k) ? at(0, NECK.y) : /^(knee|calf|heel|toe|ankle)/.test(k) ? at(/L$/.test(k) ? -0.1 : 0.1, 0.24) : /^pelvis/.test(k) ? at(0, 0.94) : at(0, 1.25);
-    for (const [s, k] of SIDES) { const h = this.hands[s], a = at(h.at.x, h.at.y, h.at.z); J['shoulder' + s] = at(k * 0.17, 1.375); J['wrist' + s] = a; J['fingers' + s] = this.injured[s] > 0 ? a.clone() : at(...h.at.clone().addScaledVector(h.way, 0.26 / h.way.length()).toArray()); }
+    for (const [s, k] of SIDES) { const h = this.hands[s], a = at(h.at.x, h.at.y, h.at.z); J['shoulder' + s] = at(k * SHOULDER.x, SHOULDER.y); J['wrist' + s] = a; { const { elbow, rest } = HOLD[this.guise], e = reach(V(k * SHOULDER.x, SHOULDER.y, 0), h.at, SHOULDER.distanceTo(elbow), elbow.distanceTo(rest.hand), POLE.clone().setX(k * POLE.x)).mid; J['elbow' + s] = at(e.x, e.y, e.z); } /* as her arms are drawn, so a cut goes through them there */ J['fingers' + s] = this.injured[s] > 0 ? a.clone() : at(...h.at.clone().addScaledVector(h.way, 0.26 / h.way.length()).toArray()); }
     this.shape = [{ bone: 'pelvis', a: at(0, -0.6, 0.06), b: at(0, 0.3), r: 0.4 * S }, { bone: 'hips', a: at(0, 0.3), b: at(0, 0.62), r: 0.26 * S }, { bone: 'chest', a: at(0, 0.94), b: at(0, 1.3), r: 0.13 * S }, { bone: 'head', a: at(0, 1.62), b: at(0, 1.76), r: 0.1 * S }, ...SIDES.map(([s]) => ({ bone: 'foreArm' + s, a: J['shoulder' + s].clone().lerp(J['wrist' + s], 0.55), b: J['wrist' + s].clone(), r: 0.045 * S }))];
   }
-  capsules() { return this.dead || this.buried ? [] : this.shape; }
+  capsules() { return this.dead || this.buried ? [] : this.severed.L || this.severed.R ? left(this, this.shape) : this.shape; }
   skirted(a, b, wide = 0) { return inGown(this, GOWNS[this.guise], S, a, b, wide); }
   decks() { return []; }
   covers() { return false; }

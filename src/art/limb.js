@@ -3,8 +3,8 @@
 import { THREE, V, clamp01, dir } from '../math.js';
 import { GLASS } from './finish.js';
 
-// `at`: how far down the forearm or shin a cut goes when nobody says where. A blade goes through wherever it meets the limb, within `on`, leaning at most `lean`. `tilt`: how far it may lean from straight across. `far`: how far past the cut there's still hand or foot, in the giant's rest pose. `back`: seconds the end takes to grow out again before the new hand or foot buds.
-export const LIMB = { at: { hand: 0.74, foot: 0.76 }, far: { hand: 2.7, foot: 2.3 }, tilt: 0.52, lean: 0.8, on: { hand: [0.34, 0.88], foot: [0.36, 0.84] }, back: 0.35, slide: 0.1, burst: 0.62, melt: 1.5 };
+// Where a cut goes along the limb is up to the rules (../cuts.js). It leans at most `lean`. `tilt`: how far it may lean from straight across when nobody says how the blade went. `back`: seconds the end takes to grow out again before the new hand or foot buds.
+export const LIMB = { tilt: 0.52, lean: 0.8, back: 0.35, slide: 0.1, burst: 0.62, melt: 1.5 };
 export const KEYS = ['handL', 'handR', 'footL', 'footR'];
 const C = (h) => new THREE.Color(h), EDGE = C(0xf4fbff), RIM = GLASS ? C(0x86c6e0) : C(0x8fcbe2), HEART = C(0xeafaff).multiplyScalar(1.25);
 
@@ -72,20 +72,34 @@ export function halves(mesh, n, w, piece = null, now = standing(mesh, n, w)) {
   const fit = (a, k) => (Array.isArray(a) ? new Float32Array(a) : a.slice(0, k)), solid = ({ pos, col, k }) => { if (!k) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(fit(pos, k), 3)); g.setAttribute('color', new THREE.BufferAttribute(fit(col, k), 3)); if (!mesh.material.flatShading) g.computeVertexNormals(); return g; };
   return Object.assign(sides.map(solid), { ends: Object.fromEntries(Object.entries(ends).map(([k, s]) => [k, solid(s)])) });
 }
-// Everything of `mesh` past the plane that hangs on the bones `mine(index)` says, as it stands right now in the world, with the face it was cut along; and the same face at rest, round `c`, for what's left.
-export function sever(mesh, mine, { c, n }, turn) { // `turn`: the arm's own bone, from rest to the world, so the face stays flat
-  mesh.skeleton.update(); const g = mesh.geometry, P = g.attributes.position, K = g.attributes.color, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = [], col = [], cut = [], v = V();
-  const main = (i) => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const x = sw.getComponent(i, k); if (x > w) { w = x; b = si.getComponent(i, k); } } return b; };
+// Which arm or leg every corner of a giant's body belongs to, once for each model: 1 to 4 as in KEYS, 0 for the rest of him. look.js leaves out what's past a cut by it, and `sever` takes the same triangles. A triangle that's partly his trunk counts as that.
+export function limbs(geometry, names) {
+  if (geometry.attributes.limb) return; const of = names.map((n) => 1 + KEYS.indexOf((/^(upperArm|foreArm|hand|digit)[LR]/.test(n) ? 'hand' : /^(thigh|shin|foot)[LR]/.test(n) ? 'foot' : 'x') + (/^(?:upperArm|foreArm|hand|digit|thigh|shin|foot)([LR])/.exec(n)?.[1] || ''))), I = geometry.attributes.skinIndex, W = geometry.attributes.skinWeight, out = new Float32Array(I.count);
+  const main = (i) => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const x = W.getComponent(i, k); if (x > w) { w = x; b = I.getComponent(i, k); } } return of[b]; }; for (let i = 0; i < I.count; i += 3) { const a = main(i); if (a && a === main(i + 1) && a === main(i + 2)) out.fill(a, i, i + 3); }
+  geometry.setAttribute('limb', new THREE.BufferAttribute(out, 1)); const ends = names.map((n) => (/^(hand|digit|foot)[LR]/.test(n) ? of[names.indexOf(n)] : 0)), tips = geometry.userData.tips = [[], [], [], [], []], seen = new Set(), P = geometry.attributes.position;
+  for (let i = 0; i < I.count; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const x = W.getComponent(i, k); if (x > w) { w = x; b = I.getComponent(i, k); } } if (!ends[b] || !out[i]) continue; const p = V().fromBufferAttribute(P, i), k = p.toArray().map((x) => x.toFixed(2)).join(); if (!seen.has(k)) { seen.add(k); tips[ends[b]].push(p); } }
+}
+// A cut near a hand or a foot is straightened until all of that is past it: toes never stay behind on the stump.
+export function past(geometry, id, { c, n }, axis) { const d = V(); for (let k = 0; k < 10 && geometry.userData.tips[id].some((p) => d.copy(p).sub(c).dot(n) < 0); k++) n.lerp(axis, 0.25).normalize(); }
+// The flat face on what's left of a limb, tied to his bones just as the skin round it is, so it still fits when the cut is at a knee or an elbow and that bends.
+function bound(geometry, rim, c, heart) {
+  const all = rim.map((q) => q.tie), mid = new Map(); for (const t of all) for (const [b, w] of t) mid.set(b, (mid.get(b) || 0) + w / all.length); const ties = (t) => { const top = [...t].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((s, [, w]) => s + w, 0); return top.map(([b, w]) => [b, w / sum]); }, near = rim.map((q) => ties(q.tie)), core = ties(mid);
+  const P = geometry.attributes.position, si = new Uint16Array(P.count * 4), sw = new Float32Array(P.count * 4), v = V(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); let t = core; if (v.distanceToSquared(heart) > 1e-8) { let d = Infinity; rim.forEach((q, k) => { const e = v.distanceToSquared(q.rest); if (e < d) { d = e; t = near[k]; } }); } t.forEach(([b, w], k) => { si[i * 4 + k] = b; sw[i * 4 + k] = w; }); }
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geometry.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); return geometry;
+}
+// Everything of limb `id` (limbs) past the plane, as it stands right now in the world, with the face it was cut along; and that face at rest, for what's left. `piece` false: only the last, for a cut nobody saw being made.
+export function sever(mesh, id, { c, n }, piece = true) {
+  mesh.skeleton.update(); const g = mesh.geometry, P = g.attributes.position, stem = g.attributes.stem || P, /* where each corner counts as being: a spike on an arm goes or stays whole, by where it grows from */ K = g.attributes.color, L = g.attributes.limb.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = [], col = [], cut = [], v = V(), d = n.dot(c);
+  const tie = (i, k, m) => { for (let q = 0; q < 4; q++) { const w = sw.getComponent(i, q) * k; if (w > 0) { const b = si.getComponent(i, q); m.set(b, (m.get(b) || 0) + w); } } return m; };
   for (let i = 0; i < P.count; i += 3) {
-    let k = 0; for (let j = i; j < i + 3; j++) if (mine(main(j))) k++; if (k < 3) continue; const h = [0, 1, 2].map((j) => v.fromBufferAttribute(P, i + j).sub(c).dot(n)); if (h.every((x) => x <= 0)) continue;
-    const p = [0, 1, 2].map((j) => { const rest = V().fromBufferAttribute(P, i + j), at = rest.clone(); mesh.applyBoneTransform(i + j, at); return { rest, at: at.applyMatrix4(mesh.matrixWorld), h: h[j] }; }), out = [], color = [K.getX(i), K.getY(i), K.getZ(i)];
-    for (let j = 0; j < 3; j++) { const a = p[j], b = p[(j + 1) % 3]; if (a.h > 0) out.push(a.at); if (a.h > 0 !== b.h > 0) { const t = a.h / (a.h - b.h), rest = a.rest.clone().lerp(b.rest, t), at = rest.clone().applyMatrix4(turn); out.push(at); cut.push({ at, rest }); } }
-    for (let j = 1; j + 1 < out.length; j++) for (const q of [out[0], out[j], out[j + 1]]) { pos.push(q.x, q.y, q.z); col.push(...color); }
+    if (L[i] !== id) continue; const h = [0, 1, 2].map((j) => v.fromBufferAttribute(stem, i + j).dot(n) - d); if (h.every((x) => x <= 0) || !piece && h.every((x) => x > 0)) continue;
+    const p = [0, 1, 2].map((j) => { const rest = V().fromBufferAttribute(P, i + j), at = rest.clone(); if (piece) mesh.applyBoneTransform(i + j, at).applyMatrix4(mesh.matrixWorld); return { i: i + j, rest, at, h: h[j] }; }), out = [], color = [K.getX(i), K.getY(i), K.getZ(i)];
+    for (let j = 0; j < 3; j++) { const a = p[j], b = p[(j + 1) % 3]; if (a.h > 0) out.push(a.at); if (a.h > 0 !== b.h > 0) { const t = a.h / (a.h - b.h), at = a.at.clone().lerp(b.at, t); out.push(at); cut.push({ at, rest: a.rest.clone().lerp(b.rest, t), tie: tie(b.i, t, tie(a.i, 1 - t, new Map())) }); } }
+    if (piece) for (let j = 1; j + 1 < out.length; j++) for (const q of [out[0], out[j], out[j + 1]]) { pos.push(q.x, q.y, q.z); col.push(...color); }
   }
-  if (pos.length < 9 || cut.length < 6) return null;
-  const o = outline(cut, n); if (!o) return null; const { rim, center, middle } = o;
+  if (cut.length < 6) return null; const o = outline(cut, n); if (!o) return null; const { rim, center, middle } = o, stub = bound(face(rim.map((q) => q.rest), middle), rim, c, middle); if (!piece) return { stub }; if (pos.length < 9) return null;
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geometry.computeVertexNormals(); geometry.computeBoundingSphere();
-  return { geometry, face: face(rim.map((q) => q.at), center), stub: face(rim.map((q) => q.rest.clone().sub(c)), middle.sub(c)), at: center, wide: Math.max(...rim.map((q) => q.r)) };
+  return { geometry, face: face(rim.map((q) => q.at), center), stub, at: center };
 }
 // How far the cut end has grown out again, 0 to 1, `left` seconds before the new one buds.
 export const regrown = (left) => clamp01(1 - left / LIMB.back);
