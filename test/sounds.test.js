@@ -35,3 +35,21 @@ test('Sound that dies in a run comes back by itself, and a pause is left alone',
   s.ear = { fftSize: 8, getFloatTimeDomainData: (d) => d.fill(NaN) }; go(1, 1); assert.equal(made, 2, 'a broken number never heals, so it is made anew at once'); s.ear = null;
   did.length = 0; s.paused = true; go(20, 0); assert.deepEqual(did, []); assert.equal(made, 2);
 });
+
+// Mike, 2027-01-02: "i feel like we don't have directional stereo sound working right".
+test('A sound in the world stays where it is as she turns and as its giant walks, and it’s clear which side it’s on', async () => {
+  const { Sound, HEARD } = await import('../src/sound.js'), { V } = await import('../src/math.js'), param = () => ({ value: 0, setTargetAtTime(v) { this.value = v; } }), node = () => ({ gain: param(), pan: param(), frequency: param(), connect(to) { this.to = to; return to; } });
+  const s = new Sound(), her = { pos: V(), input: { look: V(0, 0, -1) } }, giant = { pos: V(20, 0, 0) }, line = node(); s.ctx = { currentTime: 1, createGain: node, createStereoPanner: node, createBiquadFilter: node }; s.line = () => line; const side = (g) => g.spot.pan.pan.value, look = (x, z) => { her.input.look = V(x, 0, z); s.follow(her); };
+  s.of = giant; const g = s.place(V(20, 10, 0), her), ting = s.spot(V(-20, 0, 0), her); assert.ok(side(g) > 0.7, 'on her right'); assert.ok(side(ting) < -0.7);
+  look(0, 1); assert.ok(side(g) < -0.7, 'she turns round, and it’s on her left'); look(1, 0); assert.ok(Math.abs(side(g)) < 0.01, 'in front'); assert.ok(Math.abs(g.spot.top.gain.value) < 0.3); look(-1, 0); assert.ok(Math.abs(side(g)) < 0.01); assert.ok(Math.abs(g.spot.top.gain.value - HEARD.dull) < 1, 'behind her, a little duller'); assert.equal(ting.spot.top, null, 'a warning is as clear from behind');
+  look(0, -1); giant.pos.x = -40; s.follow(her); assert.ok(side(g) < -0.7, 'he walked past her'); assert.ok(g.spot.near.gain.value < 1); s.ctx.currentTime += HEARD.lasts; s.follow(her); assert.equal(s.spots.length, 0, 'over, and let go of');
+});
+// Everything that happens out there is heard from there, whichever line it's written on.
+test('A giant’s step, his jaw, a hook biting, a warning ting and what she sends back all come from their own side', async () => {
+  const { Sound } = await import('../src/sound.js'), { V } = await import('../src/math.js'), her = { pos: V(), speed: 0 }, at = V(12, 0, 0), giant = { pos: at, point: () => at };
+  for (const [type, more] of [['step'], ['gape'], ['attack', { kind: 'bite' }], ['drop', { k: 1 }], ['attach'], ['alerted'], ['parryready'], ['burrow', { dig: 1 }], ['grip'], ['pop'], ['pulverized'], ['kill', { rank: 'iced', sent: true }], ['sever']]) {
+    const s = new Sound(), lines = {}; let middle = 0, aside = 0; s.ctx = { currentTime: 100, createGain: () => ({ gain: {}, connect(to) { this.to = to; } }) }; s.voices = []; s.cable = [null, null]; s.line = (n) => (lines[n] ||= { n }); s.place = (p) => { assert.equal(p.x, 12, type); return { aside: true }; }; s.dip = () => {}; const end = (n) => { while (n.to) n = n.to; return n; };
+    for (const k of ['clip', 'puff', 'tone']) s[k] = ({ into = s.out } = {}, o) => { into = o?.into || (k === 'clip' ? s.out : into); if (end(into).aside) aside++; else if (end(into).n !== 'room') middle++; }; s.growl = () => {};
+    s.play({ type, giant, point: at, ...more }, her); assert.ok(aside, type); if (type !== 'sever') assert.equal(middle, 0, `${type}: part of it is in the middle`);
+  }
+});

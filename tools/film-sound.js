@@ -26,7 +26,7 @@ export const film = {
   // Call once, before the game plays. The page itself goes silent.
   start() {
     Sound.prototype.play = function (e, p) { if (now) now.plays.push({ e: copy(e), t: e.giant && giant(e.giant), p: you(p) }); };
-    Sound.prototype.update = function (p, dead) { if (now) { now.p = you(p); now.dead = dead; } };
+    Sound.prototype.update = function (p, dead) { if (now) { now.p = you(p); now.dead = dead; now.at = [...shells].map(([t, shell]) => [shell, t.pos.clone()]); } };
   },
   // Around each filmed frame. `slow` is how many times slower than the game it plays.
   open(slow) { now = { plays: [], slow }; }, close() { frames.push(now); now = null; },
@@ -36,7 +36,7 @@ export const film = {
   async wav(volume = 0.7) {
     const seconds = frames.length / FPS, c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE), real = window.AudioContext, s = new Slowed(volume);
     window.AudioContext = function () { return c; }; try { s.start(); } finally { window.AudioContext = real; } await s.ready; if (!s.clips.snap) console.log('ERR the recordings in audio/ did not load, so only the made sounds are in the clip');
-    const step = (f) => { s.slow = f.slow; for (const x of f.plays) { if (x.t) x.e.giant = Object.assign(x.t.shell, x.t.was); const before = s.made; play.call(s, x.e, x.p); x.heard = s.made > before; } if (f.p) update.call(s, f.p, f.dead); };
+    const step = (f) => { s.slow = f.slow; for (const x of f.plays) { if (x.t) x.e.giant = Object.assign(x.t.shell, x.t.was); const before = s.made; play.call(s, x.e, x.p); x.heard = s.made > before; } if (f.at) for (const [shell, pos] of f.at) shell.pos = pos; if (f.p) update.call(s, f.p, f.dead); };
     step(frames[0]); for (let i = 1; i < frames.length; i++) c.suspend(i / FPS).then(() => { try { step(frames[i]); } catch (err) { console.log('ERR', err.stack); } c.resume(); });
     const out = await c.startRendering(), l = out.getChannelData(0), r = out.getChannelData(1), n = l.length, fade = Math.min(n, RATE * 0.15); let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
     const k = peak > 0.7 ? 0.7 / peak : 1, v = new DataView(new ArrayBuffer(44 + n * 4)), word = (at, w) => [...w].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
