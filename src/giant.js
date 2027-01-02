@@ -12,6 +12,7 @@ import { DOWN, RISE, TURNS, again, between, caught, needs, plan } from './art/fa
 import { rig, arm, place, move, eager } from './arms.js';
 import { WIDE } from './kinds.js';
 import { NEW } from './art/look.js';
+import { left } from './cuts.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -124,7 +125,7 @@ export class Giant {
     this.warrior = warrior; this.helmet = false; /* nobody wears one now. Mike, 2027-01-01: "getting rid of helmet entirely". Beli's kind still can */ this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(kind, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.felt = 0; this.heals = false; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.cuts = {}; /* where each limb that's off was cut (cuts.js) */ this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.felt = 0; this.heals = false; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.pitch = 0.88 + 0.22 * (this.sway * 7.31 % 1); this.voiceIn = GIANT.groan[1] * (0.2 + 0.8 * (this.sway * 3.77 % 1)); this.roarIn = 0; this.angry = false; // each has a voice of its own
     if (this.build.out) { const p = this.pose, q = restPose(this.build); q.pitch = 0.05; this.slouch(q, 0, 0); for (const n in q) if (q[n].isVector3) p[n].copy(q[n]); else if (typeof q[n] === 'number') p[n] = q[n]; this.local = this.prevLocal = solvePose(p); } // it's already standing at ease when it turns up
@@ -147,12 +148,12 @@ export class Giant {
   get jaws() { return GIANT.biteWindup; }
   out(v) { const k = this.size; return V((v.x * this.cos + v.z * this.sin) * k + this.pos.x, v.y * k + this.pos.y, (-v.x * this.sin + v.z * this.cos) * k + this.pos.z); }
   in(p) { const k = this.size, x = (p.x - this.pos.x) / k, z = (p.z - this.pos.z) / k; return V(x * this.cos - z * this.sin, (p.y - this.pos.y) / k, x * this.sin + z * this.cos); }
-  capsules() { return this.shape; }
+  capsules() { return this.severed.L || this.severed.R || this.footless.L || this.footless.R ? left(this, this.shape) : this.shape; }
   // What's flat enough on him to stand on, and his head as big as it looks: boxes on his bones. Down on the ground his legs and arms count too. Mike: "the helmet is kind of intangible. ... on any surface of a giant that is like the right level to be a floor, you should be able to stand on it".
   decks() {
     if (this.decked === this.t && this.boxes) return this.boxes; this.decked = this.t; const D = DECKS, out = [], add = (bone, min, max) => out.push(obb(this.boneFrame(bone), min, max, { giant: this, bone }));
     const H = this.perched ? D.stare : D.head; add('head', V(-H.x, H.from, -H.z), V(H.x, this.helmet ? H.helmet[(this.kind || 0) % 3] : H.top, H.z)); for (const k of [-1, 1]) add('chest', V(k > 0 ? D.shoulder.in : -D.shoulder.out, 1, -D.shoulder.z), V(k > 0 ? D.shoulder.out : -D.shoulder.in, D.shoulder.top, D.shoulder.z)); add('chest', V(-D.trunk.x, 0, -D.trunk.z), V(D.trunk.x, D.trunk.top, D.trunk.z));
-    if (this.downAs) for (const s of ['L', 'R']) for (const [bone, r] of D.limbs) { const c = this.shape.find((q) => q.bone === bone + s); add(bone + s, V(-r, 0, -r), V(r, c.a.distanceTo(c.b), r)); }
+    if (this.downAs) for (const s of ['L', 'R']) for (const [bone, r] of D.limbs) { const c = this.capsules().find((q) => q.bone === bone + s); if (c.r > 0.1) add(bone + s, V(-r, 0, -r), V(r, c.a.distanceTo(c.b), r)); }
     return (this.boxes = out);
   }
   // A copy, so nobody can move the giant's own joint. The neck can be cut all the way round, so with `from` you get the spot on it that faces there.

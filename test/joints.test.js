@@ -18,7 +18,7 @@ const bent = (s) => {
       if (t.aloft || t.grand || !t.local?.kneeL || t.dead) continue; if (!arts.has(t)) arts.set(t, t.perched ? new StarerArt(new THREE.Scene(), t.id) : new GiantArt(new THREE.Scene(), t.kind ?? t.id, t.warrior));
       const a = arts.get(t); a.update(t, 1, 0.02); if (f % 3) continue; const turn = (b) => new THREE.Quaternion().setFromRotationMatrix(a.body.bones[b].matrix), palms = {};
       for (const q of ['L', 'R']) if (!(t.injured[q] > 0)) palms[q] = a.bind['palm' + q].out.clone().negate().applyQuaternion(turn('hand' + q));
-      for (const [n, v, by] of over(measure(t.local, palms, { pelvis: turn('pelvis'), chest: turn('chest'), head: turn('head') }))) if (by > 3 && !FREE[s.id]?.test(n)) { const o = out.get(n) || { n: 0, v }; o.n++; if (Math.abs(v) > Math.abs(o.v)) o.v = v; o.at ??= (f * 0.02).toFixed(2); out.set(n, o); }
+      for (const [n, v, by] of over(measure(t.local, palms, { pelvis: turn('pelvis'), chest: turn('chest'), head: turn('head') }))) if (by > 3 && !FREE[s.id]?.test(n) && !(/^foot/.test(n) && t.footless[n.at(-1)]) /* it's off, and not drawn */) { const o = out.get(n) || { n: 0, v }; o.n++; if (Math.abs(v) > Math.abs(o.v)) o.v = v; o.at ??= (f * 0.02).toFixed(2); out.set(n, o); }
     }
   }
   return [...out].map(([n, o]) => `${n} at ${o.v.toFixed(0)} degrees from ${o.at} s, ${o.n} times`);
