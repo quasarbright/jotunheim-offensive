@@ -463,7 +463,7 @@ export class Player {
   // Runes come back by themselves, slowly, but not while she holds a slash. Every cut and every kill gives one.
   earnRunes(n = BURST.cut) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
   fillTank() {
-    if (!this.heldSlash) this.tank = Math.min(BURST.tank, this.tank + BURST.back * this.dt);
+    if (!this.heldSlash && !this.cast) this.tank = Math.min(BURST.tank, this.tank + BURST.back * this.dt);
   }
 
   // --- slash: hold to ready, release to cut ---------------------------------------------------

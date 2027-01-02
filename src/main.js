@@ -10,6 +10,7 @@ import { View } from './render.js';
 import { ChaseCamera } from './camera.js';
 import { Input, controls } from './input.js';
 import { keyName, onKeys, TRYING } from './keys.js';
+import { callOff } from './powers.js';
 import { Touch } from './touch.js';
 import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
@@ -151,7 +152,7 @@ const LINGER = 3; // seconds you stay on the scene after you die, before the run
 let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
 function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
-function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); clips.tick(about, true, true); $('clip1').hidden = film.steps < STEPS; input.clear(); input.loose = false; game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
+function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); clips.tick(about, true, true); $('clip1').hidden = film.steps < STEPS; input.clear(); input.loose = false; game.player.primed = false; if (game.player.cast) callOff(game); sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 // The best single kill, the fastest one and the most in a row ever, kept the moment they happen. The very first of each is only kept, nothing says it's a record.
 function record(e) {

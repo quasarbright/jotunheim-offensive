@@ -16,8 +16,8 @@ function sword() {
   const tongue = new THREE.ConeGeometry(0.13, 0.75, 4).translate(0, 0.3, 0), tongues = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(tongue, bright(FLAME[i % 3], { transparent: true, opacity: 0.85, depthWrite: false })); m.userData.u = (i + 0.5) / 16; m.userData.side = i % 2 ? 1 : -1; g.add(m); return m; }); return Object.assign(g, { tongues });
 }
 function spear() {
-  const g = new THREE.Group(), gold = bright(0xffd777), pale = bright(0xfff6d8), wood = new THREE.MeshLambertMaterial({ color: 0x8a5c34 }); g.add(new THREE.Mesh(rod(0.035, 2.3, -1.15), wood), new THREE.Mesh(blade(0.62, 0.24, 0.05, 1.05), pale));
-  for (const z of [0.98, 0.2, -0.2, -1.1]) g.add(new THREE.Mesh(rod(0.055, 0.09, z), gold)); return g;
+  const g = new THREE.Group(), gold = bright(0xffd777), pale = bright(0xfff6d8), wood = new THREE.MeshLambertMaterial({ color: 0x8a5c34 }); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.035, 2.3, 6).rotateX(Math.PI / 2), wood), new THREE.Mesh(blade(0.62, 0.24, 0.05, 1.05), pale));
+  for (const [z, r] of [[0.98, 0.055], [0.2, 0.045], [-0.2, 0.04], [-1.1, 0.024]]) g.add(new THREE.Mesh(rod(r, 0.09, z), gold)); /* thin at the back, which is right in front of the camera while she holds it */ return g;
 }
 const along = (way) => { return new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), dir(way.clone())); };
 
@@ -34,7 +34,7 @@ export class PowersArt {
   // After her and both of her axes are in their places (`art`: art/player.js).
   update(game, art, alpha, dt, carry, few = 1) {
     const p = game.player, f = p.fire, c = p.cast, rnd = (k) => (Math.random() - 0.5) * k; this.t += dt; this.k = f ? Math.min(1, this.k + dt / 0.12) : 0;
-    const left = art.blades[0], right = art.blades[1]; left.visible = !f && !c; if (f) { right.visible = false; art.fan.visible = false; }
+    const left = art.blades[0], right = art.blades[1]; left.visible = !f && !c && !(art.threw > 0.12); /* empty till her throw is through */ if (f) { right.visible = false; art.fan.visible = false; }
     this.sword.visible = !!f && this.k > 0; let tip = null; if (f && art.grip) { // it catches fire from the hilt up as she draws it
       const at = art.grip, g = this.sword; g.position.copy(at.at); g.quaternion.copy(at.turn); const grown = smooth(this.k); g.scale.set(1, 1, lerp(0.25, 1, grown)); tip = V(0, 0, -LONG - 0.3).applyQuaternion(g.quaternion).add(g.position);
       for (const m of g.tongues) { const { u, side } = m.userData, beat = Math.sin(this.t * 34 + u * 40) * 0.5 + 0.5; m.position.set(0, side * 0.15, -0.4 - u * LONG * 0.92); m.rotation.set(0.95, 0, side > 0 ? 0 : Math.PI); m.scale.setScalar(0.5 + 0.75 * beat); }
@@ -49,7 +49,7 @@ export class PowersArt {
       this.curtain.forEach((r, i) => { const top = (0.9 + 1.5 * Math.random()) * r.high; for (const q of r.points) q.a.y += step * 2.5; r.update(step, on ? at([0.87, 0.85, 0.83][i]).add(V(0, top, 0)) : null, on ? at([0.8, 0.78, 0.76][i]).add(V(0, -0.5 * r.high, 0)) : V(), go); }); }
     if (on && dt) for (let i = 0; i < 4 * few; i++) this.puffs.add(mid.clone().addScaledVector(way, F * (0.5 + Math.random() * 0.5)).add(V(rnd(0.8), rnd(0.8), rnd(0.8))), way.clone().multiplyScalar(5).add(V(rnd(4), 2.5 + Math.random() * 3, rnd(4))).addScaledVector(p.vel, 0.6), { size: 0.07, grow: 0.06, life: 0.3 + Math.random() * 0.3, color: FLAME[Math.floor(Math.random() * 4)], alpha: 0.9, drag: 2, puff: true });
     // The spear: in her hand, in the air, or in a wall.
-    const s = game.spear, held = c && art.spearAt; this.spear.visible = !!(s || held); if (held) { this.spear.position.copy(held.at); this.spear.quaternion.copy(along(held.way)); this.spear.scale.setScalar(lerp(0.3, 1, smooth(c.t / 0.08))); }
+    const s = game.spear, held = c && art.spearAt; this.spear.visible = !!(s || held); if (held) { this.spear.position.copy(held.at).addScaledVector(held.way, -0.36); /* she holds it well forward, most of it behind her */ this.spear.quaternion.copy(along(held.way)); this.spear.scale.setScalar(lerp(0.3, 1, smooth(c.t / 0.08))); }
     if (s) { const at = s.was.clone().lerp(s.pos, alpha); this.spear.position.copy(at); this.spear.quaternion.copy(along(s.way)); this.spear.scale.setScalar(lerp(1.2, 3.4, clamp01(s.age / 0.2))); this.spear.rotateZ(this.t * 9); this.trace = { from: this.trace?.of === s ? this.trace.from : art.spearAt?.at.clone() || s.from.clone(), to: at, left: 1, of: s }; }
     if (s) { if (this.of !== s) { this.of = s; this.rung = 0; } const gone = this.spear.position.distanceTo(s.from); while (this.rung < 6 && gone > 5 + this.rung * (11 + this.rung * 3)) { const m = this.rings[this.next = (this.next + 1) % this.rings.length]; m.userData.left = 1; m.userData.big = 0.5 + 0.28 * this.rung; m.position.copy(s.from).addScaledVector(dir(this.spear.position.clone().sub(s.from)), 5 + this.rung * (11 + this.rung * 3)); m.quaternion.copy(this.spear.quaternion); this.rung++; } }
     for (const m of this.rings) { const u = m.userData; u.left = Math.max(0, u.left - dt / 0.45); m.visible = u.left > 0; m.scale.setScalar(u.big * (1 + 1.6 * (1 - u.left)) || 1); m.material.opacity = 0.85 * u.left; }

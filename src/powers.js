@@ -9,24 +9,26 @@ import { eyeOf, spots, struck } from './parry.js';
 
 // `early`: pressed this long (s) before she can, it still counts.
 // fire: `long`: how far from her it reaches (m), `thick`: how far off the plane of the swing, `burns`: for how much of the slash (s).
-// spear: `winds`: from the key to the throw (s), `speed` (m/s), `far` (m), `off`: how far from the crosshair (degrees) it still finds somebody, `stays`: how long it stands in a wall (s).
-export const POWERS = { early: 0.35, fire: { cost: 3, long: 9, thick: 3.5, burns: 0.2 }, spear: { cost: 4, winds: 0.2, speed: 190, far: 260, off: 4, stays: 3 } };
+// spear: `winds`: how long she takes to draw it back (s), and then she holds it till the key is let go, `speed` (m/s), `far` (m), `off`: how far from the crosshair (degrees) it still finds somebody, `stays`: how long it stands in a wall (s).
+export const POWERS = { early: 0.35, fire: { cost: 3, long: 9, thick: 3.5, burns: 0.2 }, spear: { cost: 4, winds: 0.3, speed: 190, far: 260, off: 4, stays: 3 } };
 const costOf = (kind) => POWERS[kind].cost * BURST.cost;
 const held = (p) => p.dead || p.grabbed || p.stun || p.frozen || p.evade || p.chop; // she can't do a thing right now
 
 // Before she moves: what she asked for. Returns the keys as the rest of her should see them.
 export function askPowers(game, input) {
   const p = game.player; if (!game.powers) return input;
+  if (p.cast && input.spearHeld && (input.fire || (input.slash || input.slashTap) && !p.waitSlash)) callOff(game); // something else while she holds it: she puts it away and has her runes back
   for (const kind of ['fire', 'spear']) if (input[kind]) { if (p.tank < costOf(kind) - 0.01) game.emit('noburst', { need: POWERS[kind].cost }); else p.asked = { kind, at: game.time }; }
   if (p.asked && (p.fire || p.cast)) p.asked.at = game.time; // one she asks for during another comes right after it
   if (held(p)) { callOff(game); p.asked = null; return input; }
-  const a = p.asked; if (a && game.time - a.at > POWERS.early) p.asked = null; else if (a && !p.fire && !p.cast && !p.attacking && (a.kind === 'spear' || p.canSlash)) { p.asked = null; if (p.tank >= costOf(a.kind) - 0.01) { p.tank -= costOf(a.kind); if (a.kind === 'fire') draw(game); else { p.cast = { t: 0 }; game.emit('spearup'); } } else game.emit('noburst', { need: POWERS[a.kind].cost }); }
+  const a = p.asked; if (a && game.time - a.at > POWERS.early) p.asked = null; else if (a && !p.fire && !p.cast && !p.attacking && (a.kind === 'spear' || p.canSlash)) { p.asked = null; if (p.tank >= costOf(a.kind) - 0.01) { p.tank -= costOf(a.kind); if (a.kind === 'fire') draw(game); else { p.cast = { t: 0 }; p.primed = false; p.waitSlash = !!input.slash; game.emit('spearup'); } } else game.emit('noburst', { need: POWERS[a.kind].cost }); }
   // The sword goes through the same wind-up and swing as her axes, so everything that looks at a slash sees one: what it sends back, how she stands, where it's aimed. It never waits for a key.
+  if (p.cast) p.cast.held = !!input.spearHeld;
   return p.fire && !p.attacking ? { ...input, slash: false, slashTap: true } : input;
 }
 function draw(game) { const p = game.player; p.fire = { on: new Set(), done: new Set() }; p.primed = false; p.waitSlash = false; game.emit('firedraw'); }
 // Knocked out of it before it came to anything, she gets her runes back.
-function callOff(game) { const p = game.player; if (p.fire) { if (!p.fire.lit) p.tank = Math.min(BURST.tank, p.tank + costOf('fire')); p.fire = null; } if (p.cast) { p.cast = null; p.tank = Math.min(BURST.tank, p.tank + costOf('spear')); } }
+export function callOff(game) { const p = game.player; if (p.fire) { if (!p.fire.lit) p.tank = Math.min(BURST.tank, p.tank + costOf('fire')); p.fire = null; } if (p.cast) { p.cast = null; p.tank = Math.min(BURST.tank, p.tank + costOf('spear')); } }
 
 // The run is over: nothing of them stays behind in the air.
 export function endPowers(game) { const p = game.player; p.fire = p.cast = p.asked = null; game.spear = null; }
@@ -35,7 +37,8 @@ export function endPowers(game) { const p = game.player; p.fire = p.cast = p.ask
 export function tickPowers(game) {
   const p = game.player; if (!game.powers) return; if (held(p)) callOff(game);
   if (p.fire) { if (p.attacking && !p.fire.lit) { p.fire.lit = true; p.cutHands = [true, true]; game.emit('fireslash'); } else if (p.fire.lit && !p.attacking) p.fire = null; else if (!p.primed && !p.attacking) callOff(game); }
-  if (p.cast && (p.cast.t += TICK) >= POWERS.spear.winds - 1e-6) { p.cast = null; cast(game); }
+  // Mike: "spear should have a startup/charge like this", with a picture of a javelin thrower. It goes like her axes: a tap draws it all the way back and throws, and held it waits for as long as she likes.
+  if (p.cast && (p.cast.t += TICK) >= POWERS.spear.winds - 1e-6 && !p.cast.held) { p.cast = null; cast(game); }
   flySpear(game);
 }
 

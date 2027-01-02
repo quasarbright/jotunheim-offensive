@@ -5,6 +5,7 @@ import { axes, footFor, kneeFor, toesFor } from '../limits.js';
 import { footing, FEET, onFoot } from '../player.js';
 import { OBSTACLE, GIANT } from '../world.js';
 import { LAND, SLASH, TICK, GRAVITY, BURST, CHOP, HANDS, SWINGS } from '../config.js';
+import { POWERS } from '../powers.js';
 import { pace, sideways } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
@@ -414,6 +415,7 @@ export const PLANTED = { at: V(0, -0.1, -0.3), way: V(0, -1, 0), edge: V(1, 0, 0
 const EMPTY = new THREE.BufferGeometry();
 const mix = (q, u, k) => { for (const n in u) if (u[n] && u[n].isVector3) q[n].lerp(u[n], k); else if (typeof u[n] === 'number') q[n] = lerp(q[n] || 0, u[n], k); };
 const UP3 = V(0, 1, 0);
+const THROW = 0.42; // how long her arm follows through (s)
 export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0, grip: {}, rate: null }; this.pose = rest(); this.phase = 0; this.windup = 0; this.cocked = [-1, -1]; this.ready = false; this.swing = -1; this.turn = 1;
@@ -761,6 +763,9 @@ export class PlayerArt {
       q.y = lerp(q.y, -0.16 * (1 - go), w); q.pitch = lerp(q.pitch, lerp(0.55, 0.05, go), w); q.toe = lerp(q.toe, go, w); q.footL.lerp(V(-0.12, lerp(-0.6, -1.03, go), lerp(-0.12, 0.16, go)), w); q.footR.lerp(V(0.13, lerp(-0.66, -0.5, go), lerp(0, -0.34, go)), w);
       if (!busy) { q.handL.lerp(V(-0.42, lerp(-0.2, 0.5, go), lerp(0.12, -0.2, go)), w); q.handR.lerp(V(0.44, lerp(-0.2, 0.42, go), lerp(0.16, -0.06, go)), w); }
     }
+    // The spear (powers.js), like a javelin thrower: side on, the far shoulder back, her eyes on him, and then her whole chest whips round with the throw.
+    if ((p.cast || this.threw > 0) && !p.grabbed && !st) { const l = this.aimed(p, rot), yaw = Math.atan2(-l.x, -l.z), flat = V(l.x, 0, l.z).normalize(); q.twist = yaw + (p.cast ? 1.15 : -0.55); q.look = yaw; q.hips = 0.45; q.pitch = p.cast ? 0 : 0.2; q.roll = p.cast ? 0.1 + l.y * 0.5 : 0; q.head = -l.y * 0.8; q.cock = 0; rate = p.cast ? 18 : 34;
+      if (p.grounded && !p.sliding && p.speedXZ < 2) { const far = p.cast ? 0.3 : 0.24; q.footR.x = flat.x * far; q.footR.z = flat.z * far; q.footL.x = -flat.x * far; q.footL.z = -flat.z * far; q.y = -0.06; feet = 18; } }
     const o = this.pose, k = (r) => 1 - Math.exp(-r * dt);
     for (const n of ['y', 'pitch', 'twist', 'roll', 'head', 'look', 'cock', 'hips', 'toe', 'sole', 'tuck']) o[n] = lerp(o[n], q[n], k(rate));
     if (p.evade && !hung) { o.twist = q.twist; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) o[n].copy(q[n]); }
@@ -831,7 +836,7 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    { const L = j.gripL, R = j.gripR; this.grip = p.fire ? { at: L.clone().lerp(R, 0.5).applyQuaternion(rot).add(pos), turn: rot.clone().multiply(facing(dir(shown.bladeL.clone()), shown.edgeL)) } : null; this.spearAt = p.cast || this.threw > 0 ? { at: L.clone().applyQuaternion(rot).add(pos), way: dir(p.input?.look || p.forward) } : null; }
+    { const L = j.gripL, R = j.gripR; this.grip = p.fire ? { at: L.clone().lerp(R, 0.5).applyQuaternion(rot).add(pos), turn: rot.clone().multiply(facing(dir(shown.bladeL.clone()), shown.edgeL)) } : null; this.spearAt = p.cast || this.threw > 0 ? { at: L.clone().applyQuaternion(rot).add(pos), way: dir((this.level || V(0, 0, -1)).clone().applyQuaternion(rot)) } : null; }
     this.glow.update(dt, p.fire ? [false, false] : p.attacking ? p.cutHands : [false, false], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt });
@@ -840,11 +845,17 @@ export class PlayerArt {
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));
     this.reelPoint = [this.world(j['grip' + 'LR'[HANDS.hook]])];
   }
+  // Where she's looking, as her body stands.
+  aimed(p, rot) { return dir((p.input?.look || p.forward).clone().applyQuaternion(rot.clone().invert())); }
   // The burning sword (powers.js): both hands close together on its hilt, halfway between where the two axes would be. The spear: her left hand drawn back along the way she looks, and then flung out ahead.
   twoHands(p, shown, chest, hips, rot, dt) {
-    this.threw = p.cast ? 0.24 : Math.max(0, (this.threw || 0) - dt); this.both = clamp01((this.both || 0) + (p.fire ? dt / 0.07 : -dt / 0.12)); const to = (v) => V(v.x / 0.88, v.y + 0.08, v.z / 0.9), from = (v) => V(v.x * 0.88, v.y - 0.08, v.z * 0.9);
+    this.threw = p.cast ? THROW : Math.max(0, (this.threw || 0) - dt); this.both = clamp01((this.both || 0) + (p.fire ? dt / 0.07 : -dt / 0.12)); const to = (v) => V(v.x / 0.88, v.y + 0.08, v.z / 0.9), from = (v) => V(v.x * 0.88, v.y - 0.08, v.z * 0.9);
     if (p.fire) { const k = smooth(this.both), way = dir(dir(shown.bladeL.clone()).add(dir(shown.bladeR.clone()))), mid = from(shown.handL).lerp(from(shown.handR), 0.5); for (const [s, off] of [['L', -0.09], ['R', 0.09]]) { shown['hand' + s] = shown['hand' + s].clone().lerp(to(mid.clone().addScaledVector(way, off)), k); shown['blade' + s] = way.clone(); shown['elbow' + s] = V(); } const edge = dir(dir(shown.edgeL.clone()).add(dir(shown.edgeR.clone()))); shown.edgeL = edge.clone(); shown.edgeR = edge; return true; }
-    if (this.threw > 0) { const look = (p.input?.look || p.forward).clone().applyQuaternion(rot.clone().invert()), k = p.cast ? -smooth(p.cast.t / 0.14) * 0.42 : lerp(0.25, 0.62, smooth(1 - this.threw / 0.12)), at = V(-B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips).addScaledVector(look, k).add(V(-0.08, p.cast ? 0.2 : 0.06, 0)); shown.handL = shown.handL.clone().lerp(to(at), p.cast ? smooth(p.cast.t / 0.08) : smooth(this.threw / 0.14)); shown.bladeL = look.clone(); shown.elbowL = V(-0.6, 0.3, 0.2); return true; }
+    if (this.threw > 0) { // drawn back level with her shoulder, the elbow bent, the other arm straight out at him. Her left hand throws, since the right arm is the hook, and if that's out on its rope it stays there
+      const l = this.aimed(p, rot), up = V(0, 1, 0), front = dir(l.clone().cross(up)).negate(), at = (k) => V(k * B.shoulder, B.spine, -0.01).applyQuaternion(chest).add(hips), past = p.cast ? 0 : 1 - this.threw / THROW, go = smooth(past / 0.3), wall = (p.wallRun || p.wallSlide || p.skim) && p.wallNormal ? p.wallNormal.clone().applyQuaternion(rot.clone().invert()) : null, back = p.cast ? smooth(p.cast.t / (POWERS.spear.winds * 0.8)) : 1 - smooth((past - 0.5) / 0.5), full = B.upperArm + B.foreArm;
+      const drawn = at(-1).addScaledVector(l, -0.4).addScaledVector(up, 0.1).addScaledVector(front, 0.1), ahead = p.grounded ? dir(V(l.x, Math.max(l.y, -0.3), l.z)) : l.clone(), flung = at(-1).addScaledVector(l, full * 0.95).addScaledVector(up, -0.06 - 0.3 * smooth((past - 0.3) / 0.5)); shown.handL = shown.handL.clone().lerp(to(drawn.lerp(flung, go)), back); shown.bladeL = l.clone(); shown.elbowL = V(-0.3, -1, 0.3); this.level = l.clone(); if (wall) { const off = Math.max(0, 0.42 - drawn.dot(wall)) * (1 - go); shown.handL.add(wall.clone().multiplyScalar(off * back)); this.level = dir(l.clone().addScaledVector(wall, -0.3)); shown.bladeL = this.level.clone(); } // along a wall it stays out of the wood, its back end furthest
+      if (!this.ropes[HANDS.hook].on) { const out = at(1).addScaledVector(ahead, full * 0.97).addScaledVector(up, 0.03), down = at(1).addScaledVector(l, -0.2).addScaledVector(up, -0.34); shown.handR = shown.handR.clone().lerp(to(out.lerp(down, go)), back); shown.bladeR = dir(shown.bladeR.clone()).lerp(dir(ahead.addScaledVector(up, 0.5)), back * (1 - go)); } // its blade up a little, clear of the snow and of the spear's line
+      return true; }
     return false;
   }
   // Whether the blades are on her arm (`far` false), and how far open they are. It stays a hook there until she swings it.

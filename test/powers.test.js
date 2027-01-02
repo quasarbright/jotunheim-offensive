@@ -55,3 +55,10 @@ test('Asked for during the other one, or during itself, it comes right after, an
   for (const [a, b] of [['fire', 'fire'], ['fire', 'spear'], ['spear', 'fire'], ['spear', 'spear']]) { const log = two(a, b), n = (k) => +(a === k) + +(b === k); assert.equal(times(log, 'fireslash'), n('fire'), a + b); assert.equal(times(log, 'spearthrow'), n('spear'), a + b); }
   const m = staged({ z: -40 }); assert.equal(times(go(m, 1, (i) => ({ spear: i === 0, fire: i === 8 })), 'noburst'), 1); // two left: it says so
 });
+test('Held, the spear stays drawn back for as long as she likes, and letting go throws it', () => {
+  const m = staged({ at: V(0, 20, 130) }), log = go(m, 3.6, (i) => ({ spear: i === 0, spearHeld: i < 125 })), thrown = log.find((e) => e.type === 'spearthrow'); assert.ok(thrown.i >= 124 && thrown.i <= 126, thrown.i); assert.ok(m.t.dead);
+  const tap = go(staged({ at: V(0, 20, 130) }), 1, (i) => ({ spear: i === 0, spearHeld: i < 3 })).find((e) => e.type === 'spearthrow').i; assert.ok(Math.abs(tap * TICK - POWERS.spear.winds) < 0.05, tap); // a tap draws it all the way first
+});
+test('A slash or the fire sword while she holds it puts it away and gives the runes back', () => {
+  for (const k of ['slash', 'fire']) { const m = staged({ z: -40 }), log = go(m, 1.6, (i) => ({ spear: i === 0, spearHeld: true, [k]: k === 'fire' ? i === 40 : i >= 40 && i < 60 })); assert.equal(times(log, 'spearthrow'), 0); assert.equal(times(log, k === 'fire' ? 'fireslash' : 'slash'), 1, k); assert.ok(runes(m.p) > (k === 'fire' ? 2.9 : 5.9)); assert.ok(!m.p.cast); }
+});

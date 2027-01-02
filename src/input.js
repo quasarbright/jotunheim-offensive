@@ -14,7 +14,7 @@ export const controls = () => {
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to dash up' },
     { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to dash that way. Each one uses a rune' },
-    ...(TRYING ? [{ keys: [keyName('spear')], does: 'Throw the spear. It uses 4 runes' }, { keys: [keyName('fire')], does: 'One big slash with the fire sword. It uses 3 runes' }] : []),
+    ...(TRYING ? [{ keys: [keyName('spear')], does: 'Draw the spear, let go to throw. It uses 4 runes' }, { keys: [keyName('fire')], does: 'One big slash with the fire sword. It uses 3 runes' }] : []),
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };
@@ -81,7 +81,7 @@ export class Input {
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, spear: this.spear, fire: this.fire, look, eye };
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, spear: this.spear, fire: this.fire, spearHeld: TRYING && k('spear'), look, eye };
     this.jumpPressed = false; this.slashTap = false; this.slashFresh = this.spear = this.fire = false; this.taps = []; return i;
   }
 }

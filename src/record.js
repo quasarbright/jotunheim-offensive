@@ -4,15 +4,15 @@ import { V, clamp } from './math.js';
 // Where she looks to a 65,000th of a radian, the camera to 4 mm. The game plays the rounded one, so playing the numbers again goes exactly the same way.
 export const TURN = 65536;
 const SPOT = 256, TAPS = 'wasdWASD';
-export const NUMBERS = 12, ASKS = ['x', 'y', 'vertical', 'stop', 'reel', 'jumpPressed', 'hooks', 'cutDrops', 'slash', 'slashTap', 'snap', 'spear', 'fire', 'taps', 'look', 'eye']; // how many numbers a step takes, and everything they say
+export const NUMBERS = 12, ASKS = ['x', 'y', 'vertical', 'stop', 'reel', 'jumpPressed', 'hooks', 'cutDrops', 'slash', 'slashTap', 'snap', 'spear', 'fire', 'spearHeld', 'taps', 'look', 'eye']; // how many numbers a step takes, and everything they say
 export function steady(i) {
   const q = (x) => Math.round(x * SPOT), look = i.look, taps = (i.taps || []).slice(0, 12).reduce((n, t) => n * 9 + TAPS.indexOf(t) + 1, 0);
-  const n = [Math.round(Math.atan2(-look.x, -look.z) * TURN), Math.round(Math.asin(clamp(look.y, -1, 1)) * TURN), q(i.eye.x), q(i.eye.y), q(i.eye.z), q(i.x), q(i.y), q(i.vertical || 0), [i.stop, i.reel, i.jumpPressed, i.hooks[0], i.hooks[1], i.cutDrops, i.slash, i.slashTap, i.snap, i.spear, i.fire].reduce((b, x, k) => b | (x ? 1 << k : 0), 0), taps % 6561, Math.floor(taps / 6561) % 6561, Math.floor(taps / 6561 ** 2)];
+  const n = [Math.round(Math.atan2(-look.x, -look.z) * TURN), Math.round(Math.asin(clamp(look.y, -1, 1)) * TURN), q(i.eye.x), q(i.eye.y), q(i.eye.z), q(i.x), q(i.y), q(i.vertical || 0), [i.stop, i.reel, i.jumpPressed, i.hooks[0], i.hooks[1], i.cutDrops, i.slash, i.slashTap, i.snap, i.spear, i.fire, i.spearHeld].reduce((b, x, k) => b | (x ? 1 << k : 0), 0), taps % 6561, Math.floor(taps / 6561) % 6561, Math.floor(taps / 6561 ** 2)];
   return { numbers: n, input: Object.assign(i, asked(n)) };
 }
 export function asked(n) {
   const on = (k) => !!(n[8] & (1 << k)), yaw = n[0] / TURN, pitch = n[1] / TURN, c = Math.cos(pitch), taps = []; for (let t = n[9] + n[10] * 6561 + n[11] * 6561 ** 2; t > 0; t = Math.floor(t / 9)) taps.unshift(TAPS[t % 9 - 1]);
-  return { x: n[5] / SPOT, y: n[6] / SPOT, vertical: n[7] / SPOT, stop: on(0), reel: on(1), jumpPressed: on(2), hooks: [on(3), on(4)], cutDrops: on(5), slash: on(6), slashTap: on(7), snap: on(8), spear: on(9), fire: on(10), taps, look: V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c), eye: V(n[2] / SPOT, n[3] / SPOT, n[4] / SPOT) };
+  return { x: n[5] / SPOT, y: n[6] / SPOT, vertical: n[7] / SPOT, stop: on(0), reel: on(1), jumpPressed: on(2), hooks: [on(3), on(4)], cutDrops: on(5), slash: on(6), slashTap: on(7), snap: on(8), spear: on(9), fire: on(10), spearHeld: on(11), taps, look: V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c), eye: V(n[2] / SPOT, n[3] / SPOT, n[4] / SPOT) };
 }
 
 const r = (x) => Math.round(x * 1e4) / 1e4;
