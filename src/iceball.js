@@ -1,7 +1,7 @@
 // The ice ball. Now and then a warrior who can't reach her bends down, scoops a lump of ice out of the street and throws it at her. Mike, 2027-01-01: "Maybe warriors can just pick up off the ground and throw an ice ball at you, but it should be kind of rare."
 // One at a time in the whole game. It goes for where she'll be and never turns after that. A slash sends it back where she aims, straight on through everybody and every pine in its way, till a wall stops it.
 // He needs a hand for it: the hand off, and the ball drops and breaks.
-import { V, dir, flat } from './math.js';
+import { V, clamp01, dir, flat } from './math.js';
 import { PARRY, TICK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { BALL, holding, inHand, throwing } from './throw.js';
@@ -40,7 +40,7 @@ function touches(game, p, t, pos, vel, wait = 0) {
   const r = V(), b = !p.grounded && t.bend || V(), B = PARRY.behind * (p.attacking ? 1.4 : 1); let near = Infinity;
   for (let s = 0; s < 1.6; s += STEP) {
     const all = s + wait, at = pos.clone().addScaledVector(vel, s); at.y -= BALL.drop * s * s / 2; const her = p.pos.clone().addScaledVector(p.vel, all).addScaledVector(b, all * all / 2), d = r.copy(her).sub(at).length(); if (d < B && near === Infinity && isBehind(p, at, her)) near = all; if (d > BALL.hit) continue;
-    if (walled(game, pos, vel, s - STEP)) return NEVER; /* a wall stops it first: no star, since there'd be nothing to send back */ const hit = all - PARRY.window, from = Math.min(hit, near); return { due: from, lasts: Math.max(PARRY.window, all - from) };
+    if (walled(game, pos, vel, s - STEP)) return NEVER; /* a wall stops it first: no star, since there'd be nothing to send back */ const from = Math.max(Math.min(all - BALL.window, near), wait > 0 ? wait + 0.02 : -9); /* never while it's still in his hand */ return { due: from, lasts: all - from };
   } return NEVER;
 }
 // It counts from the swing of his arm already, since from nearby it's on her before a slash from scratch is ready.
@@ -54,9 +54,11 @@ export const ballAt = (game) => { const b = game.ball; if (b) return b.back || b
 // The star on it: a slash right now sends it back.
 export const ballStar = (game) => !!game.ballReady;
 
+// Her axes are on their way to it: it's pulled in to them, so that's where it turns round.
+function drawn(b, p) { const to = b.pos.clone().sub(p.pos), d = to.length(), A = BALL.meets; b.was.copy(b.pos); if (d > A) b.pos.copy(p.pos).addScaledVector(to, A / d + (1 - A / d) * clamp01(1 - TICK / (PARRY.strike - p.slash + TICK))); }
 export function sendBall(game, b, more) {
   const p = game.player, point = b.pos.clone(), { to } = beamed(game), way = dir(to.clone().sub(p.pos)); game.ballReady = false;
-  Object.assign(b, { back: true, age: 0, left: BALL.range, toll: 0, met: [], way, vel: way.clone().multiplyScalar(BALL.back), pos: p.pos.clone().addScaledVector(way, 3.4) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
+  Object.assign(b, { back: true, age: 0, left: BALL.range, toll: 0, met: [], way, vel: way.clone().multiplyScalar(BALL.back), pos: p.pos.clone().addScaledVector(way, BALL.meets) }); b.was = b.pos.clone(); paid(game, b.by, point, way, more);
 }
 const broken = (game, b, more = {}) => { game.ball = null; game.ballReady = false; game.emit('ballbreak', { giant: b.by, point: b.pos.clone(), way: dir(b.vel), ...more }); };
 // Every step: what's in his hand, and what's in the air.
@@ -64,7 +66,7 @@ export function flyBall(game, dt = TICK) {
   const p = game.player, h = game.scooped; // the ball falls with whatever stops him
   if (h && !holding(h.t)) { game.scooped = null; game.ballReady = false; if (!h.out) game.emit('ballbreak', { giant: h.t, point: h.at, way: V(0, -1, 0), dropped: true }); }
   const t = thrower(game); if (t && t.attack.has) { game.scooped = { t, at: inHand(t), out: false }; if (t.t >= BALL.throws) { const from = inHand(t); t.attack.has = false; t.attack.hit = true; game.scooped.out = true; game.ball = { by: t, pos: from, was: from.clone(), vel: aimed(t, from, p), age: 0, told: !!t.attack.told, back: false }; game.ballReady = false; } }
-  const b = game.ball, { due: left, lasts } = ballOpen(game), can = left < Infinity && !p.grabbed && !p.dead; if (b && !b.back && can && left <= 0 && parries(p)) { if (p.slash >= PARRY.strike - 1e-6) sendBall(game, b); return; } // it waits for her blades
+  const b = game.ball, { due: left, lasts } = ballOpen(game), can = left < Infinity && !p.grabbed && !p.dead; if (b && !b.back && can && left <= 0 && parries(p)) { if (p.slash >= PARRY.strike - 1e-6) sendBall(game, b); else drawn(b, p); return; } // it waits for her blades
   game.ballReady = can && answers(p, left, lasts); if (game.ballReady) { const told = b || t.attack; if (!told.told) { told.told = true; game.emit('parryready', { giant: b ? b.by : t, point: (b ? b.pos : inHand(t)).clone() }); } }
   if (b) b.back ? plows(game, b, dt) : comes(game, b, dt);
 }
