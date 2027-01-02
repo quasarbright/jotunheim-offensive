@@ -4,6 +4,7 @@
 import { THREE, V, UP, clamp, clamp01, dir, flat, lerp } from './math.js';
 import { Giant, toFace, rotY } from './giant.js';
 import { closestOnSegment } from './world.js';
+import { ballsOf } from './throw.js';
 import { clear } from './city.js';
 import { YMIR, YARM } from './art/ymirpose.js';
 import { BELI, GIANT, HEARTS, STRUGGLE, TICK } from './config.js';
@@ -40,7 +41,7 @@ const TOWNS = new WeakMap(), WORLDS = new WeakMap();
 export class Beli extends Giant {
   constructor(city, pos, yaw = 0, rand = Math.random) {
     super(roomy(city), pos, yaw, rand, false, 1); this.king = true; this.plates = BELI.hits; this.helmet = true; for (const n of ['armL', 'armR', 'legL', 'legR']) this.armor[n] = true; this.left = BELI.rest[0]; this.air = null;
-    this.t0 = 0; this.view = this.after = null; this.worn = {}; this.off = { helmF: false, helmB: false }; this.alert = 100;
+    this.t0 = 0; this.view = this.after = null; this.worn = {}; this.balls = ballsOf(BELI.ball); this.off = { helmF: false, helmB: false }; this.alert = 100;
   }
   // His own map of the town, whoever hands him one.
   get city() { return TOWNS.get(this); }
@@ -84,6 +85,9 @@ export class Beli extends Giant {
   // His arm met her axe: what that does to the armor on it is up to `hitPlate`, and he stands there stunned.
   clash(side) { this.stung = side; this.attack = null; this.clock.attack = 0; this.go('stunned'); }
 
+  // One of his ice balls sent back at him takes what a slash would, off whatever part of him it was sent at: armor first, then a bare hand or leg, and his bare neck for good.
+  ballBack(at, way, by, game) { const off = (n) => { const to = this.point(n, at).clone().sub(at); return to.addScaledVector(way, -to.dot(way)).length(); }, part = !this.helmet && off('neckSpot') < this.balls.size ? 'neckSpot' : this.spots.reduce((a, b) => (off(b) < off(a) ? b : a)); this.contact = 0; game.sentCut(this, part, way, by); }
+
   // --- the breath ------------------------------------------------------------------------------------
   // He needs you within his reach, and his turn for it (tokens.js). He can do it on one knee too.
   get casting() { return !!this.air; }
@@ -93,7 +97,7 @@ export class Beli extends Giant {
   reachable(player) { return !player.dead && this.joints.mouth.distanceTo(player.pos) < BELI.breath.from && this.hiddenFor < 0.5; }
   // Behind a house from him, she isn't left alone: he goes round to the nearest place he can see her from over the roofs. Picked again every second or so.
   follow(goal) {
-    if (this.hiddenFor < 0.8) this.view = null; else if (!this.view || this.t0 < 0) { this.t0 = 1.2; const at = this.after || goal, near = this.city.nodes.filter((n) => Math.hypot(n.x - at.x, n.z - at.z) < BELI.breath.from * 0.8 && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) > 5 && !this.world.blocked(V(n.x, BELI.looks, n.z), at)); const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z); this.view = near.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); }
+    if (this.hiddenFor < 0.8) this.view = null; else if (!this.view || this.t0 < 0) { this.t0 = 1.2; const at = this.after || goal, sees = (far) => this.city.nodes.filter((n) => Math.hypot(n.x - at.x, n.z - at.z) < far && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) > 5 && !this.world.blocked(V(n.x, BELI.looks, n.z), at)), close = sees(BELI.breath.from * 0.8), near = close.length ? close : sees(BELI.ball.far * 0.97); /* nowhere near enough to breathe on her: then from where he can throw */ const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z); this.view = near.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); }
     return super.follow(this.view ? this.view.pos : goal);
   }
   tryAttack(player) { if (!this.heldOff && this.ready(player)) { this.breathe(player); return true; } return super.tryAttack(player); }

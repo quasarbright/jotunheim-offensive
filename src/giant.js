@@ -389,7 +389,7 @@ export class Giant {
     if (!goal) goal = this.wander();
     const to = goal.clone().sub(this.pos).setY(0), dist = to.length();
     let a = this.facing(goal);
-    const near = chase && !pass && dist < 4.5 * this.size;
+    const near = chase && !pass && dist < 4.5 * this.size && !(this.king && this.path?.list.length > 1); // a corner on the way is no place for him to stop
     if (chase && this.warrior && !player.grounded && !near && !this.path) a = Math.sign(a) * Math.max(0, Math.abs(a) - GIANT.strike.slack); // his head follows her, and his body stays a little behind, so you can see which side of it you're on
     if (Math.abs(a) > THREE.MathUtils.degToRad(this.speed > 1 ? 100 : 75) && this.clock.turn <= 0 && dist > 1.5) {
       this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? GIANT.turnCooldown / this.quick : 0.6; this.go('turn'); return;
