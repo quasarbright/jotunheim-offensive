@@ -12,7 +12,7 @@ import { BeliArt } from './art/beli.js';
 import { StarerArt, Stare, Blast, Flare } from './art/starer.js';
 import { DrummerArt } from './art/drummer.js';
 import { BallArt } from './art/iceball.js';
-import { throwing } from './throw.js';
+import { ballOf, throwing } from './throw.js';
 import { Ward, Wave } from './art/ward.js';
 import { DRUM, reach } from './drummer.js';
 import { HexArt, IceBlock } from './art/hex.js';
@@ -150,6 +150,10 @@ export class View {
       if (t.back) { const b = this.sentBack ||= new Map(); let q = b.get(t); if (!q) b.set(t, q = new Stare(this.scene)); const from = t.back.from.clone(); q.update(dt, from.addScaledVector(dir(t.back.to.clone().sub(from)), 1.7), t.back.to, 0, clamp01(t.back.left / 0.2), 1, 0.36); } else if (this.sentBack?.has(t)) { this.sentBack.get(t).dispose(); this.sentBack.delete(t); }
       if (on && !t.back && t.fire > 0.5 && Math.random() < dt * 40 * (this.wounds.few ?? 1)) { const up = V(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5); if (struck) this.wounds.chip(struck, up.clone().multiplyScalar(20), 0.1 + Math.random() * 0.12); this.wounds.chip(at.clone(), up.multiplyScalar(26), 0.25 + Math.random() * 0.3); this.puffs.add(at.clone(), up.clone().multiplyScalar(0.35), { size: 0.6, grow: 2.2, life: 0.9, color: 0xeaf6ff, alpha: 0.6, puff: true, drag: 1.5 }); } }
   }
+  // The ice ball goes to pieces: big chunks of it that fly apart, drop, hop and lie there a while.
+  chunks(at, v, fast, game, k = 1) {
+    const few = this.wounds.few ?? 1, rnd = (a, b) => a + (b - a) * Math.random(), lumps = []; for (const [i, [n, lo, hi]] of [[7, 0.8, 1.3], [12, 0.4, 0.75], [16, 0.16, 0.35]].entries()) for (let j = 0; j < n * few; j++) { const d = V(rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1)); lumps.push({ p: at.clone().addScaledVector(d, 1.9), v: v.clone().multiplyScalar(rnd(0.6, 1.2)).addScaledVector(d, fast), r: rnd(lo, hi) * k, i, fall: 30, color: [0x4c9bcd, 0x2f74b2, 0xa6dbec, 0x3b86bf][j % 4], last: rnd(2.5, 4) }); } this.heap.add(game.world, lumps);
+  }
   // A cut-off hand or foot breaks up in the air: heavy lumps of him that go on the way it flew, drop and scatter, like the witch's.
   limbBreak(at, v, r, game) {
     const w = this.wounds, few = w.few ?? 1, rnd = (a, b) => a + (b - a) * Math.random(), jit = () => V(rnd(-1, 1), rnd(-0.8, 1), rnd(-1, 1)), lumps = []; for (const [i, [n, lo, hi]] of [[7, 0.32, 0.5], [12, 0.18, 0.3], [14, 0.08, 0.16]].entries()) for (let k = 0; k < n * few; k++) lumps.push({ p: at.clone().addScaledVector(jit(), r * 0.7), v: v.clone().multiplyScalar(rnd(0.8, 1.2)).addScaledVector(jit(), 6.5), r: rnd(lo, hi) * Math.min(1.5, 0.45 + r * 0.5), i, fall: 30, color: [0xa9e2f8, 0x8fd0ee, 0xc9effc, 0x7cc3e6][k % 4], last: rnd(2, 3.5) });
@@ -212,11 +216,9 @@ export class View {
     if (e.type === 'icebreak') { const along = p.vel.clone().multiplyScalar(0.75), k = e.how === 'out' ? 1 : 1.4; for (let i = 0; i < 16 * k; i++) { const a = i * 2.4, v = V(Math.cos(a), Math.random() * 1.1 - 0.2, Math.sin(a)), s = 0.16 + Math.random() * 0.2; w.ice.add(e.point.clone().addScaledVector(v, 0.5).setY(e.point.y + (i / 16 / k - 0.5) * 1.9), v.multiplyScalar(4.5 * k + Math.random() * 3).add(along), { size: V(s, s * (0.8 + Math.random()), s * 0.8), life: 1.1 + Math.random() * 0.8, color: [0x9fdcf6, 0xd9f6ff, 0x6fbfe6][i % 3], spin: 7 }); } burst(e.point, 26 * k, 8, along, 0.1); w.bloom(e.point, 3.4 * k, 0.6); return true; }
     if (e.type === 'tug' && e.ice) { burst(p.pos.clone().add(V((Math.random() - 0.5) * 0.7, Math.random() * 1.2 - 0.4, (Math.random() - 0.5) * 0.7)), 6, 4, p.vel.clone().multiplyScalar(0.9), 0.09); return true; }
     // The ice ball a warrior throws (iceball.js).
-    if (e.type === 'scoop') { const at = e.point.clone().setY(0.4); w.snow(at, 24, 2.4); w.spray(at, 1.7); w.ring(at, 5, 0.45); burst(at, 12, 9, V(0, 5, 0), 0.24); this.snow.stamp(at, at.clone().addScaledVector(e.giant.forward, -1.5), 1.6); return true; }
+    if (e.type === 'scoop') { const at = e.point.clone().setY(0.4); at.copy(e.giant.out(V(0, 0, -5))).setY(0.4); w.snow(at, 50, 4); w.spray(at, 3.4); w.ring(at, 9, 0.5); burst(at, 30, 13, V(0, 7, 0), 0.4); this.snow.stamp(at, at.clone().addScaledVector(e.giant.forward, -1), 3); return true; }
     if (e.type === 'hurl') { art?.roar(true); return true; }
-    if (e.type === 'skid') { w.snow(e.point, 26, 2.6); w.spray(e.point, 1.8); this.snow.stamp(e.point, e.point.clone().addScaledVector(e.way, 5), 1.5); return true; }
-    if (e.type === 'plowed') { burst(e.point, 30, 16, e.way.clone().multiplyScalar(14), 0.3); w.cut(e.point, e.way, { k: 1.1, chips: 26, chunks: 4, drops: 0, up: 4, speed: 20 }); w.ring(e.point, 9, 0.35); w.bloom(e.point, 7, 1); return true; }
-    if (e.type === 'ballbreak') { const on = e.hit ? p.vel.clone().multiplyScalar(0.5) : e.way.clone().multiplyScalar(-3); burst(e.point, e.back ? 40 : 28, e.dropped ? 5 : 13, on, 0.34); w.cut(e.point, e.way.clone().negate(), { k: 0.9, chips: 16, chunks: e.hit ? 0 : 3, drops: 0, up: 3, speed: 12 }); w.ring(e.point, e.back ? 8 : 5, 0.35); if (e.snow) { w.snow(e.point, 24, 2.4); w.spray(e.point, 1.6); } return true; }
+    if (e.type === 'ballbreak') { const on = e.hit ? p.vel.clone().multiplyScalar(0.5) : e.on ? e.way.clone().multiplyScalar(9) : e.way.clone().multiplyScalar(-3); burst(e.point, e.back ? 70 : 45, e.dropped ? 6 : 17, on, 0.45); this.chunks(e.point, on, e.dropped ? 4 : e.on ? 13 : 9, game, (e.hit || e.dropped ? 0.6 : 1) * ballOf(e.giant).size / 2.8); w.ring(e.point, e.back ? 12 : 8, 0.4); if (e.on) w.bloom(e.point, 8, 0.8); if (e.snow) { w.snow(e.point, 50, 4); w.spray(e.point, 3); } return true; }
     return e.type === 'frozen';
   }
   // The war drummer: his horn, his beat, whoever is protected by it, and the drum in pieces.
@@ -442,7 +444,7 @@ export class View {
     for (const b of this.burrows) b.update(dt); if (this.burrows.some((b) => !b.stays)) this.burrows = this.burrows.filter((b) => b.stays || b.dispose());
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     if (game.graves?.length || this.remains) (this.remains ||= new Remains(this.scene)).update(game, dt);
-    this.lump.update(game, alpha, dt, this.camera.position, (at, b) => { if (b.low) this.snow.stamp(b.was, b.pos, 1.1); if (b.age > 0.06 && (!b.back || b.low) && Math.random() < dt * 45) /* none behind one she sent back: she'd be looking at it through them */ this.puffs.add(at.clone().addScaledVector(dir(b.vel), -3), dir(b.vel).multiplyScalar(6).add(V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3)), { size: 0.3, grow: 1.4, life: 0.55, color: 0xeaf5fd, alpha: 0.5, puff: true, drag: 2 }); });
+    this.lump.update(game, alpha, dt, this.camera.position, (at, b) => { if (b.age > 0.06 && !b.back && Math.random() < dt * 45) /* none behind one she sent back: she'd be looking at it through them */ this.puffs.add(at.clone().addScaledVector(dir(b.vel), -3), dir(b.vel).multiplyScalar(6).add(V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3)), { size: 0.3, grow: 1.4, life: 0.55, color: 0xeaf5fd, alpha: 0.5, puff: true, drag: 2 }); });
     this.waves(game, alpha); this.stares(game, alpha, dt); if (this.blasts) this.blasts = this.blasts.filter((b) => b.update(dt) || b.dispose());
     if (!dead) this.plow(game, p); this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
