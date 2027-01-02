@@ -5,7 +5,7 @@ import { legs, carveLegs } from './legs.js';
 import { THREE, V, clamp01, dir, rng } from '../math.js';
 import { Skin, mirror } from './body.js';
 import { CORE, along } from './witch.js';
-import { HOLD } from '../bigwitch.js';
+import { HOLD, SHOULDER as SH } from '../bigwitch.js';
 import { FAN } from '../icicles.js';
 
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), mix = (a, b, t) => a.clone().lerp(b, clamp01(t)), TAU = Math.PI * 2, W = null, around = (a) => V(Math.sin(a), 0, -Math.cos(a)), SIDES = [['L', -1], ['R', 1]];
@@ -27,7 +27,7 @@ function frame(hold, sh, el, chains, legs) {
 
 // --- what she's carved with ---------------------------------------------------------------------
 class Kit {
-  constructor(bones) { this.s = new Skin(bones.map((b) => b[0])); this.w = { chest: 1 }; this.weak = []; }
+  constructor(bones) { this.s = new Skin(bones.map((b) => b[0])); this.w = { chest: 1 }; this.weak = []; this.stems = []; }
   // What everything after this hangs on: a set of weights, or a way to tell from where a spot is.
   on(w) { this.w = w; return this; }
   // Everything `f` makes is weak spot n, and glows: 1 her neck, 2 and 3 her hands. 4 is no weak spot: ribs that glow low and steady (bighex.js).
@@ -38,6 +38,8 @@ class Kit {
   // rows: [point, half width, half depth]. The way is worked out from the points.
   tube(rows, col, { n = 8, flat = V(0, 0, 1), caps = {} } = {}) { const P = rows.map((r) => r[0]); this.loft(rows.map(([p, a, b = a], i) => { const u = dir(P[Math.min(i + 1, P.length - 1)].clone().sub(P[Math.max(i - 1, 0)])), c = u.clone().cross(flat), x = dir(c.lengthSq() > 1e-3 ? c : u.clone().cross(V(1, 0, 0))), y = x.clone().cross(u); return { pts: Array.from({ length: n }, (_, k) => p.clone().addScaledVector(x, Math.cos(k / n * TAU) * a).addScaledVector(y, Math.sin(k / n * TAU) * b)) }; }), col, caps); }
   shard(o, aim, len, wide, thick, [low, high], flat = V(0, 1, 0), { bend = 0, wideAt = 0.34, n = 6 } = {}) { const d = dir(aim), c = d.clone().cross(flat), x = dir(c.lengthSq() > 1e-4 ? c : d.clone().cross(V(1, 0, 0))), y = x.clone().cross(d), ring = (t, r) => ({ pts: Array.from({ length: n }, (_, i) => o.clone().addScaledVector(d, len * t).addScaledVector(y, bend * len * t * t).addScaledVector(x, Math.cos(i / n * TAU) * wide * r).addScaledVector(y, Math.sin(i / n * TAU) * thick * r)) }); this.loft([ring(0, 0.6), ring(wideAt, 1), ...(bend ? [ring(0.68, 0.55)] : []), ring(1, 0.015)], (i, q) => mix(low, high, clamp01((i ? 0.55 : 0.1) + (q % 3) * 0.22 + (bend && i > 1 ? 0.2 : 0)))); }
+  // Spikes on a sleeve. Each goes or stays whole when her arm is cut, by where it grows from (`stem`).
+  spikes(f) { const shard = this.shard; this.shard = (o, ...a) => { const from = this.s.pos.length / 3; shard.call(this, o, ...a); this.stems.push([from, this.s.pos.length / 3, o]); }; f(); delete this.shard; }
   // A sheet through rows of points, seen from both sides.
   sheet(rows, col, away) { for (let i = 1; i < rows.length; i++) for (let k = 1; k < rows[0].length; k++) this.patch([rows[i - 1][k - 1], rows[i - 1][k], rows[i][k], rows[i][k - 1]], W, col(i - 1, k - 1), away); }
   neck(from, to, r) { this.on({ neck: 1 }).glow(1, () => this.tube([[from, r * 1.08], [from.clone().lerp(to, 0.5), r], [to, r * 1.02]], GLOW, { n: 9 })); }
@@ -50,7 +52,7 @@ class Kit {
       digit(0.088, 0.032, 0.24, 0.155, claw); digit(0.094, 0.011, 0.08, 0.175, claw); digit(0.092, -0.011, -0.08, 0.165, claw); digit(0.084, -0.032, -0.26, 0.135, claw * 1.2); digit(0.018, 0.03, 0.75, 0.12, claw * 0.9, 0.0125);
     });
   }
-  done() { this.fill(); const g = this.s.geometry(); g.setAttribute('weak', new THREE.Float32BufferAttribute(this.weak, 1)); return g; }
+  done() { this.fill(); const g = this.s.geometry(); g.setAttribute('weak', new THREE.Float32BufferAttribute(this.weak, 1)); const stem = g.attributes.position.clone(); for (const [a, b, o] of this.stems) for (let i = a; i < b; i++) stem.setXYZ(i, o.x, o.y, o.z); g.setAttribute('stem', stem); return g; }
 }
 const inTorso = (p) => (p.y < 1.05 ? { pelvis: 1 } : p.y < 1.15 ? { pelvis: 0.5, chest: 0.5 } : { chest: 1 });
 const ICE = [C(0x4b9cc8), C(0x74bfe0), C(0xa4dcf0), C(0xd3f1fb)], NIGHT = [C(0x15365f), C(0x1f4d82), C(0x2f6fae), C(0x4b98d0)], HAIR = C(0xdfeaf8), SHEEN = C(0xb3c8e4), SKIN = [C(0x6f9cc4), C(0x8fb8d8), C(0xadcfe6)], DARK = C(0x0d1730);
@@ -79,7 +81,7 @@ function arm(K, k, bind, look, { thick = 1, col, cuff, big = 1.25, claw = 0.3 } 
   const s = k < 0 ? 'L' : 'R', a = bind['shoulder' + s], e = bind['elbow' + s], w = bind['wrist' + s], L = (p, q, t) => p.clone().lerp(q, t), U = 'upperArm' + s, F = 'foreArm' + s, palm = PALM[look].clone().setX(PALM[look].x * k), up = e.clone().sub(a), fo = w.clone().sub(e);
   K.on((p) => { const t = p.clone().sub(a).dot(up) / up.lengthSq(), q = p.clone().sub(e).dot(fo) / fo.lengthSq(); return t < -0.05 ? { chest: 1 } : t < 0.2 ? { chest: 0.45, [U]: 0.55 } : q < -0.12 ? { [U]: 1 } : q < 0.15 ? { [U]: 0.5, [F]: 0.5 } : { [F]: 1 }; });
   K.tube([[L(a, e, -0.18), 0.05 * thick], [L(a, e, 0.05), 0.07 * thick], [L(a, e, 0.5), 0.056 * thick], [L(a, e, 0.95), 0.047 * thick], [L(e, w, 0.3), 0.048 * thick], [L(e, w, 0.75), 0.035 * thick], [w, 0.026 * thick]], (i, q) => (i > 4 ? col[1] : mix(col[0], col[1], (q % 3) * 0.4)), { n: 8 });
-  if (cuff) cuff(a, e, w, L, K.on({ [F]: 1 })); K.hand(k, w, HOLD[look].rest.way.clone().setX(HOLD[look].rest.way.x * k), palm, big, claw);
+  if (cuff) K.spikes(() => cuff(a, e, w, L, K.on({ [F]: 1 }))); K.hand(k, w, HOLD[look].rest.way.clone().setX(HOLD[look].rest.way.x * k), palm, big, claw);
 }
 const torso = (K, col, trim) => K.on(inTorso).loft([mirror(half(0.15, 0.115, 0.115), 0.9, W), mirror(half(0.128, 0.098, 0.1), 1.02, W), mirror(half(0.108, 0.085, 0.082), 1.1, W), mirror(half(0.128, 0.104, 0.09), 1.2, W), mirror(half(0.152, 0.13, 0.102), 1.28, W), mirror(half(0.17, 0.108, 0.106), 1.35, W), mirror(half(0.158, 0.08, 0.09), 1.4, W), mirror(half(0.08, 0.06, 0.064), 1.43, W), mirror(half(0.052, 0.052, 0.052), 1.45, W)], (i, k) => (i > 6 ? trim : k === 0 || k === 11 ? col[0] : mix(col[0], col[1], [0, 1, 0.35, 0.8, 0.15, 0.6][(k > 5 ? 11 - k : k) % 6] + 0.06 * i)), { capEnd: false });
 
@@ -160,11 +162,11 @@ function dead(P) {
 // The dark inside of each skirt: how high, half as wide, half as deep and how far back. Her legs stay in that (legs.js).
 const LINING = { sun: [[1.0, 0.125, 0.105, 0], [0.6, 0.17, 0.15, 0.02], [0.2, 0.24, 0.22, 0.05], [-0.15, 0.33, 0.31, 0.09]], dead: [[0.98, 0.155, 0.13, 0], [0.7, 0.2, 0.17, 0.03], [0.2, 0.3, 0.27, 0.09], [-0.3, 0.4, 0.36, 0.16]], glacier: [[0.9, 0.84 * 0.15, 0.77 * 0.15, 0], [-0.62, 0.84 * 0.72, 0.77 * 0.72, 0.1]] };
 const gapIn = (rows, R) => { const at = [1, 2, 3].map((k) => between(rows.map((r) => [r[0], r[k]]))); return (x, z, y) => { const h = Math.max(-0.5, y), [w, d, back] = at.map((f) => f(h)); return Math.max(0.01, R(h) - back * z - Math.hypot(w * x, d * z)); }; };
-const SH = V(0.18, 1.375, 0), still = { ease: 4, fling: 0.3 };
+const still = { ease: 4, fling: 0.3 };
 const PLANS = {
-  glacier: () => frame(HOLD.glacier, SH, V(0.45, 1.24, 0.03), [...skirt(bell), ...FALLS.map(({ o, a, low }, i) => turned({ name: 'hair' + i, on: 'head', air: 0.2, sway: 0.02, phase: i * 1.7, out: o, ...still }, [1.42, (1.42 + low) / 2, low].map((y, k) => V(o.x * (0.17 + 0.075 * k), y, o.z * (0.15 + 0.06 * k) + 0.055))))], LEGS.glacier),
-  sun: () => frame(HOLD.sun, SH, V(0.42, 1.16, 0.05), [...FAN.map(({ at, way, long }, i) => turned({ name: 'fan' + i, on: 'chest', from: 'waist', air: 0, sway: 0, phase: 0, fling: 0, ease: 20, out: V() }, [at, at.clone().addScaledVector(way, long)])), ...skirt(petals), turned({ name: 'hair0', on: 'head', air: 0.25, sway: 0.03, phase: 0, out: V(0, 0, 1), ...still }, [[1.5, 0.2], [1.16, 0.28], [0.82, 0.355], [0.49, 0.46], [0.18, 0.59]].map(([y, z]) => V(0, y, z)))], LEGS.sun),
-  dead: () => frame(HOLD.dead, SH, V(0.4, 1.08, -0.04), [...skirt(gown), ...Array.from({ length: VEIL }, (_, i) => { const u = i / (VEIL - 1) * 2 - 1; return turned({ name: 'veil' + i, on: 'chest', from: 'waist', air: 0.25, sway: 0.03, phase: i * 0.9, out: around(Math.PI + u * 2.4), ...still }, VEILS.map(([y, w, b, z, span]) => { const o = around(Math.PI + u * span); return V(o.x * w, y, o.z * b + z); })); })], LEGS.dead),
+  glacier: () => frame(HOLD.glacier, SH, HOLD.glacier.elbow, [...skirt(bell), ...FALLS.map(({ o, a, low }, i) => turned({ name: 'hair' + i, on: 'head', air: 0.2, sway: 0.02, phase: i * 1.7, out: o, ...still }, [1.42, (1.42 + low) / 2, low].map((y, k) => V(o.x * (0.17 + 0.075 * k), y, o.z * (0.15 + 0.06 * k) + 0.055))))], LEGS.glacier),
+  sun: () => frame(HOLD.sun, SH, HOLD.sun.elbow, [...FAN.map(({ at, way, long }, i) => turned({ name: 'fan' + i, on: 'chest', from: 'waist', air: 0, sway: 0, phase: 0, fling: 0, ease: 20, out: V() }, [at, at.clone().addScaledVector(way, long)])), ...skirt(petals), turned({ name: 'hair0', on: 'head', air: 0.25, sway: 0.03, phase: 0, out: V(0, 0, 1), ...still }, [[1.5, 0.2], [1.16, 0.28], [0.82, 0.355], [0.49, 0.46], [0.18, 0.59]].map(([y, z]) => V(0, y, z)))], LEGS.sun),
+  dead: () => frame(HOLD.dead, SH, HOLD.dead.elbow, [...skirt(gown), ...Array.from({ length: VEIL }, (_, i) => { const u = i / (VEIL - 1) * 2 - 1; return turned({ name: 'veil' + i, on: 'chest', from: 'waist', air: 0.25, sway: 0.03, phase: i * 0.9, out: around(Math.PI + u * 2.4), ...still }, VEILS.map(([y, w, b, z, span]) => { const o = around(Math.PI + u * span); return V(o.x * w, y, o.z * b + z); })); })], LEGS.dead),
 }, CARVE = { glacier, sun, dead }, made = {};
 // A look's bones and its carved body.
 export const queen = (look) => made[look] ||= (() => { const P = PLANS[look](); return Object.assign(P, { gap: gapIn(LINING[look], { glacier: bell, sun: petals, dead: gown }[look]), body: CARVE[look](P) }); })();

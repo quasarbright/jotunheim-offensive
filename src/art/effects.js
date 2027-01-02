@@ -26,8 +26,8 @@ const DROP = drop(), BLOCK = chunk(), SPLINTER = splinter(), UP = V(0, 1, 0);
 
 export class Pieces {
   // wet: drops that stretch as they fly and flatten where they land. Otherwise solid blocks.
-  constructor(scene, n, wet, shape = BLOCK) {
-    this.n = n; this.i = 0; this.wet = wet; this.list = Array.from({ length: n }, () => ({ life: 0 })); this.mesh = new THREE.InstancedMesh(shape, wet ? new THREE.MeshBasicMaterial({ vertexColors: true }) : poly({ rim: 0.5, near: true }), n); if (!wet) this.mesh.material.userData.near.value = 2.4; /* a chip right at the lens would cover her */;
+  constructor(scene, n, wet, shape = BLOCK, lit = false) {
+    this.n = n; this.i = 0; this.wet = wet; this.list = Array.from({ length: n }, () => ({ life: 0 })); this.mesh = new THREE.InstancedMesh(shape, wet ? new THREE.MeshBasicMaterial({ vertexColors: true }) : poly({ rim: 0.5, near: true, lit }), n); if (!wet) this.mesh.material.userData.near.value = 2.4; /* a chip right at the lens would cover her */;
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.mesh.frustumCulled = false; this.mesh.castShadow = !wet; this.mesh.receiveShadow = !wet; this.mesh.count = 0; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color(); this.from = V(); this.bump = null;
   }
   // Solid ice breaks on whatever it hits: `broke(point, normal, v, size)`.
@@ -100,7 +100,7 @@ const PALE = [new THREE.Color(1.35, 1.7, 1.8), new THREE.Color(1.15, 1.6, 1.8)];
 export class Wounds {
   constructor(scene, puffs, wisps) {
     this.scene = scene; this.puffs = puffs; this.wisps = wisps; this.few = 1; this.jets = []; this.flats = [];
-    this.ice = new Pieces(scene, 140, false); this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 900, true, DROP); this.streams = new Map(); this.slabs = new Slabs(scene, (p, r, tones) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35, tones ? { color: any(tones), chunky: true } : {}); });
+    this.ice = new Pieces(scene, 140, false, BLOCK, true); /* splinters of ice, which stay the color of ice in any light */ this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 900, true, DROP); this.streams = new Map(); this.slabs = new Slabs(scene, (p, r, tones) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35, tones ? { color: any(tones), chunky: true } : {}); });
     this.bump = new Bump(); for (const l of [this.ice, this.shards]) l.breaks(this.bump, (...hit) => this.broke(...hit));
     this.pool = new THREE.MeshLambertMaterial({ color: 0x2d83ad, emissive: 0x06304a }); this.rim = new THREE.MeshLambertMaterial({ color: 0xd6eef6 }); this.flash = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xf4feff })); this.flash.visible = false; this.flash2 = this.flash.clone(); scene.add(this.flash, this.flash2);
   }

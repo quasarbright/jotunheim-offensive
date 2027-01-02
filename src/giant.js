@@ -12,6 +12,7 @@ import { DOWN, RISE, TURNS, again, between, caught, needs, plan } from './art/fa
 import { rig, arm, place, move, eager } from './arms.js';
 import { WIDE } from './kinds.js';
 import { NEW } from './art/look.js';
+import { left } from './cuts.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -124,7 +125,7 @@ export class Giant {
     this.warrior = warrior; this.helmet = false; /* nobody wears one now. Mike, 2027-01-01: "getting rid of helmet entirely". Beli's kind still can */ this.armor = { armL: warrior, armR: warrior, legL: warrior, legR: warrior }; this.ouch = null; this.build = buildOf(kind, warrior); this.pose = { ...restPose(this.build), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.felt = 0; this.heals = false; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.cuts = {}; /* where each limb that's off was cut (cuts.js) */ this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.felt = 0; this.heals = false; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.pitch = 0.88 + 0.22 * (this.sway * 7.31 % 1); this.voiceIn = GIANT.groan[1] * (0.2 + 0.8 * (this.sway * 3.77 % 1)); this.roarIn = 0; this.angry = false; // each has a voice of its own
     if (this.build.out) { const p = this.pose, q = restPose(this.build); q.pitch = 0.05; this.slouch(q, 0, 0); for (const n in q) if (q[n].isVector3) p[n].copy(q[n]); else if (typeof q[n] === 'number') p[n] = q[n]; this.local = this.prevLocal = solvePose(p); } // it's already standing at ease when it turns up
@@ -147,12 +148,12 @@ export class Giant {
   get jaws() { return GIANT.biteWindup; }
   out(v) { const k = this.size; return V((v.x * this.cos + v.z * this.sin) * k + this.pos.x, v.y * k + this.pos.y, (-v.x * this.sin + v.z * this.cos) * k + this.pos.z); }
   in(p) { const k = this.size, x = (p.x - this.pos.x) / k, z = (p.z - this.pos.z) / k; return V(x * this.cos - z * this.sin, (p.y - this.pos.y) / k, x * this.sin + z * this.cos); }
-  capsules() { return this.shape; }
+  capsules() { return this.severed.L || this.severed.R || this.footless.L || this.footless.R ? left(this, this.shape) : this.shape; }
   // What's flat enough on him to stand on, and his head as big as it looks: boxes on his bones. Down on the ground his legs and arms count too. Mike: "the helmet is kind of intangible. ... on any surface of a giant that is like the right level to be a floor, you should be able to stand on it".
   decks() {
     if (this.decked === this.t && this.boxes) return this.boxes; this.decked = this.t; const D = DECKS, out = [], add = (bone, min, max) => out.push(obb(this.boneFrame(bone), min, max, { giant: this, bone }));
     const H = this.perched ? D.stare : D.head; add('head', V(-H.x, H.from, -H.z), V(H.x, this.helmet ? H.helmet[(this.kind || 0) % 3] : H.top, H.z)); for (const k of [-1, 1]) add('chest', V(k > 0 ? D.shoulder.in : -D.shoulder.out, 1, -D.shoulder.z), V(k > 0 ? D.shoulder.out : -D.shoulder.in, D.shoulder.top, D.shoulder.z)); add('chest', V(-D.trunk.x, 0, -D.trunk.z), V(D.trunk.x, D.trunk.top, D.trunk.z));
-    if (this.downAs) for (const s of ['L', 'R']) for (const [bone, r] of D.limbs) { const c = this.shape.find((q) => q.bone === bone + s); add(bone + s, V(-r, 0, -r), V(r, c.a.distanceTo(c.b), r)); }
+    if (this.downAs) for (const s of ['L', 'R']) for (const [bone, r] of D.limbs) { const c = this.capsules().find((q) => q.bone === bone + s); if (c.r > 0.1) add(bone + s, V(-r, 0, -r), V(r, c.a.distanceTo(c.b), r)); }
     return (this.boxes = out);
   }
   // A copy, so nobody can move the giant's own joint. The neck can be cut all the way round, so with `from` you get the spot on it that faces there.
@@ -197,7 +198,7 @@ export class Giant {
   tick(player, others, dt = TICK) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local;
     this.t += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.shell = Math.max(0, (this.shell || 0) - dt); this.bump = Math.max(0, this.bump - dt);
-    for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt * (k === 'attack' && this.warrior ? GIANT.eager : 1));
+    for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt * (k === 'attack' && this.swipes ? GIANT.eager : 1));
     if (!this.dead) { const soon = (left, lost, part) => { if (lost && left > GIANT.buds && left - dt <= GIANT.buds) this.emit('regrow', { part, point: this.point(part).clone() }); }; for (const k of ['L', 'R']) { soon(this.injured[k], this.severed[k], 'wrist' + k); soon(this.injured.knee - GIANT.footGrows, this.footless[k], 'heel' + k); } }
     for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; if (this.injured.knee <= GIANT.footGrows) this.footless[k] = false; } // hands grow back as they heal, feet in time to stand on
     if (this.dead) this.tickDead(dt);
@@ -213,7 +214,7 @@ export class Giant {
           break;
         case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
-        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); if (this.warrior || this.stone) this.again(alive ? player : null); } break;
+        case 'stunned': this.speed = 0; if (this.t > GIANT.strike.stuns) { this.settle(); if (this.swipes || this.stone) this.again(alive ? player : null); } break;
         case 'eat': this.speed = 0; if (this.t > this.eatAt + (this.holding ? 0.8 : 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
         case 'turn': this.yaw += this.turnBy * dt / this.turnFor * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / this.turnFor)); this.speed = 0; if (this.t >= this.turnFor) { if (this.aggro) this.clock.turn = GIANT.turnCooldown / this.quick; this.go('idle'); } break;
@@ -309,6 +310,10 @@ export class Giant {
   }
 
   // How long a turn on the spot takes him. A warrior who has seen her is quick.
+  // Whether he swipes at whoever comes at his head, with a straight arm she can meet with a slash.
+  get swipes() { return this.warrior; }
+  // How long she can hang about right against him before he reaches round for her.
+  get patience() { return GIANT.closeFor; }
   get quick() { return this.warrior && this.aggro ? GIANT.wary.turns : 1; }
   get turnFor() { return GIANT.turnTime / this.quick; }
 
@@ -343,7 +348,7 @@ export class Giant {
   faces(p) { if (this.downAs === 'back') return true; const to = V(p.x - this.joints.headTop.x, 0, p.z - this.joints.headTop.z); return to.length() < GIANT.gaze.near || to.angleTo(this.faceWay) < GIANT.gaze.wide; }
   // Whether it goes for you with a hand this time and keeps its mouth for someone right in front of it: a warrior always, an ordinary giant some of the time (`GIANT.handed`). It makes up its mind again after every attack.
   // Mike, 2027-01-01: "giants should attack with hands more often. most of the time they go for the bite and it's not much of a threat", "moreso warriors".
-  get handed() { if (!this.warrior && !this.mayReach) return false; /* no turn for his hands: then it's his mouth */ if (!this.aggro || this.downAs === 'back' || !this.freeHand('L')) return false; this.mood ??= this.rand(); return this.mood < (this.warrior ? GIANT.handed.warrior : GIANT.handed.plain); }
+  get handed() { if (!this.swipes && !this.mayReach) return false; /* no turn for his hands: then it's his mouth */ if (!this.aggro || this.downAs === 'back' || !this.freeHand('L')) return false; this.mood ??= this.rand(); return this.mood < (this.swipes ? GIANT.handed.warrior : GIANT.handed.plain); }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
     this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos) || !this.faces(player.pos)) return false;
@@ -377,14 +382,14 @@ export class Giant {
         const past = this.pressOn(player); pass = !!past && walksTo(this.world, this.pos, past); goal = pass ? past : flat(player.pos).setY(0);
         // Someone up on a roof is watched from the street below them.
         // Its arms are long, so it only needs room to within a few steps of you, not right up to the wall you're standing by.
-        if (!walksTo(this.world, this.pos, goal)) goal = this.follow(goal);
+        const free = walksTo(this.world, this.pos, goal); if (this.king || !free) goal = this.follow(goal, free);
         else this.path = null;
       }
     }
     if (!goal) goal = this.wander();
     const to = goal.clone().sub(this.pos).setY(0), dist = to.length();
     let a = this.facing(goal);
-    const near = chase && !pass && dist < 4.5 * this.size;
+    const near = chase && !pass && dist < 4.5 * this.size && !(this.king && this.path?.list.length > 1); // a corner on the way is no place for him to stop
     if (chase && this.warrior && !player.grounded && !near && !this.path) a = Math.sign(a) * Math.max(0, Math.abs(a) - GIANT.strike.slack); // his head follows her, and his body stays a little behind, so you can see which side of it you're on
     if (Math.abs(a) > THREE.MathUtils.degToRad(this.speed > 1 ? 100 : 75) && this.clock.turn <= 0 && dist > 1.5) {
       this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? GIANT.turnCooldown / this.quick : 0.6; this.go('turn'); return;
@@ -457,7 +462,7 @@ export class Giant {
   // Mike, 2027-01-01: "make their arms more of a threat, especially in the front. That way you can't just go in and chop their head off", "we have to be careful how we do this".
   // Whether she's on her way to where a warrior's hand can meet her, high enough and not behind him. How long till then, from now.
   meets(player) {
-    const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5); if (!this.warrior || this.downAs || this.down && this.state !== 'kneel' || player.grounded || this.only && this.only !== 'grab') return null;
+    const S = GIANT.strike, chest = this.local.shoulderL.clone().lerp(this.local.shoulderR, 0.5); if (!this.swipes || this.downAs || this.down && this.state !== 'kneel' || player.grounded || this.only && this.only !== 'grab') return null;
 const s = this.arrives(player); if (s === null || s > S.time) return null; const at = Math.max(S.least, s), p = this.in(this.predict(player, at, 0.5)); return p.y >= this.strikesOver && p.z < S.side + 6 && this.in(player.pos).z < S.side ? { s: at, p } : null;
   }
   // Only who comes in higher than this. On one knee he swipes just the same, from that much lower, but he can't turn round after her. Mike: "warriors should still do the parryable hand swipe stuff when they're on one knee".
@@ -498,11 +503,11 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   throwBall(player) { return beginThrow(this, player); } // src/throw.js
   tryAttack(player, soon) {
     if (this.clock.attack > 0 || this.ouch || this.saving || player.grabbed || player.evade) return false;
-    if (this.warrior && soon === undefined && this.strike(player)) return true;
+    if (this.swipes && soon === undefined && this.strike(player)) return true;
     const R = GIANT.reach, kneeling = this.state === 'kneel';
     if (this.warrior && soon === undefined) return GIANT.sooner.some((s) => this.tryAttack(player, s));
     const world = this.predict(player, soon), p = this.in(world), now = this.in(player.pos);
-    if (this.warrior && !player.grounded && (p.y >= this.strikesOver && p.z < GIANT.strike.side || now.y >= this.strikesOver && now.z < 0) && !this.only) return false; // up there he strikes, or waits till he can
+    if (this.swipes && !player.grounded && (p.y >= this.strikesOver && p.z < GIANT.strike.side || now.y >= this.strikesOver && now.z < 0) && !this.only) return false; // up there he strikes, or waits till he can
     const hips = V(0, this.local.pelvis.y, 0), chest = V(0, this.local.shoulderL.y / 2 + this.local.shoulderR.y / 2, 0), neckSpot = this.local.neckSpot;
     const front = p.z < 0, both = this.injured.L > 0 && this.injured.R > 0;
     let kind = null;
@@ -532,7 +537,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   feel(player, dt) {
     if (!player || player.grabbed || !['idle', 'turn', 'kneel'].includes(this.state)) return;
     const wide = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) > 9 * this.size, gap = wide ? 9 : Math.min(...this.shape.map((c) => closestOnSegment(player.pos, c.a, c.b).distanceTo(player.pos) - c.r));
-    this.felt = gap < GIANT.close ? this.felt + dt : Math.max(0, this.felt - dt); if (this.felt < GIANT.closeFor || player.helpless) return;
+    this.felt = gap < GIANT.close ? this.felt + dt : Math.max(0, this.felt - dt); if (this.felt < this.patience || player.helpless) return;
     const p = this.in(player.pos), near = p.x < 0 ? 'L' : 'R', side = this.freeHand(near), low = p.y < 3 && this.state !== 'kneel'; if (!side && !low || !low && !this.mayReach) return;
     this.felt = 0; this.alert = Math.max(this.alert, GIANT.alertLimit); this.attack = { kind: low ? 'stomp' : 'back', side: low ? near : side, aim: p, hit: false, kneeling: this.state === 'kneel' }; if (!low) this.begins(); this.go('attack'); this.emit('attack', { kind: this.attack.kind });
   }
@@ -853,7 +858,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
     if (a.strike) { // his arm goes straight out to the side and back, his chest with it, then he steps in and sweeps it round, stretched all the way, through where she is and on past his other shoulder
       const S = GIANT.strike, w = this.t, go = a.strike - S.swing, o = s === 'L' ? 'R' : 'L', soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); }, sh = this.local['shoulder' + s], lead = w + S.ahead; // the arm is a little behind what it's told
       if (a.spent) { const v = this.t - a.at, f = 1 - soft((v - 0.4) / 0.35); q.curl = -0.2 * f; q.twist = x * 0.55 * f; q.headYaw = -x * 0.4 * f; q.pelvisZ = -0.8 * f; if (v < 0.4) { q['hand' + s] = sh.clone().add(V(-x * 4.4, -0.8, -3.6)); handRate[s] = 0.3; } else handRate[s] = 0.1; return; }
-      const to = aim.clone().sub(sh), long = Math.min(5.5, Math.hypot(to.x, to.z, to.y)), at = Math.atan2(to.x * x, -to.z), tall = clamp(to.y / Math.max(1, to.length()), -0.75, 0.75), high = clamp((aim.y - 11) * 0.06, -0.25, 0.2); // at: how far round to his own side she is
+      const to = aim.clone().sub(sh), long = Math.min(this.king ? 7 : 5.5, Math.hypot(to.x, to.z, to.y)), at = Math.atan2(to.x * x, -to.z), tall = clamp(to.y / Math.max(1, to.length()), -0.75, 0.75), high = clamp((aim.y - 11) * 0.06, -0.25, 0.2); // at: how far round to his own side she is
       const back = soft(w / 0.34), u = (lead - go) / S.swing, home = soft((w - a.strike - 0.2) / 0.4), out = 1 - home, far = S.from, past = at - S.past, turn = u <= 0 ? far : u < 1 ? lerp(far, at, u * u * (1.6 - 0.6 * u)) : Math.max(past, at - (far - at) * 1.4 * (u - 1)); // it's fastest as it gets to her
       const swung = clamp01((far - turn) / Math.max(0.5, far - past)), up = u <= 0 ? lerp(0.1, 0.16, back) : lerp(0.16, tall, clamp01(u)); setRate(u < 0 ? 0.13 : 0.32); q.curl = -0.35;
       q.twist = -x * lerp(0.62 * back, -0.62, swung) * out; q.pitch = lerp(-0.1 * back, 0.3 - high, swung) * out + 0.06; q.pelvisZ = lerp(0.6 * back, -1.5, soft(u)) * out; q.pelvisY -= (0.25 * back + 0.35 * soft(u)) * out; q.roll += x * lerp(0.1 * back, -0.08, swung) * out; q.headPitch = -q.pitch * 0.5;

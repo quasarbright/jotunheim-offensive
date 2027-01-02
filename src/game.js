@@ -15,10 +15,12 @@ import { ballAt, ballOpen, dealBall, flyBall, sendBall } from './iceball.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
 import { Beli, breathed, cutBeli, dragged, drawIn, hitPlate, wayIn } from './beli.js';
+import { askPowers, burn, endPowers, tickPowers } from './powers.js';
 import { Stone, clank, crackChest, punched } from './stone.js';
 import { Wolf } from './wolf.js';
 import { DRUM, Drummer, reach } from './drummer.js';
 import { closestOnSegment } from './world.js';
+import { CHOP as CHOPS, chop, chopNeck, cutOn, limbOf, rehook, spot, stumpAt, swings } from './cuts.js';
 import { Trees } from './trees.js';
 import { answers, meetsHand, parries, inTime, beamDue, spellOpen, spellMet, checkBeams, sendSpell, flySpell, strayed } from './parry.js';
 
@@ -67,7 +69,7 @@ export class Game {
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.made = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
-    this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.wolfIn = WOLF.soon; this.rideIn = RIDE.soon; this.grandIn = GRAND.wait; this.rallyIn = undefined; this.graves = []; // graves: where giants died lately, for the big witch
+    this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.wolfIn = WOLF.soon; this.rideIn = RIDE.soon; this.grandIn = GRAND.wait; this.rallyIn = undefined; this.graves = []; this.spear = this.stuck = null; // graves: where giants died lately, for the big witch
   }
   emit(type, data = {}) { if (type === 'spawn') this.meet(data.giant); if (type === 'parry' && !data.more) this.parriedAt = this.time; this.events.push({ type, ...(this.swing && this.swing.sent ? { afar: true } : {}), ...data }); } // `afar`: something she sent back did it, not her own axes
 
@@ -75,11 +77,11 @@ export class Game {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
     this.world.decks = this.giants.filter((t) => !t.dead && !t.aloft && !t.buried && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < 14).flatMap((t) => t.decks());
-    if (!this.over) { drawIn(this); p.tick(input); dragged(p); this.noteAir(); }
-    this.takeTurns(); for (const t of this.giants) t.tick(this.over ? null : p, this.giants); wake(this);
+    if (!this.over) { drawIn(this); p.tick(askPowers(this, input)); dragged(p); this.noteAir(); }
+    this.takeTurns(); for (const t of this.giants) { t.tick(this.over ? null : p, this.giants); for (const k in t.cuts) if (t.cuts[k].solid > 0) t.cuts[k].solid -= TICK; } wake(this);
     if (this.giants.some((t) => t.gone)) for (const g of this.graves) if (g.body?.gone) g.body = null; /* or every picture of a replay holds him for as long as his grave is there */
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
-    this.shield(); if (!this.over) { this.checkGrab(input); this.checkCrash(); this.checkSlash(); this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten, this.beaten.beast ? 'wolf' : this.beaten.rides ? 'speared' : 'beaten'); }
+    this.shield(); if (!this.over) { tickPowers(this); this.checkGrab(input); this.checkCrash(); this.checkSlash(); if (!p.fire) this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten, this.beaten.beast ? 'wolf' : this.beaten.rides ? 'speared' : 'beaten'); }
     this.trees.tick(this);
     if (this.spawning) { this.spawn(); this.seat(); this.conjure(); this.prowl(); this.muster(); this.summon(); this.loom(); this.rally(); }
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { const down = this.streak >= SCORE.blaze; this.streak = down ? SCORE.fire : 0; this.streakLeft = down ? SCORE.streak : 0; } // Mike: "blue should fade down into yellow, which should fade down into nothing"
@@ -298,6 +300,7 @@ export class Game {
     }
     const frames = p.slashFrames;
     const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false };
+    if (p.fire) return burn(this, speed); // the burning sword has its own rule
     const aim = p.slashTarget;
     if (fresh) { // just let go
       if (!this.swing.landing && aim && !aim.giant.dead && aim.giant.contact <= 0 && (cutsNow(aim, p) || this.guardNow(aim))) { this.swing.sure = { ...aim, near: Infinity, speed }; if (aim.part === 'neckSpot') this.settle(aim.giant); } // its circle was red
@@ -315,7 +318,7 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
-    if (frames >= SLASH.dull && !this.swing.hit && !this.swing.sure && !reached.length) this.handsNear();
+    if (frames >= SLASH.dull && !this.swing.hit && !this.swing.sure && !reached.length) { this.handsNear(); if (!this.swing.hit) this.limbsNear(speed); }
     if (frames >= SLASH.dull && !this.swing.body && !this.swing.hit && !this.swing.sure && !reached.length) for (const t of this.giants) if (!t.dead && !this.swing.body) for (const c of t.capsules()) { if (c.bone === 'hand' + t.activeHand) continue; /* a hand that's coming for her never sounds hit when it isn't cut */ const q = closestOnSegment(p.pos, c.a, c.b), far = q.distanceTo(p.pos) - c.r; if (far < REACH.body) { this.swing.body = { t, at: q.lerp(p.pos, c.r / Math.max(c.r, q.distanceTo(p.pos))) }; if (t.beast && WOLF.oneHit || t.aloft) this.cut(t, t.beast ? this.met(t) : 'neckSpot', speed); /* one slash anywhere is enough for him */ else if (t.warded && !t.grand) this.clang(t, this.swing.body.at); else if (t.stone) { if (!clank(this, t, this.swing.body.at)) this.swing.body = null; } else if (t.grand) this.emit('graze', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); /* nothing, and nothing that sounds like a hit */ else if (t.warded) this.clang(t, this.swing.body.at); else this.emit('dull', { giant: t, point: this.swing.body.at.clone(), dir: dir(p.vel) }); break; } } // the steel gets to him, only not anywhere that hurts
     const c = reached.filter((x) => x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
@@ -348,7 +351,7 @@ export class Game {
   }
   // A hit is settled at once, then breaks when the blades reach it, so the axes come first and the ice after.
   land(t, part, speed, off = null) {
-    const p = this.player, s = this.swing; if (t) { s.landing = [t, part, speed, off]; s.hit = true; t.contact = 1; p.aimSlice(t.point(part)); }
+    const p = this.player, s = this.swing; if (t) { s.landing = [t, part, speed, off]; s.hit = true; t.contact = 1; p.aimSlice(this.spotOn(t, part)); }
     const h = s.landing[0], near = !h.aloft || h.dead || s.landed || this.lunge(h), by = h.aloft && near && this.player.speed > HEX.lunge; // on the witch the cut waits a moment for the blades to meet her
     if (p.slash < SLASH.lands - 1e-6 && !by || s.landed || !near && p.slash < SLASH.lands + 0.12) return; s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing);
   }
@@ -369,6 +372,10 @@ export class Game {
     const to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); return w.near < 9 || ahead > 0 && ahead < 0.7 && to.addScaledVector(v, -ahead).length() < 4;
   }
   bitten(t) { const p = this.player; t.bitten = true; t.cool = WOLF.fed; this.emit('wolfbite', { giant: t, point: p.pos.clone() }); this.knock('wolf', t, aside(t, p)); }
+  // Where on him her axes go for a part: an arm or a leg right where she is beside it, which is where it comes off.
+  spotOn(t, part) { const on = !t.stone && !t.beast && limbOf(part), at = on && spot(t, ...on, this.player); return at ? at.at : t.point(part); }
+  // A limb comes off right where she chops it. `off` is the rules' own part of it. Gives the spot, and what `off` gave.
+  lop(t, part, more, off) { const on = limbOf(part), by = this.swing?.sent ? null : this.player, at = chop(t, ...on, by, more && !this.turned), got = off(); if (rehook(t, ...on, this.player.hooks[0]) === false) this.player.releaseHook(0); return { at, got }; }
   // Any speed cuts. Speed only counts toward the score.
   cut(t, part, speed, off = null, more = false) { // `more`: another giant in the same swing, so she keeps looking at the first, and the swing on it
     const p = this.player, other = part === 'calfL' ? 'calfR' : 'calfL', heels = /^calf/.test(part) && (!t.down && this.passes.some((w) => w.t === t && w.part === other && this.time - w.at <= SLASH.late) ? [part, other] : null) || [part]; // a slash that reaches both heels takes both
@@ -376,7 +383,7 @@ export class Game {
     if (t.beast && part !== 'neckSpot') { if (!more) p.aimSlice(t.point(part)); return this.maim(t, part, more); }
     if (t.rides && !this.swing.sent && !this.took(t, part) && spearMet(t, p)) return parrySpear(this, t); // her spear is there first
     const hit = /^wrist/.test(part) ? [part] : heels.filter((k) => this.take(t, k)); if (!hit.length) { if (t.rides) t.contact = 0; return; } t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
-    if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(t.point(part)); // the axes go through whatever broke
+    if (!more && (p.slashTarget?.giant !== t || p.slashTarget?.part !== part)) p.aimSlice(this.spotOn(t, part)); // the axes go through whatever broke
     if (t.stone && crackChest(this, t, this.swing.sent ? 'sent' : null)) return; // the first hit on his chest breaks it open, and the next one is into his heart
     if (t.king && (part !== 'neckSpot' || t.helmet)) { for (const k of hit) cutBeli(this, t, k, more || k !== hit[0]); return; }
     if (part === 'drum') return this.breakDrum(t, more);
@@ -387,7 +394,7 @@ export class Game {
     if (part === 'neckSpot') return this.killGiant(t, speed, off, false, more, null, !!t.limbless); // `limbless`: all four limbs first, then the neck: Tortured. And on a bare neck any hit kills, and so does one anywhere on the witch
     if (part === 'eyes') return this.killGiant(t, speed, off, false, more, null, false, true); // the open third eye: that's the end of him, however light the cut
     const hard = hit.filter((k) => t.armor['leg' + k.slice(-1)]); if (hard.length) { for (const k of hard) this.hitArmor(t, 'leg' + k.slice(-1), t.point(k), more); return; }
-    const points = this.payCut(t.point(part), t), both = hit.length > 1, at = hit.map((k) => t.point(k).clone()); if (!t.hurtKnee(both ? 'both' : hit[0].slice(-1))) return;
+    const points = this.payCut(t.point(part), t), both = hit.length > 1, at = hit.map((k) => t.point(k).clone()); const legs = hit.map((k, i) => ({ k, at: chop(t, 'foot', k.slice(-1), this.swing.sent ? null : p, more || i > 0) })); if (!t.hurtKnee(both ? 'both' : hit[0].slice(-1))) return; legs.forEach((l, i) => { rehook(t, 'foot', l.k.slice(-1), p.hooks[0]); if (l.at) at[i] = l.at; });
     p.earnRunes(); hit.forEach((k, i) => this.emit('knee', { more, side: k.slice(-1), both, again: i > 0, points, giant: t, point: at[i], dir: dir(p.vel) }));
   }
   // Something she sent back gets to him: the same as a slash there, however far she is.
@@ -402,7 +409,7 @@ export class Game {
     t.nth = nth; if (dead) this.killGiant(t, 0, 0, false, nth > 1); else this.cut(t, part, 0, 0, true); if (!t.dead) t.returned = was; this.swing = swing; this.passes = passes; delete p.aimSlice;
   }
   // A warrior's hand, over his neck or on your rope: it comes off, and if it had your rope you're free.
-  cutHand(t, s, more = false) { if (!this.take(t, 'hand' + s)) return; if (t.warded) { const at = t.hand(s), held = t.hauling; this.clang(t, at, more); if (held) { this.player.dropHooks(); this.player.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } return; } if (t.claw?.side === s && t.clawDue < GIANT.strike.meets.soonest) return this.handOff(t, s); /* the one she's clawing with */ if (t.attack?.strike && t.attack.side === s && t.armor['arm' + s] && !t.attack.hit && !t.attack.spent && t.in(this.player.pos).z < GIANT.strike.side) return this.clash(t, s); /* the arm he's swiping with */ if (this.swing && t.covered && t.coverSide === s) (this.swing.spent ||= new Set()).add(t); /* that slash is spent on the hand and never gets to the neck behind it */ const p = this.player, point = t.hand(s), hauled = t.hauling, whole = this.armorFirst(t, s, point, more); if ((!whole || t.plates) && t.cover?.side === s) { t.cover = null; t.uncovered = GIANT.cover.off; } /* a hand that only lost its armor stays where it was */ const named = whole ? null : t.hurtHand(s) || null; /* off a wall that has a name of its own */ t.contact = whole ? GIANT.chipGap : 0.3; if (this.swing) this.swing.hit = true; if (!more) p.aimSlice(point); if (hauled && !whole) { p.dropHooks(); p.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } if (whole) return; p.earnRunes(); const extra = named ? SCORE[named] : 0; this.score += extra; this.emit('evade', { points: this.payCut(point, t) + extra, named, giant: t, point, dir: dir(p.vel) }); }
+  cutHand(t, s, more = false) { if (!this.take(t, 'hand' + s)) return; if (t.warded) { const at = t.hand(s), held = t.hauling; this.clang(t, at, more); if (held) { this.player.dropHooks(); this.player.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } return; } if (t.claw?.side === s && t.clawDue < GIANT.strike.meets.soonest) return this.handOff(t, s); /* the one she's clawing with */ if (t.attack?.strike && t.attack.side === s && t.armor['arm' + s] && !t.attack.hit && !t.attack.spent && t.in(this.player.pos).z < GIANT.strike.side) return this.clash(t, s); /* the arm he's swiping with */ if (this.swing && t.covered && t.coverSide === s) (this.swing.spent ||= new Set()).add(t); /* that slash is spent on the hand and never gets to the neck behind it */ const p = this.player, point = t.hand(s), hauled = t.hauling, whole = this.armorFirst(t, s, point, more); if ((!whole || t.plates) && t.cover?.side === s) { t.cover = null; t.uncovered = GIANT.cover.off; } /* a hand that only lost its armor stays where it was */ const cut = whole ? null : this.lop(t, 'hand' + s, more, () => t.hurtHand(s)), named = cut?.got || null; /* off a wall that has a name of its own */ t.contact = whole ? GIANT.chipGap : 0.3; if (this.swing) this.swing.hit = true; if (!more) p.aimSlice(cut?.at || this.spotOn(t, 'hand' + s)); if (hauled && !whole) { p.dropHooks(); p.vel.multiplyScalar(0.6).add(V(0, 9, 0)); } if (whole) return; p.earnRunes(); const extra = named ? SCORE[named] : 0; this.score += extra; this.emit('evade', { points: this.payCut(point, t) + extra, named, giant: t, point: cut.at || point, dir: dir(p.vel) }); }
   // Armor goes first: each piece takes ARMOR.hits slashes, and what's under it is still whole after the one that breaks it.
   hitArmor(t, part, point, more = false) {
     const p = this.player, worn = t.worn ||= {}; worn[part] = (worn[part] || 0) + 1; p.earnRunes();
@@ -417,9 +424,23 @@ export class Game {
   handsNear() {
     const p = this.player; if (p.slashGap < SLASH.evadeGap) return; /* mashing doesn't work on hands, as in checkGiantHits */ for (const t of this.giants) if (!t.dead && !t.buried && !t.aloft && !t.beast && !t.stone && !t.king && !t.attack?.strike) for (const c of t.capsules()) {
       const k = /^hand([LR])$/.exec(c.bone)?.[1]; if (!k || t.injured[k] > 0 || t.covered && t.coverSide === k || closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) - c.r >= REACH.body && !(holding(t) && t.attack.side === k && inHand(t).distanceTo(p.pos) < ballOf(t).size + REACH.ice)) continue; /* the ice he carries counts as his hand */
-      const was = t.contact; this.cutHand(t, k, true); t.contact = was; p.aimSlice(t.hand(k));
+      const was = t.contact; this.turned = true; /* the blades turn to it */ this.cutHand(t, k, true); this.turned = false; t.contact = was; p.aimSlice(stumpAt(t, 'hand', k) || this.spotOn(t, 'hand' + k));
     }
   }
+  // The bare arm or leg her axes meet, all of it and not only the hand or the calf, when that's what of him is nearest to her. Null when something else of him is, like his chest, or for what can't come off now.
+  // Mike: "his limbs should chop where you chop them".
+  limbMet(t, met) {
+    const p = this.player.pos; let best = null, least = Infinity; for (const c of t.capsules()) { const o = /^(upperArm|foreArm|hand|thigh|shin|foot)([LR])$/.exec(c.bone); if (o && cutOn(t, /rm$|hand/.test(o[1]) ? 'hand' : 'foot', o[2])) continue; /* already on its way off */ const q = closestOnSegment(p, c.a, c.b), d = q.distanceTo(p) - c.r; if (d < least && met(c, d)) { least = d; best = { c, q }; } }
+    const on = best && /^(upperArm|foreArm|hand|thigh|shin|foot)([LR])$/.exec(best.c.bone); if (!on) return null; const [, bone, s] = on, arm = /rm$|hand/.test(bone); if (/^(upper|thigh)/.test(bone) && best.q.distanceTo(best.c.a) < CHOPS.from[arm ? 'hand' : 'foot'] * best.c.a.distanceTo(best.c.b) - 0.3) return null; /* that's his shoulder or his hip */
+    if (arm ? t.injured[s] > 0 || t.attack?.strike && t.attack.side === s || this.player.slashGap < SLASH.evadeGap : t.perched && !t.legsOpen || t.footless[s] || t.cutLegs?.[s] || t.injured.knee > 0 || t.down) return null; return { arm, s, bone };
+  }
+  limbed(t) { return !t.dead && !t.buried && !t.aloft && !t.beast && !t.stone && !t.king && !t.rides; }
+  // A slash that gets to nothing else takes the arm or leg the steel would only ring on.
+  limbsNear(speed) {
+    for (const t of this.giants) { if (!this.limbed(t)) continue; const m = this.limbMet(t, (c, d) => d < REACH.body); if (!m || m.bone === 'hand' && t.covered && t.coverSide === m.s) continue; const was = t.contact; this.turned = true; if (m.arm) this.cutHand(t, m.s, true); else this.cutLeg(t, m.s); this.turned = false; t.contact = was; this.player.aimSlice(stumpAt(t, m.arm ? 'hand' : 'foot', m.s) || this.spotOn(t, (m.arm ? 'hand' : 'calf') + m.s)); }
+  }
+  // Whether his neck is in reach of this slash, now or on her way on: then that comes first.
+  neckDue(t) { const p = this.player, n = t.point('neckSpot', p.pos), to = p.pos.clone().addScaledVector(p.vel, SLASH.releaseTime); return this.swing.landing?.[0] === t || closestOnSegment(n, p.prevPos, to).distanceTo(n) <= REACH.neckSpot * p.reach && !t.covers(p.pos); }
   // Everything else the blades go through while they cross in front of her comes off too, hands before legs, whatever she was aiming at and however many giants it is. This never takes the swing away from what it's landing on.
   // Mike: "there are often attacks that should hit the hand but dont", "like my blade literally hit it. attacks should have less to do with aim", "attacks being purely hitbox-based".
   brush() {
@@ -432,6 +453,7 @@ export class Game {
       if (t.drum && !mine(t, 'drum') && this.bladeOn(t.point('drum').add(V(0, 1.2, 0)), t.point('drum').add(V(0, -1.2, 0)), DRUM.size) && this.take(t, 'drum')) this.breakDrum(t, true);
       if (t.perched && !t.legsOpen) continue;
       for (const k of ['L', 'R']) if (!t.footless[k] && !t.cutLegs[k] && !(t.injured.knee > 0) && !t.down && !mine(t, 'calf' + k) && !done.has(t.id + 'l' + k) && this.bladeOn(t.point('knee' + k), t.point('heel' + k), 0.55)) { done.add(t.id + 'l' + k); const was = t.contact; this.cutLeg(t, k); t.contact = was; }
+      if (this.limbed(t) && !this.neckDue(t)) { const m = this.limbMet(t, (c) => this.bladeOn(c.a, c.b, c.r)); if (m && !done.has(t.id + (m.arm ? 'h' : 'l') + m.s) && !(m.arm && m.s === cover) && !mine(t, (m.arm ? 'wrist' : 'calf') + m.s)) { done.add(t.id + (m.arm ? 'h' : 'l') + m.s); const was = t.contact; if (m.arm) this.cutHand(t, m.s, true); else this.cutLeg(t, m.s); t.contact = was; } } /* and the rest of an arm or a leg, where nothing else of him is in front of it */
     }
   }
   // Whether this slash meets the valkyrie herself and not only her horse: now, or in the moment it takes the blades to cross, the way the two of them are going.
@@ -447,11 +469,10 @@ export class Game {
   // A hook in something that isn't there any more lets go.
   unhook(t, part) { const h = this.player.hooks[0]; if (h.giant === t && (part === 'neckSpot' || h.bone === 'paw' + part)) this.player.releaseHook(0); }
   behind(t) { const from = this.player.pos, n = t.throat; return t.hand(t.coverSide).sub(n).dot(from.clone().sub(n)) < 0; } // whether his neck is nearer to her than the hand at it
-  cutLeg(t, k) { if (!this.take(t, 'calf' + k)) return; const p = this.player, at = t.point('calf' + k); if (t.warded) return this.clang(t, at, true); this.swing.hit = true; if (t.armor['leg' + k]) { this.hitArmor(t, 'leg' + k, at, true); return; } const points = this.payCut(at, t), point = at.clone(); if (!t.hurtKnee(k)) return; p.earnRunes(); this.emit('knee', { more: true, side: k, both: false, again: false, points, giant: t, point, dir: dir(p.vel) }); }
+  cutLeg(t, k) { if (!this.take(t, 'calf' + k)) return; const p = this.player, at = t.point('calf' + k); if (t.warded) return this.clang(t, at, true); this.swing.hit = true; if (t.armor['leg' + k]) { this.hitArmor(t, 'leg' + k, at, true); return; } const points = this.payCut(at, t), { at: spot, got } = this.lop(t, 'calf' + k, true, () => t.hurtKnee(k)), point = spot || at.clone(); if (!got) return; p.earnRunes(); this.emit('knee', { more: true, side: k, both: false, again: false, points, giant: t, point, dir: dir(p.vel) }); }
   // Whether the blades meet this piece of him (from `a` to `b`, `r` thick) on this step: within an axe's length of the way she just went, in front of her or beside her, and no further off the plane she's swinging in than a body is tall.
   bladeOn(a, b, r) {
-    const p = this.player, long = SLASH.blade * this.swing.big, { tilt, pitch, yaw, side, cross } = p.slice, ahead = V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), right = V(Math.cos(yaw), 0, -Math.sin(yaw)), over = right.clone().cross(ahead);
-    const planeOf = (way) => { const along = right.clone().multiplyScalar(-side * Math.cos(tilt) * way).addScaledVector(over, Math.sin(tilt)); return along.cross(ahead).normalize(); }, planes = cross > 0.5 ? [planeOf(1), planeOf(-1)] : [planeOf(1)];
+    const p = this.player, long = SLASH.blade * this.swing.big, { ahead, ways } = swings(p.slice), planes = ways.map((w) => w.cross(ahead).normalize());
     for (let i = 0; i <= 4; i++) { const q = a.clone().lerp(b, i / 4), from = closestOnSegment(q, p.prevPos, p.pos), to = q.clone().sub(from), d = to.length(); if (d <= long + r && (d < 0.8 || to.dot(ahead) > -0.35 * d) && planes.some((n) => Math.abs(to.dot(n)) < SLASH.thick + r)) return true; }
     return false;
   }
@@ -481,6 +502,7 @@ export class Game {
     const oop = t.falls && !light && !from && !t.returned; if (oop) bonuses.oop = SCORE.oop;
     if (!light && !from && !t.returned && this.time < t.openTill) bonuses.riposte = SCORE.riposte;
     const gazed = (bonuses.oop || 0) + (bonuses.riposte || 0) + (bonuses.gaze || 0) + (bonuses.unfocused || 0) + (bonuses.hex || 0) + (bonuses.grand || 0) + (bonuses.beli || 0) + (bonuses.risen || 0) + (bonuses.wolf || 0) + (bonuses.ride || 0) + (bonuses.parried || 0) + (bonuses.friendly || 0) + (bonuses.collateral || 0) + (bonuses.offwall || 0) + (bonuses.antiair || 0), sent = !!t.returned;
+    if (!sent && !from && !unfocused && t.cuts) chopNeck(t, this.player);
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, own = Math.max(10, Math.round((worth + gazed) / 10) * 10), swing = !from && !sent && this.swing || {}, points = own * times + (swing.paid || 0); swing.paid = (swing.paid || 0) + own; // two kills within `SCORE.streak` seconds pay double, three triple, and so on. Ones in the same swing all count as the last of them did, so the earlier ones are made up for here
     const rank = tortured ? 'tortured' : unfocused ? 'unfocused' : t.returned === 'home' && t.sender ? 'returned' : light ? 'killed' : t.stone && rankOf(own * times) !== 'pulverized' ? 'shattered' /* stone doesn't melt */ : rankOf(own * times);
@@ -516,7 +538,7 @@ export class Game {
       if (h) {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
-          if (t.warded) { if (this.take(t, 'hand' + h)) this.clang(t, t.hand(h)); return; } const at = t.hand(h), whole = !this.take(t, 'hand' + h) || this.armorFirst(t, h, at); /* this slash may have had its armor already: then it carries her through and the hand stays on */ if (!whole) t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(at); p.startEvade(); if (!whole) p.earnRunes(); if (!whole) this.emit('evade', { points: this.payCut(at, t), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
+          if (t.warded) { if (this.take(t, 'hand' + h)) this.clang(t, t.hand(h)); return; } const at = t.hand(h), whole = !this.take(t, 'hand' + h) || this.armorFirst(t, h, at); /* this slash may have had its armor already: then it carries her through and the hand stays on */ const cut = whole ? null : this.lop(t, 'hand' + h, false, () => t.hurtHand(h)); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(cut?.at || at); p.startEvade(); if (!whole) p.earnRunes(); if (!whole) this.emit('evade', { points: this.payCut(at, t), giant: t, point: cut.at || t.hand(h), dir: dir(p.slashVel) });
         } else if (p.safe) continue; // she goes right through his fingers
         else if (t.king || t.warrior && !p.iced && p.speed > GIANT.holds) { if (!p.canStun) continue; t.attack.hit = t.attack.spent = true; t.attack.at = t.t; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); } // Mike: "I think grab might be the best thing for Warrior": he always goes for the grab, and too fast to hold she's knocked away
         else { p.grab({ giant: t, side: h, taps: p.iced ? p.frozen.grip : this.taps }); /* caught in the ice, it's as hard as before the spell */ if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
@@ -529,10 +551,10 @@ export class Game {
   struck1(t) {
     const p = this.player, a = t.attack, s = a.side; if (a.hit || a.spent) return false; a.ready = meetsHand(p, t.strikeDue); if (a.ready && !a.told) { a.told = true; this.emit('parryready', { giant: t, point: t.hand(s) }); } // now is the moment
     const arm = [t.joints['elbow' + s].clone().lerp(t.joints['wrist' + s], 0.5), t.joints['wrist' + s].clone(), t.hand(s)], was = a.arm || arm; a.arm = arm; if (!t.activeHand) return false; // the arm sweeps as fast as she flies, so both are followed between two steps, and his forearm counts too
-    if (this.armGap(arm, was) >= GIANT.strike.wide) return false;
+    if (this.armGap(arm, was) >= (t.king ? BELI.reach.hand : GIANT.strike.wide)) return false;
     if (this.axesDue) return false; // he's a moment late
     if (p.attacking && p.slash <= GIANT.strike.chop) { const fresh = this.take(t, 'hand' + s); if (fresh && t.warded) return this.clang(t, t.hand(s)); if (fresh && t.armor['arm' + s]) return this.clash(t, s); if (fresh) { this.handOff(t, s); return false; } }
-    if (p.safe || p.helpless && !p.iced) return false; if (!p.iced && p.speed > GIANT.holds) { if (!p.canStun) return false; a.hit = a.spent = true; a.at = t.t; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true; }
+    if (p.safe || p.helpless && !p.iced) return false; if (t.king || !p.iced && p.speed > GIANT.holds) { if (!p.canStun && !p.iced) return false; /* Beli never holds her: he knocks her out of the air, and out of the ice */ a.hit = a.spent = true; a.at = t.t; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true; }
     p.grab({ giant: t, side: s, taps: p.iced ? p.frozen.grip : this.taps }); if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, s); return true;
   }
   // How near an arm (three spots along it) came to her this step, from where it `was`.
@@ -540,14 +562,14 @@ export class Game {
   // Her axes are nearly there as a hand gets to her, so it waits for them.
   get axesDue() { const p = this.player; return p.waited > 0 && (p.slash === 0 || p.slash < 0 && p.windsUp <= GIANT.strike.waits); }
   // A bare hand that came at her comes clean off, and the same slash goes on, into the neck if she gets there.
-  handOff(t, s) { const p = this.player, at = t.hand(s); t.hurtHand(s); t.contact = 0; if (this.swing) { this.swing.hit = true; if (t.grand && this.swing.landing?.[0] === t) this.swing.landing = this.swing.landed = null; /* or the blades would stop at her wrist */ } p.earnRunes(); this.emit('evade', { points: this.payCut(at, t), giant: t, point: at, dir: dir(p.slashVel || p.vel) }); }
+  handOff(t, s) { const p = this.player, at = t.hand(s), cut = this.lop(t, 'hand' + s, false, () => t.hurtHand(s)); t.contact = 0; if (this.swing) { this.swing.hit = true; if (t.grand && this.swing.landing?.[0] === t) this.swing.landing = this.swing.landed = null; /* or the blades would stop at her wrist */ } p.earnRunes(); this.emit('evade', { points: this.payCut(at, t), giant: t, point: cut.at || at, dir: dir(p.slashVel || p.vel) }); }
   // Her axe against an armored arm. The slash ends there, so his neck takes another one and a way back in. Mike: "The Valkyrie parry works because you parry and she flies back. And then you have to aggressively go further in for the follow-up".
   // She's the one who's thrown. Mike: "we can't really do that much knockback on the warrior because there's going to be shit behind him".
   clash(t, s) {
     const p = this.player, S = GIANT.strike.throws, at = t.hand(s), v = Math.min(p.speed, S.top), way = flat(p.pos.clone().sub(t.joints.chest)), out = way.lengthSq() > 1 ? dir(way) : t.forward.clone();
     if (this.swing) { this.swing.hit = true; (this.swing.ended ||= new Set()).add(t); } for (const w of this.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); t.clash(s); t.contact = 0; t.openTill = this.time + GIANT.strike.stuns + RIDE.riposte;
-    this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s, clash: true }); this.payCut(at, t);
-    p.rebound(out.multiplyScalar(S.out[0] + S.out[1] * v).setY(S.up[0] + S.up[1] * v), S.slack); return true;
+    this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); if (t.king) hitPlate(this, t, 'arm' + s, at, false, true); else { this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s, clash: true }); this.payCut(at, t); }
+    p.rebound(out.multiplyScalar((S.out[0] + S.out[1] * v) * (t.king ? BELI.throws.clash : 1)).setY(S.up[0] + S.up[1] * v), S.slack); return true;
   }
   // The big witch's claws: met like a warrior's bare hand. Too early or too late, and they knock you away for a heart.
   clawed(t) {
@@ -657,13 +679,13 @@ export class Game {
     if (!chop.cut) {
       const wrist = giant.point('wrist' + side), in_ = dir(flat(wrist.clone().sub(giant.point('fingers' + side)))), stand = wrist.addScaledVector(in_, -CHOP.back).add(V(0, CHOP.over, 0)), u = clamp01(chop.t / CHOP.rise); chop.way = in_;
       p.pos.copy(chop.from).lerp(stand, 1 - (1 - u) ** 2.4); p.rot.slerp(lookRotation(in_), 1 - Math.exp(-16 * TICK));
-      if (chop.t >= CHOP.hit) { chop.cut = true; const point = giant.point('wrist' + side), whole = giant.armor['arm' + side] || giant.warded; if (giant.warded) { giant.letGo(); giant.settle(); this.clang(giant, point); } else if (whole) this.strip(giant, 'arm' + side, point); else giant.sever(side); p.earnRunes(); giant.contact = 1; giant.clock.attack = 2; if (!whole) this.emit('sever', { giant, side, point, dir: dir(in_.clone().multiplyScalar(0.35).add(V(0, -1, 0))) }); }
+      if (chop.t >= CHOP.hit) { chop.cut = true; const point = giant.point('wrist' + side), whole = giant.armor['arm' + side] || giant.warded; if (giant.warded) { giant.letGo(); giant.settle(); this.clang(giant, point); } else if (whole) this.strip(giant, 'arm' + side, point); else this.lop(giant, 'hand' + side, false, () => giant.sever(side)); p.earnRunes(); giant.contact = 1; giant.clock.attack = 2; if (!whole) this.emit('sever', { giant, side, point, dir: dir(in_.clone().multiplyScalar(0.35).add(V(0, -1, 0))) }); }
     }
     p.next.copy(p.pos);
     if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
   // What took the last heart, as a player reads it.
-  get endedBy() { const t = this.beaten; return t?.rides ? 'speared' : t?.king && { breath: 'frozen', stomp: 'stomped' }[this.player.stun?.kind] || 'beaten'; }
-  die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' ? this.endedBy : how } : {}) }; this.emit('dead', { ...(giant?.king && how === 'beaten' ? { said: this.endedBy } : {}), how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
+  get endedBy() { const t = this.beaten; return t?.rides ? 'speared' : t?.king && { stomp: 'stomped' }[this.player.stun?.kind] || 'beaten'; }
+  die(how, giant, by = how) { this.player.dead = true; endPowers(this); this.player.eater = giant?.king && how === 'eaten' ? giant : null; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' ? this.endedBy : how } : {}) }; this.emit('dead', { ...(giant?.king && how === 'beaten' ? { said: this.endedBy } : {}), how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
 }

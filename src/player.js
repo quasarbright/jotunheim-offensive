@@ -69,6 +69,7 @@ export class Player {
     this.primed = false; this.winds = [null, null]; this.waited = 0; this.frozen = null; this.sway = null; this.through = 0; this.after = { kill: false, by: null, from: null, way: null, stunt: false }; this.spent = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
+    this.fire = this.cast = this.asked = null; // powers.js
     this.time = 0;
   }
 
@@ -462,7 +463,7 @@ export class Player {
   // Runes come back by themselves, slowly, but not while she holds a slash. Every cut and every kill gives one.
   earnRunes(n = BURST.cut) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
   fillTank() {
-    if (!this.heldSlash) this.tank = Math.min(BURST.tank, this.tank + BURST.back * this.dt);
+    if (!this.heldSlash && !this.cast) this.tank = Math.min(BURST.tank, this.tank + BURST.back * this.dt);
   }
 
   // --- slash: hold to ready, release to cut ---------------------------------------------------
@@ -548,6 +549,7 @@ export class Player {
       const aim = hand || (t && t.point), off = aim ? Math.abs(aim.clone().sub(this.pos).dot(rightOf(this.landDir))) : 0; this.crossing = off < SLASH.slideSide + (this.crossing ? 0.2 : 0);
       return { side: this.slashSide, tilt: this.crossing ? 0 : clamp(tilt * 0.3 - 0.15, -0.47, 0), pitch: at.pitch, yaw: at.yaw, cross: +this.crossing };
     }
+    if (this.fire) return { side: this.slashSide, tilt: tilt * 0.35, pitch: at.pitch, yaw: at.yaw, cross: 0 }; // the burning sword sweeps wide and nearly level, so it goes through as many as it can
     return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : this.withTravel(spot, at.yaw, tilt), pitch: at.pitch, yaw: at.yaw, cross: 0 };
   }
   // The axes meet what she's passing while they move the way she's going, never on their way back: something over her is cut from above, down through it, and something under her from below, up through it. Beside her the side she winds up on does that already.

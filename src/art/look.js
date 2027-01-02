@@ -16,14 +16,16 @@ export function addLights(scene) {
 
 // `rim` is how strongly faces turning away from you catch the sky.
 // `near` ones melt away right at the lens, for pieces that fly past it and a giant falling apart (set by userData.near). Nothing else is ever see-through.
-export function poly({ rim = 0.35, flat = true, near = false, ...o } = {}) {
+export function poly({ rim = 0.35, flat = true, near = false, clean = false, lit = false, ...o } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat, ...o }), lens = { value: 1.6 }; m.userData.near = lens;
   m.onBeforeCompile = (s) => { if (near) { s.uniforms.uNear = lens; s.fragmentShader = 'uniform float uNear;\n' + s.fragmentShader; }
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${near ? 'if (length(vViewPosition) < uNear * (0.8 + 0.4 * fract(sin(dot(floor(gl_FragCoord.xy / 1.5), vec2(12.9, 78.2))) * 43758.5))) discard;' : ''}
     float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5);
     outgoingLight += edge * ${rim.toFixed(3)} * vec3(0.62, 0.72, 1.0) * (0.25 + diffuseColor.rgb); if (vColor.r > 1.5) outgoingLight = min(vColor.rgb * 0.36, vec3(1.0)); // lamplight
+    ${clean ? 'else outgoingLight *= 0.2 + 0.8 * smoothstep(0.0, 0.16, abs(dot(normalize(vViewPosition), normal)));' : '' /* a side seen edge on is a sliver less than a pixel wide, and bright ones make dotted lines along big dark plates */}
+    ${lit ? 'outgoingLight = diffuseColor.rgb * (0.7 + 0.3 * smoothstep(0.05, 0.6, dot(outgoingLight, vec3(0.3, 0.6, 0.1))));' : '' /* keeps its own color: clear ice with light in it, never black in the shade or brown by a torch */}
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'poly' + rim + near; return m;
+  m.customProgramCacheKey = () => 'poly' + rim + near + clean + lit; return m;
 }
 
 export const FLASH = { full: 0.1, fade: 0.25 }; // seconds a piece of armor stays white after the hit that broke it, and takes to go black again
@@ -39,6 +41,8 @@ const MELTS = `if (uMelt.w > 0.0) { // melting: where it stands, and how far alo
       at.y -= uMelt.w * (0.35 + 0.75 * run * run) * min(up * 0.45, 1.1); at.xz = uMelt.xz + off.xz * (1.0 + 0.55 * skirt);
       mvPosition = viewMatrix * at; gl_Position = projectionMatrix * mvPosition; }`;
 const NEARS = `if (length(vViewPosition) < uNear * (0.8 + 0.4 * fract(sin(dot(floor(gl_FragCoord.xy / 1.5), vec2(12.9, 78.2))) * 43758.5))) discard; // melts away right at the lens`;
+// An arm or leg past a clean cut (limb.js): a point on the cut and whether there is one, and which way is off and how far it has grown out again.
+const PAST = ['varying float vLimb; uniform vec4 uLimb[4]; uniform vec4 uLimbAt[4];', 'if (vLimb > 0.5) for (int i = 0; i < 4; i++) if (abs(vLimb - 1.0 - float(i)) < 0.5 && uLimbAt[i].w > 0.0 && dot(vRest - uLimbAt[i].xyz, uLimb[i].xyz) > uLimb[i].w) discard;'];
 const CRACKS = `varying vec3 vRest; uniform vec4 uCracks[5]; uniform vec4 uRime; uniform vec4 uBite; uniform vec2 uBiteWay;
 float zig(float x) { return abs(fract(x) - 0.5) * 2.0 - 0.5; }
 float vein(vec3 p, vec3 n, float k) { float d = dot(p, n) * k + 0.34 * zig(dot(p, n.zxy) * 0.62) + 0.13 * zig(dot(p, n.yzx) * 1.9); return abs(fract(d) - 0.5) / k; }
@@ -63,6 +67,18 @@ const glsl = ({ low, high }) => `mix(vec3(${low.map((v) => v.toFixed(3)).join()}
 export function loose(body, near) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: body.flatShading, side: THREE.DoubleSide }); m.userData = { ...body.userData, near: { value: near } }; m.customProgramCacheKey = () => body.userData.kind; m.onBeforeCompile = (s) => { body.userData.plain(s); s.uniforms.uNear = m.userData.near; }; return m;
 }
+// His shadow without what's been cut off. Only for somebody who has lost something: the plain one is cheaper.
+export function shadeOf(body) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { limb, limbAt } = body.userData; m.customProgramCacheKey = () => 'cut shade';
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uLimb: limb, uLimbAt: limbAt }); s.vertexShader = 'varying vec3 vRest; varying float vLimb; attribute float limb;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vLimb = limb;'); s.fragmentShader = 'varying vec3 vRest; ' + PAST[0] + '\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${PAST[1]}`); };
+  return m;
+}
+// Any other body with a `limb` (limbs in limb.js) and a `stem` (queens.js) on every corner loses what's past a cut too, like the big witch's. `cuts`: { limb, limbAt }, one pair for everything drawn of her.
+export function lops(m, { limb, limbAt }) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'lops';
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, { uLimb: limb, uLimbAt: limbAt }); s.vertexShader = 'varying vec3 vRest; varying float vLimb; attribute float limb; attribute vec3 stem;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = stem; vLimb = limb;'); s.fragmentShader = 'varying vec3 vRest; ' + PAST[0] + '\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${PAST[1]}`); };
+}
+export const uncut = () => ({ limb: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }, limbAt: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) } });
 // The face of a clean cut. It melts and fades at the lens along with `body`, the ice it's part of.
 export function cutIce(body) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: 0x3a9cc0, emissiveIntensity: 0.42 }), { near, melt } = body.userData;
@@ -115,10 +131,10 @@ export const BITE = 0.78; // how steep the sides of the notch are
 export const RICH = { value: 1 }; // 0 leaves out the broken facets inside, for a machine that can't keep up (../pace.js)
 export function ice(glass = GLASS) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !glass, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, near = { value: 1.6 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; const weak = { value: SPOTS.map(() => 1) }, hurt = { value: 0 }, melt = { value: new THREE.Vector4(0, 0, 0, 0) }, bite = { value: new THREE.Vector4(0, 0, 0, 0) }, biteWay = { value: new THREE.Vector2(0, 1) }; const cut = { value: new THREE.Vector4(0, 0, 0, 0) }, cutAt = { value: new THREE.Vector3() }, limb = { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }, limbAt = { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }; m.userData = { limb, limbAt, cut, cutAt, bite, biteWay, melt, glow, frost, cracks, rime, near, weak, hurt };
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uNear: near, uCracks: cracks, uRime: rime, uCut: cut, uCutAt: cutAt, uLimb: limb, uLimbAt: limbAt, uBite: bite, uBiteWay: biteWay, uWeak: weak, uHurt: hurt, uMelt: melt, uBeat: beat, uRich: RICH, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest; varying float vBody;\nuniform vec4 uMelt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vBody = 0.0;\n#ifdef USE_SKINNING\n vBody = 1.0;\n#endif').replace('#include <project_vertex>', `#include <project_vertex>
-${MELTS}`); s.fragmentShader = CRACKS + (glass ? INSIDE : '') + 'varying float vBody; uniform vec4 uCut; uniform vec3 uCutAt; uniform vec4 uLimb[4]; uniform vec4 uLimbAt[4]; uniform float uWeak[6]; uniform float uHurt; uniform float uBeat; uniform float uRich; uniform float uGlow; uniform float uFrost; uniform float uNear; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uNear: near, uCracks: cracks, uRime: rime, uCut: cut, uCutAt: cutAt, uLimb: limb, uLimbAt: limbAt, uBite: bite, uBiteWay: biteWay, uWeak: weak, uHurt: hurt, uMelt: melt, uBeat: beat, uRich: RICH, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest; varying float vBody; varying float vLimb;\n#ifdef USE_SKINNING\n attribute float limb;\n#endif\nuniform vec4 uMelt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vBody = 0.0; vLimb = 0.0;\n#ifdef USE_SKINNING\n vBody = 1.0; vLimb = limb;\n#endif').replace('#include <project_vertex>', `#include <project_vertex>
+${MELTS}`); s.fragmentShader = CRACKS + (glass ? INSIDE : '') + 'varying float vBody; uniform vec4 uCut; uniform vec3 uCutAt;' + PAST[0] + ' uniform float uWeak[6]; uniform float uHurt; uniform float uBeat; uniform float uRich; uniform float uGlow; uniform float uFrost; uniform float uNear; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
     ${NEARS}
-    if (vBody > 0.5) for (int i = 0; i < 4; i++) if (uLimbAt[i].w > 0.0 && vRest.x * uLimbAt[i].x > 0.0 && dot(vRest - uLimbAt[i].xyz, uLimb[i].xyz) > uLimb[i].w && distance(vRest, uLimbAt[i].xyz) < uLimbAt[i].w) discard; // an arm or leg past a clean cut (limb.js)
+    ${PAST[1]}
     if (vBody > 0.5 && uCut.w > 0.0 && dot(vRest - uCutAt, uCut.xyz) > 0.0 && distance(vRest.xz, uCutAt.xz) < uCut.w) discard; // the neck above a clean cut: a point on it, which way is up out of it, and how wide
     if (uBite.w > 0.0) { // a wedge knocked out of the neck: its middle, how wide the neck is, and the side it's on
       vec3 q = vRest - uBite.xyz; float d = dot(q.xz, uBiteWay), side = dot(q.xz, vec2(-uBiteWay.y, uBiteWay.x)), deep = d + uBite.w * 0.12 + 0.08 * zig(side * 2.7 + q.y); if (d < uBite.w * 1.6 && deep > 0.0 && abs(q.y + 0.07 * zig(side * 2.9 + 0.4)) < deep * ${BITE.toFixed(2)}) discard; }

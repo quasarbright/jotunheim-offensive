@@ -9,7 +9,8 @@ import { Game } from './game.js';
 import { View } from './render.js';
 import { ChaseCamera } from './camera.js';
 import { Input, controls } from './input.js';
-import { keyName, onKeys } from './keys.js';
+import { keyName, onKeys, TRYING } from './keys.js';
+import { callOff } from './powers.js';
 import { Touch } from './touch.js';
 import { Sound, quietFall } from './sound.js';
 import { Capture } from './capture.js';
@@ -146,28 +147,28 @@ async function capture(then, now = false) { // `now`: nobody has clicked here ye
 const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); shots.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); if (!tutorial) game.meets = params.get('meet'); if (game.meets === 'wolf') game.wolfIn = 3; if (game.grandMeet) game.grandIn = 2; view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.72 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
+function begin(tutorial = false, now = false) { input.forget(); capture(() => { clips.tick(about, true); clips.reset(); film.reset(); shots.reset(); bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); runBefore = store.get('topstreak', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); if (!tutorial) { game.meets = params.get('meet'); game.powers = TRYING; } if (game.meets === 'wolf') game.wolfIn = 3; if (game.grandMeet) game.grandIn = 2; view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.72 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }, now); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, runBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
 function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
-function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); clips.tick(about, true, true); $('clip1').hidden = film.steps < STEPS; input.clear(); input.loose = false; game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
+function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); clips.tick(about, true, true); $('clip1').hidden = film.steps < STEPS; input.clear(); input.loose = false; game.player.primed = false; if (game.player.cast) callOff(game); sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 // The best single kill, the fastest one and the most in a row ever, kept the moment they happen. The very first of each is only kept, nothing says it's a record.
 function record(e) {
-  if (e.type !== 'kill' || lesson || screen === 'clip') return; if (!scene) clips.kill(e, killName(e)); const fast = Math.round(e.speed), best = store.get('topkill', 0), top = store.get('topspeed', 0);
+  if (e.type !== 'kill' || lesson || screen === 'clip') return; if (!scene) clips.kill(e, killName(e)); if (TRYING) return; /* a run with the spear and the fire sword never sets a record */ const fast = Math.round(e.speed), best = store.get('topkill', 0), top = store.get('topspeed', 0);
   if (e.points > best) { store.set('topkill', e.points); e.best = best > 0; } if (fast > top) { store.set('topspeed', fast); e.fast = top > 0; }
   const run = store.get('topstreak', 0); if (e.streak > 1 && e.streak > run) { store.set('topstreak', e.streak); e.long = run > 0; }
 }
 // The feats she's done, kept the moment they happen like the records: not in the tutorial, the gallery or a replay.
 const done = (() => { let t = null; try { t = localStorage.getItem('jotunheim.feats'); } catch { /* private mode */ } return load(t, store.get('topstreak', 0)); })();
-function feat(e) { if (lesson || scene || screen === 'clip') return; const fresh = earned(e).filter((id) => !done.has(id)); if (!fresh.length) return; for (const id of fresh) done.add(id); try { localStorage.setItem('jotunheim.feats', JSON.stringify([...done])); } catch { /* private mode */ } }
-function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
+function feat(e) { if (lesson || scene || TRYING || screen === 'clip') return; const fresh = earned(e).filter((id) => !done.has(id)); if (!fresh.length) return; for (const id of fresh) done.add(id); try { localStorage.setItem('jotunheim.feats', JSON.stringify([...done])); } catch { /* private mode */ } }
+function keepBest() { const best = store.get('best3', 0); if (!lesson && !TRYING && game.score > best) store.set('best3', game.score); return best; }
 
 function finish() {
   clips.tick(about, true); input.clear(); sound.hush(); title($('overTitle'), game.over.by === 'wolf' ? 'A Wolf|Got You' : game.over.king ? `Beli|${{ stomped: 'Stepped on You', beaten: 'Beat You', frozen: 'Froze You' }[game.over.king] || 'Ate You'}` : { stomped: 'A Giant|Stepped on You', beaten: 'A Giant|Beat You', speared: 'A Valkyrie|Ran You Through', blasted: 'A Laser Giant|Blew You Up', frozen: 'A Witch|Froze You' }[game.over.by === 'speared' ? 'speared' : game.over.how] || 'A Giant|Ate You'); settle();
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
-  const best = bestBefore; keepBest(); const fresh = best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
+  const best = bestBefore; keepBest(); const fresh = !TRYING && best > 0 && game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
   const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills; const run = game.bestStreak, long = runBefore > 0 && run > runBefore; $('runRow').hidden = run < 2;
   $('runName').textContent = long ? 'New longest streak' : 'Longest streak'; $('endRun').textContent = `${run} kills`; $('runNote').textContent = runBefore ? long ? `Old best ${runBefore}` : `Best ${runBefore}` : '';
   $('killName').textContent = one ? 'New best kill' : 'Best kill'; $('endKill').textContent = top.points.toLocaleString('en-US'); $('killNote').textContent = killBefore && !one ? `Best ${killBefore.toLocaleString('en-US')}` : killName(top) + (killBefore ? `\nOld best ${killBefore.toLocaleString('en-US')}` : '');
@@ -219,7 +220,7 @@ function happened(e, unheard = false) {
   if (e.type === 'burrow') { const d = e.point.distanceTo(p.pos); if (d < 60) chase.jolt((1 - d / 60) * [0.5, 0.7, 0.7, 1.6][e.dig]); }
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !e.stunned && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
-  if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
+  if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9); if (e.type === 'fireslash') chase.jolt(0.6); else if (e.type === 'spearthrow') chase.punch(2);
   if (e.type === 'parry' && !e.more && !calm()) { steps.hold(PARRY.freeze, true); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);

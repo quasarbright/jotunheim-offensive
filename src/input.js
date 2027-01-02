@@ -1,5 +1,5 @@
 // Keys and mouse, turned into what the player is asking for. Which key does what is in keys.js.
-import { codeOf, keyName, plain, MAC, ACTIONS } from './keys.js';
+import { codeOf, keyName, plain, MAC, ACTIONS, TRYING } from './keys.js';
 import { BURST } from './config.js';
 
 const MOVES = { forward: 'w', back: 's', left: 'a', right: 'd' }, OTHER = { w: 's', s: 'a', a: 'd', d: 'a' }, BOUNCE = 0.02; // a key that comes back this soon (s) after it was let go bounced, nobody pressed it
@@ -14,6 +14,7 @@ export const controls = () => {
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to dash up' },
     { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready your axes, let go to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to dash that way. Each one uses a rune' },
+    ...(TRYING ? [{ keys: [keyName('spear')], does: 'Draw the spear, let go to throw. It uses 4 runes' }, { keys: [keyName('fire')], does: 'One big slash with the fire sword. It uses 3 runes' }] : []),
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };
@@ -56,7 +57,7 @@ export class Input {
   // What the on-screen controls press, by what it does. They also turn you.
   press(id, on, t) { this.line.push({ t, code: codeOf(id), on }); }
   aim(x, y, t) { this.moves.push({ t, x, y }); }
-  clear() { this.down = new Set(); this.taps = []; this.last = {}; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; }
+  clear() { this.down = new Set(); this.taps = []; this.last = {}; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = this.spear = this.fire = false; }
   // A new run starts with nothing held: a key still down from the last one counts once it's pressed again.
   forget() { this.old = new Set([...this.held].map(plain)); }
   // Held keys that count from the first moment when play starts.
@@ -68,6 +69,7 @@ export class Input {
     if (on === 'up') { for (const id in MOVES) if (code === codeOf(id) && this.down.has(code)) { this.taps.push(MOVES[id].toUpperCase()); this.last.up = t; } if (SLASH.some((id) => code === codeOf(id)) && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
+    if (code === codeOf('spear')) this.spear = true; if (code === codeOf('fire')) this.fire = true; // only on the keyboard while they're being tried out (keys.js)
     if (SLASH.some((id) => code === codeOf(id))) this.slashFresh = true;
     for (const id in MOVES) if (code === codeOf(id)) {
       // Two presses are a dash only if they came quickly on the player's own clock. The game's stands still on a hit, so there two slow ones could look quick. Another direction in between starts the count over.
@@ -79,7 +81,7 @@ export class Input {
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, look, eye };
-    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; return i;
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: 0, taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, spear: this.spear, fire: this.fire, spearHeld: TRYING && k('spear'), look, eye };
+    this.jumpPressed = false; this.slashTap = false; this.slashFresh = this.spear = this.fire = false; this.taps = []; return i;
   }
 }
