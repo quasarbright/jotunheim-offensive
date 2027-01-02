@@ -11,7 +11,10 @@ export const ACTIONS = [
   { id: 'slash2', name: 'Slash (Alternate)', code: 'KeyF' },
   { id: 'stop', name: 'Stop Reeling', code: 'KeyC' },
 ];
-const SAVED = 'jotunheim.keys', now = new Map(), heard = new Set();
+// Being tried out, on this link only (powers.js).
+export const TRYING = typeof location !== 'undefined' && /[?&]try=powers\b/.test(location.search || ''), TRIED = [{ id: 'spear', name: 'Throw Spear', code: 'KeyQ' }, { id: 'fire', name: 'Fire Sword', code: 'KeyE' }];
+if (TRYING) ACTIONS.push(...TRIED);
+const USUAL = 'jotunheim.keys', SAVED = TRYING ? 'jotunheim.keys.powers' : USUAL, now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.
 export const plain = (code) => (code || '').replace(/^(Shift|Control|Alt)(Left|Right)$/, '$1');
 function refuse(code) {
@@ -25,10 +28,11 @@ function refuse(code) {
 }
 function reset() { for (const a of ACTIONS) now.set(a.id, a.code); }
 function load() {
-  reset(); let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { /* private mode, or something else wrote there */ }
+  reset(); let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVED) ?? localStorage.getItem(USUAL)); } catch { /* private mode, or something else wrote there */ }
   if (!saved || typeof saved !== 'object') return;
   if (!saved.hook && (saved.hookL || saved.hookR)) saved = { ...saved, hook: saved.hookR, slash: 'Mouse0', slash2: saved.slash }; // from when there were two hooks. Your own slice key becomes the second one
   for (const a of ACTIONS) { const c = saved[a.id]; if (typeof c === 'string' && !refuse(c)) now.set(a.id, c); }
+  if (TRYING) for (const a of TRIED) if ([...now].some(([id, c]) => id !== a.id && c === now.get(a.id))) now.set(a.id, ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyV', 'KeyG', 'KeyB', 'KeyX', 'KeyZ', 'KeyH', 'KeyY'].find((c) => ![...now.values()].includes(c))); // you have something else on that key already, and that stays
   if (new Set(now.values()).size < ACTIONS.length) reset(); // two actions on one key can't have come from here
 }
 function changed() {

@@ -797,14 +797,15 @@ export class PlayerArt {
       this.shove[f].lerp(push.multiplyScalar(r.on), k(cutting ? 60 : 40)); const by = this.shove[f]; shown['hand' + F] = h.clone().add(V(by.x / 0.88, by.y, by.z / 0.9));
     });
     if (wr && p.wallNormal && this.boards) this.boots(p.wallNormal, shown, dt);
+    const two = this.twoHands(p, shown, chest, hips, rot, dt); // both hands on one weapon, or the left one back to throw
     const turns = cutting || p.victor || chop ? { turn: 60 * dt, sharp: true } : p.primed || held ? { turn: 14 * dt, sharp: true } : { turn: 1.5 * dt }; // how fast an axe may turn in her hand
     const axeOf = (j, i) => (this.ropes[i].out ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], j['edge' + 'LR'[i]]) });
     // Arms and axes that would pass through each other, or through her, are moved apart until they don't.
-    const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull }, grip: { ...this.elbows.grip } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
+    const apartNow = !two && (winding || cutting || this.settle > 0), before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull }, grip: { ...this.elbows.grip } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
     let j; for (let round = 0; ; round++) {
       for (const [i, s] of [[0, 'L'], [1, 'R']]) { const by = this.apart[i]; shown['hand' + s] = own[s].clone().add(V(by.x / 0.88, by.y, by.z / 0.9)); }
       this.elbows = { at: { ...before.at }, pull: { ...before.pull }, grip: { ...before.grip }, most: 32 * dt, rate: turns }; j = this.joints = joints(shown, this.elbows); if (round > 18) break;
-      if (!apartNow) { const step = !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
+      if (!apartNow) { const step = !two && !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
       const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, cutting ? 0.3 : 0.38));
     } if (this.boards && !p.grabbed && !st) { const now = { L: shown.handL, R: shown.handR }; j = this.clearOf(p, j, shown, now, dt, () => { this.elbows = { at: { ...before.at }, pull: { ...before.pull }, grip: { ...before.grip }, most: 32 * dt, rate: turns }; return this.joints = joints(shown, this.elbows); }); pos.copy(this.group.position); }
     this.body.pose(j, { pelvis: seat(o), chest: o.twist, head: face(o) });
@@ -830,13 +831,21 @@ export class PlayerArt {
       if (p.victor && !i) { g.position.copy(HUNG.at); g.quaternion.copy(facing(HUNG.way, HUNG.edge)); }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, p.attacking ? p.cutHands : [false, false], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
+    { const L = j.gripL, R = j.gripR; this.grip = p.fire ? { at: L.clone().lerp(R, 0.5).applyQuaternion(rot).add(pos), turn: rot.clone().multiply(facing(dir(shown.bladeL.clone()), shown.edgeL)) } : null; this.spearAt = p.cast || this.threw > 0 ? { at: L.clone().applyQuaternion(rot).add(pos), way: dir(p.input?.look || p.forward) } : null; }
+    this.glow.update(dt, p.fire ? [false, false] : p.attacking ? p.cutHands : [false, false], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt); this.raven.update(p, rot, dt, this.eye); this.thin.update(p.safe ? p.safeUntil - p.time : 0); this.struck.update(dt);
     this.belt.update({ p, dt });
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));
     this.reelPoint = [this.world(j['grip' + 'LR'[HANDS.hook]])];
+  }
+  // The burning sword (powers.js): both hands close together on its hilt, halfway between where the two axes would be. The spear: her left hand drawn back along the way she looks, and then flung out ahead.
+  twoHands(p, shown, chest, hips, rot, dt) {
+    this.threw = p.cast ? 0.24 : Math.max(0, (this.threw || 0) - dt); this.both = clamp01((this.both || 0) + (p.fire ? dt / 0.07 : -dt / 0.12)); const to = (v) => V(v.x / 0.88, v.y + 0.08, v.z / 0.9), from = (v) => V(v.x * 0.88, v.y - 0.08, v.z * 0.9);
+    if (p.fire) { const k = smooth(this.both), way = dir(dir(shown.bladeL.clone()).add(dir(shown.bladeR.clone()))), mid = from(shown.handL).lerp(from(shown.handR), 0.5); for (const [s, off] of [['L', -0.09], ['R', 0.09]]) { shown['hand' + s] = shown['hand' + s].clone().lerp(to(mid.clone().addScaledVector(way, off)), k); shown['blade' + s] = way.clone(); shown['elbow' + s] = V(); } const edge = dir(dir(shown.edgeL.clone()).add(dir(shown.edgeR.clone()))); shown.edgeL = edge.clone(); shown.edgeR = edge; return true; }
+    if (this.threw > 0) { const look = (p.input?.look || p.forward).clone().applyQuaternion(rot.clone().invert()), k = p.cast ? -smooth(p.cast.t / 0.14) * 0.42 : lerp(0.25, 0.62, smooth(1 - this.threw / 0.12)), at = V(-B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips).addScaledVector(look, k).add(V(-0.08, p.cast ? 0.2 : 0.06, 0)); shown.handL = shown.handL.clone().lerp(to(at), p.cast ? smooth(p.cast.t / 0.08) : smooth(this.threw / 0.14)); shown.bladeL = look.clone(); shown.elbowL = V(-0.6, 0.3, 0.2); return true; }
+    return false;
   }
   // Whether the blades are on her arm (`far` false), and how far open they are. It stays a hook there until she swings it.
   fold(far, open) { const b = this.blades[HANDS.hook], moving = !far && open > 0; this.fan.visible = moving; if (moving) this.fan.open(open); b.visible = !far; b.geometry = moving ? EMPTY : this.whole;
