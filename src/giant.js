@@ -347,7 +347,7 @@ export class Giant {
   faces(p) { if (this.downAs === 'back') return true; const to = V(p.x - this.joints.headTop.x, 0, p.z - this.joints.headTop.z); return to.length() < GIANT.gaze.near || to.angleTo(this.faceWay) < GIANT.gaze.wide; }
   // Whether it goes for you with a hand this time and keeps its mouth for someone right in front of it: a warrior always, an ordinary giant some of the time (`GIANT.handed`). It makes up its mind again after every attack.
   // Mike, 2027-01-01: "giants should attack with hands more often. most of the time they go for the bite and it's not much of a threat", "moreso warriors".
-  get handed() { if (!this.warrior && !this.mayReach) return false; /* no turn for his hands: then it's his mouth */ if (!this.aggro || this.downAs === 'back' || !this.freeHand('L')) return false; this.mood ??= this.rand(); return this.mood < (this.warrior ? GIANT.handed.warrior : GIANT.handed.plain); }
+  get handed() { if (!this.swipes && !this.mayReach) return false; /* no turn for his hands: then it's his mouth */ if (!this.aggro || this.downAs === 'back' || !this.freeHand('L')) return false; this.mood ??= this.rand(); return this.mood < (this.swipes ? GIANT.handed.warrior : GIANT.handed.plain); }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
     this.saving = false; if (this.clock.bite > 0 || this.ouch || player.grabbed || player.evade || player.helpless || !this.canFace(player.pos) || !this.faces(player.pos)) return false;

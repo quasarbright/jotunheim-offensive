@@ -195,6 +195,7 @@ function relief() {
   }
   return out;
 }
+const CHIN = 10.4; // up here his collar ends, and his beard still has to come out in front of it, however far he throws his head back
 export function breastAt(x, y) { front ||= relief(); const { x0, y0, step, w, h } = MAP, q = (x - x0) / step, r = (y - y0) / step; let z = 9; for (const a of [Math.floor(r), Math.ceil(r)]) for (const b of [Math.floor(q), Math.ceil(q)]) if (a >= 0 && a < h && b >= 0 && b < w) z = Math.min(z, front[a * w + b]); return z; }
 
 // The pieces a plate breaks into: every slab by itself, and a slab that went right round a limb in three.
@@ -240,7 +241,7 @@ export class YmirArt {
     for (let i = 0; i < 5; i++) { const a = `digit${s}${i}a`, b = `digit${s}${i}b`, thumb = i === 4, u = -curl * (thumb ? 0.55 : 0.95 + 0.06 * i); flex.setFromAxisAngle(axis, u); const M = this.body.bones[a].matrix.copy(H).multiply(step.compose(B[a].clone().sub(B['wrist' + s]), flex, one)); flex.setFromAxisAngle(axis, u * (thumb ? 0.8 : 1.15)); this.body.bones[b].matrix.copy(M).multiply(step.compose(B[b].clone().sub(B[a]), flex, one)); }
   }
   // How deep the top of his beard would be in his breastplate.
-  sunk(p, j) { const B = this.model.bind, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.pitch, p.twist, p.roll, 'YZX')).invert(); let most = -9; for (const x of [-1.7, 0, 1.7]) for (const u of [0, 0.25, 0.5]) { const z = x ? 0.5 : 0 /* its sides start further back */, v = V(x, 0, z).add(B.beardA).lerp(V(x, 0, z).add(B.beardB), u).sub(B.jaw).applyMatrix4(this.body.bones.jaw.matrix).sub(j.pelvis).applyAxisAngle(V(1, 0, 0), p.fall * 1.52).applyQuaternion(q); most = Math.max(most, v.z + 1.5 - 0.9 * u - breastAt(v.x, v.y)); } return most; }
+  sunk(p, j) { const B = this.model.bind, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.pitch, p.twist, p.roll, 'YZX')).invert(); let most = -9; for (const x of [-1.7, 0, 1.7]) for (const u of [0, 0.2]) { const z = x ? 0.5 : 0 /* its sides start further back */, v = V(x, 0, z).add(B.beardA).lerp(V(x, 0, z).add(B.beardB), u).sub(B.jaw).applyMatrix4(this.body.bones.jaw.matrix).sub(j.pelvis).applyAxisAngle(V(1, 0, 0), p.fall * 1.52).applyQuaternion(q); most = Math.max(most, v.z + 1.5 - 0.9 * u - breastAt(v.x, Math.min(v.y, CHIN))); } return most; }
   // Lifts both halves of the beard just far enough that they lie on the breastplate instead of in it.
   offChest(p, j, head) {
     const B = this.model.bind, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.pitch, p.twist, p.roll, 'YZX')), drop = p.fall * 1.52, back = (v) => v.sub(j.pelvis).applyAxisAngle(V(1, 0, 0), drop).applyQuaternion(turn.clone().invert());
@@ -259,7 +260,7 @@ export class YmirArt {
     this.group.position.lerpVectors(y.prevPos, y.pos, alpha); let dy = y.yaw - y.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.group.rotation.y = y.prevYaw + dy * alpha;
     const face = p.twist + p.headYaw; this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4, head: face });
     // He pushes his head out as far as his beard needs to hang clear of his chest, with his mouth wide open or looking down.
-    const X = V(1, 0, 0), gape = p.jaw * 0.78, chin = () => this.body.bones.jaw.matrix.copy(this.body.bones.head.matrix).multiply(step.compose(B.jaw.clone().sub(B.neck), turn.setFromAxisAngle(X, -gape), one)); chin(); const out = Math.min(3.4, Math.max(0, this.sunk(p, j)));
+    const X = V(1, 0, 0), gape = p.jaw * 0.78, chin = () => this.body.bones.jaw.matrix.copy(this.body.bones.head.matrix).multiply(step.compose(B.jaw.clone().sub(B.neck), turn.setFromAxisAngle(X, -gape), one)); chin(); const due = Math.min(4.6, Math.max(0, this.sunk(p, j))), out = this.jut = dt > 0 && this.jut !== undefined ? this.jut + (due - this.jut) * (1 - Math.exp(-dt * 12)) : due;
     if (out > 0) { const jut = V(-Math.sin(p.twist) * out, 0, -Math.cos(p.twist) * out); j.neck.add(jut); j.headTop.add(jut); this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4, head: face }); chin(); }
     for (const [s, k] of SIDES) this.hand(s, k, y, j);
     // The beard hangs down whatever the head does, and swings a little late.

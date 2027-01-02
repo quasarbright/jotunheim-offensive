@@ -10,9 +10,11 @@ import { BELI, GIANT, HEARTS, STRUGGLE, TICK } from './config.js';
 
 const half = (n) => YMIR[n] / 2, SIDES = ['L', 'R'], soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); };
 // His bones at half size, so the giants' own poses fit him. `skull`: where things are on his head, from his neck, except the first three, which are from his hips.
+// `LONG`: how much higher he carries his head than the model was built, so he can hold it up and back with the beard clear of his chest.
+const LONG = 0.6;
 export const BUILD = {
   BODY: { hip: half('hip'), hipDrop: 0, thigh: half('thigh'), shin: half('shin'), ankle: half('ankle'), waist: half('waist'), spine: half('spine'), shoulder: half('shoulder'), shoulderDrop: half('shoulderDrop'), upperArm: half('upperArm'), foreArm: half('foreArm'), hand: half('hand'), neck: half('neck'), head: half('head'), pelvis: half('pelvis'),
-    low: [1.4, 0.728, 1.2], skull: { neck: V(0, half('spine') + half('neck'), -0.35), spot: V(0, 5.6, 0.8), chest: V(0, half('spine'), -0.1), mouth: V(0, 0.375, -1.5), at: { headTop: V(0, 2.2, -0.45), eyes: V(0, 1.25, -1.5), face: V(0, 1.1, -1.8), helmF: V(0, 2.875, -1.285), helmB: V(0, 2.875, 0.485) } } },
+    low: [1.4, 0.728, 1.2], skull: { neck: V(0, half('spine') + half('neck') + LONG, -0.35), spot: V(0, 5.6, 0.8), chest: V(0, half('spine'), -0.1), mouth: V(0, 0.375, -1.5), at: { headTop: V(0, 2.2, -0.45), eyes: V(0, 1.25, -1.5), face: V(0, 1.1, -1.8), helmF: V(0, 2.875, -1.285), helmB: V(0, 2.875, 0.485) } } },
   ARM: YARM, out: 1.2, up: -0.6, high: 12.4, long: 7.1,
 };
 const PARTS = [['pelvis', 'pelvis', 'waist', 2.2], ['chest', 'waist', 'chest', 3.4], ['neck', 'chest', 'neck', 1.3], ['head', 'neck', 'headTop', 1.9],
@@ -128,8 +130,10 @@ export class Beli extends Giant {
     for (const [s, x] of [['L', -1], ['R', 1]]) if (this.injured[s] <= 0) { q['hand' + s] = V(x * 5.2, 8.6, 3.2).lerp(V(x * 4.9, 5.6, -1.6), blow); hand[s] = 0.1; }
     q.curl = 0.7; if (!this.down) { q.footL.z -= 0.9 * full; q.footR.z += 1.2; }
   }
+  // His jaw comes open at whoever flies at his face, and he only lifts his chin for it.
+  watch(player, p, q) { const at = [q.pitch, q.pelvisZ]; super.watch(player, p, q); [q.pitch, q.pelvisZ] = at; if (['idle', 'turn'].includes(this.state) && !this.down) q.headPitch = Math.min(q.headPitch, 0.1); /* he looks down his nose at you */ }
   slouch(q, go, ph) {
-    const breath = Math.sin(this.sway * 0.9), w = 1 - go, step = Math.sin(ph) * go; q.pelvisY -= 0.1 * go - 0.04 * breath; q.pitch += 0.02 * breath * w; q.footL.x -= 0.2; q.footR.x += 0.2; q.footL.z += 0.2; q.footR.z += 0.2; q.curl = 0.3;
+    const breath = Math.sin(this.sway * 0.9), w = 1 - go, step = Math.sin(ph) * go; q.pelvisY += 0.1 * w + 0.04 * breath; q.pitch = -0.07 + 0.04 * go + 0.012 * breath * w; /* upright, his chest out. Mike, 2027-01-02: "new beli looks better but should not hunch" */ q.footL.x -= 0.2; q.footR.x += 0.2; q.footL.z += 0.2; q.footR.z += 0.2; q.curl = 0.3;
     this.loose = { L: 1.5 * step + 0.05 * breath, R: -1.5 * step - 0.05 * breath, ready: 0 };
   }
   // What his arms go round: his neck and head, both horns, and the beard.
