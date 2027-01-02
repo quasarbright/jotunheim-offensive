@@ -125,7 +125,7 @@ export const HANDS = {
 export const STRAY = 1.5;
 export const STAND = { fast: 14, shakes: 14 };
 export const DECKS = { head: { x: 1.15, z: 1.2, from: 0.6, top: 2.75, helmet: [3.6, 3.2, 3.1] }, stare: { x: 1.25, z: 1.35, from: 0.6, top: 3.4 }, shoulder: { in: 1.15, out: 2.4, z: 0.9, top: 3.45 }, trunk: { x: 2, z: 1.15, top: 2.4 }, limbs: [['thigh', 0.72], ['shin', 0.5], ['upperArm', 0.5]] };
-export const REACH = { neckSpot: 2.5, hangs: 3, /* the laser giant's while he's on a wall: running past on it she can't get nearer, his arms and shoulders are in the way */ body: 1.6, calf: 1.6, eyes: 1.9, /* the laser giant's third eye, the only one that can be cut */ sure: 4.2, hand: 1.35, back: 2, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
+export const REACH = { neckSpot: 2.5, hangs: 3, /* the laser giant's while he's on a wall: running past on it she can't get nearer, his arms and shoulders are in the way */ body: 1.6, ice: 2.8, /* the ice ball in a warrior's hands, from its edge */ calf: 1.6, eyes: 1.9, /* the laser giant's third eye, the only one that can be cut */ sure: 4.2, hand: 1.35, back: 2, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 export const SLASH = {
   dull: 4, // this many frames (a 60th of a second) into a swing that reaches nothing to cut, the steel meets the rest of him, if he's that close (REACH.body)
   releaseTime: 0.32,       // how long the cut itself lasts

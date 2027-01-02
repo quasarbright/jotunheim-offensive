@@ -17,7 +17,7 @@ const AT = () => V(0, 150, 0), sun = (t) => { t.here = 1; t.next('shine', 1); re
 const KINDS = {
   'ice tracker': [(g) => { const t = g.addWitch(AT(), 'star'); t.here = 1; t.next('gather', 0.05); return t; }, (t) => !!t.spell && !t.spell.back && t.spell.ready],
   'small witch’s icicles': [(g) => sun(g.addWitch(AT(), 'sun')), shines], 'winter sun’s icicles': [(g) => sun(g.addBigWitch(AT(), 'sun')), shines],
-  'warrior’s ice ball': [(g) => { const t = g.addGiant(V(0, 0, 10), 0, true); g.player.reset(V(0, 24, 60), Math.PI); t.yaw = Math.PI; t.alert = 100; t.tryAttack = () => false; t.throwBall(g.player); t.events.length = g.events.length = 0; return t; }, (t, p, g) => ballStar(g)],
+  'warrior’s ice ball': [(g) => { const t = g.addGiant(V(0, 0, 10), 0, true); g.player.reset(V(0, 46, 60), Math.PI); /* over the houses: a wall she bounces off changes everything */ t.yaw = Math.PI; t.alert = 100; t.tryAttack = () => false; t.throwBall(g.player); t.events.length = g.events.length = 0; return t; }, (t, p, g) => ballStar(g)],
   'valkyrie’s spear': [(g) => { const t = g.addValkyrie(AT()); t.next('cry', 0.3); return t; }, (t) => t.charging && !t.met && t.ready],
 };
 // Flies on as `way` says and slashes at step `press`, or never. Gives back the steps with the star on it, how often it tinged, and how it ended.
