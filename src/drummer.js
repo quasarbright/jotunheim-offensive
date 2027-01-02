@@ -6,9 +6,9 @@ import { TICK } from './config.js';
 
 // He walks up to within `comes` of you (m), or for `most` seconds at the longest and `first` at the least, before the horn goes up.
 // Seconds: `horn` how long he blows it, `blow` how far into that the sound starts, `walk` how long he goes on before the drum comes round, `draw` how long that takes, and `beat` between beats.
-// `from`: from so many kills on he comes, `soon` after that at first and `every` so often after the last one died.
+// `from`: from so many kills on he comes, but only with `crowd` enemies alive, `soon` after that at first and `every` so often after the last one died. He comes up where the most enemies are, at least `about` of them, no closer to you than `close`.
 // `near`: who's this close to him is protected, until they're `far`. `loses`: with you further off than this for `follows` seconds, he slings the drum and comes after you.
-export const DRUM = { first: 3, most: 14, comes: 42, horn: 2.9, blow: 0.55, walk: 4.5, draw: 0.8, beat: 0.9, near: 45, far: 48, loses: 75, follows: 5, size: 1.9, out: 1.05, covers: 0.35, every: 75, soon: 5, from: 25, meets: [55, 95] };
+export const DRUM = { first: 3, most: 14, comes: 42, horn: 2.9, blow: 0.55, walk: 4.5, draw: 0.8, beat: 0.9, near: 45, far: 48, loses: 75, follows: 5, size: 1.9, out: 1.05, covers: 0.35, every: 75, soon: 5, from: 25, crowd: 25, close: 35, about: 6, meets: [55, 95] };
 // Each beat sends a black wave out of the drum in every direction. It slows down and stops exactly as far out as he protects them, `out` seconds later. Whoever it reaches turns black from the drummer's side on, for `covers` seconds, and is protected once that's done. Mike: "we should have black pulses and the enemies should blacken along those pulses", "that indicates the range".
 export const reach = (age) => DRUM.near * (1 - (1 - clamp01(age / DRUM.out)) ** 1.6);
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
