@@ -39,7 +39,7 @@ const NEVER = { due: Infinity, lasts: 0 };
 function touches(game, p, t, pos, vel, wait = 0) {
   const r = V(), b = !p.grounded && t.bend || V(), B = PARRY.behind * (p.attacking ? 1.4 : 1); let near = Infinity;
   for (let s = 0; s < 1.6; s += STEP) {
-    const all = s + wait, at = pos.clone().addScaledVector(vel, s); at.y -= BALL.drop * s * s / 2; const her = p.pos.clone().addScaledVector(p.vel, all).addScaledVector(b, all * all / 2), d = r.copy(her).sub(at).length(); if (d < B && near === Infinity && isBehind(p, at, her)) near = all; if (d > BALL.hit) continue;
+    const all = s + wait, at = pos.clone().addScaledVector(vel, s); at.y -= BALL.drop * s * s / 2; const her = p.pos.clone().addScaledVector(p.vel, all).addScaledVector(b, all * all / 2); her.y = Math.max(her.y, 1); /* she lands */ const d = r.copy(her).sub(at).length(); if (d < B && near === Infinity && isBehind(p, at, her)) near = all; if (d > BALL.hit) continue;
     if (walled(game, pos, vel, s - STEP)) return NEVER; /* a wall stops it first: no star, since there'd be nothing to send back */ const from = Math.max(Math.min(all - BALL.window, near), wait > 0 ? wait + 0.02 : -9); /* never while it's still in his hand */ return { due: from, lasts: all - from };
   } return NEVER;
 }

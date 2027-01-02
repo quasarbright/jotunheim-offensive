@@ -57,7 +57,7 @@ export const spellDue = (t, p) => spellOpen(t, p).due;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
 export function due(game) { const p = game.player; let soon = Math.max(0, ballDue(game)); for (const t of game.giants) if (t.shards?.length || t.tinged) soon = Math.min(soon, Math.max(0, shardDue(t, p))); else if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
-export function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; p.aimSlice(point); p.earnRunes(); p.sentFrom = !!p.grounded; game.emit('parry', { giant: t, point, way, ...more }); }
+export function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; if (!more) p.aimSlice(point); p.earnRunes(); p.sentFrom = !!p.grounded; game.emit('parry', { giant: t, point, way, ...more }); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.
 export function checkBeams(game) {
   const p = game.player;

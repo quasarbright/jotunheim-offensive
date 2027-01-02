@@ -186,7 +186,7 @@ function slabs(m) {
 }
 
 // The face of the cut: rings of clear ice, brighter toward the middle.
-function stump(r) {
+export function stump(r) {
   const s = new Skin(['a']), w = { a: 1 }, n = 6, ring = (k, y) => Array.from({ length: n }, (_, i) => { const q = (i + 0.5) / n * 6.283; return V(Math.cos(q) * r * k, y + Math.cos(q) * r * 0.3 * k, Math.sin(q) * r * k); }); const R = [ring(1.12, -0.35), ring(1.12, 0), ring(0.8, 0.03), ring(0.5, 0.05)], C4 = [C.mid, C.snow, C.pale];
   s.loft(R.map((pts) => ({ w, pts })), (i) => C4[i], { capStart: false, capEnd: false }); for (let k = 0; k < n; k++) s.patch([R[3][k], R[3][(k + 1) % n], V(0, 0.08, 0)], w, GLOW, V(0, -2, 0)); return s.geometry();
 }
@@ -221,10 +221,18 @@ function slump(j, k) {
   for (const s of ['L', 'R']) { const was = ['shoulder', ...ARMS].map((n) => j[n + s].clone()); ARMS.forEach((n, i) => { const v = was[i + 1].clone().sub(was[i]), l = v.length(); j[n + s].copy(j[(i ? ARMS[i - 1] : 'shoulder') + s]).addScaledVector(v.divideScalar(l).lerp(V(0, -1, 0), 0.85 * k).normalize(), l); }); }
 }
 
+// Everything skinned to the bones that match `mine`, just as it stands, as a loose piece to throw.
+export function pieceOf(body, group, mine, material, bone) {
+  group.updateMatrixWorld(true); const mesh = body.mesh, g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, out = { position: [], color: [] }, v = V(); mesh.skeleton.update();
+  for (let i = 0; i < si.count; i += 3) { let k = 0; for (let n = i; n < i + 3; n++) if (mine.test(body.parts[sw.getX(n) >= sw.getY(n) ? si.getX(n) : si.getY(n)][0])) k++; if (k < 3) continue; for (let n = i; n < i + 3; n++) { mesh.applyBoneTransform(n, v.fromBufferAttribute(g.attributes.position, n)); v.applyMatrix4(mesh.matrixWorld); out.position.push(v.x, v.y, v.z); out.color.push(g.attributes.color.getX(n), g.attributes.color.getY(n), g.attributes.color.getZ(n)); } }
+  const geometry = new THREE.BufferGeometry(); for (const n in out) geometry.setAttribute(n, new THREE.Float32BufferAttribute(out[n], 3)); geometry.computeVertexNormals(); geometry.computeBoundingSphere(); const { center, radius } = geometry.boundingSphere;
+  return { bone, geometry, material, matrix: new THREE.Matrix4(), center: center.clone(), r: radius * 0.6 };
+}
+
 // How far the new giants' jaw swings, drops and slides out when it's wide open, and how far the head goes back to show it.
 const JAW = { turn: 0.68, drop: 0.44, out: 0.34, tip: 0.34 };
 // A cut-off hand or foot, this long before it's back: a small one swells out of the stump, trembling, so you can see which limb is next.
-const bud = (left, now) => { const u = clamp01(1 - left / GIANT.buds); return u <= 0 ? 0 : (0.2 + 0.52 * u) * (1 + 0.1 * Math.sin(now * 34) * u); };
+export const bud = (left, now) => { const u = clamp01(1 - left / GIANT.buds); return u <= 0 ? 0 : (0.2 + 0.52 * u) * (1 + 0.1 * Math.sin(now * 34) * u); };
 export class GiantArt {
   constructor(scene, id = 0, warrior = false, made = null) { // made: a model of its own, for the ones that aren't one of the six
     const i = id % LOOKS.length, n = i + (warrior ? LOOKS.length : 0), m = made || cache[n] || (cache[n] = warrior ? buildNorse(i) : build(LOOKS[i])); this.scene = scene; this.model = m; // the warriors wear a helmet, the others are bare

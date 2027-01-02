@@ -6,7 +6,7 @@ import { STRUGGLE, STUN, TICK, TOKENS } from '../src/config.js';
 import { handOut } from '../src/tokens.js';
 import { checkRides } from '../src/valkyrie.js';
 
-const KINDS = ['kick', 'beam', 'stomp', 'wolf', 'swat', 'spear', 'ice'];
+const KINDS = ['kick', 'beam', 'stomp', 'wolf', 'swat', 'spear', 'breath', 'ice'];
 const down = (kind, at = V(0, 60, 60)) => { const g = fresh(at), p = g.player; g.hearts = 3; if (kind === 'ice') p.freeze(STRUGGLE.ice(g.lost)); else p.knock(kind, V(0, 0, 1)); g.events.length = 0; return { g, p }; };
 // Somebody rested with her in sight, who begins as soon as he may.
 const eager = (kind) => ({ pos: V(0, 62, 20), perched: true, rides: kind === 'charge', mounted: true, aloft: kind === 'spell', stage: { laser: 'rest', spell: 'wait', charge: 'ride' }[kind], left: 0, due: 1, seen: 9, casting: false });
