@@ -7,6 +7,7 @@ import { closestOnSegment } from './world.js';
 import { ballsOf } from './throw.js';
 import { clear } from './city.js';
 import { YMIR, YARM } from './art/ymirpose.js';
+import { CHOP } from './cuts.js';
 import { BELI, GIANT, HEARTS, STRUGGLE, TICK } from './config.js';
 
 const half = (n) => YMIR[n] / 2, SIDES = ['L', 'R'], soft = (v) => { const c = clamp01(v); return c * c * (3 - 2 * c); };
@@ -77,7 +78,8 @@ export class Beli extends Giant {
   point(part, from) {
     if (part === 'neckSpot' && from && this.air?.stage === 'in' && !this.helmet) { const n = super.point(part, from), m = this.joints.mouth; return m.distanceTo(from) < n.distanceTo(from) ? m.clone() : n; } // down his open throat is as good as from behind
     const [a, b, r] = /^fore/.test(part) ? ['elbow', 'wrist', 1.3] : /^calf/.test(part) ? ['knee', 'ankle', 1.3] : []; if (!a) return super.point(part, from);
-    const s = part.slice(-1), A = this.joints[a + s], B = this.joints[b + s], at = from ? closestOnSegment(from, A.clone().lerp(B, 0.15), A.clone().lerp(B, 0.9)) : A.clone().lerp(B, 0.5); return from ? at.addScaledVector(dir(from.clone().sub(at)), r) : at;
+    const s = part.slice(-1), A = this.joints[a + s], B = this.joints[b + s], bare = from && !this.armor[(a === 'elbow' ? 'arm' : 'leg') + s], over = this.joints[(a === 'elbow' ? 'shoulder' : 'hip') + s], low = from && closestOnSegment(from, A.clone().lerp(B, 0.15), A.clone().lerp(B, 0.9)), high = bare && closestOnSegment(from, over.clone().lerp(A, CHOP.from.hand), A); /* once it's bare, all of it */
+    const at = !from ? A.clone().lerp(B, 0.5) : high && high.distanceTo(from) < low.distanceTo(from) ? high : low; return from ? at.addScaledVector(dir(from.clone().sub(at)), r) : at;
   }
   // A piece breaks. It never stops him, whatever he's doing, like a warrior's.
   breakArmor(part) { if (!this.armor[part]) return false; this.armor[part] = false; this.shed(); return true; }
@@ -189,8 +191,8 @@ export function hitPlate(game, t, part, point, more = false, clash = false) {
 export function cutBeli(game, t, part, more) {
   const p = game.player, s = part.slice(-1), at = t.point(part, p.pos); if (/^(helm|neck)/.test(part)) return hitPlate(game, t, part, at, more);
   if (/^fore/.test(part) && t.attack?.strike && t.attack.side === s && !t.attack.hit && !t.attack.spent && t.armor['arm' + s] && !game.swing?.sent) return game.clash(t, s); // the arm he's swiping with
-  if (/^fore/.test(part)) { if (hitPlate(game, t, 'arm' + s, at, more)) return true; t.hurtHand(s); p.earnRunes(); game.emit('evade', { more, points: game.payCut(at, t), giant: t, point: t.point('wrist' + s), dir: dir(p.slashVel || p.vel) }); return true; }
-  if (hitPlate(game, t, 'leg' + s, at, more)) return true; if (!t.hurtKnee(s)) return false; p.earnRunes(); game.emit('knee', { more, side: s, both: false, again: false, points: game.payCut(at, t), giant: t, point: t.point('ankle' + s), dir: dir(p.slashVel || p.vel) }); return true;
+  if (/^fore/.test(part)) { if (hitPlate(game, t, 'arm' + s, at, more)) return true; const cut = game.lop(t, 'hand' + s, more, () => t.hurtHand(s)); p.earnRunes(); game.emit('evade', { more, side: s, points: game.payCut(at, t), giant: t, point: cut.at || t.point('wrist' + s), dir: dir(p.slashVel || p.vel) }); return true; }
+  if (hitPlate(game, t, 'leg' + s, at, more)) return true; const cut = game.lop(t, 'foot' + s, more, () => t.hurtKnee(s)); if (!cut.got) return false; p.earnRunes(); game.emit('knee', { more, side: s, both: false, again: false, points: game.payCut(at, t), giant: t, point: cut.at || t.point('ankle' + s), dir: dir(p.slashVel || p.vel) }); return true;
 }
 // Somewhere he fits, out of her sight if there is one.
 export function wayIn(game) {

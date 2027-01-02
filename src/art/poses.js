@@ -1,10 +1,16 @@
 // How a hurt giant holds itself: down on one knee, an arm that won't work.
 // This only moves pose targets. The rules decide when each one happens.
 import { V, clamp, clamp01, lerp } from '../math.js';
+import { GIANT } from '../config.js';
 import { cutOn } from '../cuts.js';
+import { regrown } from './limb.js';
 
 // With his knee gone too he sinks lower, until the end of the stump is on the snow. How much lower, a bit more each moment while there's air under it.
-const sunk = (t, s) => { const c = cutOn(t, 'foot', s), a = t.local['hip' + s], b = t.local['knee' + s]; if (!c || c.u > 1.1 || !a || !b) return t.sunk = 0; const way = b.clone().sub(a).normalize(), r = t.shape?.find((q) => q.bone === 'thigh' + s)?.r || 0.8, low = lerp(a.y, b.y, Math.min(1, c.u)) - r * Math.hypot(way.x, way.z); return t.sunk = clamp((t.sunk || 0) + (low - 0.05) * 0.08, 0, 2.4); };
+// Once it grows he comes up with it, so the new shin never grows under the snow.
+const sunk = (t, s) => {
+  const c = cutOn(t, 'foot', s), a = t.local['hip' + s], b = t.local['knee' + s]; let low = -9; if (c && a && b) { const u = c.u + (2 - c.u) * regrown(t.injured.knee - GIANT.footGrows - GIANT.buds); if (u <= 1.1) { const way = b.clone().sub(a).normalize(), r = t.shape?.find((q) => q.bone === 'thigh' + s)?.r / (t.size || 1) || 0.8; low = lerp(a.y, b.y, Math.min(1, u)) - r * Math.hypot(way.x, way.z) - 0.05; } }
+  const was = t.sunk || 0; return t.sunk = low > -9 ? clamp(was + low * 0.08, 0, 2.4) : was < 0.01 ? 0 : was * 0.9;
+};
 const SIDES = [['L', -1], ['R', 1]];
 // A target no further from here than `reach`, so a slow arm stays slow even when it has a long way to go.
 export const eased = (from, to, reach) => { const d = to.clone().sub(from), l = d.length(); return l > reach ? from.clone().addScaledVector(d, reach / l) : to; };

@@ -25,7 +25,7 @@ export const meetsHand = (p, due) => {
 const partsOf = (t) => (t.dead || t.buried ? [] : t.aloft || t.beast ? ['neckSpot'] : ['neckSpot', ...(t.perched && t.eyeOpen ? ['eyes'] : []), ...SIDES.filter((s) => !(t.injured[s] > 0)).map((s) => 'wrist' + s), ...(t.perched ? [] : SIDES.filter((s) => !t.footless[s] && !t.cutLegs[s]).map((s) => 'calf' + s))]);
 export const eyeOf = (p) => ({ eye: p.input?.eye || p.pos, look: p.input?.look || p.forward });
 // Every part of every giant, by how far off her aim it is. The neck counts for the whole head, and as a little nearer than it is.
-function spots(game, far) {
+export function spots(game, far) {
   const p = game.player, { eye, look } = eyeOf(p), out = []; for (const t of game.giants) for (const part of partsOf(t)) {
     const point = t.point(part, p.pos), head = part === 'neckSpot' && !t.aloft ? [point, t.point('mouth'), t.point('eyes')] : [point]; if (point.distanceTo(p.pos) > far) continue;
     const by = head.map((at) => { const to = at.clone().sub(eye), along = to.dot(look); return { angle: to.angleTo(look) / RAD, off: along > 0 ? to.addScaledVector(look, -along).length() : Infinity }; }).reduce((a, b) => (b.angle < a.angle ? b : a)); out.push({ giant: t, part, point, ...by, angle: by.angle * (part === 'neckSpot' ? PARRY.neck : 1) });

@@ -3,6 +3,8 @@ import { THREE, V, UP, clamp01, dir, lerp } from '../math.js';
 import { BELI, GIANT } from '../config.js';
 import { YmirArt } from './ymir.js';
 import { GiantArt, pieceOf, stump, bud } from './giant.js';
+import { KEYS, limbs } from './limb.js';
+import { cutIce } from './look.js';
 
 const SIDES = [['L', -1], ['R', 1]], smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 const BODY = ['pelvis', 'chest', ...SIDES.flatMap(([s]) => [`upperArm${s}`, `foreArm${s}`, `(hand${s}|digit${s}\\d[ab])`, `thigh${s}`, `shin${s}`, `foot${s}`])];
@@ -22,6 +24,7 @@ export class BeliArt {
     this.scene = scene; this.of = t; this.art = new YmirArt(scene); this.group = this.art.group; this.halos = this.art.halos; this.material = this.art.skin; this.y = { pose: {} }; this.on = { handL: 1, handR: 1, footL: 1, footR: 1 }; this.curl = { L: 0.3, R: 0.3 }; this.roared = 9; this.stubs = {}; this.cracked = {}; this.rank = null; this.broken = false; this.melt = 0; this.headless = false;
     const B = this.art.body, m = this.art.model.bind;
     for (const [s] of SIDES) for (const [n, bone, to, from, r] of [['hand' + s, 'foreArm' + s, 'wrist' + s, 'elbow' + s, 0.95], ['foot' + s, 'shin' + s, 'ankle' + s, 'knee' + s, 1.05]]) { const q = B.attach(bone, new THREE.Mesh(stump(r), this.art.skin), m[to]); q.quaternion.setFromUnitVectors(UP, dir(m[to].clone().sub(m[from]))); q.visible = false; this.stubs[n] = q; }
+    limbs(B.mesh.geometry, B.parts.map((q) => q[0])); const none = () => ({ L: {}, R: {} }); this.cut = Object.assign(Object.create(GiantArt.prototype), { bind: m, body: B, group: this.group, norse: true, material: this.art.skin, clean: cutIce(this.art.skin), ends: {}, feet: { L: 1, R: 1 }, fingers: none(), stubs: none(), soles: none() }); // his cuts are made the way every giant's are
     const plates = this.art.plates; for (const n in plates) if (n !== 'chest') { const left = n === 'helm' || n === 'neck' ? t.helmet : /^helm/.test(n) ? !t.off[n] : t.armor[n]; if (!left) plates[n].on = false; else if (t.worn[n === 'neck' ? 'helmF' : n]) this.art.weaken(n); } // joined halfway, in a replay
   }
   roar() { this.roared = 0; }
@@ -32,10 +35,11 @@ export class BeliArt {
     for (const [s] of SIDES) { const hurt = t.injured[s] > 0 || t.dead, to = hurt ? 0.95 : t.reaching === s ? -0.1 : p['flat' + s] ? 0.05 : t.air ? 0.8 : 0.35; this.curl[s] += (to - this.curl[s]) * (1 - Math.exp(-7 * dt)); y.pose['curl' + s] = this.curl[s]; y.pose['cover' + s] = 0; }
     this.art.update(y, alpha, dt); for (const n in this.art.plates) { const q = this.art.plates[n]; if (q.helm) { if (q.helm.whole && !q.many && !q.breaking && q.ice.geometry !== q.helm.whole) q.ice.geometry = q.helm.whole; } else if (!q.many && !q.breaking) q.light.visible = false; } /* whole till it's hit, like a warrior's: cracks say that one more slash breaks it */ const bones = this.art.body.bones, shrink = (names, at, k) => { const M = new THREE.Matrix4().makeTranslation(at).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(at.clone().negate())); for (const n of names) bones[n].matrix.premultiply(M); };
     for (const [s] of SIDES) for (const n of ['hand' + s, 'foot' + s]) {
-      const hand = n[0] === 'h', gone = hand ? t.severed[s] : t.footless[s], k = this.on[n] = gone ? (t.dead ? this.on[n] : bud(hand ? t.injured[s] : t.injured.knee - GIANT.footGrows, t.time || t.t)) : Math.min(1, this.on[n] + dt / 0.5); this.stubs[n].visible = k < 1; if (k >= 1) continue;
+      const hand = n[0] === 'h', gone = hand ? t.severed[s] : t.footless[s], k = this.on[n] = gone ? (t.dead ? this.on[n] : bud(hand ? t.injured[s] : t.injured.knee - GIANT.footGrows, t.time || t.t)) : Math.min(1, this.on[n] + dt / 0.5); const C = this.cut, part = n.slice(0, 4); if (gone && !C.ends[n] && (this.was1 ||= {})[n] !== t.cuts[n] && t.cuts[n]) this.cutOff(part, s, t.cuts[n], false); C.end(part, s, k, gone && !t.dead ? (hand ? t.injured[s] : t.injured.knee - GIANT.footGrows) : null); this.stubs[n].visible = k <= 0 && !C.ends[n]; /* gone once the new one shows, or it's a blue ring round the wrist */ if (k >= 1 || C.ends[n]) continue;
       shrink([n, ...(hand ? [0, 1, 2, 3, 4].flatMap((i) => [`digit${s}${i}a`, `digit${s}${i}b`]) : [])], V().setFromMatrixPosition(bones[n].matrix), Math.max(1e-4, smooth(k)));
     }
-    if (this.headless) { shrink(['head', 'jaw', 'beardA', 'beardB'], V().setFromMatrixPosition(bones.head.matrix), 1e-4); this.art.horns.visible = this.art.eyes.visible = this.art.lids.visible = false; }
+    if (this.headless) { const n = t.cuts?.neck; if (n) { const h = Math.max(0.05, Math.hypot(n.x, n.z)), k = Math.min(0.75, h / Math.max(0.05, n.y)) / 0.55 / h, c = V().setFromMatrixPosition(bones.neck.matrix); bones.neck.matrix.premultiply(new THREE.Matrix4().set(1, 0, 0, 0, -n.x * k, 1, -n.z * k, n.x * k * c.x + n.z * k * c.z, 0, 0, 1, 0, 0, 0, 0, 1)); } /* his neck ends the way the slash went (the top of it is only 0.55 on this bone) */
+      shrink(['head', 'jaw', 'beardA', 'beardB'], V().setFromMatrixPosition(bones.head.matrix), 1e-4); this.art.horns.visible = this.art.eyes.visible = this.art.lids.visible = false; }
     if (t.dead) { this.air = this.gone(this.air); this.wind = this.gone(this.wind); } else { this.breath(t, dt); this.draw(t); }
   }
   // The ice he blows: two long cones of cold light, one inside the other, out as far as it has got.
@@ -58,8 +62,9 @@ export class BeliArt {
   gone(g) { if (g) { this.scene.remove(g); for (const c of g.children) { c.geometry.dispose(); c.material.dispose(); } } return null; }
   twinkle(...a) { GiantArt.prototype.twinkle.apply(this, a); } // the star on the hand that's coming for her, like any warrior's
   whole(part, s) { return this.on[part + s] > 0.5; }
-  cutOff(part, s) { const piece = pieceOf(this.art.body, this.group, new RegExp(part === 'foot' ? `^foot${s}` : `^(hand${s}|digit${s})`), this.art.skin, part + s), { way } = this.stubAt(part, s); this.on[part + s] = 0; return Object.assign(piece, { out: way }); }
-  stubAt(part, s) { const [a, b] = part === 'foot' ? ['ankle', 'knee'] : ['wrist', 'elbow'], t = this.of, at = t.point(a + s); return { at, way: dir(at.clone().sub(t.point(b + s))) }; }
+  // Right where it was slashed (`cut`, ../cuts.js). `piece` false: only the stump, for a replay that starts later.
+  cutOff(part, s, cut = null, piece = true) { this.on[part + s] = 0; (this.was1 ||= {})[part + s] = cut; return this.cut.cutOff(part, s, cut, piece); }
+  stubAt(part, s) { if (this.cut.ends[part + s]) return this.cut.stubAt(part, s); const [a, b] = part === 'foot' ? ['ankle', 'knee'] : ['wrist', 'elbow'], t = this.of, at = t.point(a + s); return { at, way: dir(at.clone().sub(t.point(b + s))) }; }
   // His head with everything on it, as it is right now, and then his neck ends there.
   behead() {
     const mine = /^(head|jaw|beard[AB])$/, parts = [pieceOf(this.art.body, this.group, mine, this.art.skin, 'head'), pieceOf({ mesh: this.art.horns, parts: this.art.body.parts }, this.group, mine, this.art.skin, 'head')], out = { position: [], color: [] }; for (const q of parts) for (const n in out) out[n].push(...q.geometry.attributes[n].array);
@@ -67,9 +72,9 @@ export class BeliArt {
   }
   die(rank) { this.rank = rank; this.headless = true; }
   // Everything there's left of him, for when he goes to pieces.
-  slabs() { return [...BODY.map((n) => pieceOf(this.art.body, this.group, new RegExp(`^${n}$`), this.art.skin, n)).filter((q) => q.geometry.attributes.position.count), ...Object.keys(this.art.plates).filter((n) => this.art.plates[n].on).flatMap((n) => this.art.parts(n))]; }
+  slabs() { const g = this.art.body.mesh.geometry, L = g.attributes.limb, P = g.attributes.position, v = V(), ends = this.cut.ends, gone = (i) => { const e = L.getX(i) && ends[KEYS[L.getX(i) - 1]]; return !!e && [0, 1, 2].reduce((w, k) => w + v.fromBufferAttribute(P, i + k).sub(e.c).dot(e.n), 0) > 0; }; return [...BODY.map((n) => pieceOf(this.art.body, this.group, new RegExp(`^${n}$`), this.art.skin, n, gone)).filter((q) => q.geometry.attributes.position.count), ...Object.keys(this.art.plates).filter((n) => this.art.plates[n].on).flatMap((n) => this.art.parts(n))]; }
   // His mouth takes her in: nothing of its own to show for it.
   swallow() { this.roared = 9; } get throat() { return this.of.point('mouth'); } get face() { return this.of.forward; }
   letGo() {} crack() {}
-  dispose() { this.gone(this.air); this.gone(this.wind); for (const n in this.stubs) this.stubs[n].geometry.dispose(); this.art.dispose(); }
+  dispose() { this.gone(this.air); this.gone(this.wind); for (const n in this.stubs) this.stubs[n].geometry.dispose(); for (const n in this.cut.ends) this.cut.drop(n); this.art.dispose(); }
 }

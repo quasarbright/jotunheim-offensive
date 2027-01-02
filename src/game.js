@@ -15,6 +15,7 @@ import { ballAt, ballOpen, dealBall, flyBall, sendBall } from './iceball.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
 import { Beli, breathed, cutBeli, dragged, drawIn, hitPlate, wayIn } from './beli.js';
+import { askPowers, burn, endPowers, tickPowers } from './powers.js';
 import { Stone, clank, crackChest, punched } from './stone.js';
 import { Wolf } from './wolf.js';
 import { DRUM, Drummer, reach } from './drummer.js';
@@ -68,7 +69,7 @@ export class Game {
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.made = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.air = this.flown = 0; this.lastSpawn = -1; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
-    this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.wolfIn = WOLF.soon; this.rideIn = RIDE.soon; this.grandIn = GRAND.wait; this.rallyIn = undefined; this.graves = []; // graves: where giants died lately, for the big witch
+    this.hearts = HEARTS.full; this.warriorsDue = 0; this.gazeIn = STARE.soon; this.hexIn = HEX.soon; this.wolfIn = WOLF.soon; this.rideIn = RIDE.soon; this.grandIn = GRAND.wait; this.rallyIn = undefined; this.graves = []; this.spear = this.stuck = null; // graves: where giants died lately, for the big witch
   }
   emit(type, data = {}) { if (type === 'spawn') this.meet(data.giant); if (type === 'parry' && !data.more) this.parriedAt = this.time; this.events.push({ type, ...(this.swing && this.swing.sent ? { afar: true } : {}), ...data }); } // `afar`: something she sent back did it, not her own axes
 
@@ -76,11 +77,11 @@ export class Game {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
     this.world.decks = this.giants.filter((t) => !t.dead && !t.aloft && !t.buried && Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < 14).flatMap((t) => t.decks());
-    if (!this.over) { drawIn(this); p.tick(input); dragged(p); this.noteAir(); }
+    if (!this.over) { drawIn(this); p.tick(askPowers(this, input)); dragged(p); this.noteAir(); }
     this.takeTurns(); for (const t of this.giants) { t.tick(this.over ? null : p, this.giants); for (const k in t.cuts) if (t.cuts[k].solid > 0) t.cuts[k].solid -= TICK; } wake(this);
     if (this.giants.some((t) => t.gone)) for (const g of this.graves) if (g.body?.gone) g.body = null; /* or every picture of a replay holds him for as long as his grave is there */
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
-    this.shield(); if (!this.over) { this.checkGrab(input); this.checkCrash(); this.checkSlash(); this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten, this.beaten.beast ? 'wolf' : this.beaten.rides ? 'speared' : 'beaten'); }
+    this.shield(); if (!this.over) { tickPowers(this); this.checkGrab(input); this.checkCrash(); this.checkSlash(); if (!p.fire) this.brush(); this.trees.swing(this); this.checkSpells(); checkRides(this); this.checkGiantHits(); if (p.frozen) { if (p.frozen.broke) { if (p.frozen.crashed) this.die('frozen', p.frozen.by, 'crashed'); else this.die('frozen', p.frozen.by); } } else if (this.beaten && (!p.stun || p.stun.down)) this.die('beaten', this.beaten, this.beaten.beast ? 'wolf' : this.beaten.rides ? 'speared' : 'beaten'); }
     this.trees.tick(this);
     if (this.spawning) { this.spawn(); this.seat(); this.conjure(); this.prowl(); this.muster(); this.summon(); this.loom(); this.rally(); }
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { const down = this.streak >= SCORE.blaze; this.streak = down ? SCORE.fire : 0; this.streakLeft = down ? SCORE.streak : 0; } // Mike: "blue should fade down into yellow, which should fade down into nothing"
@@ -299,6 +300,7 @@ export class Game {
     }
     const frames = p.slashFrames;
     const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { from: this.time - SLASH.late, big: p.reach, move: p.after.by, stunt: p.after.stunt, near: Infinity, hit: false };
+    if (p.fire) return burn(this, speed); // the burning sword has its own rule
     const aim = p.slashTarget;
     if (fresh) { // just let go
       if (!this.swing.landing && aim && !aim.giant.dead && aim.giant.contact <= 0 && (cutsNow(aim, p) || this.guardNow(aim))) { this.swing.sure = { ...aim, near: Infinity, speed }; if (aim.part === 'neckSpot') this.settle(aim.giant); } // its circle was red
@@ -371,7 +373,7 @@ export class Game {
   }
   bitten(t) { const p = this.player; t.bitten = true; t.cool = WOLF.fed; this.emit('wolfbite', { giant: t, point: p.pos.clone() }); this.knock('wolf', t, aside(t, p)); }
   // Where on him her axes go for a part: an arm or a leg right where she is beside it, which is where it comes off.
-  spotOn(t, part) { const on = !t.king && !t.stone && !t.beast && limbOf(part), at = on && spot(t, ...on, this.player); return at ? at.at : t.point(part); }
+  spotOn(t, part) { const on = !t.stone && !t.beast && limbOf(part), at = on && spot(t, ...on, this.player); return at ? at.at : t.point(part); }
   // A limb comes off right where she chops it. `off` is the rules' own part of it. Gives the spot, and what `off` gave.
   lop(t, part, more, off) { const on = limbOf(part), by = this.swing?.sent ? null : this.player, at = chop(t, ...on, by, more && !this.turned), got = off(); if (rehook(t, ...on, this.player.hooks[0]) === false) this.player.releaseHook(0); return { at, got }; }
   // Any speed cuts. Speed only counts toward the score.
@@ -685,5 +687,5 @@ export class Game {
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
   // What took the last heart, as a player reads it.
   get endedBy() { const t = this.beaten; return t?.rides ? 'speared' : t?.king && { stomp: 'stomped' }[this.player.stun?.kind] || 'beaten'; }
-  die(how, giant, by = how) { this.player.dead = true; this.player.eater = giant?.king && how === 'eaten' ? giant : null; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' ? this.endedBy : how } : {}) }; this.emit('dead', { ...(giant?.king && how === 'beaten' ? { said: this.endedBy } : {}), how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
+  die(how, giant, by = how) { this.player.dead = true; endPowers(this); this.player.eater = giant?.king && how === 'eaten' ? giant : null; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' ? this.endedBy : how } : {}) }; this.emit('dead', { ...(giant?.king && how === 'beaten' ? { said: this.endedBy } : {}), how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
 }

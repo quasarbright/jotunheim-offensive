@@ -41,7 +41,7 @@ export function sound(j) {
     if (j['toe' + s] && j['heel' + s]) {
       const hip = j['hip' + s], at = j['ankle' + s], low = Math.min(j['toe' + s].y, j['heel' + s].y, 0.12), long = [hip.distanceTo(j['knee' + s]), j['knee' + s].distanceTo(at)], c = dir(at.clone().sub(j['knee' + s])), t = j['toe' + s].clone().sub(at), h = j['heel' + s].clone().sub(at); let now = at, knee = j['knee' + s], was = c;
       const turn = (by) => { if (by) for (const v of [t, h]) v.applyAxisAngle(...by); }; turn(footFor(c, t.clone().sub(h), c.clone().applyQuaternion(hips).z, FOOT)); turn(toesFor(hip, knee, at, t.clone().sub(h), FOOT.round));
-      if (low > -0.1) for (let i = 0; i < 10; i++) { const under = low - now.y - Math.min(t.y, h.y); if (under < 1e-3) break;
+      if (low > -0.9) for (let i = 0; i < 10; i++) { const under = low - 2.5 * Math.max(0, -0.1 - low) /* less and less of it the deeper he put the foot himself, so nothing jumps on the way up */ - now.y - Math.min(t.y, h.y); if (under < 1e-3) break;
         const l = reach(hip, now.clone().add(V(0, under + 0.005, 0)), ...long, knee.clone().sub(hip.clone().add(now).multiplyScalar(0.5)), 0), c2 = dir(l.end.clone().sub(l.mid)), q = new THREE.Quaternion().setFromUnitVectors(was, c2); t.applyQuaternion(q); h.applyQuaternion(q); now = l.end; knee = l.mid; was = c2; } // the foot goes along with the shin
       if (now !== at) { j['calf' + s]?.add(knee.clone().sub(j['knee' + s]).multiplyScalar(0.3)).add(now.clone().sub(at).multiplyScalar(0.7)); j['knee' + s] = knee; j['ankle' + s] = now; }
       j['toe' + s] = t.add(now); j['heel' + s] = h.add(now);

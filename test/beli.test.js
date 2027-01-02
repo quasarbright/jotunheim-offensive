@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { breathed, hitPlate, roomy } from '../src/beli.js';
 import { clear } from '../src/city.js';
-import { BELI, HEARTS, TICK } from '../src/config.js';
+import { BELI, GIANT, HEARTS, TICK } from '../src/config.js';
 import { BALL, inHand } from '../src/throw.js';
 import { dir } from '../src/math.js';
 import { YMIR } from '../src/art/ymirpose.js';
 import { V, city, input } from './help.js';
+import { CHAIN, cutOn } from '../src/cuts.js';
 
 const meet = (at = V(0, 20, 110), { calm = false } = {}) => { const g = new Game(city, { giants: false, seed: 1 }), t = g.addBeli(V(0, 0, 160), 0); g.player.reset(at); g.events.length = 0; t.left = 99; if (calm) { t.tryAttack = () => false; t.roam = () => {}; } return { g, t, p: g.player }; };
 // Flies at one part of him at `speed`, and slashes as she gets there.
@@ -29,6 +30,28 @@ test('A slash at his neck breaks the helmet over it, three in all from first to 
   const fell = (o, part, from) => assert.ok(slash(o, part, { from }).includes('plate'), part); for (const parts of [['neckSpot', 'neckSpot'], ['helmF', 'neckSpot'], ['helmB', 'helmF']]) { const o = meet(undefined, { calm: true }); for (const part of parts) { assert.ok(o.t.helmet && !o.t.dead); fell(o, part, V(5, 26, part === 'helmF' ? 110 : 210)); } assert.ok(!o.t.helmet && !o.t.dead); assert.ok(slash(o, 'neckSpot', { from: V(3, 28, 210) }).includes('kill')); assert.ok(o.t.dead); }
 });
 test('The armor on his arms and legs is only in the way of the limb, and the limb grows back', () => { const o = meet(undefined, { calm: true }); for (const e of ['plate', 'plate', 'evade']) assert.ok(slash(o, 'foreL', { from: V(-12, 20, 110) }).includes(e), e); assert.ok(o.t.injured.L > 0); for (let i = 0; i < (BELI.heals + 1) / TICK; i++) o.t.tick(null, []); assert.ok(o.t.injured.L <= 0 && !o.t.armor.armL); });
+test('Once an arm or a leg of his is bare, it comes off where it’s slashed, upper arm and thigh too, and the cut is gone once it has grown back', () => {
+  const bare = (o) => { for (const k in o.t.armor) o.t.armor[k] = false; return o; }, at = (t, limb, s, u) => { const J = CHAIN[limb].map((n) => t.joints[n + s]); return u <= 1 ? J[0].clone().lerp(J[1], u) : J[1].clone().lerp(J[2], u - 1); };
+  for (const [part, limb] of [['fore', 'hand'], ['calf', 'foot']]) for (const s of ['L', 'R']) for (const u of [0.6, 0.9, 1.3, 1.6]) {
+    const o = bare(meet(undefined, { calm: true })), { g, t, p } = o; t.feel = t.turnTo = () => {}; const q = at(t, limb, s, u); p.pos.copy(q).add(V(0, 0, -3)); p.prevPos.copy(p.pos); p.vel.set(0, 0, 1); p.aimSlice(q); g.swing = {}; g.cut(t, part + s, 30);
+    const c = t.cuts[limb + s], name = `${limb}${s} ${u}`; assert.ok(c && Math.abs(c.u - u) < 0.25, `${name}: ${c?.u}`); const e = g.events.find((v) => ['evade', 'knee'].includes(v.type)); assert.ok(e.point.distanceTo(at(t, limb, s, c.u)) < 1e-6, name);
+    for (let i = 0; i < (BELI.heals + 1) / TICK; i++) t.tick(null, []); assert.ok(!cutOn(t, limb, s), name); g.tick(input(p));
+  }
+});
+test('A thigh that grows back lifts him with it: the new shin is on the snow, not under it, and never jumps', () => {
+  const { g, t, p } = meet(undefined, { calm: true }); for (const k in t.armor) t.armor[k] = false; t.feel = t.turnTo = () => {}; const q = t.joints.hipR.clone().lerp(t.joints.kneeR, 0.5); p.pos.copy(q).add(V(0, 0, -3)); p.prevPos.copy(p.pos); p.vel.set(0, 0, 1); p.aimSlice(q); g.swing = {}; g.cut(t, 'calfR', 30); assert.ok(t.cuts.footR.u < 0.8);
+  let deep = 0, was = null, most = 0; for (let i = 0; i < (BELI.heals + 2) / TICK; i++) { t.tick(null, []); const at = t.joints.ankleR.clone(); if (i > 2 / TICK && t.state !== 'rise') { deep = Math.max(deep, t.sunk); most = Math.max(most, was.distanceTo(at)); } was = at; if (t.footless.R && t.injured.knee - GIANT.footGrows < GIANT.buds - 0.3) assert.ok(t.joints.kneeR.y > -0.2, `${t.injured.knee.toFixed(2)}: ${t.joints.kneeR.y.toFixed(2)}`); }
+  assert.ok(deep > 1 && t.sunk === 0, `${deep} ${t.sunk}`); assert.ok(most < 0.6, `${most}`);
+});
+test('His arms and legs are cut and grow back in the picture too', async () => {
+  const { BeliArt } = await import('../src/art/beli.js'), { THREE } = await import('../src/math.js'); for (const [limb, s, u] of [['hand', 'L', 0.6], ['hand', 'R', 1.5], ['foot', 'L', 0.7], ['foot', 'R', 1.4]]) {
+    const { t } = meet(undefined, { calm: true }); for (const k in t.armor) t.armor[k] = false; const a = new BeliArt(new THREE.Scene(), t); a.update(t, 1, 1 / 60); const whole = a.slabs().reduce((n, q) => n + q.geometry.attributes.position.count, 0), J = CHAIN[limb].map((k) => t.joints[k + s]), i = u <= 1 ? 0 : 1, way = J[i + 1].clone().sub(J[i]).normalize();
+    t.cuts[limb + s] = { u, n: way.clone(), axis: way, solid: 0 }; if (limb === 'hand') { t.severed[s] = true; t.injured[s] = BELI.heals; } else { t.footless[s] = true; t.injured.knee = BELI.heals; }
+    const off = a.cutOff(limb, s, t.cuts[limb + s]); assert.ok(off.geometry.attributes.position.count > 60 && off.cap, `${limb} ${u}`); a.update(t, 1, 1 / 60); assert.ok(!a.whole(limb, s)); const q = a.stubAt(limb, s), want = J[i].clone().lerp(J[i + 1], u - i); assert.ok(q.at.distanceTo(want) < 0.3, `${limb} ${u}: ${q.at.distanceTo(want).toFixed(2)}`);
+    assert.ok(a.slabs().reduce((k, v) => k + v.geometry.attributes.position.count, 0) < whole, 'what is off is not there when he goes to pieces');
+    if (limb === 'hand') { t.severed[s] = false; t.injured[s] = 0; } else { t.footless[s] = false; t.injured.knee = 0; } for (let k = 0; k < 90; k++) a.update(t, 1, 1 / 60); assert.ok(a.whole(limb, s) && !a.cut.ends[limb + s], `${limb} ${u} is whole again`); a.dispose();
+  }
+});
 test('His breath in pulls her to him, whichever side of him she’s on', () => { for (const z of [125, 195]) { const { g, t, p } = meet(V(0, 32, z)); t.left = 0; for (let i = 0; i < 1.2 / TICK; i++) g.tick(input(p)); const way = t.joints.mouth.z - p.pos.z; assert.ok(p.vel.z * Math.sign(way) > 8, `${z}: ${p.vel.z}`); } });
 // Mike, 01-02: "his breath doesn't even suck you in. btw if he sucks you into his mouth he should eat you".
 const sucked = (at, act = () => ({})) => { const { g, t, p } = meet(V(...at)); t.tryAttack = () => false; for (let i = 0; i < 20; i++) g.tick(input(p)); t.breathe(p); for (let i = 0; i < 6 / TICK && t.air && !g.over; i++) g.tick(input(p, act(p, t, i))); return g.over?.how || (p.frozen ? 'frozen' : 'free'); };
