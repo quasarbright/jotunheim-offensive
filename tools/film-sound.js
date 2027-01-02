@@ -17,6 +17,7 @@ class Slowed extends Sound {
   stretch({ at = 0, time, attack, ...o }) { this.made++; const d = this.drag; return { ...o, at: this.later(at), ...(time === undefined ? {} : { time: time * d }), ...(attack === undefined ? {} : { attack: attack * d }) }; }
   puff(o) { const d = this.drag; super.puff({ ...this.stretch(o), from: o.from / d, to: (o.to ?? o.from) / d }); }
   tone(o) { const d = this.drag; super.tone({ ...this.stretch(o), from: o.from / d, to: (o.to ?? o.from) / d }); }
+  brewing(into, time) { this.made++; super.brewing(into, time); }
   playSong(name) { this.made++; super.playSong(name); }
   clip(name, o) { super.clip(name, { ...this.stretch(o), rate: (o.rate ?? 1) / this.drag }); }
 }

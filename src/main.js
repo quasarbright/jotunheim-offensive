@@ -34,6 +34,8 @@ import { Tutorial, DONE } from './tutorial.js';
 import { startMenus, title } from '../ui/menus.js';
 import { MenuSound } from '../ui/menu-sound.js';
 import { keysScreen } from '../ui/keys-screen.js';
+import { feats } from '../ui/feats-screen.js';
+import { earned, load } from './feats.js';
 import { clipsScreen, SAYS, day } from '../ui/clips-screen.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
@@ -131,7 +133,7 @@ function feelPanel() {
 function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); RICH.value = pace.now.glass ? 1 : 0; if (view.look) { view.look.bloom = pace.now.bloom !== false; view.look.glow.samples = pace.now.samples; } if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
-  clips.tick(about, true); clips.reset(); film.reset(); shots.reset();   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
+  clips.tick(about, true); clips.reset(); film.reset(); shots.reset();   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); feats(done); show('menu');
 }
 // Every way into the game, new or resumed, comes through here. Esc doesn't count as asking for the mouse, so after it the browser says no till the next click or any other key.
 // The game goes on at once all the same (`loose`): the mouse turns her as it is, and that next press holds it. Mike: "esc and click to resume differ".
@@ -157,6 +159,9 @@ function record(e) {
   if (e.points > best) { store.set('topkill', e.points); e.best = best > 0; } if (fast > top) { store.set('topspeed', fast); e.fast = top > 0; }
   const run = store.get('topstreak', 0); if (e.streak > 1 && e.streak > run) { store.set('topstreak', e.streak); e.long = run > 0; }
 }
+// The feats she's done, kept the moment they happen like the records: not in the tutorial, the gallery or a replay.
+const done = (() => { let t = null; try { t = localStorage.getItem('jotunheim.feats'); } catch { /* private mode */ } return load(t, store.get('topstreak', 0)); })();
+function feat(e) { if (lesson || scene || screen === 'clip') return; const fresh = earned(e).filter((id) => !done.has(id)); if (!fresh.length) return; for (const id of fresh) done.add(id); try { localStorage.setItem('jotunheim.feats', JSON.stringify([...done])); } catch { /* private mode */ } }
 function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
 
 function finish() {
@@ -207,7 +212,7 @@ const shots = new Shots(); // what the camera did, for the replays
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
 function happened(e, unheard = false) {
-  const p = game.player; record(e); view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
+  const p = game.player; record(e); feat(e); view.react(e, game); if (!unheard) sound.play(e, p); hud.react(e, game);
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? (['tortured', 'unfocused', 'returned'].includes(e.rank) ? 'shattered' : e.rank) : ['knee', 'evade', 'sever', 'helmet', 'armor'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { if (!e.sent && !e.afar) steps.hold(RANK.hold[size], e.type === 'kill'); if (e.type !== 'kill') chase.punch(1.5); else if (e.sent || e.afar) chase.punch(RANK.hit[size].zoom); else chase.hit(p, RANK.hit[size]); }
@@ -215,7 +220,7 @@ function happened(e, unheard = false) {
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !e.stunned && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
-  if (e.type === 'parry' && !calm()) { steps.hold(PARRY.freeze, true); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
+  if (e.type === 'parry' && !e.more && !calm()) { steps.hold(PARRY.freeze, true); chase.punch(5); } if (e.type === 'spellhit' || e.type === 'dead' && e.how === 'frozen') chase.jolt(1.1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));

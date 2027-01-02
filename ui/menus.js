@@ -80,7 +80,7 @@ export function startMenus() {
     }
     if (/^Arrow(Left|Right)$/.test(e.code) && here.closest('.clip-row')) { const all = $$('button', here.closest('.clip-row')), to = all[all.indexOf(here) + (e.code === 'ArrowRight' ? 1 : -1)]; e.preventDefault(); if (to) to.focus({ preventScroll: true }); return; }
     if (/^Arrow(Left|Right)$/.test(e.code) && here.closest('.picks')) { const all = $$('button', here.closest('.picks')), to = all[all.indexOf(here) + (e.code === 'ArrowRight' ? 1 : -1)]; e.preventDefault(); if (to) { to.focus({ preventScroll: true }); to.click(); } return; }
-    const by = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (!by) return;
+    if (body.dataset.panel === 'feats') { const list = document.querySelector('.feats'), far = { ArrowDown: 60, ArrowUp: -60, PageDown: list.clientHeight * 0.9, PageUp: -list.clientHeight * 0.9, Home: -9999, End: 9999 }[e.code]; if (far) { e.preventDefault(); list.scrollBy({ top: far }); return; } } /* nothing to choose there but Back */ const by = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (!by) return;
     const s = current(); if (!s) return; const all = choices(s).filter((b) => b === here || !b.matches('.bin, .picks [aria-checked=false]')), at = all.indexOf(here), now = s.querySelector('.on'); if (!all.length) return;
     e.preventDefault(); body.classList.add('keyboard'); (at < 0 ? all.find((b) => now && now.contains(b)) || all[0] : all[(at + by + all.length) % all.length]).focus({ preventScroll: true });
   }, true);

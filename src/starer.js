@@ -75,6 +75,8 @@ export class Starer extends Giant {
   // Stay near him on the wall, where he can see you, and his head comes round to you. Then he stops and shoots. Mike: "if you spend too much time, like, to the right of him or something, he just, like, turns his head at you".
   mind(p, dt) { const w = this.wall, by = p && this.climbing && p.pos.distanceTo(this.joints.eyes) < STARE.near && this.sees(p); w.near = clamp((w.near || 0) + (by ? dt : -2 * dt), 0, STARE.minds + 0.5); if (w.near >= STARE.minds && by) { w.watch = p.pos.clone(); if (this.stage === 'rest') this.left = Math.min(this.left, 0.3); } else if (!w.near) w.watch = null; }
   // Rests, wakes, follows you with a thin light, falls silent for a moment, burns, and shuts the eye again.
+  // 0 to 1 over the last moment before he fires: how much of his light is back in his eye.
+  get brew() { return this.stage === 'hold' && !this.dead ? clamp01(1 - this.left / STARE.hold) : 0; }
   next(stage) { this.stage = stage; this.left = STARE[stage]; }
   stare(p, dt) {
     this.was = this.end; const see = !!p && this.sees(p); this.left -= dt; this.slip += ((p && p.speed >= STARE.dodge ? 1 : 0) - this.slip) * (1 - Math.exp(-dt * 9)); // while you're too fast for him his light goes faint, so you can tell
@@ -84,7 +86,7 @@ export class Starer extends Giant {
     else if (this.stage === 'aim') { // behind something the light fades again, and he gives up when it's gone
       this.aim = clamp01(this.aim + (see && this.target && this.turned(p.pos) > STARE.eye ? 0 : see || this.lost < STARE.blink ? 1 : -STARE.fades) * dt / STARE.aim); // while his head is still coming round to you it grows no brighter
       this.beats -= dt; if (this.beats <= 0 && see) { this.beats = 0.62 * (1 - this.aim) ** 1.1 + 0.11; this.emit('lock', { k: this.aim, point: this.source }); }
-      if (this.aim >= 1) this.next('hold'); else if (this.aim <= 0 && !see) this.rest();
+      if (this.aim >= 1) { this.next('hold'); this.emit('brew', { point: this.source, time: STARE.hold }); } else if (this.aim <= 0 && !see) this.rest();
     } else if (this.stage === 'hold') { if (this.left <= 0) { this.next('fire'); this.burned = false; this.emit('beam', { point: this.source }); } }
     else if (this.stage === 'fire') { if (!p && this.burned) this.left = Math.min(this.left, 0.22); /* she's in pieces: the light goes, so you see them */ this.fire = clamp01((STARE.fire - this.left) / 0.07) * clamp01(this.left / 0.25); if (p && !this.burned) this.chase(p, see, dt); if (this.left <= 0) { this.emit('rested'); return this.rest(); } }
     if (this.target) { const from = this.back ? this.back.from : this.caught && this.caught.met && p ? p.pos : null; this.end = from && p ? from.clone().addScaledVector(dir(this.source.sub(from)), 1.7) : this.reachOf(this.target); } // sent back, it stops at her blades
@@ -200,7 +202,7 @@ export class Starer extends Giant {
   // --- body ------------------------------------------------------------------------------------
   // The spot between his brows moves with his head, and that's what gets cut.
   sit(dt) {
-    const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire; this.eye.power = w * (0.3 + 0.6 * a) + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.lidded = this.shut > 0.9; if (this.wall) return this.cling(dt); // his own eyes shut first, then a beat, and then the third one opens
+    const w = smooth((this.wake - 0.38) / 0.62), a = this.aim, fire = this.fire; if (!this.dead) { this.eye.open = w * (0.82 + 0.06 * Math.sin(this.time * 1.3)) + 0.16 * smooth(a * 1.4 - 0.4) * w + 0.06 * fire + 0.05 * this.brew; this.eye.power = w * (0.3 + 0.6 * a) + 0.8 * this.brew ** 2 + 1.1 * fire; this.shut = smooth(this.wake / 0.34); } this.lidded = this.shut > 0.9; if (this.wall) return this.cling(dt); // his own eyes shut first, then a beat, and then the third one opens
     this.lean += ((0.5 * w + 0.5 * fire) - this.lean) * (1 - Math.exp(-dt * 3)); const look = this.target && this.stage !== 'rest' ? this.target.clone().sub(this.joints.eyes) : null, at = look ? toFace(rotY(look, -this.yaw), 0.95) : { yaw: 0, up: -0.1, roll: 0 };
     if (dt < 1) [[at.yaw, STARE.turn], [clamp(-at.up, -0.6, 0.95), STARE.turn], [at.roll, STARE.turn]].forEach(([want, most], i) => { this.spin[i] = clamp(this.spin[i] + ((want - this.head[i]) * 7 - this.spin[i] * 5) * dt, -most, most); this.head[i] += this.spin[i] * dt; }); // slow to start and slow to stop: he's old
     const p = this.pose, breath = Math.sin(this.time * 0.8), [hy, hp, hr] = this.head, l = this.lean;

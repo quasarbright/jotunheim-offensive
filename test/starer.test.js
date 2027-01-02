@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, city, fresh, run, input, charge } from './help.js';
 import { SEATS, Starer, roofSeats } from '../src/starer.js';
-import { capOf, STARE, SCORE, HEARTS, CAMERA, GIANT } from '../src/config.js';
+import { capOf, STARE, SCORE, HEARTS, CAMERA, GIANT, SLASH, STUN } from '../src/config.js';
 import { diedAs } from '../src/effects.js';
 import { WALL_HEIGHT } from '../src/layout.js';
 
@@ -29,6 +29,12 @@ test('Reaching cover late, or hugging something thin, still saves her: the beam 
   let near = 0; for (const at of spots) { const { t, p } = met(at); p.vel.set(0, 0, 0); t.stage = 'fire'; t.fire = 1; for (const off of [V(), V(1, 0, 0), V(-1, 0, 0), V(0, 1, 0)]) { t.target = at.clone().add(off); t.end = t.reachOf(t.target); if (t.clear(t.target)) near++; assert.ok(!t.burns(p), at.toArray().join()); } } assert.ok(near > 5, `${near} passed close by`);
 });
 test('The drum and beep come faster and faster, and stop just before he fires', () => { const { log } = (() => { const { g, p } = met(V(11, 1.03, 130)), log = []; for (let i = 0; i < LONG; i++) { g.tick(input(p)); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return { log }; })(), beats = log.filter((e) => e.type === 'lock').map((e) => e.i), beam = log.find((e) => e.type === 'beam').i; assert.ok(beats.length > 7); assert.ok(beats[1] - beats[0] > 2 * (beats.at(-1) - beats.at(-2))); assert.ok(beam - beats.at(-1) >= STARE.hold * 50 * 0.9); });
+// Mike, 2027-01-01: "tweak the visual and sound of the laser buildup so that it's more obvious when the laser's about to fire". Hearing it, she has time to wind up a slash that meets the beam, and not one second more.
+test('Just before he fires his light runs back into his eye, once, and that’s time enough to see it, think and slash', () => {
+  const { g, t, p } = met(V(11, 1.03, 130)), log = []; let last = 0; for (let i = 0; i < LONG; i++) { g.tick(input(p)); if (t.stage === 'hold') { assert.ok(t.brew >= last); last = t.brew; } else assert.equal(t.brew, 0); log.push(...g.events.map((e) => ({ type: e.type, time: e.time, i }))); g.events.length = 0; }
+  const brew = log.filter((e) => e.type === 'brew'), beam = log.find((e) => e.type === 'beam'); assert.equal(brew.length, 1); const gap = (beam.i - brew[0].i) * 0.02; assert.ok(Math.abs(gap - brew[0].time) < 0.05); assert.ok(last > 0.9); assert.ok(gap - SLASH.windup > 0.3 && gap - SLASH.windup < 0.5, `${gap}`);
+});
+test('A hit from the beam doesn’t keep her down for long', () => assert.ok(STUN.beam <= 1.5));
 test('Running out of hearts to the beam blows her to pieces', () => { const { g } = flown(V(11, 1.03, 130), V(), 2); assert.equal(g.over?.how, 'blasted'); assert.ok(diedAs('blasted')); });
 test('Cutting the open third eye finishes him, even with a light slash, and pays more than his head', () => {
   const kill = (part, full) => { const { g, t } = met(V(0, 40, 0)); eyeUp(t); g.swing = { full }; g.passes = []; g.cut(t, part, 0, 30); return g.events.find((e) => e.type === 'kill'); };

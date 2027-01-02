@@ -89,7 +89,7 @@ test('A hook, a dash, the ground or a wall after the jump takes the Slide Jump a
   const go = (o) => { const g = fresh(V(0, 60, 150)), p = g.player; run(g, 1, () => ({})); p.height = 1; p.carry('slide'); assert.equal(p.after.by, 'slide'); assert.equal(p.after.stunt, true, 'high up'); run(g, 4, (i) => o(p, i)); return p.after.by; };
   assert.equal(go(() => ({})), 'slide'); assert.equal(go((p, i) => ({ taps: i === 0 || i === 2 ? ['a'] : i === 1 ? ['A'] : [] })), 'dash'); for (const k of ['grounded', 'wallRun', 'wallSlide', 'slammed']) { const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p[k] = true; p.tickMoves(); assert.equal(p.after.by, null, k); } const { player: p } = fresh(V(0, 60, 150)); p.carry('wall'); p.hooks[0].state = 'attached'; p.tickMoves(); assert.equal(p.after.by, null);
 });
-test('A jump out of a slide on a slope or a roof is a Stunt Jump', () => {
+test('A jump out of a slide on a slope or a roof is a Ski Jump', () => {
   const g = fresh(V(0, 60, 150)), p = g.player; for (const [height, sloped, y, want] of [[1, false, 1, false], [1, true, 1, true], [1, false, 9, true], [9, false, 10, false]]) { p.pos.y = y; p.height = height; p.sloped = sloped; p.slideJump(); assert.equal(p.after.stunt, want, `${height} ${sloped} ${y}`); }
 });
 test('A phone can ask what its Up button would do before the first step of a run', () => { const p = fresh(V(0, 30, 60)).player; assert.equal(p.input ?? null, null); assert.equal(typeof !!p.wouldJump, 'boolean'); assert.equal(typeof !!p.dropping, 'boolean'); });
