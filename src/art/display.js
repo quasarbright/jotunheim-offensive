@@ -51,7 +51,9 @@ export function warning(star, px) {
   const spear = make((q) => { q.rotate(Math.PI / 4); const o = [[0, -58], [17, -16], [8, 2], [5, 56], [-5, 56], [-8, 2], [-17, -16]]; rims(q, o); fill(q, [o[2], o[3], o[4], o[5]], '#4f86b4'); fill(q, [o[0], o[1], o[2], [0, 2]], '#7fc4ee'); fill(q, [o[0], [0, 2], o[5], o[6]], '#e2f6ff'); });
   // The winter sun's icicles: three in a fan, points out. Their own sign, since it's a whole wave and not one star.
   const shards = make((q) => { for (const [turn, k] of [[-0.62, 0.84], [0.62, 0.84], [0, 1]]) { q.save(); q.translate(0, 46); q.rotate(turn); q.scale(k, k); const o = [[0, -104], [14, -30], [9, 0], [-9, 0], [-14, -30]]; rims(q, o); fill(q, [o[0], o[1], o[2], [0, 0]], '#5f9fd0'); fill(q, [o[0], [0, 0], o[3], o[4]], '#d3effc'); q.restore(); } });
-  return { star: ice, chevron, spear, shards };
+  // The lump of ice a warrior throws: no star and no point, a rough block with snow on top.
+  const ball = make((q) => { q.scale(0.88, 0.88); const o = [[-30, -24], [2, -40], [34, -22], [40, 8], [17, 33], [-22, 36], [-41, 6]], c = [-9, -6], d = [15, -1]; rims(q, o); fill(q, [o[1], o[2], d, c], '#a9def5'); fill(q, [o[2], o[3], d], '#5fb4e6'); fill(q, [o[3], o[4], d], '#3f86bd'); fill(q, [o[4], o[5], c, d], '#4a9ad4'); fill(q, [o[5], o[6], c], '#86cbee'); fill(q, [o[6], o[0], c], '#b9e6f8'); fill(q, [o[0], o[1], c], '#ffffff'); fill(q, [o[0], o[1], o[2], [20, -19], [3, -22], [-14, -12]], '#ffffff'); });
+  return { star: ice, chevron, spear, shards, ball };
 }
 
 // --- taking the pictures ---------------------------------------------------------------------------

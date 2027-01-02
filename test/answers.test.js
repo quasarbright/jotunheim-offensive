@@ -9,6 +9,7 @@ import { dir } from '../src/math.js';
 import { TICK } from '../src/config.js';
 import { answers } from '../src/parry.js';
 import { FEW, MANY, burstOf, glints, nextShard, starred } from '../src/icicles.js';
+import { ballStar } from '../src/iceball.js';
 import { Icicles } from '../src/art/bighex.js';
 import { THREE } from '../src/math.js';
 
@@ -16,6 +17,7 @@ const AT = () => V(0, 150, 0), sun = (t) => { t.here = 1; t.next('shine', 1); re
 const KINDS = {
   'ice tracker': [(g) => { const t = g.addWitch(AT(), 'star'); t.here = 1; t.next('gather', 0.05); return t; }, (t) => !!t.spell && !t.spell.back && t.spell.ready],
   'small witch’s icicles': [(g) => sun(g.addWitch(AT(), 'sun')), shines], 'winter sun’s icicles': [(g) => sun(g.addBigWitch(AT(), 'sun')), shines],
+  'warrior’s ice ball': [(g) => { const t = g.addGiant(V(0, 0, 10), 0, true); g.player.reset(V(0, 24, 60), Math.PI); t.yaw = Math.PI; t.alert = 100; t.tryAttack = () => false; t.throwBall(g.player); t.events.length = g.events.length = 0; return t; }, (t, p, g) => ballStar(g)],
   'valkyrie’s spear': [(g) => { const t = g.addValkyrie(AT()); t.next('cry', 0.3); return t; }, (t) => t.charging && !t.met && t.ready],
 };
 // Flies on as `way` says and slashes at step `press`, or never. Gives back the steps with the star on it, how often it tinged, and how it ended.
@@ -24,7 +26,7 @@ function play([add, lit], { speed, a, turn }, held, press) {
   for (let i = 0; i < 260; i++) {
     g.grandIn = g.hexIn = g.gazeIn = g.rideIn = 1e9; if (turn && !p.stun) { way += turn * TICK; const s = Math.hypot(p.vel.x, p.vel.z); p.vel.x = Math.sin(way) * s; p.vel.z = Math.cos(way) * s; }
     g.tick(input(p, { look: dir(t.pos.clone().sub(p.pos)), slash: held && !(i >= press), slashTap: !held && i === press })); const all = g.events.splice(0).map((e) => e.type); tings += all.filter((e) => e === 'parryready').length;
-    if (all.includes('parry')) return { on, tings, end: 'parry' }; if (all.includes('hurt') || all.includes('spellhit')) return { on, tings, end: 'hit' }; if (lit(t, p)) on.push(i + 1);
+    if (all.includes('parry')) return { on, tings, end: 'parry' }; if (all.includes('hurt') || all.includes('spellhit')) return { on, tings, end: 'hit' }; if (lit(t, p, g)) on.push(i + 1);
   }
   return { on, tings, end: null };
 }
@@ -78,7 +80,7 @@ for (const [name, kind] of Object.entries(HANDS)) for (const held of [false, tru
 // Somebody new with a twinkle goes in KINDS or HANDS above, and here.
 test('Every place in the game that tings goes by the same rule', async () => {
   const { readFileSync, readdirSync } = await import('node:fs'), at = new URL('../src/', import.meta.url), where = {}; for (const f of readdirSync(at).filter((n) => n.endsWith('.js') && !['moves.js', 'sound.js', 'scenes.js', 'gym.js'].includes(n))) for (const line of readFileSync(new URL(f, at), 'utf8').split('\n')) if (/emit\('parryready'/.test(line)) { where[f] = (where[f] || 0) + 1; assert.match(line, /answers\(|meetsHand\(/, `${f}: a twinkle that goes by something else`); }
-  assert.deepEqual(where, { 'bigwitch.js': 1, 'game.js': 2, 'icicles.js': 2, 'stone.js': 1, 'valkyrie.js': 1 });
+  assert.deepEqual(where, { 'bigwitch.js': 1, 'game.js': 2, 'iceball.js': 1, 'icicles.js': 2, 'stone.js': 1, 'valkyrie.js': 1 });
 });
 
 // One slash sends back all of a wave, so you hear and feel it once. The widest icicles used to be out of its reach, and went back with a second one.

@@ -1,6 +1,7 @@
 // Giants: a 15 meter body posed from joints, and the brain that walks it around and reaches for you.
 // The joints are the truth for hooks, collisions and cuts. The mesh is drawn from the same joints.
 // Local space: forward is -Z, right is +X, feet on y = 0.
+import { begin as beginThrow, poseThrow, tickThrow } from './throw.js';
 import { sound } from './limits.js';
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './math.js';
 import { TICK, GIANT, CROWD, SLASH, TOKENS, WATCH, HEAD, DECKS } from './config.js';
@@ -487,13 +488,14 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   get mayReach() { const r = this.turns; return !r || r.free > 0 && r.calm <= 0; }
   begins() { const r = this.turns; if (r) { r.free--; r.calm = TOKENS.hands.gap; } this.past = null; }
   // A hand on its way to her: from the moment it goes back till it can't hit her any more.
-  get reachesOut() { const a = this.attack; return this.state === 'attack' && !['bite', 'stomp', 'kick'].includes(a.kind) && !a.spent && (a.kind === 'rope' || (a.strike ? this.t <= a.strike + GIANT.strike.live[1] : a.kind === 'back' ? this.backAt <= GIANT.backGrab[1] : this.swingTime <= 0.67)); }
+  get reachesOut() { const a = this.attack; return this.state === 'attack' && !['bite', 'stomp', 'kick', 'throw'].includes(a.kind) && !a.spent && (a.kind === 'rope' || (a.strike ? this.t <= a.strike + GIANT.strike.live[1] : a.kind === 'back' ? this.backAt <= GIANT.backGrab[1] : this.swingTime <= 0.67)); }
   // No turn for his hands yet: he keeps coming all the same, close past her and round again, so a group never stands there with its arms down. Mike loves the frenzy.
   pressOn(player) {
     const P = TOKENS.hands, her = flat(player.pos).setY(0), from = her.clone().sub(this.pos).setY(0), d = from.length(); if (!this.turns || this.turns.free > 0 || d > P.near) { this.past = null; return null; }
     const s = this.past; if (!s || (s.for -= TICK) <= 0 || her.clone().add(s.off).sub(this.pos).setY(0).length() < 2.5) { const k = s ? -s.k : Math.sin(this.sway * 7) < 0 ? -1 : 1; this.past = { k, for: P.laps, off: rotY(d > 0.5 ? dir(from) : this.forward, k * P.wide).multiplyScalar(P.by) }; }
     return her.add(this.past.off);
   }
+  throwBall(player) { return beginThrow(this, player); } // src/throw.js
   tryAttack(player, soon) {
     if (this.clock.attack > 0 || this.ouch || this.saving || player.grabbed || player.evade) return false;
     if (this.warrior && soon === undefined && this.strike(player)) return true;
@@ -537,7 +539,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   // Attacks play a windup, then the reference's motion at a giant's pace.
   get swingTime() { return Math.max(0, this.t - GIANT.windup) * GIANT.pace; }
   get backAt() { return this.t / GIANT.back; } // 0 to 1 over a reach behind it
-  get handOut() { const a = this.attack; return this.state === 'attack' && !['bite', 'stomp', 'kick', 'rope'].includes(a.kind) && this.injured[a.side] <= 0; }
+  get handOut() { const a = this.attack; return this.state === 'attack' && !['bite', 'stomp', 'kick', 'rope', 'throw'].includes(a.kind) && this.injured[a.side] <= 0; }
   get activeHand() {
     const a = this.attack; if (!this.handOut || a.spent) return null; /* `spent`: it has knocked her away, and doesn't also catch her */
     if (a.kind === 'back') return this.backAt >= GIANT.backGrab[0] && this.backAt <= GIANT.backGrab[1] ? a.side : null;
@@ -554,7 +556,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   covers(pos) { const a = this.attack; return this.state === 'attack' && !!a.low && this.t > this.jaws - 0.1 && this.t <= this.jaws + 0.3 && this.in(pos).z < this.local.neckSpot.z; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
-    const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208; if (a.kind === 'rope') return this.tickRope(player, dt); if (a.strike) return this.tickStrike(player);
+    const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208; if (a.kind === 'rope') return this.tickRope(player, dt); if (a.kind === 'throw') return tickThrow(this, player, dt); if (a.strike) return this.tickStrike(player);
     if (a.kind === 'back' || a.kind === 'kick') {
       const gone = !player || player.dead || player.grabbed, late = a.kind === 'back' ? this.backAt > 0.52 : this.t > GIANT.kickWindup - 0.12;
       if (!gone && !late) { a.aim.lerp(this.in(player.pos), 0.35); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));
@@ -797,6 +799,7 @@ const s = this.arrives(player); if (s === null || s > S.time) return null; const
   }
   animateAttack(q, handRate, setRate) {
     const a = this.attack, t = this.swingTime, s = a.side, x = s === 'L' ? -1 : 1, aim = a.aim;
+    if (a.kind === 'throw') return poseThrow(this, q, handRate, setRate);
     q.headYaw = clamp(Math.atan2(-aim.x, -aim.z), -1, 1);
     if (a.kind === 'bite') {
       const w = this.t, back = w < this.jaws, snap = !back && w < this.jaws + 0.3, high = (this.build.high || 13.6) - (this.down ? 3.9 : 0); q.jaw = w < this.jaws + 0.1 ? 1 : 0;

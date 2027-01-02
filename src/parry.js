@@ -5,6 +5,7 @@ import { GIANT, GRAND, TICK, PARRY, SLASH } from './config.js';
 import { closestOnSegment, OBSTACLE } from './world.js';
 import { Witch } from './witch.js';
 import { shardDue } from './icicles.js';
+import { ballDue } from './iceball.js';
 
 const RAD = Math.PI / 180, SIDES = ['L', 'R'];
 // Whether the slash she's making sends things back. Mike: "Let's just make it so every attack parries." Only while the blades sweep, never in the follow-through. Mike: "you can parry like at the end of the swipe. Like after the swipe is really done".
@@ -51,10 +52,10 @@ export function spellOpen(t, p) {
   let from = Infinity, till = 0; Witch.ahead(s, p, 0.7, (time, d, pos, at) => { if (time > hit) return true; const in_ = d < B && isBehind(p, pos, at); if (in_) { if (from === Infinity) from = time; till = time; } else if (from < Infinity) return true; return false; });
   return from < due ? { due: from <= TICK * 1.5 ? 0 : from, lasts: Math.max(till, hit < Infinity ? hit : 0) - (from <= TICK * 1.5 ? 0 : from) } : { due, lasts: PARRY.window };
 }
-const isBehind = (p, pos, at = p.pos) => { const f = eyeOf(p).look, x = pos.x - at.x, z = pos.z - at.z, n = Math.hypot(f.x, f.z), d = Math.hypot(x, z); return n > 0.05 && d > 0.5 && (x * f.x + z * f.z) / (n * d) < PARRY.back; };
+export const isBehind = (p, pos, at = p.pos) => { const f = eyeOf(p).look, x = pos.x - at.x, z = pos.z - at.z, n = Math.hypot(f.x, f.z), d = Math.hypot(x, z); return n > 0.05 && d > 0.5 && (x * f.x + z * f.z) / (n * d) < PARRY.back; };
 export const spellDue = (t, p) => spellOpen(t, p).due;
 export const beamDue = (t) => (t.dead || t.back || t.burned || t.stage === 'fire' && t.lit >= PARRY.window ? Infinity : t.stage === 'fire' ? -t.lit : t.stage === 'hold' ? Math.max(0, t.left) : Infinity);
-export function due(game) { const p = game.player; let soon = Infinity; for (const t of game.giants) if (t.shards?.length || t.tinged) soon = Math.min(soon, Math.max(0, shardDue(t, p))); else if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
+export function due(game) { const p = game.player; let soon = Math.max(0, ballDue(game)); for (const t of game.giants) if (t.shards?.length || t.tinged) soon = Math.min(soon, Math.max(0, shardDue(t, p))); else if (t.aloft || t.grand ? t.coming : t.perched && t.clear(p.pos, true)) soon = Math.min(soon, Math.max(0, t.aloft || t.grand ? spellDue(t, p) : beamDue(t))); return soon < PARRY.sweep * 0.85 ? soon : Infinity; }
 
 export function paid(game, t, point, way, more) { const p = game.player; if (game.swing) game.swing.hit = true; if (!more) p.aimSlice(point); p.earnRunes(); p.sentFrom = !!p.grounded; game.emit('parry', { giant: t, point, way, ...more }); }
 // The beams, every step: one she meets goes on from her blades for as long as he keeps burning.
