@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { followRunes } from './runes.js';
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { STAND, STRAY, SUPER, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, SCORE, FREEZE, WOLF } from './config.js';
+import { STAND, STRAY, SUPER, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, SLIDEIN, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP, REACH, reachOf, SCORE, FREEZE, WOLF } from './config.js';
 import { SOLID, OBSTACLE, GIANT, DECK, HOOKABLE, nearestToRay, closestOnSegment } from './world.js';
 import { givenBack, hanging, onRope, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -506,7 +506,7 @@ export class Player {
     for (let t = SLASH.look; t <= seconds + 1e-6; t += SLASH.look) { at.copy(this.vel).multiplyScalar(t); at.y -= drop * t * t; least = Math.min(least, closestOnSegment(to, was, at).distanceTo(to)); was.copy(at); }
     return least;
   }
-  neckAhead(giant, near = 1) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= REACH.neckSpot * this.reach * near; }
+  neckAhead(giant, near = 1) { return !giant.covers(this.pos) && this.nears(giant, 'neckSpot', SLASH.ahead) <= reachOf(giant, 'neckSpot') * this.reach * near; }
   get reach() { return SLASH.reach; } // one axe or two, the same
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
@@ -521,7 +521,7 @@ export class Player {
   reachingHand() { return this.handComing()?.point || null; }
   handComing() {
     let best = null, near = 11;
-    for (const giant of this.world.giants) { const side = giant.reaching; if (!side) continue; const point = giant.hand(side), d = point.distanceTo(this.pos); if (d < near) { near = d; best = { giant, side, part: 'hand' + side, point }; } }
+    for (const giant of this.world.giants) { const side = giant.reaching; if (!side) continue; const point = giant.hand(side), d = point.distanceTo(this.pos) - (giant.king ? 4 : 0); if (d < near) { near = d; best = { giant, side, part: 'hand' + side, point }; } }
     return best;
   }
   // A tree close by, when no giant is near enough to be what you're after.
@@ -598,7 +598,7 @@ export class Player {
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
       const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
       const face = front && giant.perched && giant.eyeOpen;
-      for (const part of giant.grand ? ['neckSpot', ...giant.live.map((s) => 'wrist' + s)] : (giant.perched ? giant.legsOpen : giant.climbing) ? [giant.eyeOpen && front && beside('eyes') < beside('neckSpot') ? 'eyes' : 'neckSpot', ...['L', 'R'].flatMap((s) => [...(giant.injured[s] <= 0 ? ['wrist' + s] : []), ...(giant.footless[s] ? [] : ['calf' + s])])] : front ? [face ? 'eyes' : 'neckSpot', ...(giant.drum ? ['drum'] : [])] : giant.stone || giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
+      for (const part of giant.king ? giant.spots : giant.grand ? ['neckSpot', ...giant.live.map((s) => 'wrist' + s)] : (giant.perched ? giant.legsOpen : giant.climbing) ? [giant.eyeOpen && front && beside('eyes') < beside('neckSpot') ? 'eyes' : 'neckSpot', ...['L', 'R'].flatMap((s) => [...(giant.injured[s] <= 0 ? ['wrist' + s] : []), ...(giant.footless[s] ? [] : ['calf' + s])])] : front ? [face ? 'eyes' : 'neckSpot', ...(giant.drum ? ['drum'] : [])] : giant.stone || giant.perched || giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
         const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
         if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c;
@@ -618,9 +618,9 @@ export class Player {
     };
     const wall = !!straight && !straight.giant, most = wall ? SNAP.wallMost : SNAP.bodyMost, wide = wall ? SNAP.wall : SNAP.body; // a building in reach under the crosshair is probably what you want
     for (const giant of this.world.giants) {
-      if (giant.dead || giant.pos.distanceTo(eye) > range + 14) continue;
+      if (giant.dead || giant.pos.distanceTo(eye) > range + 14 * (giant.size || 1)) continue;
       if (giant.perched && giant.eyeOpen) { const third = reach(giant, giant.point('eyes'), SNAP.neckMost, SNAP.neck, true); if (third && (!best || !best.neck || third.off < best.off)) { best = { ...third, neck: true }; continue; } } // the laser giant's open third eye
-      const neck = !(giant.beast && WOLF.oneHit || giant.rides) /* no spot on them is better than another, so the hook goes for all of them alike */ && (giant.stone ? giant.shows(eye) : giant.aloft || giant.beast || giant.grand || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
+      const neck = !(giant.beast && WOLF.oneHit || giant.rides ) /* no spot on them is better than another, so the hook goes for all of them alike */ && (giant.stone ? giant.shows(eye) : giant.aloft || giant.beast || giant.grand || giant.in(eye).z > giant.local.neckSpot.z - 0.55) && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
       if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
       if (straight && straight.giant || best && best.neck) continue; // already on a giant
       for (const c of giant.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface
