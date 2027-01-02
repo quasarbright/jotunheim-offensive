@@ -41,7 +41,7 @@ const TOWNS = new WeakMap(), WORLDS = new WeakMap();
 export class Beli extends Giant {
   constructor(city, pos, yaw = 0, rand = Math.random) {
     super(roomy(city), pos, yaw, rand, false, 1); this.king = true; this.plates = BELI.hits; this.helmet = true; for (const n of ['armL', 'armR', 'legL', 'legR']) this.armor[n] = true; this.left = BELI.rest[0]; this.air = null;
-    this.t0 = 0; this.view = this.after = null; this.worn = {}; this.balls = ballsOf(BELI.ball); this.off = { helmF: false, helmB: false }; this.alert = 100;
+    this.t0 = this.t1 = this.still = this.waits = this.skip = 0; this.view = this.after = null; this.bad = new Map(); this.was0 = V(); this.worn = {}; this.balls = ballsOf(BELI.ball); this.off = { helmF: false, helmB: false }; this.alert = 100;
   }
   // His own map of the town, whoever hands him one.
   get city() { return TOWNS.get(this); }
@@ -86,7 +86,7 @@ export class Beli extends Giant {
   clash(side) { this.stung = side; this.attack = null; this.clock.attack = 0; this.go('stunned'); }
 
   // One of his ice balls sent back at him takes what a slash would, off whatever part of him it was sent at: armor first, then a bare hand or leg, and his bare neck for good.
-  ballBack(at, way, by, game) { const off = (n) => { const to = this.point(n, at).clone().sub(at); return to.addScaledVector(way, -to.dot(way)).length(); }, part = !this.helmet && off('neckSpot') < this.balls.size ? 'neckSpot' : this.spots.reduce((a, b) => (off(b) < off(a) ? b : a)); this.contact = 0; game.sentCut(this, part, way, by); }
+  ballBack(at, way, by, game) { const off = (n) => { const to = this.point(n, at).clone().sub(at); return to.addScaledVector(way, -to.dot(way)).length(); }, spots = this.spots.filter((n) => (this.helmet || n !== 'neckSpot') && off(n) < this.balls.size + 2); /* never his bare neck: that's hers to cut, up close, or she could stand on the wall and kill him with his own ice */ if (!spots.length) return; this.contact = 0; game.sentCut(this, spots.reduce((a, b) => (off(b) < off(a) ? b : a)), way, by); }
 
   // --- the breath ------------------------------------------------------------------------------------
   // He needs you within his reach, and his turn for it (tokens.js). He can do it on one knee too.
@@ -95,11 +95,17 @@ export class Beli extends Giant {
   ready(player) { return !this.air && this.left <= 0 && this.ableTo && this.reachable(player); }
   get ableTo() { return !this.dead && !this.downAs && ['idle', 'kneel'].includes(this.state); }
   reachable(player) { return !player.dead && this.joints.mouth.distanceTo(player.pos) < BELI.breath.from && this.hiddenFor < 0.5; }
-  // Behind a house from him, she isn't left alone: he goes round to the nearest place he can see her from over the roofs. Picked again every second or so.
-  follow(goal) {
-    if (this.hiddenFor < 0.8) this.view = null; else if (!this.view || this.t0 < 0) { this.t0 = 1.2; const at = this.after || goal, sees = (far) => this.city.nodes.filter((n) => Math.hypot(n.x - at.x, n.z - at.z) < far && Math.hypot(n.x - this.pos.x, n.z - this.pos.z) > 5 && !this.world.blocked(V(n.x, BELI.looks, n.z), at)), close = sees(BELI.breath.from * 0.8), near = close.length ? close : sees(BELI.ball.far * 0.97); /* nowhere near enough to breathe on her: then from where he can throw */ const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z); this.view = near.reduce((a, b) => (!a || d(b) < d(a) ? b : a), null); }
-    return super.follow(this.view ? this.view.pos : goal);
+  // Near her and in sight of her he just comes. Otherwise he goes to the nearest place, by the streets, where he can see her over the roofs: near enough to breathe on her, or else near enough to throw. From there he throws before he goes any nearer, and he never walks off from a place he can throw from unless the next one is nearer to her.
+  follow(goal, free = false) {
+    const at = this.after || goal, off = (n) => Math.hypot(n.x - at.x, n.z - at.z), from = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z), close = BELI.breath.from * 0.8, far = BELI.ball.far * 0.97, mine = off(this.pos), seen = this.hiddenFor < 0.8, come = () => { if (!free) return super.follow(goal); this.path = null; return goal; }, sees = (n) => !this.world.blocked(V(n.x, BELI.looks, n.z), at);
+    if (this.bad.size && this.her.distanceTo(at) > 20) this.bad.clear(); /* she's somewhere else now */ if (seen && mine < close) { this.view = null; return come(); }
+    if (this.ballIn > 2.5) this.waits = 0; if (this.waits > 3) { this.waits = 0; this.skip = 5; } const stay = seen && mine < far && this.skip <= 0; if (stay && this.ballIn < 2.5) { if (Math.abs(this.facing(at)) < 0.9) this.waits += TICK; this.path = null; return this.pos; } // he stands and faces her till he has thrown, unless something is in the way of it
+    const v = this.view; if (v) { if (from(this.was0) > 3) { this.was0.copy(this.pos); this.still = 3; } /* he's getting on */ if (this.still < 0 || from(v) < 4 && !seen) { this.bad.set(v, 45); this.her = at.clone(); } /* he can't get there, or can't see her from there after all */ if (this.bad.has(v) || from(v) < 4 || this.t0 < 0 && (off(v) > far || !sees(v))) this.view = null; if (this.t0 < 0) this.t0 = 1.2; }
+    if (!this.view && (!v || this.t1 < 0)) { this.t1 = 0.6; const cost = this.streets(), ok = (most) => [...cost.keys()].filter((n) => off(n) < most && from(n) > 5 && !this.bad.has(n) && sees(n)), first = (all) => all.reduce((a, b) => (!a || cost.get(b) < cost.get(a) ? b : a), null), near = first(ok(close)), wide = first(ok(seen ? Math.min(far, mine - 15) : far)); this.view = near && wide && cost.get(near) > cost.get(wide) + 60 ? wide : near || wide; /* not all the way round the town for the better place */ this.still = 3; this.was0.copy(this.pos); }
+    if (this.view) return super.follow(this.view.pos); if (stay) { this.path = null; return this.pos; } return come();
   }
+  // How far it is to every crossing he can get to, by the streets.
+  streets() { const d = (n) => Math.hypot(n.x - this.pos.x, n.z - this.pos.z), near = [...this.city.nodes].sort((a, b) => d(a) - d(b)).slice(0, 8), can = near.filter((n) => clear(this.world, this.pos, n.pos, this.girth + 0.1)), cost = new Map((can.length ? can : near.slice(0, 1)).map((n) => [n, d(n)])), open = [...cost.keys()]; while (open.length) { open.sort((a, b) => cost.get(b) - cost.get(a)); const n = open.pop(); for (const m of n.links) { const c = cost.get(n) + n.pos.distanceTo(m.pos); if (c < (cost.get(m) ?? Infinity)) { cost.set(m, c); if (!open.includes(m)) open.push(m); } } } return cost; }
   tryAttack(player) { if (!this.heldOff && this.ready(player)) { this.breathe(player); return true; } return super.tryAttack(player); }
   breathe(player) { const m = this.joints.mouth; this.air = { stage: 'in', t: 0, way: dir(player.pos.clone().sub(m)), hit: false, front: 0 }; this.go('breathe'); this.emit('inhale', { point: m.clone() }); }
   // How far into the breath in he is, and how hard the wind blows toward his mouth here (m/s^2).
@@ -122,7 +128,7 @@ export class Beli extends Giant {
   stopBreath() { if (!this.air) return; this.air = null; this.left = BELI.rest[1]; this.emit('breathstop'); }
   go(state) { if (state !== 'breathe') this.stopBreath(); super.go(state); }
   roam(player, others, dt) { if (this.air) this.tickBreath(player, others, dt); else if (this.ate > 0) { this.ate -= dt; this.speed = 0; this.move(others, dt, true); } /* she's down his throat: he stands there and swallows */ else super.roam(player, others, dt); }
-  tick(player, others, dt = TICK) { this.t0 -= dt; this.after = player?.pos.clone() || null; if (!this.air) this.left = Math.max(0, this.left - dt); super.tick(player, others, dt); }
+  tick(player, others, dt = TICK) { this.t0 -= dt; this.t1 -= dt; this.still -= dt; this.skip -= dt; for (const [n, left] of this.bad) left > dt ? this.bad.set(n, left - dt) : this.bad.delete(n); this.after = player?.pos.clone() || null; if (!this.air) this.left = Math.max(0, this.left - dt); super.tick(player, others, dt); }
   kill() { this.stopBreath(); super.kill(); }
 
   // --- body ------------------------------------------------------------------------------------------
