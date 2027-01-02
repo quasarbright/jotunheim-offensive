@@ -40,8 +40,13 @@ test('Once an arm or a leg of his is bare, it comes off where it’s slashed, up
 });
 test('A thigh that grows back lifts him with it: the new shin is on the snow, not under it, and never jumps', () => {
   const { g, t, p } = meet(undefined, { calm: true }); for (const k in t.armor) t.armor[k] = false; t.feel = t.turnTo = () => {}; const q = t.joints.hipR.clone().lerp(t.joints.kneeR, 0.5); p.pos.copy(q).add(V(0, 0, -3)); p.prevPos.copy(p.pos); p.vel.set(0, 0, 1); p.aimSlice(q); g.swing = {}; g.cut(t, 'calfR', 30); assert.ok(t.cuts.footR.u < 0.8);
-  let deep = 0, was = null, most = 0; for (let i = 0; i < (BELI.heals + 2) / TICK; i++) { t.tick(null, []); const at = t.joints.ankleR.clone(); if (i > 2 / TICK && t.state !== 'rise') { deep = Math.max(deep, t.sunk); most = Math.max(most, was.distanceTo(at)); } was = at; if (t.footless.R && t.injured.knee - GIANT.footGrows < GIANT.buds - 0.3) assert.ok(t.joints.kneeR.y > -0.2, `${t.injured.knee.toFixed(2)}: ${t.joints.kneeR.y.toFixed(2)}`); }
+  let deep = 0, was = null, most = 0; for (let i = 0; i < (BELI.heals + 2) / TICK; i++) { t.tick(null, []); const at = t.joints.ankleR.clone(); if (i > 2 / TICK) { deep = Math.max(deep, t.sunk); most = Math.max(most, was.distanceTo(at)); } was = at; if (t.footless.R && t.injured.knee - GIANT.footGrows < GIANT.buds - 0.3) assert.ok(t.joints.kneeR.y > -0.2, `${t.injured.knee.toFixed(2)}: ${t.joints.kneeR.y.toFixed(2)}`); }
   assert.ok(deep > 1 && t.sunk === 0, `${deep} ${t.sunk}`); assert.ok(most < 0.6, `${most}`);
+});
+test('Getting up off a knee he steps, and so does a giant: neither foot jumps, and both end under him', () => {
+  for (const kind of ['addGiant', 'addBeli']) for (const s of ['L', 'R']) { const { g } = meet(undefined, { calm: true }), t = g[kind](V(0, 0, 60), 0), z = t.size || 1; t.left = 99; t.tryAttack = t.tryBite = () => false; t.roam = t.feel = t.turnTo = () => {}; for (let i = 0; i < 50; i++) t.tick(null, []); const stood = ['L', 'R'].map((k) => t.local['ankle' + k].clone()); Object.assign(t, { kneeSide: s, down: true }); t.cutLegs[s] = true; t.injured.knee = 2; t.go('kneel');
+    let most = 0, rose = false; const was = {}; for (let i = 0; i < 5 / TICK; i++) { t.tick(null, []); for (const k of ['L', 'R']) { const at = t.joints['ankle' + k].clone(); if (t.state === 'rise') { rose = true; most = Math.max(most, at.distanceTo(was[k]) / z); } was[k] = at; } }
+    assert.ok(rose && t.state === 'idle'); assert.ok(most < 0.35, `${kind} ${s}: ${most.toFixed(2)}`); ['L', 'R'].forEach((k, i) => assert.ok(t.local['ankle' + k].distanceTo(stood[i]) < 0.3, `${kind} ${s} ${k}`)); }
 });
 test('His arms and legs are cut and grow back in the picture too', async () => {
   const { BeliArt } = await import('../src/art/beli.js'), { THREE } = await import('../src/math.js'); for (const [limb, s, u] of [['hand', 'L', 0.6], ['hand', 'R', 1.5], ['foot', 'L', 0.7], ['foot', 'R', 1.4]]) {

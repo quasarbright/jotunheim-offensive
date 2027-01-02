@@ -30,6 +30,14 @@ export function injuryPose(giant, q, rate) {
     }
   }
 
+  // Up off his knee: the knee's foot steps forward under him, then the other one steps back to it, each lifted clear of the snow.
+  if (state !== 'rise' || giant.downAs) giant.steps = null;
+  else {
+    const cut = giant.kneeSide === 'R' ? 'R' : 'L', good = cut === 'L' ? 'R' : 'L', from = giant.steps ||= { L: giant.pose.footL.clone(), R: giant.pose.footR.clone() };
+    for (const [s, at, lift] of [[cut, 0.1, 0.9], [good, 0.9, 0.5]]) { const u = clamp01((t - at) / 0.75), k = u * u * (3 - 2 * u); q['foot' + s] = from[s].clone().lerp(q['foot' + s], k).add(V(0, Math.sin(Math.PI * u) * lift, 0)); }
+    rate.foot = 0.45;
+  }
+
   for (const [s, x] of SIDES) if (injured[s] > 0) { // a dead weight hanging off the shoulder, half a beat behind the body
     const lag = Math.sin(giant.phase * 6.283 - 1.1) * clamp01(giant.speed / 7), down = giant.down ? 0.55 : 2.0;
     q['hand' + s] = V(x * 2.05 + q.roll * 3, Math.max(1.2, q.pelvisY - down), 0.35 - q.pitch * 2.4 + lag * 0.9); q.roll -= x * 0.07; rate.hand[s] = 0.07;
