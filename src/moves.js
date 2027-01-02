@@ -44,7 +44,7 @@ const double = (g, t, k) => (at(g, t) || at(g, t + 0.1) ? [k] : at(g, t + 0.04) 
 const hero = (g, c, pos, look = NORTH, vel) => { g.spawning = false; g.giants.length = 0; g.player.reset(pos, facing(look)); if (vel) g.player.vel.copy(vel); else if (pos.y < 1.1) g.player.grounded = true; if (c) c.reset(g.player.pos, facing(look), Math.asin(look.y)); return g.player; };
 const giant = (g, x, z, { yaw = 0, alert = 0, still = true, warrior = false } = {}) => { const t = g.addGiant(V(x, 0, z), yaw, warrior); t.alert = alert; if (warrior) t.armor.legR = false; /* one limb is always bare */ if (still) t.roam = () => {}; return t; };
 // A warrior who'll throw, down the street from her, and what she does meanwhile: hang there and watch him.
-const hurler = (g, z = 100, yaw = TURN) => { const t = g.aimAt = giant(g, 0, z, { yaw, alert: 100, warrior: true }); t.armor.armR = false; t.tryAttack = () => false; return t; };
+const hurler = (g, z = 100, yaw = TURN) => { const t = g.aimAt = giant(g, 0, z, { yaw, alert: 100, warrior: true }); t.armor.armR = true; t.armor.armL = false; /* the arm you can see past her */ t.tryAttack = () => false; return t; };
 const hurls = (g, more = {}, fast = 0) => { const t = g.aimAt, p = g.player; if (at(g, 0.4)) t.throwBall(p); if (!p.stun && !p.dead) p.vel.set(0, 0.26, -fast); return keys(more.look || dir(t.point('chest').sub(p.pos)), more); };
 // Out of the way, for scenes about a giant: far enough that nothing reaches for you.
 // The laser giant on the wall over the street she starts in.
