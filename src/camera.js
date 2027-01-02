@@ -7,7 +7,7 @@ import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConv
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
 // shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. So does a giant, after a little longer. Thin things may pass in between.
 // Where only its edge touches something, it moves over a little instead. Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
-const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, thin: 0.5, giant: 0.45, body: 0.5, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8, see: [0.7, 0.1, -0.4] };
+const ARM = { king: 27, ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, thin: 0.5, giant: 0.45, body: 0.5, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17, climb: 4.8, see: [0.7, 0.1, -0.4] };
 const ROUND = { own: 0.35, time: 0.6, in: 0.15, pull: 0.16 }; // turning it more than `own` radians yourself stops it, and it goes on `time` seconds after she lets go
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
@@ -72,7 +72,7 @@ export class ChaseCamera {
     const target = base.clone().add(now.lag);
     const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.reel, far = CAMERA.far, near = CAMERA.near;
     let d = s < run ? near : s < max / 3 ? near + (0.75 * far - near) * (s - run) / (max / 3 - run) : 0.75 * far + 0.75 * far / max * (s - max / 3);
-    if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.vault || player.grounded && player.sliding) d *= 0.72; /* close enough to see it */ if (running) d = lerp(d, Math.max(d, ARM.climb), now.rising);
+    const gone = player.dead && player.eater; if (gone) d = ARM.king; /* down Beli's throat: all of his head in the picture, not the inside of it */ else if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.vault || player.grounded && player.sliding) d *= 0.72; /* close enough to see it */ if (running) d = lerp(d, Math.max(d, ARM.climb), now.rising);
     now.fov = lerp(was.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));
     // It tips away from a wall you run along, sinks as you slide on your knees, and opens up a little for both.
     const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding && was.aside.y < 0.2 ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
@@ -84,9 +84,9 @@ export class ChaseCamera {
     const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
     let room = this.openTo(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
     this.front = false; const thin = this.thinBehind(player.pos, target, back, this.openTo(target, back, d)); this.veiled = thin === null ? Math.max(0, (this.veiled || 0) - 2 * dt) : Math.min(ARM.thin + 0.1, (this.veiled || 0) + dt); this.front = this.veiled >= ARM.thin && thin !== null; if (this.front) room = Math.min(room, Math.max(ARM.least, thin - ARM.ball)); // even a post, once she has stayed behind it
-    const giant = this.giantBehind(player.pos, target, back, d); this.big = giant === null ? Math.max(0, (this.big || 0) - 2 * dt) : Math.min(ARM.giant + 0.1, (this.big || 0) + dt); if (this.big >= ARM.giant && giant !== null) room = Math.min(room, Math.max(ARM.least, giant - ARM.ball));
+    const giant = gone ? null : this.giantBehind(player.pos, target, back, d); this.big = giant === null ? Math.max(0, (this.big || 0) - 2 * dt) : Math.min(ARM.giant + 0.1, (this.big || 0) + dt); if (this.big >= ARM.giant && giant !== null) room = Math.min(room, Math.max(ARM.least, giant - ARM.ball));
     let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.openTo(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
-    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.openTo(target, back, eased);
+    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : gone ? 0.16 : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.openTo(target, back, eased);
     // Very close, it rises a little, so she stays low in the picture and off the crosshair.
     const up = clamp01((ARM.short - now.dist) / (ARM.short - ARM.least)) * Math.max(0, ARM.lift - now.aside.y), roof = up > 0.01 && this.world.raycast(target.clone().addScaledVector(back, now.dist), UP, up + ARM.ball, mask);
     now.lift = lerp(was.lift, roof ? Math.max(0, roof.dist - ARM.ball) : up, lerpPerFrame(0.12, dt)); if (roof) now.lift = Math.min(now.lift, Math.max(0, roof.dist - ARM.ball));
