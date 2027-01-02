@@ -5,7 +5,7 @@ import { Game } from '../src/game.js';
 import { breathed, hitPlate, roomy } from '../src/beli.js';
 import { clear } from '../src/city.js';
 import { BELI, GIANT, HEARTS, TICK } from '../src/config.js';
-import { BALL } from '../src/throw.js';
+import { BALL, inHand } from '../src/throw.js';
 import { dir } from '../src/math.js';
 import { YMIR } from '../src/art/ymirpose.js';
 import { V, city, input } from './help.js';
@@ -102,11 +102,14 @@ test('From farther off than his hands reach he throws ice balls twice as big as 
   const { g, t, p } = meet(V(0, 25, 110)), thrown = []; t.ready = () => false; t.move = () => {}; assert.ok(t.balls.size >= BALL.size * 1.9 && t.balls.every[1] < BALL.every[0] / 2);
   for (let i = 0; i < 45 / TICK; i++) { g.hearts = 4; if (!p.stun) { p.pos.set(0, 25, 110); p.vel.set(0, 0.2, 0); } p.prevPos.copy(p.pos); g.tick(input(p)); for (const e of g.events) if (e.type === 'hurl') thrown.push(i * TICK); g.events.length = 0; } assert.ok(thrown.length >= 3, `${thrown}`);
 });
-test('Sent back, his ice ball takes one hit off the armor it’s sent at, a bare hand, or his bare neck', () => {
+test('Sent back, his ice ball takes one hit off the armor it’s sent at, or a bare hand, and never his bare neck', () => {
   const back = (part, ready) => { const o = meet(V(0, 24, 110), { calm: true }); ready?.(o.t); const from = o.p.pos.clone(), to = o.t.point(part, from); o.t.ballBack(to.clone().addScaledVector(dir(to.clone().sub(from)), -6), dir(to.clone().sub(from)), o.t, o.g); return o; };
   const helm = back('helmF'); assert.ok(helm.t.helmet && !helm.t.dead); assert.equal(helm.t.worn.helmF, 1); const arm = back('foreL'); assert.ok(arm.t.armor.armL && arm.t.helmet); assert.equal(arm.t.worn.armL, 1);
-  const hand = back('foreL', (t) => { t.armor.armL = false; }); assert.ok(hand.t.injured.L > 0 && !hand.t.dead); const neck = back('neckSpot', (t) => { t.helmet = false; }); assert.ok(neck.t.dead);
+  const hand = back('foreL', (t) => { t.armor.armL = false; }); assert.ok(hand.t.injured.L > 0 && !hand.t.dead); const neck = back('neckSpot', (t) => { t.helmet = false; }); assert.ok(!neck.t.dead && neck.t.injured.L <= 0 && neck.t.injured.R <= 0);
 });
-test('Wherever she stands, on the big wall or behind houses, he comes to where he can get at her and doesn’t stop on the way', () => {
-  for (const at of [[0, 51.03, 209], [0, 1.03, 60], [40, 16, 100]]) { const g = new Game(city, { seed: 3 }), p = g.player, spot = V(...at); g.meets = 'beli'; let went = 0; for (let i = 0; i < 40 / TICK && went < 2; i++) { g.hearts = 4; p.reset(spot.clone()); g.tick(input(p)); for (const e of g.events) if (['hurl', 'inhale'].includes(e.type) && e.giant?.king) went++; g.events.length = 0; } assert.ok(went >= 2, `${at}: ${went}`); }
+test('Wherever she stands, on the big wall or behind houses, he comes to where he can get at her and doesn’t stop on the way or wander off', () => {
+  for (const [at, seed] of [[[0, 51.03, 209], 1], [[0, 51.03, 209], 5], [[-25, 28, 100], 2], [[0, 1.03, 60], 3], [[40, 16, 100], 3]]) { const g = new Game(city, { seed }), p = g.player, spot = V(...at); g.meets = 'beli'; let went = 0; for (let i = 0; i < 40 / TICK && went < 2; i++) { g.hearts = 4; p.reset(spot.clone()); g.tick(input(p)); for (const e of g.events) if (['hurl', 'inhale'].includes(e.type) && e.giant?.king) went++; g.events.length = 0; } assert.ok(went >= 2, `${at}: ${went}`); }
+});
+test('He holds his ice ball between both hands till he throws it, clear of his head', () => {
+  const { g, t, p } = meet(V(0, 25, 110)); t.ready = () => false; t.move = () => {}; t.ballIn = 0.3; let n = 0; for (let i = 0; i < 3 / TICK; i++) { p.reset(V(0, 25, 110)); g.tick(input(p)); if (!t.attack?.has || t.t < 0.9 || t.t > 1.8) continue; n++; const b = inHand(t), s = t.attack.side, r = t.balls.size; assert.ok(t.hand(s === 'L' ? 'R' : 'L').distanceTo(b) < r * 1.75, `${t.t}: ${t.hand(s === 'L' ? 'R' : 'L').distanceTo(b) / r}`); } assert.ok(n > 40);
 });

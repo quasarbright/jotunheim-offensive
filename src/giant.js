@@ -382,7 +382,7 @@ export class Giant {
         const past = this.pressOn(player); pass = !!past && walksTo(this.world, this.pos, past); goal = pass ? past : flat(player.pos).setY(0);
         // Someone up on a roof is watched from the street below them.
         // Its arms are long, so it only needs room to within a few steps of you, not right up to the wall you're standing by.
-        if (!walksTo(this.world, this.pos, goal)) goal = this.follow(goal);
+        const free = walksTo(this.world, this.pos, goal); if (this.king || !free) goal = this.follow(goal, free);
         else this.path = null;
       }
     }

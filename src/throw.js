@@ -39,5 +39,5 @@ export function poseThrow(t, q, handRate, setRate) {
   const wide = 1 - soft((w - 0.25) / (B.scoops - 0.25)), ground = V(x * 0.3, 2.7, -5.4), chest = V(x * 0.3, 9, -6), [top, back] = B.over || [18, 0.8], over = V(x * 0.5, top + high, back), out = V(x * 0.9, 15.4 + 4.5 * high, -7.4), rest = V(x * 2.9, 6.6, -1.4), lift = clamp01((w - B.scoops - 0.1) / (B.up - B.scoops - 0.1));
   const ball = go > 0 ? over.lerp(out, soft(go)) : lift < 0.5 ? ground.lerp(chest, soft(lift * 2)) : chest.lerp(over, soft(lift * 2 - 1)), hold = (k) => ball.clone().add(V(k * (H.x + 2.6 * wide), -H.y + 1.6 * wide, -H.z));
   q['hand' + s] = w < B.throws ? hold(x) : hold(x).lerp(V(-x * 1.6, 8.4 + 3 * high, -4.6), soft((w - B.throws - 0.04) / 0.24)).lerp(rest, home); handRate[s] = w < B.scoops ? 0.22 : go <= 0 ? 0.3 : w < B.throws + 0.15 ? 0.8 : 0.14;
-  if (t.injured[o] <= 0) { q['hand' + o] = go <= 0 ? hold(-x) : hold(-x).lerp(V(-x * 3.6, 7.2, 1.2), soft(go * 1.3)); handRate[o] = go <= 0 ? 0.3 : 0.3; } // the other one lets go as he throws
+  if (t.injured[o] <= 0) { q['hand' + o] = go <= 0 ? hold(-x) : hold(-x).lerp(V(-x * 3.6, 7.2, 1.2), soft(go * 1.3)); handRate[o] = go <= 0 && lift > 0 && B.over ? 0.6 : 0.3; } // the other one lets go as he throws
 }
