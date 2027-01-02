@@ -45,7 +45,7 @@ function touches(game, p, t, pos, vel, wait = 0) {
 }
 // It counts from the swing of his arm already, since from nearby it's on her before a slash from scratch is ready.
 export function ballOpen(game) {
-  const b = game.ball, p = game.player; if (b) return b.back ? NEVER : touches(game, p, b.by, b.pos, b.vel); const t = thrower(game); if (!t || !t.attack.has || t.t < BALL.up) return NEVER; const wait = BALL.throws - t.t, from = t.out(V(0, 13.5, -4)); // about where it will leave his hand
+  const b = game.ball, p = game.player; if (b) return b.back ? NEVER : touches(game, p, b.by, b.pos, b.vel); const t = thrower(game); if (!t || !t.attack.has || t.t < BALL.up) return NEVER; const wait = BALL.throws - t.t, from = t.out(V(0, 14.6, -8)); // about where it will leave his hand
   return touches(game, p, t, from, aimed(t, from, p, wait), wait);
 }
 export const ballDue = (game) => ballOpen(game).due;
@@ -66,7 +66,7 @@ export function flyBall(game, dt = TICK) {
   const p = game.player, h = game.scooped; // the ball falls with whatever stops him
   if (h && !holding(h.t)) { game.scooped = null; game.ballReady = false; if (!h.out) game.emit('ballbreak', { giant: h.t, point: h.at, way: V(0, -1, 0), dropped: true }); }
   const t = thrower(game); if (t && t.attack.has) { game.scooped = { t, at: inHand(t), out: false }; if (t.t >= BALL.throws) { const from = inHand(t); t.attack.has = false; t.attack.hit = true; game.scooped.out = true; game.ball = { by: t, pos: from, was: from.clone(), vel: aimed(t, from, p), age: 0, told: !!t.attack.told, back: false }; game.ballReady = false; } }
-  const b = game.ball, { due: left, lasts } = ballOpen(game), can = left < Infinity && !p.grabbed && !p.dead; if (b && !b.back && can && left <= 0 && parries(p)) { if (p.slash >= PARRY.strike - 1e-6) sendBall(game, b); else drawn(b, p); return; } // it waits for her blades
+  const b = game.ball, { due: left, lasts } = ballOpen(game), can = left < Infinity && !p.grabbed && !p.dead; if (b && !b.back && !p.grabbed && !p.dead && parries(p) && (b.caught || can && left <= 0)) { b.caught = true; /* she flies on while her blades come round, so from here on it can't miss them */ if (p.slash >= PARRY.strike - 1e-6) sendBall(game, b); else drawn(b, p); return; } // it waits for her blades
   game.ballReady = can && answers(p, left, lasts); if (game.ballReady) { const told = b || t.attack; if (!told.told) { told.told = true; game.emit('parryready', { giant: b ? b.by : t, point: (b ? b.pos : inHand(t)).clone() }); } }
   if (b) b.back ? plows(game, b, dt) : comes(game, b, dt);
 }
