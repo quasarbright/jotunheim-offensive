@@ -16,6 +16,7 @@ export const thrower = (game) => game.giants.find((t) => throwing(t)) || null;
 const able = (game, t) => {
   const p = game.player, B = ballOf(t); if (!t.warrior && !t.balls || t.dead || t.busy || t.down || t.downAs || t.buried || t.holding || !t.aggro || t.calling > 0 || t.hiddenFor > 0 || t.clock.attack > 0 || !['idle', 'turn'].includes(t.state) || !t.freeHand('L')) return false;
   const far = t.point('chest').distanceTo(p.pos); if (far < B.near || far > B.far || Math.abs(t.facing(p.pos)) > 0.9) return false; const soon = p.grounded ? null : t.arrives(p); if (soon !== null && soon < B.throws + 0.4) return false; // she'd be on him first
+  if (t.balls) { const from = t.out(V(0, 16, -7.5)), vel = aimed(t, from, p, B.throws); if (walled(game, B, from, vel, from.distanceTo(p.pos) / B.speed * 0.85)) return false; } // one that big needs the way clear, or it would break on the first beam
   return !game.world.blocked(t.point('headTop'), p.pos);
 };
 // Every step, after the turns are dealt out. It stays out of the tokens, and nobody begins while she can't do a thing (`game.ease`) or has something else to send back right now. Somebody with his own kind of ball (`balls`) has his own clock, so his never use up a warrior's turn.
@@ -83,5 +84,5 @@ function comes(game, b, dt) {
 function goesBack(game, b, dt) {
   const B = ballOf(b.by); b.was.copy(b.pos); b.age += dt; const step = B.back * dt, wall = game.world.raycast(b.was, b.way, step + B.size * 0.5), go = wall ? Math.max(0, wall.dist - B.size * 0.5) : step; b.pos.addScaledVector(b.way, go); b.left -= go;
   let first = null, near = Infinity; for (const o of game.giants) { if (o.pos.distanceTo(b.pos) > 40 || !struck(o, b.was, b.pos, game.player.pos, B.wide1 + B.size * 0.8)) continue; const far = o.point('chest').sub(b.was).dot(b.way); if (far < near) { near = far; first = o; } }
-  if (first) { b.pos.copy(closestOnSegment(first.point('chest'), b.was, b.pos)); const way = b.way.clone(); broken(game, b, { back: true, on: first }); if (first.ballBack) first.ballBack(b.pos.clone(), way, b.by); /* somebody with his own rule, such as armor */ else game.sentCut(first, 'neckSpot', way, b.by); } else if (wall) { b.pos.copy(wall.point); broken(game, b, { back: true, snow: wall.normal?.y > 0.7 }); } else if (b.left <= 0) game.ball = null;
+  if (first) { b.pos.copy(closestOnSegment(first.point('chest'), b.was, b.pos)); const way = b.way.clone(); broken(game, b, { back: true, on: first }); if (first.ballBack) first.ballBack(b.pos.clone(), way, b.by, game); /* somebody with his own rule, such as armor */ else game.sentCut(first, 'neckSpot', way, b.by); } else if (wall) { b.pos.copy(wall.point); broken(game, b, { back: true, snow: wall.normal?.y > 0.7 }); } else if (b.left <= 0) game.ball = null;
 }

@@ -4,6 +4,7 @@
 import { THREE, V, UP, clamp, clamp01, dir, flat, lerp } from './math.js';
 import { Giant, toFace, rotY } from './giant.js';
 import { closestOnSegment } from './world.js';
+import { ballsOf } from './throw.js';
 import { clear } from './city.js';
 import { YMIR, YARM } from './art/ymirpose.js';
 import { BELI, GIANT, HEARTS, STRUGGLE, TICK } from './config.js';
@@ -40,7 +41,7 @@ const TOWNS = new WeakMap(), WORLDS = new WeakMap();
 export class Beli extends Giant {
   constructor(city, pos, yaw = 0, rand = Math.random) {
     super(roomy(city), pos, yaw, rand, false, 1); this.king = true; this.plates = BELI.hits; this.helmet = true; for (const n of ['armL', 'armR', 'legL', 'legR']) this.armor[n] = true; this.left = BELI.rest[0]; this.air = null;
-    this.t0 = 0; this.view = this.after = null; this.worn = {}; this.off = { helmF: false, helmB: false }; this.alert = 100;
+    this.t0 = 0; this.view = this.after = null; this.worn = {}; this.balls = ballsOf(BELI.ball); this.off = { helmF: false, helmB: false }; this.alert = 100;
   }
   // His own map of the town, whoever hands him one.
   get city() { return TOWNS.get(this); }
@@ -83,6 +84,9 @@ export class Beli extends Giant {
   lasts() { return BELI.heals; }
   // His arm met her axe: what that does to the armor on it is up to `hitPlate`, and he stands there stunned.
   clash(side) { this.stung = side; this.attack = null; this.clock.attack = 0; this.go('stunned'); }
+
+  // One of his ice balls sent back at him takes what a slash would, off whatever part of him it was sent at: armor first, then a bare hand or leg, and his bare neck for good.
+  ballBack(at, way, by, game) { const off = (n) => { const to = this.point(n, at).clone().sub(at); return to.addScaledVector(way, -to.dot(way)).length(); }, part = !this.helmet && off('neckSpot') < this.balls.size ? 'neckSpot' : this.spots.reduce((a, b) => (off(b) < off(a) ? b : a)); this.contact = 0; game.sentCut(this, part, way, by); }
 
   // --- the breath ------------------------------------------------------------------------------------
   // He needs you within his reach, and his turn for it (tokens.js). He can do it on one knee too.
