@@ -1,4 +1,5 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
+import { holding } from './throw.js';
 import { ballAt, ballDue } from './iceball.js';
 import { Witch } from './witch.js';
 import { shardDue, comes } from './icicles.js';
@@ -150,7 +151,7 @@ export class Hud {
     const v = this.v.copy(best.pos).setY(best.perched ? best.joints.eyes.y + (best.grand ? 8 : 3.4) : best.beast ? best.joints.head.y + 2.6 : 17.5 * (best.size || 1)).applyMatrix4(cam.matrixWorldInverse), behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix); let x = v.x, y = v.y; if (behind) { x = -x; y = -Math.abs(y) - 0.2; }
     const m = Math.max(Math.abs(x) / Math.min(0.93, 1 - 52 / w), Math.abs(y) / 0.86), off = behind || m > 1; e.classList.toggle('edge', off); if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });
-    if (!warned && seen) { e.classList.remove('on'); return; }
+    if (!warned && seen || !off && holding(best)) { /* nor over the star on the ice in his hands */ e.classList.remove('on'); return; }
     if (thumbs() && (1 - Math.abs(x)) * w / 2 < 200) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
     const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 200 / h, foot = this.runesAt(w, h); if (y < low && Math.abs(x) * w < 330) y = low; if (!thumbs() && Math.abs(x) * w < foot.width + 40) y = Math.max(y, 1 - 2 * (foot.top - 20) / h); if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
     const room = 42 * (w >= 1800 && h >= 1100 ? 1.4 : 1); if (Math.abs(x) * w / 2 < room && Math.abs(y) * h / 2 < room) y = (y < 0 && !best.perched ? -1 : 1) * room * 2 / h; // never on top of the crosshair and hook marks

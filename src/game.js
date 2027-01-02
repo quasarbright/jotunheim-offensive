@@ -10,6 +10,7 @@ import { Valkyrie, checkRides, parrySpear, spearMet, unhorse } from './valkyrie.
 import { Witch } from './witch.js';
 import { COVEN, SISTERS } from './coven.js';
 import { flyShards, sendWave, shardAt, shardDue } from './icicles.js';
+import { ballOf, holding, inHand } from './throw.js';
 import { ballAt, ballOpen, dealBall, flyBall, sendBall } from './iceball.js';
 import { BigWitch, LOOKS, hers } from './bigwitch.js';
 import { bury, wake, wanted } from './graves.js';
@@ -415,7 +416,7 @@ export class Game {
   // Mike, 2027-01-01: "it looked like it hit his hand, and I even got the sound of a hit, but his hand didn't break".
   handsNear() {
     const p = this.player; if (p.slashGap < SLASH.evadeGap) return; /* mashing doesn't work on hands, as in checkGiantHits */ for (const t of this.giants) if (!t.dead && !t.buried && !t.aloft && !t.beast && !t.stone && !t.king && !t.attack?.strike) for (const c of t.capsules()) {
-      const k = /^hand([LR])$/.exec(c.bone)?.[1]; if (!k || t.injured[k] > 0 || t.covered && t.coverSide === k || closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) - c.r >= REACH.body) continue;
+      const k = /^hand([LR])$/.exec(c.bone)?.[1]; if (!k || t.injured[k] > 0 || t.covered && t.coverSide === k || closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) - c.r >= REACH.body && !(holding(t) && t.attack.side === k && inHand(t).distanceTo(p.pos) < ballOf(t).size + REACH.ice)) continue; /* the ice he carries counts as his hand */
       const was = t.contact; this.cutHand(t, k, true); t.contact = was; p.aimSlice(t.hand(k));
     }
   }
@@ -572,7 +573,7 @@ export class Game {
   // Mike, 2027-01-01: "when you parry something, there's like a little sphere around you where pretty much everything just gets parried", "the sphere should not be that big. Probably like similar radius to like your slash", and "only for when you parry something normally, other things in the sphere also get sent".
   sendNear() {
     const p = this.player; if (!(this.time - (this.parriedAt ?? -9) <= PARRY.sweep) || p.grabbed || p.dead || p.frozen) return;
-    const ball = this.ball; if (ball && !ball.back && ball.pos.distanceTo(p.pos) < PARRY.sphere) sendBall(this, ball, { more: true });
+    const ball = this.ball; if (ball && !ball.back && ball.pos.distanceTo(p.pos) < PARRY.sphere + ballOf(ball.by).size) sendBall(this, ball, { more: true });
     for (const t of this.giants) { if (t.dead) continue; for (const s of t.aloft || t.grand ? [...t.stars || []] : []) { if (s.back || s.met !== undefined || s.pos.distanceTo(p.pos) > PARRY.sphere) continue; if (t.grand) t.now = s; sendSpell(this, t, { more: true }); if (t.grand) t.now = null; } const near = t.shards?.find((s) => !s.back && s.pos.distanceTo(p.pos) < PARRY.sphere); if (near) sendWave(this, t, near.n, true); }
   }
   // One star in the air.
