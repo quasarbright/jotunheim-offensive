@@ -9,21 +9,21 @@ import { eyeOf, spots, struck } from './parry.js';
 
 // `early`: pressed this long (s) before she can, it still counts.
 // fire: `long`: how far from her it reaches (m), `thick`: how far off the plane of the swing, `burns`: for how much of the slash (s).
-// spear: `winds`: how long she takes to draw it back (s), and then she holds it till the key is let go, `speed` (m/s), `far` (m), `off`: how far from the crosshair (degrees) it still finds somebody, `stays`: how long it stands in a wall (s).
-export const POWERS = { early: 0.35, fire: { cost: 3, long: 9, thick: 3.5, burns: 0.2 }, spear: { cost: 4, winds: 0.3, speed: 190, far: 260, off: 4, stays: 3 } };
+// spear: `winds`: how long a tap takes from the key to the spear leaving her hand (s): she draws it back, and then she holds it till the key is let go, `swings`: how long her arm takes to throw it, with the spear still in her hand (s), `speed` (m/s), which it reaches `gains` s after it leaves her hand at `leaves`, `far` (m), `off`: how far from the crosshair (degrees) it still finds somebody, `stays`: how long it stands in a wall (s).
+export const POWERS = { early: 0.35, fire: { cost: 3, long: 9, thick: 3.5, burns: 0.2 }, spear: { cost: 4, winds: 0.3, swings: 0.06, leaves: 42, gains: 0.1, speed: 190, far: 260, off: 4, stays: 3 } };
 const costOf = (kind) => POWERS[kind].cost * BURST.cost;
 const held = (p) => p.dead || p.grabbed || p.stun || p.frozen || p.evade || p.chop; // she can't do a thing right now
 
 // Before she moves: what she asked for. Returns the keys as the rest of her should see them.
 export function askPowers(game, input) {
   const p = game.player; if (!game.powers) return input;
-  if (p.cast && input.spearHeld && (input.fire || (input.slash || input.slashTap) && !p.waitSlash)) callOff(game); // something else while she holds it: she puts it away and has her runes back
+  if (p.cast && p.cast.let === undefined && input.spearHeld && (input.fire || (input.slash || input.slashTap) && !p.waitSlash)) callOff(game); // something else while she holds it: she puts it away and has her runes back
   for (const kind of ['fire', 'spear']) if (input[kind]) { if (p.tank < costOf(kind) - 0.01) game.emit('noburst', { need: POWERS[kind].cost }); else p.asked = { kind, at: game.time }; }
   if (p.asked && (p.fire || p.cast)) p.asked.at = game.time; // one she asks for during another comes right after it
   if (held(p)) { callOff(game); p.asked = null; return input; }
   const a = p.asked; if (a && game.time - a.at > POWERS.early) p.asked = null; else if (a && !p.fire && !p.cast && !p.attacking && (a.kind === 'spear' || p.canSlash)) { p.asked = null; if (p.tank >= costOf(a.kind) - 0.01) { p.tank -= costOf(a.kind); if (a.kind === 'fire') draw(game); else { p.cast = { t: 0 }; p.primed = false; p.waitSlash = !!input.slash; game.emit('spearup'); } } else game.emit('noburst', { need: POWERS[a.kind].cost }); }
   // The sword goes through the same wind-up and swing as her axes, so everything that looks at a slash sees one: what it sends back, how she stands, where it's aimed. It never waits for a key.
-  if (p.cast) p.cast.held = !!input.spearHeld;
+  if (p.cast) p.cast.held = !!input.spearHeld; // once her arm is swinging (`let`) it goes
   return p.fire && !p.attacking ? { ...input, slash: false, slashTap: true } : input;
 }
 function draw(game) { const p = game.player; p.fire = { on: new Set(), done: new Set() }; p.primed = false; p.waitSlash = false; game.emit('firedraw'); }
@@ -38,7 +38,8 @@ export function tickPowers(game) {
   const p = game.player; if (!game.powers) return; if (held(p)) callOff(game);
   if (p.fire) { if (p.attacking && !p.fire.lit) { p.fire.lit = true; p.cutHands = [true, true]; game.emit('fireslash'); } else if (p.fire.lit && !p.attacking) p.fire = null; else if (!p.primed && !p.attacking) callOff(game); }
   // Mike: "spear should have a startup/charge like this", with a picture of a javelin thrower. It goes like her axes: a tap draws it all the way back and throws, and held it waits for as long as she likes.
-  if (p.cast && (p.cast.t += TICK) >= POWERS.spear.winds - 1e-6 && !p.cast.held) { p.cast = null; cast(game); }
+  // Mike: "the spear moves faster than your hand which looks weird. make the hand move just as fast". So it stays in her hand till her arm is straight, and leaves it at the speed the hand has by then.
+  const c = p.cast; if (c) { c.t += TICK; if (c.let !== undefined) { c.let += TICK; if (c.let > POWERS.spear.swings + 1e-6) { p.cast = null; cast(game); } } else if (c.t >= POWERS.spear.winds - POWERS.spear.swings - 1e-6 && !c.held) c.let = TICK; }
   flySpear(game);
 }
 
@@ -75,12 +76,12 @@ function marked(game) {
 const spotOf = (goal, from) => (goal.part ? goal.giant.point(goal.part, from) : goal.giant.toWorld(goal.bone, goal.local));
 function cast(game) {
   const p = game.player, { eye, look } = eyeOf(p), goal = marked(game), hit = goal ? null : game.world.raycast(eye, look, POWERS.spear.far, HOOKABLE), to = goal ? spotOf(goal, p.pos) : hit ? hit.point : eye.clone().addScaledVector(look, POWERS.spear.far), d = to.clone().sub(p.pos), way = d.length() > 3 && dir(d.clone()).dot(look) > 0.5 ? dir(d) : look.clone();
-  game.spear = { pos: p.pos.clone().add(V(0, 0.4, 0)).addScaledVector(way, 0.8), was: p.pos.clone(), from: p.pos.clone(), way, goal, left: POWERS.spear.far, age: 0 }; game.stuck = null; game.emit('spearthrow', { point: p.pos.clone(), way: way.clone() });
+  game.spear = { pos: p.pos.clone().add(V(0, 0.3, 0)).addScaledVector(way, 0.6), was: p.pos.clone(), from: p.pos.clone(), way, goal, left: POWERS.spear.far, age: 0, first: POWERS.spear.leaves + Math.max(0, p.vel.dot(way)) }; game.spear.start = game.spear.pos.clone().sub(p.prevPos); /* from her middle as drawn right then */ game.spear.was.copy(game.spear.pos); if (game.stuck) game.stuck.left = Math.min(game.stuck.left, 0.3); game.emit('spearthrow', { point: p.pos.clone(), way: way.clone() });
 }
 // It kills the first one it meets, wherever it meets them, or stays in the wall.
 function flySpear(game) {
   if (game.stuck && (game.stuck.left -= TICK) <= 0) game.stuck = null; const s = game.spear; if (!s) return; s.age += TICK;
-  if (s.goal && s.goal.giant.dead) s.goal = null; const step = POWERS.spear.speed * TICK, to = s.goal && spotOf(s.goal, s.pos).sub(s.pos); if (to && to.length() > 0.5 && dir(to.clone()).dot(s.way) > 0) s.way = dir(to);
+  if (s.goal && s.goal.giant.dead) s.goal = null; const S = POWERS.spear, step = Math.max(s.first, s.first + (S.speed - s.first) * Math.min(1, (s.age - TICK) / S.gains) ** 2) * TICK, to = s.goal && spotOf(s.goal, s.pos).sub(s.pos); if (to && to.length() > 0.5 && dir(to.clone()).dot(s.way) > 0) s.way = dir(to);
   s.was.copy(s.pos); const wall = game.world.raycast(s.was, s.way, step), go = wall ? wall.dist : step; s.pos.addScaledVector(s.way, go); s.left -= go; let first = null;
   for (const o of game.giants) { if (o.dead || o.pos.distanceTo(s.pos) > 45) continue; const hit = struck(o, s.was, s.pos, s.was, 0.3); if (!hit) continue; const d = o.point(hit.part, s.was).sub(s.was).dot(s.way); if (!first || d < first.d) first = { o, d, part: hit.part }; }
   if (first) { const o = first.o, near = closestOnSegment(o.point(first.part, s.was), s.was, s.pos), on = game.world.raycast(s.was, s.way, step + 2, HOOKABLE), point = on?.giant === o ? on.point : near; game.spear = null; pierce(game, o, first.part, point, s.way.clone()); } else if (wall) { game.spear = null; game.stuck = { pos: wall.point.clone(), way: wall.normal ? dir(s.way.clone().addScaledVector(wall.normal, -0.7)) : s.way.clone(), /* never lying flat on what it hit */ left: POWERS.spear.stays }; game.emit('spearstick', { point: wall.point.clone(), way: s.way.clone(), snow: wall.normal?.y > 0.7 }); } else if (s.left <= 0) game.spear = null;

@@ -42,7 +42,7 @@ test('Knocked out of it before the swing she gets her runes back', () => { for (
 test('Pressed during a slash, it comes right after', () => { const m = staged({ z: -40 }); const log = go(m, 1.6, (i) => ({ slashTap: i === 0, fire: i === 25 })); assert.equal(times(log, 'fireslash'), 1); });
 
 test('The spear kills who she aims at from far off, wherever it hits them, and it is quick', () => {
-  for (const kind of ['warrior', 'giant', 'drummer']) { const m = staged({ at: V(0, 20, 150), z: 60, kind }), log = go(m, 1.2, press('spear')); assert.ok(m.t.dead, kind); assert.equal(times(log, 'spearhit'), 1); assert.ok(log.find((e) => e.type === 'kill').i * TICK < 0.8); assert.equal(m.g.spear, null); }
+  for (const kind of ['warrior', 'giant', 'drummer']) { const m = staged({ at: V(0, 20, 150), z: 60, kind }), log = go(m, 1.2, press('spear')); assert.ok(m.t.dead, kind); assert.equal(times(log, 'spearhit'), 1); assert.ok(log.find((e) => e.type === 'kill').i * TICK < 0.9); assert.equal(m.g.spear, null); }
 });
 test('It finds somebody a little off the crosshair, and follows him', () => { const m = staged({ at: V(0, 20, 150), z: 60 }); m.t.roam = () => { m.t.pos.x += 8 * TICK; }; go(m, 1.2, (i) => ({ spear: i === 0, look: dir(m.t.point('neckSpot').clone().add(V(5, 2, 0)).sub(m.p.pos)) })); assert.ok(m.t.dead); });
 test('It kills one, and the one behind him lives', () => { const m = staged({ at: V(0, 9, 110), z: 60 }), b = add(m.g, 'giant', V(0, 0, 45)); go(m, 1.5, press('spear')); assert.ok(m.t.dead && !b.dead); });
@@ -56,8 +56,12 @@ test('Asked for during the other one, or during itself, it comes right after, an
   const m = staged({ z: -40 }); assert.equal(times(go(m, 1, (i) => ({ spear: i === 0, fire: i === 8 })), 'noburst'), 1); // two left: it says so
 });
 test('Held, the spear stays drawn back for as long as she likes, and letting go throws it', () => {
-  const m = staged({ at: V(0, 20, 130) }), log = go(m, 3.6, (i) => ({ spear: i === 0, spearHeld: i < 125 })), thrown = log.find((e) => e.type === 'spearthrow'); assert.ok(thrown.i >= 124 && thrown.i <= 126, thrown.i); assert.ok(m.t.dead);
+  const m = staged({ at: V(0, 20, 130) }), log = go(m, 3.6, (i) => ({ spear: i === 0, spearHeld: i < 125 })), thrown = log.find((e) => e.type === 'spearthrow'); assert.ok(Math.abs((thrown.i - 125) * TICK - POWERS.spear.swings) < 0.03, thrown.i); assert.ok(m.t.dead);
   const tap = go(staged({ at: V(0, 20, 130) }), 1, (i) => ({ spear: i === 0, spearHeld: i < 3 })).find((e) => e.type === 'spearthrow').i; assert.ok(Math.abs(tap * TICK - POWERS.spear.winds) < 0.05, tap); // a tap draws it all the way first
+});
+test('The spear leaves her hand no faster than her arm swings, and then picks up speed', () => {
+  const { leaves, speed, gains } = POWERS.spear, m = staged({ at: V(0, 20, 150), z: -40 }), far = []; let was = null; for (let i = 0; i < 60; i++) { go(m, TICK, i ? () => ({}) : press('spear')); const s = m.g.spear; if (s) { far.push((was ? s.pos.distanceTo(was) : s.pos.distanceTo(s.from.clone().add(V(0, 0.3, 0)).addScaledVector(s.way, 0.6))) / TICK); was = s.pos.clone(); } }
+  assert.ok(Math.abs(far[0] - leaves) < 5, far[0]); for (let i = 1; i < far.length; i++) assert.ok(far[i] >= far[i - 1] - 0.5); assert.ok(Math.abs(far[Math.ceil(gains / TICK) + 1] - speed) < 5);
 });
 test('A slash or the fire sword while she holds it puts it away and gives the runes back', () => {
   for (const k of ['slash', 'fire']) { const m = staged({ z: -40 }), log = go(m, 1.6, (i) => ({ spear: i === 0, spearHeld: true, [k]: k === 'fire' ? i === 40 : i >= 40 && i < 60 })); assert.equal(times(log, 'spearthrow'), 0); assert.equal(times(log, k === 'fire' ? 'fireslash' : 'slash'), 1, k); assert.ok(runes(m.p) > (k === 'fire' ? 2.9 : 5.9)); assert.ok(!m.p.cast); }
