@@ -7,11 +7,11 @@ import { rig, arm, place, move, eager } from '../arms.js';
 export const SIDES = [['L', -1], ['R', 1]];
 export const PLATES = ['armL', 'armR', 'legL', 'legR']; // the armor that comes off, besides the two pieces of the strip along his helmet (ymirhelm.js). The chest plate never does.
 // Twice a normal giant: 29.4 m to the top of the head, and the horns go higher.
-export const YMIR = { pelvis: 13.6, hip: 1.97, thigh: 6.25, shin: 6.42, ankle: 1.2, waist: 3.1, spine: 9.9, shoulder: 6.47, shoulderDrop: 0.1, upperArm: 7.0, foreArm: 7.5, hand: 2.3, neck: 1.5, head: 4.4 };
+export const YMIR = { pelvis: 13.6, hip: 2.58, thigh: 6.25, shin: 6.42, ankle: 1.2, waist: 3.1, spine: 9.9, shoulder: 7.5, shoulderDrop: 0.1, upperArm: 7.0, foreArm: 7.5, hand: 2.3, neck: 1.5, head: 4.4 };
 
 // His arms go by the same limits as every giant's. The solver works at a normal giant's size, so everything is halved on the way in.
 const HALF = 0.5, B0 = YMIR;
-export const YARM = rig({ shoulder: V(B0.shoulder, B0.spine - B0.shoulderDrop, 0).multiplyScalar(HALF), upper: B0.upperArm * HALF, fore: B0.foreArm * HALF, hand: B0.hand * HALF, fat: 0.85, solid: [[V(0, 3.8, -0.15), V(2.55, 1.9, 1.5)], [V(0, 0.9, 0), V(1.35, 2.2, 1.15)]] });
+export const YARM = rig({ shoulder: V(B0.shoulder, B0.spine - B0.shoulderDrop, 0).multiplyScalar(HALF), upper: B0.upperArm * HALF, fore: B0.foreArm * HALF, hand: B0.hand * HALF, fat: 1.1, solid: [[V(0, 3.8, 0.2), V(3.05, 1.9, 1.75)], [V(0, 0.9, 0), V(2.1, 2.2, 1.5)]] });
 const REST = [-1.36, 0.1, 0, 0.42];
 
 const turnX = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x, v.y * c - v.z * s, v.y * s + v.z * c); };
@@ -20,7 +20,7 @@ const turnZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x *
 
 export const standing = () => ({
   pelvisX: 0, pelvisY: YMIR.pelvis, pelvisZ: 0, pitch: 0, roll: 0, twist: 0, headPitch: 0, headYaw: 0, headRoll: 0, jaw: 0, fall: 0,
-  handL: V(-8.1, 10.1, -1.75), handR: V(8.1, 10.1, -1.75), footL: V(-2.7, 0, 0.4), footR: V(2.7, 0, 0.4), tiptoeL: 0, tiptoeR: 0,
+  handL: V(-9.1, 10.1, -1.75), handR: V(9.1, 10.1, -1.75), footL: V(-3.3, 0, 0.4), footR: V(3.3, 0, 0.4), tiptoeL: 0, tiptoeR: 0,
   curlL: 0.3, curlR: 0.3, coverL: 0, coverR: 0, arms: { L: arm(REST), R: arm(REST) }, // cover: how far that hand is laid over the back of the neck, 0 to 1
 });
 

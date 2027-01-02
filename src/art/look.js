@@ -16,14 +16,15 @@ export function addLights(scene) {
 
 // `rim` is how strongly faces turning away from you catch the sky.
 // `near` ones melt away right at the lens, for pieces that fly past it and a giant falling apart (set by userData.near). Nothing else is ever see-through.
-export function poly({ rim = 0.35, flat = true, near = false, ...o } = {}) {
+export function poly({ rim = 0.35, flat = true, near = false, clean = false, ...o } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat, ...o }), lens = { value: 1.6 }; m.userData.near = lens;
   m.onBeforeCompile = (s) => { if (near) { s.uniforms.uNear = lens; s.fragmentShader = 'uniform float uNear;\n' + s.fragmentShader; }
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${near ? 'if (length(vViewPosition) < uNear * (0.8 + 0.4 * fract(sin(dot(floor(gl_FragCoord.xy / 1.5), vec2(12.9, 78.2))) * 43758.5))) discard;' : ''}
     float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5);
     outgoingLight += edge * ${rim.toFixed(3)} * vec3(0.62, 0.72, 1.0) * (0.25 + diffuseColor.rgb); if (vColor.r > 1.5) outgoingLight = min(vColor.rgb * 0.36, vec3(1.0)); // lamplight
+    ${clean ? 'else outgoingLight *= 0.2 + 0.8 * smoothstep(0.0, 0.16, abs(dot(normalize(vViewPosition), normal)));' : '' /* a side seen edge on is a sliver less than a pixel wide, and bright ones make dotted lines along big dark plates */}
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'poly' + rim + near; return m;
+  m.customProgramCacheKey = () => 'poly' + rim + near + clean; return m;
 }
 
 export const FLASH = { full: 0.1, fade: 0.25 }; // seconds a piece of armor stays white after the hit that broke it, and takes to go black again

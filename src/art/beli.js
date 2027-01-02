@@ -2,7 +2,7 @@
 import { THREE, V, UP, clamp01, dir, lerp } from '../math.js';
 import { BELI, GIANT } from '../config.js';
 import { YmirArt } from './ymir.js';
-import { pieceOf, stump, bud } from './giant.js';
+import { GiantArt, pieceOf, stump, bud } from './giant.js';
 
 const SIDES = [['L', -1], ['R', 1]], smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 const BODY = ['pelvis', 'chest', ...SIDES.flatMap(([s]) => [`upperArm${s}`, `foreArm${s}`, `(hand${s}|digit${s}\\d[ab])`, `thigh${s}`, `shin${s}`, `foot${s}`])];
@@ -22,7 +22,7 @@ export class BeliArt {
     this.scene = scene; this.of = t; this.art = new YmirArt(scene); this.group = this.art.group; this.halos = this.art.halos; this.material = this.art.skin; this.y = { pose: {} }; this.on = { handL: 1, handR: 1, footL: 1, footR: 1 }; this.curl = { L: 0.3, R: 0.3 }; this.roared = 9; this.stubs = {}; this.cracked = {}; this.rank = null; this.broken = false; this.melt = 0; this.headless = false;
     const B = this.art.body, m = this.art.model.bind;
     for (const [s] of SIDES) for (const [n, bone, to, from, r] of [['hand' + s, 'foreArm' + s, 'wrist' + s, 'elbow' + s, 0.95], ['foot' + s, 'shin' + s, 'ankle' + s, 'knee' + s, 1.05]]) { const q = B.attach(bone, new THREE.Mesh(stump(r), this.art.skin), m[to]); q.quaternion.setFromUnitVectors(UP, dir(m[to].clone().sub(m[from]))); q.visible = false; this.stubs[n] = q; }
-    const plates = this.art.plates; for (const n in plates) if (n !== 'chest') { const left = n === 'helm' ? t.helmet : /^helm/.test(n) ? !t.off[n] : t.armor[n]; if (!left) plates[n].on = false; else if (t.worn[n]) this.art.weaken(n); } // joined halfway, in a replay
+    const plates = this.art.plates; for (const n in plates) if (n !== 'chest') { const left = n === 'helm' || n === 'neck' ? t.helmet : /^helm/.test(n) ? !t.off[n] : t.armor[n]; if (!left) plates[n].on = false; else if (t.worn[n === 'neck' ? 'helmF' : n]) this.art.weaken(n); } // joined halfway, in a replay
   }
   roar() { this.roared = 0; }
   get roaring() { return this.of.air ? 0 : this.roared < 1.3 ? 1 : 0; }
@@ -43,7 +43,7 @@ export class BeliArt {
     const a = t.air, B = BELI.breath; if (!a || a.stage !== 'out') { this.air = this.gone(this.air); return; }
     if (!this.air) { const g = new THREE.Group(); for (const [k, o, c] of [[1, 0.16, 0xbfeaff], [0.5, 0.34, 0xf4fcff]]) { const cone = new THREE.CylinderGeometry(1, 1, 1, 14, 6, true).translate(0, 0.5, 0), m = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false })); near(m.material); m.userData = { k, o }; m.frustumCulled = false; g.add(m); } this.scene.add(g); this.air = g; }
     const m = t.joints.mouth, front = Math.max(2, a.front), fade = smooth((B.out - a.t) / 0.35) * smooth(a.t / 0.1), g = this.air; g.position.copy(m); g.quaternion.setFromUnitVectors(UP, a.way);
-    for (const c of g.children) { const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const row = Math.floor(i / 15), u = 1 - row / 6, q = (i % 15) / 14 * 6.2832, far = u * front, r = c.userData.k * (B.wide[0] * 0.5 + B.wide[1] * far) * (0.86 + 0.14 * Math.sin(q * 3 + u * 9 - a.t * 46)); P.setXYZ(i, Math.cos(q) * r, far, Math.sin(q) * r); } P.needsUpdate = true; c.material.opacity = c.userData.o * fade; }
+    for (const c of g.children) { const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const row = Math.floor(i / 15), u = 1 - row / 6, q = (i % 15) / 14 * 6.2832, far = u * front, k = c.userData.k, r = k * (B.wide[0] + B.wide[1] * far) * (k < 1 ? 0.86 + 0.14 * Math.sin(q * 3 + u * 9 - a.t * 46) : 1); /* the outer one is exactly where it freezes her */ P.setXYZ(i, Math.cos(q) * r, far, Math.sin(q) * r); } P.needsUpdate = true; c.material.opacity = c.userData.o * fade; }
   }
   // The breath in, for as long as it lasts. Where each streak is follows from the time alone.
   draw(t) {
@@ -56,6 +56,7 @@ export class BeliArt {
     } m.instanceMatrix.needsUpdate = true; m.material.opacity = 0.75 * strong;
   }
   gone(g) { if (g) { this.scene.remove(g); for (const c of g.children) { c.geometry.dispose(); c.material.dispose(); } } return null; }
+  twinkle(...a) { GiantArt.prototype.twinkle.apply(this, a); } // the star on the hand that's coming for her, like any warrior's
   whole(part, s) { return this.on[part + s] > 0.5; }
   cutOff(part, s) { const piece = pieceOf(this.art.body, this.group, new RegExp(part === 'foot' ? `^foot${s}` : `^(hand${s}|digit${s})`), this.art.skin, part + s), { way } = this.stubAt(part, s); this.on[part + s] = 0; return Object.assign(piece, { out: way }); }
   stubAt(part, s) { const [a, b] = part === 'foot' ? ['ankle', 'knee'] : ['wrist', 'elbow'], t = this.of, at = t.point(a + s); return { at, way: dir(at.clone().sub(t.point(b + s))) }; }

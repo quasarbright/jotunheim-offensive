@@ -528,10 +528,10 @@ export class Game {
   struck1(t) {
     const p = this.player, a = t.attack, s = a.side; if (a.hit || a.spent) return false; a.ready = meetsHand(p, t.strikeDue); if (a.ready && !a.told) { a.told = true; this.emit('parryready', { giant: t, point: t.hand(s) }); } // now is the moment
     const arm = [t.joints['elbow' + s].clone().lerp(t.joints['wrist' + s], 0.5), t.joints['wrist' + s].clone(), t.hand(s)], was = a.arm || arm; a.arm = arm; if (!t.activeHand) return false; // the arm sweeps as fast as she flies, so both are followed between two steps, and his forearm counts too
-    if (this.armGap(arm, was) >= GIANT.strike.wide) return false;
+    if (this.armGap(arm, was) >= (t.king ? BELI.reach.hand : GIANT.strike.wide)) return false;
     if (this.axesDue) return false; // he's a moment late
     if (p.attacking && p.slash <= GIANT.strike.chop) { const fresh = this.take(t, 'hand' + s); if (fresh && t.warded) return this.clang(t, t.hand(s)); if (fresh && t.armor['arm' + s]) return this.clash(t, s); if (fresh) { this.handOff(t, s); return false; } }
-    if (p.safe || p.helpless && !p.iced) return false; if (!p.iced && p.speed > GIANT.holds) { if (!p.canStun) return false; a.hit = a.spent = true; a.at = t.t; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true; }
+    if (p.safe || p.helpless && !p.iced) return false; if (t.king || !p.iced && p.speed > GIANT.holds) { if (!p.canStun && !p.iced) return false; /* Beli never holds her: he knocks her out of the air, and out of the ice */ a.hit = a.spent = true; a.at = t.t; this.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); return true; }
     p.grab({ giant: t, side: s, taps: p.iced ? p.frozen.grip : this.taps }); if (this.hearts > HEARTS.grab) this.hurt(HEARTS.grab, t); this.grabTime = 0; this.struggle = 0; t.hold(p, s); return true;
   }
   // How near an arm (three spots along it) came to her this step, from where it `was`.
@@ -545,7 +545,7 @@ export class Game {
   clash(t, s) {
     const p = this.player, S = GIANT.strike.throws, at = t.hand(s), v = Math.min(p.speed, S.top), way = flat(p.pos.clone().sub(t.joints.chest)), out = way.lengthSq() > 1 ? dir(way) : t.forward.clone();
     if (this.swing) { this.swing.hit = true; (this.swing.ended ||= new Set()).add(t); } for (const w of this.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); t.clash(s); t.contact = 0; t.openTill = this.time + GIANT.strike.stuns + RIDE.riposte;
-    this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s, clash: true }); this.payCut(at, t);
+    this.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); if (t.king) hitPlate(this, t, 'arm' + s, at, false, true); else { this.emit('armor', { giant: t, point: at.clone(), dir: dir(p.slashVel || p.vel), part: 'arm' + s, clash: true }); this.payCut(at, t); }
     p.rebound(out.multiplyScalar(S.out[0] + S.out[1] * v).setY(S.up[0] + S.up[1] * v), S.slack); return true;
   }
   // The big witch's claws: met like a warrior's bare hand. Too early or too late, and they knock you away for a heart.
@@ -663,6 +663,6 @@ export class Game {
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
   // What took the last heart, as a player reads it.
-  get endedBy() { const t = this.beaten; return t?.rides ? 'speared' : t?.king && { breath: 'frozen', stomp: 'stomped' }[this.player.stun?.kind] || 'beaten'; }
+  get endedBy() { const t = this.beaten; return t?.rides ? 'speared' : t?.king && { stomp: 'stomped' }[this.player.stun?.kind] || 'beaten'; }
   die(how, giant, by = how) { this.player.dead = true; if (how !== 'frozen') this.player.frozen = null; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time, ...(giant?.king ? { king: how === 'beaten' ? this.endedBy : how } : {}) }; this.emit('dead', { ...(giant?.king && how === 'beaten' ? { said: this.endedBy } : {}), how: by === 'speared' ? by : how, point: this.player.pos.clone() }); }
 }
