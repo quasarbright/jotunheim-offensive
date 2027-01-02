@@ -44,15 +44,36 @@ export class Stare {
     this.scene = scene; this.halo = tube(0x0a84ff, 0.16); this.mid = tube(0x0a7dff, 0.8); this.core = tube(0xc8f0ff, 1); this.all = [this.halo, this.mid, this.core];
     const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false })); m.material.userData.shine = true; m.visible = false; scene.add(m); return m; };
     this.burst = [ball(1, 0x0a7dff, 0.55), ball(0.62, 0xc8f0ff, 0.95)]; this.time = 0;
+    this.draw = new Drawn(scene);
   }
   // aim: 0 to 1, how far the thin light has grown. fire: 0 to 1, how much of the beam there is. `ball`: how big the light is where it lands. `wide`: how thick the beam is.
-  update(dt, from, to, aim, fire, ball = 1, wide = 1) {
-    this.time += dt; const far = from.distanceTo(to), beat = 1 + 0.07 * Math.sin(this.time * 53) + 0.05 * Math.sin(this.time * 91), thin = aim > 0 && fire <= 0, w = fire > 0 ? 0.95 * wide * smooth(fire) * beat : 0.035 + 0.13 * aim * aim;
+  // `brew`: 0 to 1 over the last moment before he fires, when the thin light shrinks to a hair and everything runs back into his eye. `near`: how far the eye is from the camera.
+  update(dt, from, to, aim, fire, ball = 1, wide = 1, brew = 0, near = 60) {
+    this.draw.update(dt, from, to, fire > 0 ? 0 : brew, near);
+    this.time += dt; const far = from.distanceTo(to), beat = 1 + 0.07 * Math.sin(this.time * 53) + 0.05 * Math.sin(this.time * 91), thin = aim > 0 && fire <= 0, w = fire > 0 ? 0.95 * wide * smooth(fire) * beat : (0.035 + 0.13 * aim * aim) * (1 - 0.8 * smooth(brew * 1.3));
     this.all.forEach((m, i) => { m.visible = thin ? i > 0 : fire > 0; m.position.copy(from); m.lookAt(to); const r = w * [1.75, 1, 0.36][i]; m.scale.set(r, r, far); }); this.mid.material.opacity = thin ? 0.25 + 0.6 * aim : 0.62; this.core.material.opacity = thin ? 0.12 + 0.8 * aim * aim : 1;
     this.burst.forEach((m, i) => { m.visible = fire > 0; m.position.copy(to); m.rotation.set(this.time * 9, this.time * 7 + i, 0); m.scale.setScalar(Math.max(0.01, 3.1 * ball * smooth(fire) * beat)); });
   }
-  dispose() { for (const m of [...this.all, ...this.burst]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+  dispose() { this.draw.dispose(); for (const m of [...this.all, ...this.burst]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
 }
+
+// The moment before he fires: splinters of light fly in to his eye from all round, faster and faster, a ring closes on it, and the light in it swells. The opposite of `Flare`, so you read it as him drawing breath.
+class Drawn {
+  constructor(scene) { this.scene = scene; this.t = 0; }
+  make() {
+    drawnShapes ||= { ray: new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0), ring: new THREE.RingGeometry(0.9, 1, 40), ball: new THREE.IcosahedronGeometry(1, 1) }; this.group = new THREE.Group();
+    const on = (g, color, opacity) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.material.userData.shine = true; m.frustumCulled = false; this.group.add(m); return m; };
+    this.rays = Array.from({ length: 18 }, (_, i) => { const a = i * 2.4, lean = 0.9 + 0.65 * ((i * 5) % 7) / 6, m = on(drawnShapes.ray, i % 2 ? 0xd6f4ff : 0x0a7dff, 0.9); m.userData.way = V(Math.cos(a) * Math.sin(lean), Math.sin(a) * Math.sin(lean), Math.cos(lean)); m.quaternion.setFromUnitVectors(V(0, 1, 0), m.userData.way); m.userData.late = (i * 0.618) % 1; return m; });
+    this.ring = on(drawnShapes.ring, 0xd6f4ff, 0.9); this.balls = [on(drawnShapes.ball, 0x0a7dff, 0.55), on(drawnShapes.ball, 0xd6f4ff, 0.95)]; this.scene.add(this.group);
+  }
+  update(dt, at, to, u, near) {
+    if (!u) { if (this.group) this.group.visible = false; this.t = 0; return; } if (!this.group) this.make(); this.t += dt; const k = Math.max(1.5, Math.min(4.5, near / 22)), g = this.group; g.visible = true; g.position.copy(at); g.lookAt(to);
+    this.rays.forEach((m, i) => { const s = ((1 + u) ** 2 * 1.3 + m.userData.late) % 1, far = (1 - s) ** 1.5; /* 0 as it starts, 1 as it gets to the eye */ m.position.copy(m.userData.way).multiplyScalar(k * (0.5 + 4.2 * far)); m.scale.set(0.24 * k * s, k * (0.5 + 1.6 * far), 0.24 * k * s); m.material.opacity = 0.95 * Math.min(1, s * 3) * Math.min(1, u * 5); });
+    this.ring.scale.setScalar(k * (0.6 + 4 * (1 - u) ** 1.6)); this.ring.material.opacity = Math.min(0.9, u * 2); const beat = 1 + 0.14 * u * Math.sin(this.t * 80); this.balls.forEach((m, i) => m.scale.setScalar(k * [0.95, 0.55][i] * (0.15 + 0.85 * u * u) * beat));
+  }
+  dispose() { if (!this.group) return; this.scene.remove(this.group); this.group.traverse((m) => m.material && m.material.dispose()); }
+}
+let drawnShapes = null;
 
 // His light all let out at once, when he or she goes to pieces: a white heart and a blue shell that swell and are gone. `k` is how big.
 export class Blast {

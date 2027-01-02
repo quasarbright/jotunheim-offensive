@@ -8,7 +8,7 @@ import { able, flatGap } from './tether.js';
 // Who she wants: those who fly first, as Mike said ("she should prioritize flyers anyway"), then the hardest, and of the same kind whoever died last.
 // Laser giants and wolves aren't hers to raise: he never leaves his wall and the wolf outruns everybody, so neither could stay near her.
 const POWER = { grand: 7, ride: 6, hex: 5, warrior: 2, giant: 1.5 };
-export const kindOf = (t) => (t.grand ? 'grand' : t.rides ? 'ride' : t.aloft ? 'hex' : t.perched ? 'starer' : t.beast ? 'wolf' : t.stone ? 'stone' /* rock never was alive, so nobody gets him up again */ : t.warrior ? 'warrior' : 'giant');
+export const kindOf = (t) => (t.grand ? 'grand' : t.rides ? 'ride' : t.aloft ? 'hex' : t.perched ? 'starer' : t.beast ? 'wolf' : t.king ? 'beli' /* too big for any of them */ : t.stone ? 'stone' /* rock never was alive, so nobody gets him up again */ : t.warrior ? 'warrior' : 'giant');
 const what = (g) => g.what || (g.warrior ? 'warrior' : 'giant'), power = (g) => POWER[what(g)];
 const order = (graves) => graves.map((g, i) => ({ g, i })).sort((a, b) => power(b.g) - power(a.g) || b.i - a.i).map((o) => o.g);
 // The `n` she wants most of those nobody is raising yet, who all lie near each other (and near `at`, if it's given). Mike: "she should only raise enemies that died near each other and her".

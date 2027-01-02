@@ -80,7 +80,7 @@ body.calm #grip kbd { animation: none; }
 [data-screen=menu] #menus::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, #14263d73, transparent 46%); }
 [data-panel] #menus, [data-screen=pause] #menus, [data-screen=taught] #menus { background: #0f1d33a0; }
 .screen { display: none; position: absolute; left: 64px; top: 44px; flex-direction: column; align-items: flex-start; }
-[data-screen=loading] .for-loading, [data-screen=fail] .for-fail, [data-screen=over] .for-over, [data-screen=taught] .for-taught, body:not([data-panel])[data-screen=menu] .for-menu, body:not([data-panel])[data-screen=pause] .for-pause, [data-panel=controls]:is([data-screen=menu], [data-screen=pause]) .in-controls, [data-panel=settings]:is([data-screen=menu], [data-screen=pause]) .in-settings, [data-panel=clips][data-screen=menu] .in-clips { display: flex; }
+[data-screen=loading] .for-loading, [data-screen=fail] .for-fail, [data-screen=over] .for-over, [data-screen=taught] .for-taught, body:not([data-panel])[data-screen=menu] .for-menu, body:not([data-panel])[data-screen=pause] .for-pause, [data-panel=controls]:is([data-screen=menu], [data-screen=pause]) .in-controls, [data-panel=settings]:is([data-screen=menu], [data-screen=pause]) .in-settings, [data-panel=clips][data-screen=menu] .in-clips, [data-panel=feats][data-screen=menu] .in-feats { display: flex; }
 .screen h1, .screen h2, .screen p { margin: 0; } .screen h1 { line-height: 0; } h2 .line { display: block; } h2 .carve, .item .carve, .slab svg { display: block; } h2 .line + .line { margin-top: 26px; }
 .logo { width: 425px; height: auto; margin-left: 34px; }
 .goal { margin: 14px 0 0 62px !important; font-size: 21px; font-weight: 700; }

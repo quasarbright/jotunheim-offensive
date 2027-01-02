@@ -64,9 +64,9 @@ export class Trees {
   knocks(game) {
     for (const g of game.giants) {
       const now = g.capsules().map((c) => [c.a.clone(), c.b.clone().lerp(c.a, 0.5), c.b.clone()]), was = this.were.get(g); this.were.set(g, now);
-      if (!was || !(g.attack || g.dead || g.state === 'fall')) continue; const least = g.dead ? TREE.knock.fall : TREE.knock.hit;
+      if (!was || !(g.attack || g.dead || g.king || g.state === 'fall')) continue; const least = g.king && !g.dead ? TREE.knock.shake : g.dead ? TREE.knock.fall : TREE.knock.hit; // Beli walks right through them
       this.city.pines.forEach((c, i) => {
-        if (Math.abs(c.x - g.pos.x) > 18 || Math.abs(c.z - g.pos.z) > 18 || !this.standing(i)) return;
+        if (Math.abs(c.x - g.pos.x) > 18 * (g.size || 1) || Math.abs(c.z - g.pos.z) > 18 * (g.size || 1) || !this.standing(i)) return;
         for (const [k, part] of now.entries()) for (const [j, p] of part.entries()) {
           if (p.y > c.h * 0.8) continue; const v = flat(p.clone().sub(was[k][j])).divideScalar(TICK), to = V(c.x - p.x, 0, c.z - p.z);
           if (v.length() < TREE.knock.shake || to.length() > g.capsules()[k].r + trunkRadius(c.h) * (1 - p.y / c.h) + 0.35 || v.dot(to) < 0) continue;
@@ -82,11 +82,15 @@ export class Trees {
   // The laser goes through whatever pines stand in it, and takes them down the way it's going. They still hide you from him until then. Mike: "the laser guy's laser should take trees down and go through them. but not for visual detection".
   burns(game) {
     for (const g of game.giants) { const lines = g.perched && !g.aloft && g.end && g.fire >= TREE.burn.from ? [[g.source, g.end], ...(g.back ? [[g.back.from, g.back.to]] : [])] : [];
-      for (const [a, b] of lines) this.city.pines.forEach((c, i) => {
-        if (!this.standing(i)) return; const at = enters(c, a, b, TREE.burn.wide); if (at === null) return;
-        const p = a.clone().lerp(b, at), away = dir(flat(b.clone().sub(a))), t = { i, c, cut: clamp(p.y, TREE.low, 0.115 * c.h), way: away.lengthSq() ? away : V(1, 0, 0), by: g }; this.cut.push(t);
-        game.emit('treehit', { tree: t, point: p, dir: t.way.clone(), big: true, by: g, burnt: true }); this.fell(game, t, t.way); t.w = TREE.knock.push;
-      }); }
+      for (const [a, b] of lines) this.through(game, a, b, TREE.burn.wide, { by: g, burnt: true }); }
+  }
+  // Whatever goes along this line takes every pine on it down the way it's going: his beam, or an ice ball she sent back.
+  through(game, a, b, wide, { by, burnt = false }) {
+      this.city.pines.forEach((c, i) => {
+        if (!this.standing(i)) return; const at = enters(c, a, b, wide); if (at === null) return;
+        const p = a.clone().lerp(b, at), away = dir(flat(b.clone().sub(a))), t = { i, c, cut: clamp(p.y, TREE.low, 0.115 * c.h), way: away.lengthSq() ? away : V(1, 0, 0), by }; this.cut.push(t);
+        game.emit('treehit', { tree: t, point: p, dir: t.way.clone(), big: true, by, ...(burnt ? { burnt } : {}) }); this.fell(game, t, t.way); t.w = TREE.knock.push;
+      });
   }
 
   // Struck, but still standing: it trembles, and its snow comes down.

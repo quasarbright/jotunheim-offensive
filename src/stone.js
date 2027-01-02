@@ -1,6 +1,6 @@
 // The stone giant: Hrungnir's kin, whose head and heart are stone. Nothing cuts him anywhere but in his chest, which is cracked already. One hit there, or meeting his fist, and it breaks open for good, and the next one into his heart is the end of him.
 // Mike, 2027-01-01: "crack his chest open by hitting it once, and then his heart is vulnerable", "a parry opening his chest. That's actually perfect", "we don't want to make it feel like you have to wait for him to attack", and "an unsatisfying sound when you hit his stone".
-import { GIANT, STONE } from './config.js';
+import { GIANT, RIDE, STONE } from './config.js';
 import { arm } from './arms.js';
 import { Giant, BUILDS, restPose, sweepDistance, trunk } from './giant.js';
 import { V, clamp01, dir, flat, lerp } from './math.js';
@@ -68,6 +68,6 @@ export function punched(game, t) {
   if (p.safe || !p.canStun || p.iced) return false; a.hit = true; game.knock('swat', t, flat(p.pos.clone().sub(t.joints.chest)).normalize().addScaledVector(flat(p.vel).normalize(), 0.5)); p.vel.multiplyScalar(STONE.hard); return true;
 }
 function meet(game, t, s) {
-  const p = game.player, S = GIANT.strike, at = t.hand(s); if (game.swing) { game.swing.hit = true; (game.swing.ended ||= new Set()).add(t); } for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); if (t.warded) { game.clang(t, at); throwBack(game, t, S.throws); return true; } const shut = !t.opened; crackChest(game, t, 'parry'); t.clash(s); t.contact = 0;
+  const p = game.player, S = GIANT.strike, at = t.hand(s); if (game.swing) { game.swing.hit = true; (game.swing.ended ||= new Set()).add(t); } for (const w of game.passes) if (w.t === t) w.used = true; p.aimSlice(at); p.earnRunes(); if (t.warded) { game.clang(t, at); throwBack(game, t, S.throws); return true; } const shut = !t.opened; crackChest(game, t, 'parry'); t.clash(s); t.contact = 0; t.openTill = game.time + S.stuns + RIDE.riposte;
   game.emit('parry', { giant: t, point: at, way: dir(at.clone().sub(p.pos)), arm: true }); if (!shut) game.payCut(at, t); throwBack(game, t, S.throws); return true;
 }
