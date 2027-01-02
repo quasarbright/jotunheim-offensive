@@ -19,13 +19,15 @@ export { clock };
 // One of her hearts, red glass in bronze: the empty setting, and the jewel that sits in it.
 const HEART = '<i class="heart"><canvas class="empty"></canvas><canvas class="gem"></canvas></i>';
 // Each bonus worth naming.
-const BONUS = { slide: 'Slide Jump', wall: 'Wall Jump', stunt: 'Stunt Jump', warrior: 'Warrior', stealth: 'Stealth', camped: 'Spawn Camped', dash: 'Dash', jump: 'Super Jump', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', speed: 'Speed', gaze: 'Laser Giant', unfocused: 'Third Eye', hex: 'Witch', wolf: 'Wolf', grand: 'Big Witch', beli: 'Beli', risen: 'Back to the Grave', ride: 'Valkyrie', parried: 'Deflected', friendly: 'Friendly Fire', oop: 'Alley-Oop', riposte: 'Riposte', collateral: 'Collateral', front: 'Head-On', offwall: 'On the Wall', antiair: 'Anti-Air' };
+export const BONUS = { slide: 'Slide Jump', wall: 'Wall Jump', stunt: 'Ski Jump', warrior: 'Warrior', stealth: 'Stealth', camped: 'Spawn Camped', dash: 'Dash', jump: 'Super Jump', far: 'Long Shot', air: 'Pure Airtime', flown: 'Airtime', speed: 'Speed', gaze: 'Laser Giant', unfocused: 'Third Eye', hex: 'Witch', wolf: 'Wolf', grand: 'Big Witch', beli: 'Beli', risen: 'Back to the Grave', ride: 'Valkyrie', parried: 'Deflected', friendly: 'Friendly Fire', oop: 'Alley-Oop', riposte: 'Riposte', collateral: 'Collateral', front: 'Head-On', offwall: 'On the Wall', antiair: 'Anti-Air' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered', 'tortured', 'unfocused', 'returned', 'pulverized']; // from the lamest up
+// What a bonus has to pay before the report names it.
+export const least = (k) => (k === 'front' ? SCORE.front.named : SCORE.show);
 // The speed one says how fast it was, in m/s, the same number that's scored.
-export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([name, v, k]) => name && v >= (k === 'front' ? SCORE.front.named : SCORE.show)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
+export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10, k]).filter(([name, v, k]) => name && v >= least(k)).map(([name, v]) => [name, v]).sort((a, b) => b[1] - a[1]); // the biggest first, since a small screen only has room for two rows
 // What a kill is called, the way the report says it: Shattered, Triple Kill.
 // What a kill is called instead of its rank, if anything.
-const calledFor = ({ called, friendly, oop, bonuses }) => called || (friendly || bonuses?.friendly ? 'friendly' : oop || bonuses?.oop ? 'oop' : null);
+export const calledFor = ({ called, friendly, oop, bonuses }) => called || (friendly || bonuses?.friendly ? 'friendly' : oop || bonuses?.oop ? 'oop' : null);
 export const killName = ({ rank, times, ...e }) => [WORDS[calledFor(e) || rank], multi(times)].filter(Boolean).join(', ');
 // One of the stones over the bottom of the screen, the very ones on her belt.
 const STONE = '<i class="rune"><canvas></canvas><canvas class="part"></canvas><canvas class="lit"></canvas></i>';
